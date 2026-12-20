@@ -8,6 +8,8 @@ Everything you haven't found yet glows from far away and plays a little music bo
 
 Runs on phones, tablets and computers with touch, keyboard + mouse, or a gamepad. No download, no ads, no purchases, no free chat, no strangers.
 
+**Play it now: <https://snowtopia.onrender.com>** (on a phone, tap **Get the app** on the title screen to put it on your home screen). The free server naps after 15 minutes without players, so the first visit after a quiet spell can take about a minute to wake it.
+
 ## Starting out
 
 The title screen has one big **Play** button. Tap it and you're in Adventure, the open world, as a character picked for you (tap your name chip to choose another). Snowball School starts by itself; building turns up once it's done.
