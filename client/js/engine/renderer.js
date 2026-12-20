@@ -2,6 +2,7 @@
 // exponential fog, a procedural sky (sun, moon, stars, aurora), particles and instancing.
 import { m4 } from './math3d.js';
 import { sphereVisible } from './scene.js';
+import { bakeNoiseLevels, encodeLevels } from './noise.js';
 
 const LIT_VS = `
 layout(location=0) in vec3 aPos;
@@ -44,6 +45,7 @@ uniform vec4 uIce; // lake and sea ice (Material.ice): x cells per metre, y surf
 // nearby lamps and fires: xyz position, w radius; colour already multiplied by intensity
 uniform vec4 uPL[6]; uniform vec3 uPLC[6]; uniform int uPLN; uniform int uTaps;
 uniform sampler2DShadow uSM;
+uniform sampler2D uNoise; // baked tileable gradient noise (engine/noise.js): r the noise, gb its slope (8-bit encoded); 32 cells across
 out vec4 o;
 float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 // Hashes without sin(): sin() of big numbers is imprecise on many phone GPUs, which turns noise into
@@ -59,14 +61,26 @@ float gn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * f * (f * (f 
   float a = dot(h22(i), f), b = dot(h22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
   float c = dot(h22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), d = dot(h22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y); }
-// height of the snow surface detail: soft dunes, small lumps and wind ripples (sastrugi); octaves are
-// turned against each other so nothing lines up with the world axes
+// the snow surface detail: soft dunes, small lumps and wind ripples (sastrugi); octaves are turned against each
+// other so nothing lines up with the world axes (snowHG below)
 const mat2 ROT1 = mat2(0.8, -0.6, 0.6, 0.8), ROT2 = mat2(0.36, -0.93, 0.93, 0.36);
-float snowH(vec2 p){
-  float h = gn(ROT1 * p * 0.32) * 0.75 + 0.43 + gn(ROT2 * p * 1.3 + 7.1) * 0.33;
+// The same kind of snow surface from the baked noise (v0.20.2): the height and its slope (d/dx, d/dz) from three
+// texture reads instead of twelve noise calls. Each term is gn(M p s + c); its slope is s * (slope(q) * M).
+vec4 gnT4(vec2 q){ vec4 t = texture(uNoise, q * (1.0 / 32.0)) - 0.5; return vec4(t.x * 1.5, t.yz * 4.0, t.w * 1.5); } // (8-bit, see noise.js)
+vec3 gnT(vec2 q){ return gnT4(q).xyz; }
+vec3 snowHG(vec2 p){
+  vec3 a = gnT(ROT1 * p * 0.32), b = gnT(ROT2 * p * 1.3 + 7.1);
+  vec4 c = gnT4(p * 0.45); // (alpha: the slow ripple mask, an independent noise at a quarter of this frequency)
+  float h = a.x * 0.75 + 0.43 + b.x * 0.33;
+  vec2 dh = (a.yz * ROT1) * (0.32 * 0.75) + (b.yz * ROT2) * (1.3 * 0.33);
+  // wind ripples (sastrugi): sin(phase) faded in and out by a slow noise
   vec2 wd = normalize(uWind + vec2(0.0001));
-  float rip = sin(dot(p, wd) * 2.7 + gn(p * 0.45) * 9.0) * 0.07 * smoothstep(-0.15, 0.3, gn(ROT1 * p * 0.11 + 3.0));
-  return h + rip;
+  float ph = dot(p, wd) * 2.7 + c.x * 9.0;
+  vec2 dph = wd * 2.7 + c.yz * (9.0 * 0.45);
+  float t = clamp((c.w + 0.15) / 0.45, 0.0, 1.0), sm = t * t * (3.0 - 2.0 * t);
+  // (the mask changes over tens of metres, so its own slope is left out of the ripples' slope)
+  float sp = sin(ph), cp = cos(ph);
+  return vec3(h + sp * 0.07 * sm, dh + 0.07 * cp * dph * sm);
 }
 // soft shadows: 8 filtered taps on a rotated Poisson disc (rotation varies per pixel, so edges blur instead of stepping)
 const vec2 PD[8] = vec2[8](vec2(-0.613, 0.617), vec2(0.170, -0.040), vec2(-0.299, -0.791), vec2(0.645, 0.493), vec2(-0.651, -0.135), vec2(0.421, -0.656), vec2(-0.05, 0.98), vec2(0.94, -0.03));
@@ -80,6 +94,7 @@ float shadowF(){
   vec2 e = abs(p.xy - 0.5) * 2.0; float edge = smoothstep(0.85, 1.0, max(e.x, e.y));
   return mix(s / float(uTaps), 1.0, edge);
 }
+#ifdef ICE
 // ---- clear ice with its cracks inside it ----
 // distance to the nearest border between Voronoi cells (exact, two passes), and a hash for the pair of cells
 // either side of that border (the same from both sides), used to leave some borders uncracked
@@ -107,6 +122,7 @@ vec2 iceCrack(vec2 q, float w, float keep){
   float run = smoothstep(-0.12, 0.22, gn(qw * 1.6 + e.y * 23.0));
   return vec2(1.0 - smoothstep(w, w + fw * 1.5, e.x), 1.0 - smoothstep(0.0, 0.09, e.x)) * on * fade * run;
 }
+#endif
 vec3 lin(vec3 c){ return c * c; }
 // filmic tone curve (ACES fit): highlights roll off like a camera instead of clipping
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -132,18 +148,21 @@ void main(){
   if (uSnow > 0.0) {
     float mn = min(base.r, min(base.g, base.b)), mx = max(base.r, max(base.g, base.b));
     snowy = uSnow * smoothstep(0.74, 0.88, mn) * smoothstep(0.18, 0.07, mx - mn);
+    // the baked noise is read here, where every pixel of this material takes the same path, so the texture's
+    // mip level comes out right at the edges of snowy patches too
+    vec2 p = vW.xz;
+    vec3 hg = snowHG(p);
+    float grain = gnT(ROT1 * p * 6.5).x * 0.5 + 0.5; // (one fine octave: the finer one only showed nose-to-the-snow)
     if (snowy > 0.001) {
       float near = smoothstep(95.0, 10.0, length(vW - uCam));
-      vec2 p = vW.xz; float e = 0.12;
-      float h0 = snowH(p), hx = snowH(p + vec2(e, 0.0)), hz = snowH(p + vec2(0.0, e));
-      vec3 g = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e);
+      float h0 = hg.x;
+      vec3 g = vec3(-hg.y, 0.0, -hg.z);
       vec3 np = normalize(n + g * 0.9 * snowy * near * (1.0 - uFresh * 0.4));
       // relief shading: lit sides of bumps and ripples brighter, far sides darker (independent of the cel bands)
       // treat the light as low for this term, so the snow keeps its texture even at noon
       vec3 rl = normalize(vec3(uSunDir.x, 0.45, uSunDir.z) + vec3(0.0001));
       relief = clamp(dot(np, rl) - dot(n, rl), -0.6, 0.6) + (np.y - n.y) * 0.5;
       n = normalize(mix(n, np, 0.35));
-      float grain = (gn(ROT1 * p * 6.5) * 0.55 + gn(ROT2 * p * 21.0) * 0.45) * 0.7 + 0.5;
       hollow = smoothstep(0.62, 0.22, h0);
       base *= mix(1.0, 0.91 + 0.09 * grain, snowy * near);
       base = mix(base, base * vec3(0.84, 0.91, 1.03), snowy * hollow * 0.55);
@@ -178,6 +197,7 @@ void main(){
   // shift against the surface as you move (looking into ice with a refractive index of about 1.31); only
   // skate trails and blown snow lie on top. Clear patches are dark (black ice), others milky.
   float iceMatte = 0.0;
+#ifdef ICE
   if (uIce.z > 0.5) {
     vec3 vv = normalize(uCam - vW);
     vec2 par = -vv.xz / max(vv.y, 0.22) * 0.76;
@@ -212,6 +232,7 @@ void main(){
     base = mix(base, vec3(0.95, 0.97, 1.0), fr * 0.85);
     iceMatte = clamp(fr + shallow * 0.5 + trail * 0.3, 0.0, 1.0);
   }
+#endif
   vec3 col; float glowOut = 0.0, hdrL = 0.0;
   vec3 v = normalize(uCam - vW);
   if (uUnlit > 0.5) { col = base; glowOut = 0.6; }
@@ -226,6 +247,7 @@ void main(){
     vec3 hemi = mix(bounce, skyC, n.y * 0.5 + 0.5) * (0.8 + 0.2 * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 hv = normalize(uSunDir + v);
     float fres = pow(1.0 - nv, 5.0), F = 0.04 + 0.96 * fres;
+#ifdef CHAR
     if (uChar > 0.5 && vC.a < 0.44) {
       // ---- characters: soft, smooth, film-like shading (surface type in the vertex alpha) ----
       float code = vC.a;
@@ -247,7 +269,9 @@ void main(){
       float rim = pow(1.0 - nv, 2.4);
       vec3 rimC = skyC * 0.6 + sunC * 0.3 * (0.5 + 0.5 * dot(-v, uSunDir));
       col += rimC * rim * (0.32 * pl + 0.18 * gl + 0.6 * fa + 0.26 * sk + 0.65 * fu + 0.4 * sn) * mix(alb * 1.6, vec3(1.0), 0.35) * (0.6 + 0.4 * sh) * uRim;
-    } else {
+    } else
+#endif
+    {
     // diffuse: gently wrapped (light bleeds a little round the edge, more so in snow), optional cartoon step
     float wrap = 0.1 + snowy * 0.2;
     float dif = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
@@ -531,6 +555,7 @@ export class Renderer {
     this.dummyShadow = this.depthTex(1);
     this.skyVao = this.quadVao();
     this.white = this.makeTexture(null);
+    this.noiseTex = this.makeNoiseTexture();
     this.lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => location.reload());
@@ -671,6 +696,35 @@ export class Renderer {
   }
   deleteGeometry(g) { if (!g) return; const gl = this.gl; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); if (g.uvbo) gl.deleteBuffer(g.uvbo); }
 
+  // Compiles every version of the lit shader the world can ask for, while the loading screen is up, so none is
+  // compiled mid-game (each one stalls a frame, for a good fraction of a second on older iPads). The order of the
+  // defines matches setup() in render(), so these are the very programs it will look up.
+  warmPrograms() {
+    const t0 = performance.now(), sets = [];
+    for (const inst of [false, true]) for (const d of ['', 'NEAR', 'FAR']) for (const f of ['', 'CHAR', 'ICE']) {
+      if (f === 'ICE' && (inst || d === 'NEAR')) continue; // the lake and sea are single meshes, never by the camera
+      const defs = []; if (inst) defs.push('INST'); if (d) defs.push(d); if (f) defs.push(f);
+      sets.push(defs);
+    }
+    for (const defs of sets) { try { this.prog('lit', LIT_VS, LIT_FS, defs); } catch (e) { console.warn(e.message); } }
+    this.prog('sky', SKY_VS, SKY_FS);
+    return { programs: sets.length, ms: Math.round(performance.now() - t0) };
+  }
+
+  // the baked snow noise (engine/noise.js): 8-bit RGBA with its own mip levels, repeating
+  makeNoiseTexture() {
+    const gl = this.gl, t = gl.createTexture(), lv = encodeLevels(bakeNoiseLevels());
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    lv.forEach((L, i) => gl.texImage2D(gl.TEXTURE_2D, i, gl.RGBA8, L.size, L.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, L.data));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return t;
+  }
+
   makeTexture(src, o = {}) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -808,7 +862,8 @@ export class Renderer {
       // groups with a draw distance that reach into its last quarter dissolve there (FAR variant)
       n._far = !n._near && !this.noDistFade && n.maxDist > 0 && n.maxDist < 1000 && c ? Math.hypot(c[0] - cp0[0], c[2] - cp0[2]) + c[3] > this.maxDistOf(n) * 0.75 : false;
     }
-    list.opaque.sort((a, b) => (a.order - b.order) || ((a.instanced ? 1 : 0) - (b.instanced ? 1 : 0)) || ((a._near ? 1 : 0) - (b._near ? 1 : 0)) || ((a._far ? 1 : 0) - (b._far ? 1 : 0)));
+    const feat = (m) => (m.ice ? 2 : m.char ? 1 : 0);
+    list.opaque.sort((a, b) => (a.order - b.order) || ((a.instanced ? 1 : 0) - (b.instanced ? 1 : 0)) || ((a._near ? 1 : 0) - (b._near ? 1 : 0)) || ((a._far ? 1 : 0) - (b._far ? 1 : 0)) || (feat(a.mat) - feat(b.mat)));
     let lastKey = null, P = null;
     const setup = (n) => {
       const defs = [];
@@ -816,6 +871,10 @@ export class Renderer {
       if (n.geo.hasUV && n.mat.tex) defs.push('TEX');
       if (n._near && !n.mat.transparent) defs.push('NEAR');
       else if (n._far && !n.mat.transparent) defs.push('FAR');
+      // (v0.20.2) the ice and character shading are compiled only into the programs of materials that use
+      // them: one big shader with every path made each pixel slower, most of all on Apple's GPUs
+      const m = n.mat;
+      if (m.ice) defs.push('ICE'); else if (m.char) defs.push('CHAR');
       const key = defs.join(',');
       if (key !== lastKey) {
         P = this.prog('lit', LIT_VS, LIT_FS, defs);
@@ -894,6 +953,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, shadowsOn ? this.shadowTex : this.dummyShadow);
     if (u.uSM) gl.uniform1i(u.uSM, 1);
     if (u.uTex) gl.uniform1i(u.uTex, 0);
+    if (u.uNoise) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.uniform1i(u.uNoise, 2); gl.activeTexture(gl.TEXTURE0); }
   }
   matUniforms(P, m, shadowsOn) {
     const gl = this.gl, u = P.u;

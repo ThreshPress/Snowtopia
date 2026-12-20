@@ -21,11 +21,18 @@ export class AudioEngine {
     this.ctx = null; this.ready = false; this.samples = new Map();
     this.lp = [0, 0, 0]; this.lyaw = 0; this.track = null; this.nextNote = 0; this.step = 0;
   }
+  // Called from every tap, click and key press. Safari (iPhone, iPad) only lets sound start inside a finger
+  // lifting or a click, not a finger landing, and after the app was in the background its sound sits
+  // "interrupted" until the next tap resumes it (v0.20.2: the iPad had no sound at all).
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') { this.ctx.resume().catch(() => {}); this.kick(); } return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // iPhone and iPad: play like a media app, so Silent Mode doesn't mute the game (turn it down in Settings → Sound)
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
     try { this.ctx = new AC(); } catch (e) { return; }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    this.kick();
     const c = this.ctx;
     this.master = c.createGain(); this.comp = c.createDynamicsCompressor();
     this.master.connect(this.comp); this.comp.connect(c.destination);
@@ -54,6 +61,10 @@ export class AudioEngine {
     if (this.pendingTrack) this.music(this.pendingTrack);
     this.timer = setInterval(() => this.schedule(), 60);
     this.loadSamples();
+  }
+  // a tiny silent sound started inside the tap: some iPhones and iPads only open the speaker for a sound started there
+  kick() {
+    try { const c = this.ctx, src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, c.sampleRate); src.connect(c.destination); src.start(0); } catch (e) { /* ignore */ }
   }
   async loadSamples() {
     const m = this.assets && this.assets.manifest && this.assets.manifest.audio;

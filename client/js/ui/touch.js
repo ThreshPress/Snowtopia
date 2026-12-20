@@ -15,6 +15,10 @@ import { stickSpeed } from '../game/Input.js';
 import { CAM_DIST } from '../game/CameraRig.js';
 
 const PINCH_R = 260, PINCH_CAM_MS = 400, PINCH_PAD_MS = 180;
+// tablets (v0.20.2): a pinch that starts with the fingers spread wide (to zoom in) is normal on a big screen, and
+// the two fingers land less in sync; the thumb pads own a circle round each pad instead of the whole lower part
+const TABLET_MIN = 600, TAB_PINCH_K = 0.9, TAB_PINCH_MS = 1500, TAB_PAD_K = 0.24;
+const isTablet = () => Math.min(innerWidth, innerHeight) >= TABLET_MIN;
 const TAP_MS = 230, HOLD_MS = 200, FLICK_MS = 420, MOVE_PX = 12, FLICK_PX = 36, DOUBLE_MS = 300, PEND_MS = 170, CROUCH_MS = 300, STANDUP_MS = 350, BLOCK_MS = 260;
 
 export function setupTouch(ui, game) {
@@ -54,6 +58,12 @@ export function setupTouch(ui, game) {
   const regionOf = (x, y) => {
     const W = innerWidth, H = innerHeight, portrait = H > W * 1.05;
     let side = 'C';
+    if (isTablet()) {
+      // a generous circle round each pad's home belongs to that thumb; the rest of the screen is the camera
+      const r = Math.max(150, Math.min(W, H) * TAB_PAD_K), [L, Rr] = lefty() ? [home.R, home.L] : [home.L, home.R];
+      if (Math.hypot(x - L[0], y - L[1]) < r) side = 'L'; else if (Math.hypot(x - Rr[0], y - Rr[1]) < r) side = 'R';
+      return side;
+    }
     if (portrait) { if (y > H * 0.58) side = x < W / 2 ? 'L' : 'R'; }
     else if (y > H * 0.22) { if (x < W * 0.4) side = 'L'; else if (x > W * 0.6) side = 'R'; }
     if (side !== 'C' && lefty()) side = side === 'L' ? 'R' : 'L';
@@ -93,11 +103,16 @@ export function setupTouch(ui, game) {
   // in the camera area (the upper part of the screen).
   // (timed from each touch's own timestamp, so a slow frame between the two touches doesn't break the pair)
   const pairFor = (x, y, side, ts) => {
-    const portrait = innerHeight > innerWidth * 1.05;
+    const portrait = innerHeight > innerWidth * 1.05, tab = isTablet();
+    const pr = tab ? Math.max(PINCH_R, Math.min(innerWidth, innerHeight) * TAB_PINCH_K) : PINCH_R;
     for (const q of ptrs.values()) {
-      if (Math.hypot(q.x - x, q.y - y) > PINCH_R) continue;
+      if (Math.hypot(q.x - x, q.y - y) > pr) continue;
       const gap = ts - q.ts;
-      if (q.mode === 'cam' && gap < PINCH_CAM_MS && q.moved < 30) return q;
+      // a finger still resting from the last pinch takes up a new pinch straight away (lift one finger, re-grip)
+      if (q.mode === 'idle' && side === 'C') return q;
+      // (on a tablet the second finger must be in the camera area too: a resting camera finger plus a tap on the
+      // throw pad is a throw, not a pinch)
+      if (q.mode === 'cam' && (tab ? side === 'C' && gap < TAB_PINCH_MS && q.moved < 60 : gap < PINCH_CAM_MS && q.moved < 30)) return q;
       if ((side === 'C' || !portrait) && (q.mode === 'move' || (q.mode === 'pending' && q.side === 'R')) && gap < PINCH_PAD_MS && q.moved < MOVE_PX && !q.crouch && !q.dbl) return q;
     }
     return null;
@@ -105,7 +120,7 @@ export function setupTouch(ui, game) {
   const startPinch = (q, p) => {
     // the first finger may have just started a pad: undo that quietly
     clearTimeout(q.holdTimer); clearTimeout(q.crouchTimer); clearTimeout(q.blockTimer);
-    if (q.mode === 'move') { moveId = null; padM.classList.remove('on', 'run', 'crouch'); place(padM, home.L); knobM.style.transform = ''; input.touchMove[0] = input.touchMove[1] = 0; }
+    if (q.mode === 'move') { moveId = null; padM.classList.remove('on', 'run', 'crouch'); place(padM, home.L); knobM.style.transform = ''; input.touchMove[0] = input.touchMove[1] = 0; if (q.crouch) { q.crouch = false; input.hold('crouch', false); } }
     if (q.side === 'R' && q.mode === 'pending') { actId = null; padA.classList.remove('on'); knobA.style.transform = ''; }
     q.mode = p.mode = 'pinch';
     pinch = { a: q, b: p, span0: Math.max(24, Math.hypot(q.x - p.x, q.y - p.y)), d0: game.rig.dist };
@@ -211,6 +226,8 @@ export function setupTouch(ui, game) {
     const p = ptrs.get(e.pointerId);
     if (!p) return;
     ptrs.delete(e.pointerId);
+    // a cancelled touch (the system took it, or the safety net below let it go) only lets go: no tap, no swipe
+    const cancel = e.type === 'pointercancel' || !!e.cancel;
     clearTimeout(p.holdTimer); clearTimeout(p.crouchTimer); clearTimeout(p.blockTimer);
     const dt = performance.now() - p.t0, dxT = p.x - p.x0, dyT = p.y - p.y0;
     if (p.mode === 'pinch') {
@@ -221,19 +238,23 @@ export function setupTouch(ui, game) {
     if (p.mode === 'idle') return;
     if (p.mode === 'move') {
       moveId = null; padM.classList.remove('on', 'run', 'crouch'); place(padM, home.L); knobM.style.transform = '';
-      if (p.crouch) { input.hold('crouch', false); return; }
+      // the stick always lets go first (v0.20.2: lifting the thumb while sneaking used to leave it pushed, so the
+      // character carried on walking by itself)
       input.touchMove[0] = 0; input.touchMove[1] = 0;
+      if (p.crouch) { input.hold('crouch', false); return; }
+      if (cancel) return;
       if (dt < TAP_MS && p.moved < MOVE_PX) {
         if (p.dbl) { input.press('ability'); flash('Power!', p.x, p.y); lastLeftTap = 0; }
         else { lastLeftTap = performance.now(); lastLeftTapX = p.x; lastLeftTapY = p.y; if (game.prompt) input.press('interact'); }
       }
       return;
     }
-    if (p.mode === 'cam') { if (dt < TAP_MS && p.moved < MOVE_PX) pickTarget(p.x, p.y); return; }
+    if (p.mode === 'cam') { if (!cancel && dt < TAP_MS && p.moved < MOVE_PX) pickTarget(p.x, p.y); return; }
     // action pad
     actId = null; padA.classList.remove('on', 'charging', 'blocking'); knobA.style.transform = '';
     if (p.mode === 'charge') { input.hold('throw', false); return; }
     if (p.mode === 'block') { input.hold('block', false); return; }
+    if (cancel) return;
     const ax = Math.abs(dxT), ay = Math.abs(dyT);
     const flick = dt < FLICK_MS && Math.max(ax, ay) > FLICK_PX && (p.mode === 'pending' || Math.max(ax, ay) / dt > 0.3);
     if (flick) {
@@ -248,24 +269,60 @@ export function setupTouch(ui, game) {
       } else if (ax > ay * 1.1) { input.press(dxT < 0 ? 'rollL' : 'rollR'); flash('Roll', home.R[0], fy); }
       return;
     }
-    if (p.mode === 'pending' && dt < TAP_MS + 120 && p.moved < MOVE_PX) input.press('tapThrow');
+    // a finger that never moved is a tap, however long it took: if a slow frame held up the hold timer, it
+    // couldn't start packing, so it throws a normal snowball rather than doing nothing (v0.20.2)
+    if (p.mode === 'pending' && p.moved < MOVE_PX) input.press('tapThrow');
   };
+
+  // Safety net (v0.20.2): iPads sometimes never report a finger lifting (a system gesture, an app switch or a
+  // pop-up took the touch), which left the stick pushed and the character walking on its own. Whenever the
+  // screen says no fingers are down, the app is hidden or loses focus, or a menu opens, every pad lets go.
+  const releaseAll = () => { for (const p of [...ptrs.values()]) up({ pointerId: p.id, cancel: true }); pinch = null; input.touchMove[0] = input.touchMove[1] = 0; };
+  let touchesDown = 0, netT = 0;
+  const onTouches = (e) => {
+    touchesDown = e.touches ? e.touches.length : 0;
+    // checked a moment later, so a real lift's own pointerup (which may come after this event) is handled first
+    if (touchesDown === 0 && ptrs.size) { clearTimeout(netT); netT = setTimeout(() => { if (touchesDown === 0 && ptrs.size) releaseAll(); }, 120); }
+  };
+  const onHide = () => { if (ptrs.size) releaseAll(); };
+  const onVis = () => { if (document.hidden) onHide(); };
+  // Safari's own pinch (a trackpad, or a pinch it claims): stop the page zooming and use it for the camera
+  let gD0 = 0;
+  const gStart = (e) => { e.preventDefault(); gD0 = game.rig.dist; };
+  const gChange = (e) => {
+    e.preventDefault();
+    if (pinch || ptrs.size >= 2 || game.rig.fp || !(e.scale > 0)) return; // finger pinches are handled above
+    game.setCamDist(Math.max(CAM_DIST.min, Math.min(CAM_DIST.max, gD0 * Math.pow(1 / e.scale, 0.75))), false);
+  };
+  const gEnd = (e) => { e.preventDefault(); if (!pinch && ptrs.size < 2) game.setCamDist(game.rig.dist, true); };
 
   zone.addEventListener('pointerdown', down);
   // moves and releases are tracked on the window so a finger that slides over anything still ends cleanly
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
+  addEventListener('touchstart', onTouches, { passive: true, capture: true });
+  addEventListener('touchend', onTouches, { passive: true, capture: true });
+  addEventListener('touchcancel', onTouches, { passive: true, capture: true });
+  addEventListener('blur', onHide); addEventListener('pagehide', onHide); document.addEventListener('visibilitychange', onVis);
+  addEventListener('gesturestart', gStart); addEventListener('gesturechange', gChange); addEventListener('gestureend', gEnd);
   return {
     remove() {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      removeEventListener('touchstart', onTouches, { capture: true }); removeEventListener('touchend', onTouches, { capture: true }); removeEventListener('touchcancel', onTouches, { capture: true });
+      removeEventListener('blur', onHide); removeEventListener('pagehide', onHide); document.removeEventListener('visibilitychange', onVis);
+      removeEventListener('gesturestart', gStart); removeEventListener('gesturechange', gChange); removeEventListener('gestureend', gEnd);
+      clearTimeout(netT);
       removeEventListener('resize', layout);
       if (ptrs.size) { input.hold('throw', false); input.hold('crouch', false); input.hold('block', false); }
       root.remove(); input.touchMove[0] = input.touchMove[1] = 0; input.held.clear();
     },
     layout,
+    releaseAll: () => releaseAll(),
+    debug: () => ({ n: ptrs.size, modes: [...ptrs.values()].map((q) => q.mode + ':' + q.side), pinch: !!pinch, touchesDown }), // (tests)
     update(g) {
       if (lefty() !== lastLefty) { lastLefty = lefty(); layout(); }
+      if (input.uiOpen && ptrs.size) releaseAll(); // a menu or dialog opened under a thumb
       const ch = g.me ? g.me.charge || 0 : 0;
       fillA.style.background = ch > 0 ? `conic-gradient(${ch >= 1 ? '#ffe27a' : '#fff'} ${(ch * 360).toFixed(0)}deg, transparent 0)` : 'none';
       root.classList.toggle('frozen', !!(g.me && g.me.frozen));

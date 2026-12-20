@@ -764,3 +764,7 @@ body:has(.school) .horncard{top:calc(146px + var(--safe-t,0px))}
 #b-install{margin-top:2px}
 .modal ol.steps{margin:0;padding-left:22px;line-height:1.5}
 .modal ol.steps li{margin:6px 0}.modal ol.steps svg{width:18px;height:18px;vertical-align:-3px;margin:0 2px}
+/* v0.20.2: phones and tablets don't blur the game behind panels. Safari has to redo that blur every frame over
+   the moving 3D view, which costs older iPads real frame time; a slightly more solid panel reads just as well. */
+body.touch .panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(20,32,74,.9)}
+body.touch .frozenmsg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(60,130,190,.55)}

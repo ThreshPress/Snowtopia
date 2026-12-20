@@ -1,4 +1,8 @@
-# Known issues and limits (v0.20.1)
+# Known issues and limits (v0.20.2)
+
+- **The iPad changes were checked at iPad size in a software renderer, not on an iPad.** The snow's cost was measured there (about half of all lighting work), but the gain from reading a texture instead (large on real GPUs) can't be measured on a software renderer, where texture reads are slow.
+- **Sound plays in Silent Mode on iPhones and iPads** (v0.20.2): the game asks to play like a media app. Turn it down or off in Settings → Sound; on iPhones and iPads it also pauses music playing in another app while the game makes sound.
+- **On a tablet, two fingers in the camera area within 1.5 s are a pinch** (the second finger may come late). A finger resting still on the camera area plus a tap elsewhere in the camera area doesn't pick a target then.
 
 - **Big tablets and older devices trade looks for speed automatically** (v0.20.1). On Auto an iPad draws a slightly softer picture than a phone, and if it's still slow the game lowers resolution, then turns off the glow pass, then shadows, then shortens the view, until it's smooth; looks come back when there's room. The frame-rate counter (Settings → Show frame rate) shows what it's saving. It was tuned on a software renderer at iPad size, not on a real iPad.
 - **The title text font comes from Google Fonts** (Fredoka), so each visit asks Google's font servers for it; with no connection the game falls back to a system font.

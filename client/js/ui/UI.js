@@ -19,6 +19,7 @@ import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml 
 import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
 import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
 import { CASTLE_SPOT, BATTLE_MODES, circleAt } from '../../../shared/world/castle.js';
+import { isTouchDevice } from '../engine/governor.js';
 import { fsActive, toggleFullscreen, fsHelp, onFsChange } from './fullscreen.js';
 import { LOGO_SVG } from './brand.js';
 
@@ -38,7 +39,8 @@ export class UI {
     this.toastsEl = document.getElementById('toasts');
     this.tags = new Map(); this.floats = []; this.bubbles = [];
     this.modalEl = null; this.dlgEl = null; this.hudT = 0; this.mapT = 0;
-    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    this.last = {};
+    this.isTouch = isTouchDevice() || 'ontouchstart' in window;
     document.body.classList.toggle('touch', this.isTouch);
     // every full-screen button shows expand or shrink to match (v0.18.1)
     onFsChange(() => document.querySelectorAll('.fs-btn').forEach((b) => this.paintFs(b)));
@@ -303,6 +305,7 @@ export class UI {
     const $ = (id) => hud.querySelector('#' + id);
     this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), bhint: $('bhint'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
     this.h.cpanel = $('cpanel');
+    this.last = {}; // values last written to the page (update() writes only changes)
     $('h-menu').onclick = () => this.togglePause(game);
     $('h-board').onclick = () => this.toggleBoard(game);
     $('h-emote').onclick = () => this.toggleChat(game);
@@ -374,7 +377,8 @@ export class UI {
     this.castlePanel(game);
     // fast: crosshair & overlays
     const ch = me.charge || 0;
-    h.chg.setAttribute('stroke-dasharray', (ch * 100.5).toFixed(1) + ' 101');
+    const set = (k, v, f) => { if (this.last[k] !== v) { this.last[k] = v; f(v); } }; // write only what changed
+    set('chg', (ch * 100.5).toFixed(1), (v) => h.chg.setAttribute('stroke-dasharray', v + ' 101'));
     h.xh.classList.toggle('enemy', !!game.aimTarget);
     h.xh.classList.toggle('counter', (game.counterUntil || 0) > game.now);
     h.xh.classList.toggle('build', !!me.building);
@@ -391,11 +395,11 @@ export class UI {
     const wr = me.warmth / me.max;
     // stamina: a thin bar under warmth, faded out when full
     const sr = Math.max(0, Math.min(1, (me.stamina ?? 100) / 100));
-    h.sfill.style.width = (sr * 100).toFixed(1) + '%';
+    set('sfill', (sr * 100).toFixed(1), (v) => { h.sfill.style.width = v + '%'; });
     if (h.sbar.classList.contains('full') !== sr > 0.995) h.sbar.classList.toggle('full', sr > 0.995);
     if (h.sbar.classList.contains('low') !== sr < 0.26) h.sbar.classList.toggle('low', sr < 0.26);
     if (h.sbar.classList.contains('blk') !== !!me.blocking) h.sbar.classList.toggle('blk', !!me.blocking);
-    h.frost.style.opacity = me.frozen ? 0.95 : Math.max(0, (0.45 - wr) * 2).toFixed(2);
+    set('frost', me.frozen ? '0.95' : Math.max(0, (0.45 - wr) * 2).toFixed(2), (v) => { h.frost.style.opacity = v; });
     this.updateTags(game);
     if (this.hudT > 0) return;
     this.hudT = 0.1;
@@ -438,7 +442,7 @@ export class UI {
       const sn = Math.max(0, me.snow + me.snowPred), lbl = `<b class="snowct">${icon('snowflake')} ${sn}/${MAX_SNOW}</b> ${this.isTouch ? 'Aim, then tap the right side to place · hold to keep placing' : 'Click to place · hold to keep placing · X turns · hold R to scoop snow'}`;
       if (h.ammo.dataset.l !== lbl) { h.ammo.dataset.l = lbl; h.ammo.innerHTML = lbl; }
     }
-    else { h.ammo.dataset.l = ''; h.ammo.innerHTML = `<span class="rar-${W.rarity}">${W.name}</span> · ${me.eff.frenzy > 0 ? 'FRENZY!' : me.reloadT > 0 ? 'Scooping snow...' : (me.ammo[me.weapon] | 0) + '/' + W.clip}`; }
+    else { const lbl = `<span class="rar-${W.rarity}">${W.name}</span> · ${me.eff.frenzy > 0 ? 'FRENZY!' : me.reloadT > 0 ? 'Scooping snow...' : (me.ammo[me.weapon] | 0) + '/' + W.clip}`; if (h.ammo.dataset.l !== lbl) { h.ammo.dataset.l = lbl; h.ammo.innerHTML = lbl; } }
     this.renderHotbar(game);
     if (this.isTouch) this.updateTouchHud(game, W);
     // prompt
@@ -461,6 +465,7 @@ export class UI {
     }
     this.mapT -= 0.1;
     if (this.mapT <= 0 && this.mapImg) { this.mapT = 0.2; this.drawMinimap(game); }
+    if (this.coach) this.coach.fitHud();
     // frame rate: follows the setting live (it can be switched on mid-match), sits under the warmth bar where
     // no thumb covers it, and refreshes four times a second so the numbers can be read
     const wantFps = !!this.app.settings.get('showFps');

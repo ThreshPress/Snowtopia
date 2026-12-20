@@ -99,8 +99,9 @@ class App {
     if (!window.__SNOWTOPIA_SINGLE_FILE__) await this.assets.loadManifest();
     this.audio = new AudioEngine(this.settings, this.assets);
     this.input = new Input(canvas, this.settings);
+    // (Safari only lets sound start inside a finger lifting or a click, so all of these are listened for)
     const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
     await new Promise((r) => setTimeout(r, 0));
     this.T = getTerrain(); this.L = getLayout();
     this.physics = new PhysicsWorld(this.L, this.T);
@@ -114,6 +115,10 @@ class App {
     this.npcs = new NPCs(this);
     this.santa = new Santa(this);
     this.online = await this.detectOnline();
+    // every version of the main shader now, on the loading screen, rather than one stall at a time mid-game
+    this.ui.loading(0.96, 'Polishing icicles');
+    await new Promise((r) => setTimeout(r, 0));
+    this.warm = this.renderer.warmPrograms();
     this.ui.loading(1, 'Ready!');
     this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60;
     this.ui.hideLoading();

@@ -12,6 +12,13 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.20.2: "iPad fixes"
+- Cheaper snow: the snow's dunes, ripples and grain come from a small baked noise texture (`client/js/engine/noise.js`: the noise and its exact slope, 8-bit, with mip levels) read three or four times per pixel, instead of 14 noise calls (about 1,000 math operations, half of all the lighting work). The ice and character shading are compiled only into their own shader versions, and every version is compiled on the loading screen (`Renderer.warmPrograms`), so nothing stalls mid-game. Panels no longer blur the game behind them on phones and tablets.
+- The character no longer walks on by itself: letting go of the move pad while sneaking left the stick pushed. A safety net also lets go of the pads whenever the screen reports no fingers, the app is hidden or loses focus, or a menu opens; a cancelled touch never throws or jumps; a finger that lands on the throw pad and lifts without moving always throws, even after a slow frame.
+- Pinch on tablets: a circle round each pad belongs to the thumbs and the rest of the screen to the camera; pinches can start with the fingers spread wide, the second finger may land up to 1.5 s later, a re-grip carries on, and Safari's own pinch (a trackpad) zooms too.
+- Sound on iPhones and iPads: it starts on a finger lifting or a click (Safari ignores a finger landing), comes back after the app was in the background ("interrupted"), and plays like a media app so Silent Mode doesn't mute it.
+- Portrait: the Snowball School banner no longer covers the castle's battle panel (the top-centre stack moves below it).
+
 ## Done in v0.20.1: "Smooth on iPads too"
 - Big screens draw a sensible number of pixels: on Auto, phones and tablets get a pixel budget (an iPad drew 1.9 million pixels a frame, about three times a phone; now about 1 million). Phones are unchanged.
 - A stronger automatic quality governor (`client/js/engine/governor.js`): while frames stay slow it steps down one level at a time (resolution 85%, no AO, 72%, no glow pass, 60%, no shadows, 50%, shorter view), faster when very slow, and earns the looks back when there's room. iPads count as touch devices even with a keyboard attached.

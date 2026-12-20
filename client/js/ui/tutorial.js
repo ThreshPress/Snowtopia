@@ -152,8 +152,24 @@ export class Coach {
     document.body.classList.remove('newbie');
     if (this.touch) setTimeout(() => this.ui.toast('New: you can build now! Tap the hammer to stack snow blocks and ramps.', 'good'), 5000);
   }
+  // In portrait the banner sits across the top, where the place name, the event card and the castle's battle
+  // panel also go: while it shows, that stack moves down below it (v0.20.2; they used to overlap on iPads).
+  fitHud() {
+    const tc = document.querySelector('#hud .hud-tc'); if (!tc) return;
+    const portrait = innerHeight > innerWidth * 1.05;
+    let m = 0;
+    if (portrait && this.card.isConnected) {
+      const prev = tc.style.marginTop; tc.style.marginTop = '';
+      const cb = this.card.getBoundingClientRect(), tt = tc.getBoundingClientRect().top;
+      m = Math.max(0, Math.round(cb.bottom + 8 - tt));
+      tc.style.marginTop = prev;
+    }
+    const v = m ? m + 'px' : '';
+    if (tc.style.marginTop !== v) tc.style.marginTop = v;
+  }
   remove() {
     this.card.remove(); this.hint.remove(); this.mark.remove();
+    this.fitHud();
     if (this.game.coach === this) this.game.coach = null;
     if (this.ui.coach === this) this.ui.coach = null;
   }
