@@ -24,6 +24,7 @@ import { MODES } from '../../shared/content/modes.js';
 import { isFamilyCode, normFamilyCode, randomFamilyCode } from '../../shared/content/family.js';
 import { C } from './assets/palette.js';
 import { paceFrame } from './engine/pacing.js';
+import { Governor, TEST_STEPS, isTouchDevice, PIXEL_BUDGET, MIN_BUDGET_DPR } from './engine/governor.js';
 
 // Installing as an app (v0.20). Chrome and Edge offer to install once the page qualifies (a manifest, icons,
 // https); the offer can come before the game has loaded, so it's kept here for our own Install button.
@@ -87,6 +88,9 @@ class App {
     }
     this.renderer.shadowTaps = Q.taps || 4; this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
     this.r = this.renderer;
+    // keeps big tablets and older phones smooth: lower resolution and fewer effects while frames are slow
+    this.governor = new Governor(this.renderer, /[?&]test/.test(location.search) && !/[?&]gov/.test(location.search) ? TEST_STEPS : undefined);
+    this.setQualityBase(Q);
     this.scene = new Node();
     this.cam = new Camera();
     this.mats = { flat: new Material({ toon: 0.12, rim: 0.6 }), iceBlock: new Material({ transparent: true, alpha: 0.55, spec: 1.2, castShadow: false, depthWrite: false }), shield: new Material({ transparent: true, alpha: 0.28, spec: 1, castShadow: false, depthWrite: false, emissive: [0.25, 0.1, 0.2] }) };
@@ -111,7 +115,7 @@ class App {
     this.santa = new Santa(this);
     this.online = await this.detectOnline();
     this.ui.loading(1, 'Ready!');
-    this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60; this.frameAvg = 16; this.slowT = 0;
+    this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60;
     this.ui.hideLoading();
     this.ui.showTitle();
     if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -121,11 +125,15 @@ class App {
       requestAnimationFrame(loop);
       // Settings → Battery saver (on by default on phones): at most 60 frames a second, less heat and battery
       if (this.settings.get('batterySaver')) { const d = paceFrame(t, due, 60); if (d < 0) return; due = d; }
-      const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t;
-      if (!this.hold) this.frame(dt); // test scripts can hold the clock and step frames themselves (stepFrames)
+      const ms = t - last; last = t;
+      const dt = Math.min(0.05, Math.max(0.001, ms / 1000)); // the game step is capped; the real time isn't
+      if (this.hold) return; // test scripts can hold the clock and step frames themselves (stepFrames)
+      this.frame(dt);
+      this.governor.update(ms);
+      this.fps = this.governor.fps();
     };
     requestAnimationFrame(loop);
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.audio.ctx) this.audio.ctx.suspend(); else if (this.audio.ctx) this.audio.ctx.resume(); });
+    document.addEventListener('visibilitychange', () => { this.governor.pause(); if (document.hidden && this.audio.ctx) this.audio.ctx.suspend(); else if (this.audio.ctx) this.audio.ctx.resume(); });
   }
 
   // Test hook: advance the game by n frames of dt seconds each (with the normal loop held), e.g. to film a
@@ -136,25 +144,30 @@ class App {
   // uses it; on Auto, clearly low-end phones (3 GB of memory or less, or 4 cores or fewer) keep the plain one.
   softWorld() {
     if (this.quality === 'low') return 0;
-    if (this.settings.get('quality') !== 'auto' || !matchMedia('(pointer: coarse)').matches) return 1;
+    if (this.settings.get('quality') !== 'auto' || !isTouchDevice()) return 1;
     const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
     return mem <= 3 || cores <= 4 ? 0 : 1;
   }
   pickQuality() {
     const q = this.settings.get('quality');
     if (q && q !== 'auto' && QUALITY[q]) return q;
-    const touch = matchMedia('(pointer: coarse)').matches;
-    const small = Math.min(screen.width, screen.height) < 500;
-    if (touch && small) return 'medium';
-    if (touch) return 'medium';
-    return 'high';
+    // phones and tablets (iPads included, even with a keyboard attached) start at Medium
+    return isTouchDevice() ? 'medium' : 'high';
   }
   applyQuality() {
     this.quality = this.pickQuality();
     const Q = QUALITY[this.quality];
-    this.renderer.dprCap = Q.dpr; this.renderer.post = Q.post; this.renderer.postBloom = Q.bloom || 0;
-    this.renderer.shadowTaps = Q.taps || 4; this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
+    this.renderer.dprCap = Q.dpr; this.renderer.postBloom = Q.bloom || 0;
+    this.renderer.shadowTaps = Q.taps || 4; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
     if ((this.renderer.shadowSize || 0) !== Q.shadow) this.renderer.setShadowSize(Q.shadow);
+    this.governor.setLevel(0); // a new Graphics choice starts from its own full look
+    this.setQualityBase(Q);
+  }
+  // What the Graphics level asks for; the governor's savings (if any) go on top.
+  setQualityBase(Q) {
+    const r = this.renderer;
+    r.pixelBudget = isTouchDevice() ? PIXEL_BUDGET[this.quality] || 0 : 0; r.minBudgetDpr = MIN_BUDGET_DPR;
+    this.governor.setBase({ scale: 1, post: !!Q.post, postAO: Q.ao || 0, noShadows: false, distMul: 1 });
   }
 
   halos() {
@@ -200,13 +213,9 @@ class App {
     else this.menuFrame(dt);
     // switches between your world and a castle battle wait until the frame is done (not mid-message)
     if (this.pending.length) { const a = this.pending; this.pending = []; for (const f of a) f(); }
-    // adaptive resolution keeps phones smooth
-    this.frameAvg = this.frameAvg * 0.95 + dt * 1000 * 0.05;
-    this.fps = 1000 / this.frameAvg;
-    if (this.frameAvg > 26) { this.slowT += dt; if (this.slowT > 2) { if (this.renderer.scale > 0.6) this.renderer.scale = Math.max(0.6, this.renderer.scale - 0.1); else if (this.renderer.postAO) this.renderer.postAO = 0; else this.renderer.shadowTaps = 4; this.slowT = 0; } }
-    else if (this.frameAvg < 15) { this.slowT -= dt; if (this.slowT < -4 && this.renderer.scale < 1) { this.renderer.scale = Math.min(1, this.renderer.scale + 0.1); this.slowT = 0; } }
-    else this.slowT = 0;
-    this.lastFrameMs = performance.now() - t0;
+    // (frame rate and the automatic quality steps: the loop in boot() and engine/governor.js)
+    this.lastFrameMs = performance.now() - t0; // time spent preparing this frame on the CPU (the counter shows it)
+    this.cpuMs = (this.cpuMs ?? this.lastFrameMs) * 0.9 + this.lastFrameMs * 0.1;
   }
 
   menuFrame(dt) {

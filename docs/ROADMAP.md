@@ -12,6 +12,11 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.20.1: "Smooth on iPads too"
+- Big screens draw a sensible number of pixels: on Auto, phones and tablets get a pixel budget (an iPad drew 1.9 million pixels a frame, about three times a phone; now about 1 million). Phones are unchanged.
+- A stronger automatic quality governor (`client/js/engine/governor.js`): while frames stay slow it steps down one level at a time (resolution 85%, no AO, 72%, no glow pass, 60%, no shadows, 50%, shorter view), faster when very slow, and earns the looks back when there's room. iPads count as touch devices even with a keyboard attached.
+- The frame-rate counter is honest: it used to stop at 20 (the game step is capped at 1/20 s); now it shows the real number, the picture size, CPU time a frame and any automatic savings.
+
 ## Done in v0.20: "Ready to share"
 - A logo: the snowball buddy (a cheerful snowball in a red knit beanie) as the app icon, and the "Snowtopia" wordmark with the buddy as its o, on the loading and title screens. Icons for Android (including the round mask), iPhone, computers and browser tabs, and a link-preview picture.
 - Get the app: the browser's install where it has one, Safari's Add to Home Screen steps on iPhones; opened from the home screen it's full screen with no install or full-screen buttons.

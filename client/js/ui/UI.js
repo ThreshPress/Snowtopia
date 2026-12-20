@@ -468,7 +468,10 @@ export class UI {
     else if (!wantFps && this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
     if (this.fpsEl && performance.now() - (this.fpsT || 0) > 250) {
       this.fpsT = performance.now();
-      this.fpsEl.textContent = this.app.fps.toFixed(0) + ' fps' + (this.app.settings.get('batterySaver') ? ' (60 max)' : '') + ' · ' + game.r.stats.calls + ' draws · ' + Math.round(game.r.stats.tris / 1000) + 'k tris' + (game.ping ? ' · ' + Math.round(game.ping) + ' ms' : '');
+      // the real frame rate (it can show below 20), the picture size, CPU time per frame and any automatic savings:
+      // a screenshot of this line says where a slow device is struggling
+      const app = this.app, r = game.r, gov = app.governor, sv = gov ? gov.label() : '';
+      this.fpsEl.textContent = app.fps.toFixed(0) + ' fps' + (app.settings.get('batterySaver') ? ' (60 max)' : '') + ' · ' + r.canvas.width + '×' + r.canvas.height + ' · cpu ' + (app.cpuMs || 0).toFixed(1) + ' ms · ' + r.stats.calls + ' draws · ' + Math.round(r.stats.tris / 1000) + 'k tris' + (game.ping ? ' · ' + Math.round(game.ping) + ' ms ping' : '') + (sv ? ' · auto: ' + sv : '') + ' · ' + app.quality;
     }
   }
 

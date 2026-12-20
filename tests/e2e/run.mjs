@@ -163,7 +163,9 @@ async function gestures(p, vp) {
   const bs = await p.evaluate(() => { const g = window.__snowtopia.game, bb = g.me.building || {}; return { n: [...g.ents.values()].filter((r) => r.e.k === 'build').length, bar: document.querySelectorAll('#hotbar .slot.piece').length, dyn: g.world.dynamic.size, building: !!g.me.building, why: bb.why, ok: bb.ok, at: [bb.x, bb.y, bb.z], el: document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.id || document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.className, frozen: g.me.frozen, ui: window.__snowtopia.input.uiOpen }; });
   check(bs.building && bs.bar === 5 && bs.n === b0 + 1 && bs.dyn >= 1, 'build: the hammer opens the build bar, tapping the right side places a piece where you aim' + (bs.n === b0 + 1 ? '' : ' ' + JSON.stringify(bs)));
   const z0 = await p.evaluate(() => { window.__snowtopia.input.touchMove[1] = 1; return window.__snowtopia.game.me.m.z; });
-  await p.waitForTimeout(1200);
+  // walk until stopped (by the piece) rather than for a fixed time: slow test machines cover less ground a second
+  await p.waitForTimeout(800);
+  for (let i = 0, prev = -1e9; i < 12; i++) { const z = await p.evaluate(() => window.__snowtopia.game.me.m.z); if (Math.abs(z - prev) < 0.02) break; prev = z; await p.waitForTimeout(250); }
   const z1 = await p.evaluate(() => { window.__snowtopia.input.touchMove[1] = 0; return window.__snowtopia.game.me.m.z; });
   // the piece I just placed (bots may have built walls elsewhere earlier in the match)
   const bz = await p.evaluate(() => [...window.__snowtopia.game.ents.values()].filter((r) => r.e.k === 'build' && Math.abs(r.e.x - 3.1) < 1.5 && r.e.z > 80.4 && r.e.z < 90).map((r) => r.e.z).sort((a, b) => a - b)[0]);

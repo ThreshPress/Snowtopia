@@ -1,4 +1,7 @@
-# Known issues and limits (v0.20)
+# Known issues and limits (v0.20.1)
+
+- **Big tablets and older devices trade looks for speed automatically** (v0.20.1). On Auto an iPad draws a slightly softer picture than a phone, and if it's still slow the game lowers resolution, then turns off the glow pass, then shadows, then shortens the view, until it's smooth; looks come back when there's room. The frame-rate counter (Settings → Show frame rate) shows what it's saving. It was tuned on a software renderer at iPad size, not on a real iPad.
+- **The title text font comes from Google Fonts** (Fredoka), so each visit asks Google's font servers for it; with no connection the game falls back to a system font.
 
 - **Installing:** Chrome and Edge only offer **Get the app** once they've decided the site can be installed (after a few seconds on the page, over https). Firefox on Android has no install offer: use its menu → Add to Home screen. On iPhones, only Safari (and, on iOS 16.4+, other browsers' share menus) can add to the home screen, and it must be done by hand.
 - **The installed app needs the server once:** opened from the home screen with no connection, solo play works if the game was opened online at least once since the last update (the service worker keeps its files).

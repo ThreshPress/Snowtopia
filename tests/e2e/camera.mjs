@@ -82,7 +82,7 @@ const fps = await p.evaluate(() => {
   return { text: e.textContent, x: Math.round(r.left), y: Math.round(r.top), h: Math.round(r.height), belowWarmth: r.top >= w.bottom - 1, clearOfPad: r.bottom < pad.top, bg: cs.backgroundColor, size: cs.fontSize, onTop: !!top && (top === e || e.contains(top) || top.id === 'tz') };
 });
 await p.screenshot({ path: path.join(OUT, 'camera-fps.png') });
-ok('Show frame rate works when switched on mid-match: readable numbers under the warmth bar, clear of the thumb pads', !!fps && /^\d+ fps( \(60 max\))? · \d+ draws · \d+k tris/.test(fps.text) && fps.belowWarmth && fps.clearOfPad && fps.size === '12px' && /rgba\(14, 24, 60/.test(fps.bg), JSON.stringify(fps));
+ok('Show frame rate works when switched on mid-match: readable numbers under the warmth bar, clear of the thumb pads', !!fps && /^\d+ fps( \(60 max\))? · \d+×\d+ · cpu [\d.]+ ms · \d+ draws · \d+k tris/.test(fps.text) && fps.belowWarmth && fps.clearOfPad && fps.size === '12px' && /rgba\(14, 24, 60/.test(fps.bg), JSON.stringify(fps));
 await p.evaluate(() => window.__snowtopia.ui.showSettings(null, true)); await p.waitForSelector('input[data-k=showFps]');
 await p.click('input[data-k=showFps]'); await wait(200);
 await p.evaluate(() => window.__snowtopia.ui.closeModal()); await wait(600);

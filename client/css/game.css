@@ -277,7 +277,7 @@ table.board tr.me td{background:rgba(255,201,60,.15)}
 .mini-stats i{height:5px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden}.mini-stats i b{display:block;height:100%;background:var(--ice)}
 .bigmap{width:min(560px,86vw);aspect-ratio:1;border-radius:20px;overflow:hidden;margin:auto}
 .bigmap canvas{width:100%;height:100%}
-.fps{align-self:flex-start;padding:3px 10px;border-radius:99px;background:rgba(14,24,60,.66);color:#fff;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.fps{align-self:flex-start;padding:3px 10px;border-radius:12px;max-width:min(400px,44vw);background:rgba(14,24,60,.66);color:#fff;font-size:12px;font-weight:700;line-height:1.35;white-space:normal;pointer-events:none;font-variant-numeric:tabular-nums}
 .conn{position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgba(190,40,70,.9);font-weight:700;font-size:14px;z-index:30}
 .rotate-hint{display:none}
 @media (orientation:portrait) and (max-width:600px){.rotate-hint{display:block;position:fixed;bottom:calc(220px + var(--safe-b));left:50%;transform:translateX(-50%);font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(14,24,60,.6);pointer-events:none;white-space:nowrap}}

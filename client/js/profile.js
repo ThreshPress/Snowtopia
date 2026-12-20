@@ -4,9 +4,10 @@ import { STARTER, COSMETICS, CONSUMABLES, LAUNCHERS, levelForXp } from '../../sh
 import { PLAYABLE } from '../../shared/content/characters.js';
 import { randomName, cleanName } from '../../shared/names.js';
 import { ACHIEVEMENTS, masteryLevel, MASTERY_REWARDS, STARS } from '../../shared/content/progression.js';
+import { isTouchDevice } from './engine/governor.js';
 
 const KEY = 'snowtopia.profile.v1';
-const isTouch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const isTouch = isTouchDevice(); // phones and tablets, iPads with a keyboard too
 
 export const DEFAULT_SETTINGS = {
   quality: 'auto', botLevel: 'auto', sensitivity: 1, invertY: false, aimAssist: isTouch, autoCamera: isTouch, autoThrow: false, leftHanded: false, buttonScale: 1,

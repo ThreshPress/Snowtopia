@@ -516,7 +516,9 @@ export class Renderer {
     this.programs = {};
     this.shadowSize = opts.shadowSize ?? 2048;
     this.dprCap = opts.dprCap ?? 2;
-    this.scale = 1; // dynamic resolution multiplier
+    this.scale = 1; // dynamic resolution multiplier (engine/governor.js)
+    this.pixelBudget = 0; // most pixels a frame may have before the scale (0: no limit; touch devices get one)
+    this.distMul = 1; this.noShadows = false; // governor savings: shorter draw distances, shadows off
     this.post = opts.post !== false; this.postBloom = opts.bloom ?? 0.9; this.postFbo = null;
     this.stats = { calls: 0, tris: 0 };
     this.lvp = m4.create();
@@ -611,7 +613,7 @@ export class Renderer {
     const mk = (t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; };
     const f1 = mk(b1), f2 = mk(b2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (!ok) { this.post = false; console.warn('[renderer] post-processing unavailable'); }
+    if (!ok) { this.post = false; this.postBroken = true; console.warn('[renderer] post-processing unavailable'); }
     return (this.postFbo = { w, h, col, dep, fbo, b1, b2, f1, f2, bw, bh });
   }
   postPasses(cam, env, w, h) {
@@ -708,9 +710,17 @@ export class Renderer {
     gl.bindVertexArray(null);
   }
 
+  // the draw distance after the governor's savings (the far sea and icebergs keep theirs)
+  maxDistOf(n) { return n.maxDist < 1000 ? n.maxDist * (this.distMul || 1) : n.maxDist; }
+
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap) * this.scale;
-    const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr)), h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
+    // big tablet screens: keep the frame within the budget (an iPad at 1.4x would draw 1.9 million pixels)
+    if (this.pixelBudget > 0 && cw * ch * dpr * dpr > this.pixelBudget) dpr = Math.max(this.minBudgetDpr || 0.7, Math.sqrt(this.pixelBudget / (cw * ch)));
+    dpr *= this.scale;
+    this.dprUsed = dpr;
+    const w = Math.max(1, Math.round(cw * dpr)), h = Math.max(1, Math.round(ch * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     return [w, h];
   }
@@ -726,7 +736,7 @@ export class Renderer {
         const r = b.r * m4.maxScale(w);
         node._c = [cx, cy, cz, r];
         // past its draw distance a node neither draws nor casts a shadow
-        if (node.maxDist) far = Math.hypot(cx - cam.pos[0], cz - cam.pos[2]) - r >= node.maxDist - (this.cullBias || 0); // (cullBias: tests only)
+        if (node.maxDist) far = Math.hypot(cx - cam.pos[0], cz - cam.pos[2]) - r >= this.maxDistOf(node) - (this.cullBias || 0); // (cullBias: tests only)
         vis = !far && sphereVisible(cam.planes, cx, cy, cz, r);
       }
       if (vis && (!node.instanced || node.count > 0)) (node.mat.transparent ? list.trans : list.opaque).push(node);
@@ -745,7 +755,7 @@ export class Renderer {
     const list = { opaque: [], trans: [], points: [], casters: [] };
     this.collect(scene, list, cam);
     this.stats.calls = 0; this.stats.tris = 0;
-    const shadowsOn = !!(this.shadowTex && env.shadows !== false && env.sunDir[1] > 0.05);
+    const shadowsOn = !!(this.shadowTex && !this.noShadows && env.shadows !== false && env.sunDir[1] > 0.05);
 
     // ---- shadow pass ----
     if (shadowsOn) {
@@ -796,7 +806,7 @@ export class Renderer {
       const c = n._c;
       n._near = nf > 0 && n.cull && !n.instanced && !n.mat.noFade && c ? Math.hypot(c[0] - cp0[0], c[1] - cp0[1], c[2] - cp0[2]) - c[3] < nf : false;
       // groups with a draw distance that reach into its last quarter dissolve there (FAR variant)
-      n._far = !n._near && !this.noDistFade && n.maxDist > 0 && n.maxDist < 1000 && c ? Math.hypot(c[0] - cp0[0], c[2] - cp0[2]) + c[3] > n.maxDist * 0.75 : false;
+      n._far = !n._near && !this.noDistFade && n.maxDist > 0 && n.maxDist < 1000 && c ? Math.hypot(c[0] - cp0[0], c[2] - cp0[2]) + c[3] > this.maxDistOf(n) * 0.75 : false;
     }
     list.opaque.sort((a, b) => (a.order - b.order) || ((a.instanced ? 1 : 0) - (b.instanced ? 1 : 0)) || ((a._near ? 1 : 0) - (b._near ? 1 : 0)) || ((a._far ? 1 : 0) - (b._far ? 1 : 0)));
     let lastKey = null, P = null;
@@ -896,7 +906,7 @@ export class Renderer {
   drawNode(n, P) {
     const gl = this.gl;
     gl.uniformMatrix4fv(P.u.uModel, false, n.world);
-    if (n._far && P.u.uFadeD) gl.uniform1f(P.u.uFadeD, n.maxDist); // (the FAR dissolve; noDistFade turns it off for tests)
+    if (n._far && P.u.uFadeD) gl.uniform1f(P.u.uFadeD, this.maxDistOf(n)); // (the FAR dissolve; noDistFade turns it off for tests)
     if (n.instanced) {
       if (!n.ivao) this.instVao(n);
       gl.bindVertexArray(n.ivao);
