@@ -1,0 +1,1199 @@
+// All DOM UI: loading, menus, HUD, touch controls, overlays and modals.
+import { icon } from './icons.js';
+import { CAM_DIST, camPreset } from '../game/CameraRig.js';
+import { Coach } from './tutorial.js';
+import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../../../shared/content/characters.js';
+import { LAUNCHERS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_ORDER, MAX_SNOW } from '../../../shared/content/items.js';
+import { MODES } from '../../../shared/content/modes.js';
+import { QUESTS } from '../../../shared/content/quests.js';
+import { TEAMS, VERSION } from '../../../shared/constants.js';
+import { randomName } from '../../../shared/names.js';
+import { respawnDelay } from '../../../shared/sim/rules.js';
+import { getLayout } from '../../../shared/world/layout.js';
+import { getTerrain, ZONES, LAKE, RIVER, PATHS } from '../../../shared/world/terrain.js';
+import { timeLabel } from '../world/Sky.js';
+import { setupTouch } from './touch.js';
+import { MapScreen, paintStatic, bakeRelief } from './MapScreen.js';
+import { ScoreBar, teamTables, endScreenHtml, statKey } from './battle.js';
+import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml } from './rpg.js';
+import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
+import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
+import { CASTLE_SPOT, BATTLE_MODES, circleAt } from '../../../shared/world/castle.js';
+import { fsActive, toggleFullscreen, fsHelp, onFsChange } from './fullscreen.js';
+import { LOGO_SVG } from './brand.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+// a family code as pictures (with their names underneath, unless small)
+export const picsHtml = (code, small) => `<span class="pics${small ? ' small' : ''}">${codePics(code).map((p) => `<span class="pic"><i>${p.emoji}</i>${small ? '' : `<small>${p.name}</small>`}</span>`).join('')}</span>`;
+const MODE_ART = { teamBattle: ['#ff4d6d', '#3d9bff', 'ball'], capturePresent: ['#ffc93c', '#ff4d6d', 'chest'], freezeTag: ['#7fd4ff', '#b56bff', 'snowflake'] };
+export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help, thaw me!', 'Good game!', "Let's build!", 'Thank you!', 'Watch out!', 'Treasure here!'];
+const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
+const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34' };
+
+export class UI {
+  constructor(app) {
+    this.app = app; this.root = document.getElementById('ui');
+    this.tagsEl = document.getElementById('tags');
+    this.toastsEl = document.getElementById('toasts');
+    this.tags = new Map(); this.floats = []; this.bubbles = [];
+    this.modalEl = null; this.dlgEl = null; this.hudT = 0; this.mapT = 0;
+    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    document.body.classList.toggle('touch', this.isTouch);
+    // every full-screen button shows expand or shrink to match (v0.18.1)
+    onFsChange(() => document.querySelectorAll('.fs-btn').forEach((b) => this.paintFs(b)));
+    this.applySettings();
+    app.settings.on(() => this.applySettings());
+  }
+  applySettings() {
+    const s = this.app.settings;
+    document.body.classList.toggle('lefty', !!s.get('leftHanded'));
+    document.body.classList.toggle('cb', !!s.get('colorblind'));
+    document.body.classList.toggle('noanim', !!s.get('reducedMotion'));
+    document.documentElement.style.setProperty('--bs', s.get('buttonScale') || 1);
+  }
+
+  // ---------------- loading ----------------
+  loading(p, text) {
+    const L = document.getElementById('loading');
+    if (!L) return;
+    L.querySelector('.bar i').style.width = Math.round(p * 100) + '%';
+    if (text) L.querySelector('.msg').textContent = text;
+  }
+  hideLoading() { const L = document.getElementById('loading'); if (L) { L.style.transition = 'opacity .5s'; L.style.opacity = 0; setTimeout(() => L.remove(), 520); } }
+  fatal(msg) {
+    const L = document.getElementById('loading');
+    if (L) { L.querySelector('.msg').textContent = msg; L.querySelector('.bar').style.display = 'none'; }
+  }
+
+  // ---------------- menus ----------------
+  clearScreens() { this.root.querySelectorAll('.screen').forEach((s) => s.remove()); }
+  screen(html, cls = '') { this.clearScreens(); const s = el(`<div class="screen ${cls}">${html}</div>`); this.root.appendChild(s); return s; }
+
+  // The title (v0.18): one big Play button into your family's world, your character (tap to change it) and a
+  // gear. "Join family" is small underneath. An invite link replaces Play with "Join them".
+  showTitle() {
+    this.app.menuView('title');
+    this.hideTransition();
+    const p = this.app.profile, lv = p.levelInfo(), inv = this.app.invite;
+    const s = this.screen(`
+      <div class="top">
+        <button class="profilechip" id="pc" aria-label="Change your character">${this.avatar(p.data.char)}<div><b>${esc(p.data.name)}</b><span>Level ${lv.level} · tap to change</span></div></button>
+        <div class="row"><claude-people></claude-people><claude-share></claude-share><button class="ibtn fs-btn" id="b-fs"></button><button class="ibtn" id="snd" aria-label="Sound on or off">${icon('sound')}</button><button class="ibtn" id="b-settings" aria-label="Settings">${icon('gear')}</button></div>
+      </div>
+      <div class="hero">
+        <div class="logo" role="img" aria-label="Snowtopia: Snowball Showdown">${LOGO_SVG}</div>
+        <div class="menu-btns">
+          ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
+          <button class="btn bigplay" id="b-play">${icon('play')}${inv ? 'Join them' : 'Play'}</button>
+          ${inv ? '<button class="linkbtn" id="b-own">Play in my own world instead</button>' : `<button class="linkbtn" id="b-join">${icon('people')}Join family</button>`}
+          <button class="linkbtn hidden" id="b-install">${icon('install')}<span>Get the app</span></button>
+        </div>
+      </div>
+      <div class="foot">Made for families · no ads, no purchases, no strangers · v${VERSION}</div>`, '');
+    s.id = 'title';
+    s.querySelector('#b-play').onclick = () => this.app.play();
+    const j = s.querySelector('#b-join'); if (j) j.onclick = () => this.showJoin();
+    const own = s.querySelector('#b-own'); if (own) own.onclick = () => { this.app.invite = null; this.app.play(); };
+    s.querySelector('#pc').onclick = () => this.showChars();
+    s.querySelector('#b-settings').onclick = () => this.showSettings(() => this.showTitle());
+    this.fsButton(s.querySelector('#b-fs'));
+    this.refreshInstall();
+    const snd = s.querySelector('#snd');
+    const upd = () => { snd.style.opacity = this.app.settings.get('muted') ? 0.45 : 1; };
+    snd.onclick = () => { this.app.settings.set('muted', !this.app.settings.get('muted')); this.app.audio.applyVolumes(); upd(); };
+    upd();
+  }
+
+  // Join family: tap the four pictures of their family code (or pick a family you've played with before)
+  showJoin() {
+    const app = this.app, can = app.canFamily();
+    const recent = (app.settings.get('families') || []).filter((c) => isFamilyCode(c) && c !== app.familyCode()).slice(0, 4);
+    let code = '';
+    const s = this.screen(`<div class="sheet panel joinsheet">
+      <header><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2>Join family</h2></header>
+      ${can ? `<p class="muted">Tap the four pictures from their family code. They can find it in their game menu, under <b>Family</b>.</p>
+      <div class="cslots"><span class="cslot"></span><span class="cslot"></span><span class="cslot"></span><span class="cslot"></span><button class="ibtn" id="bk" aria-label="Delete the last picture">${icon('back')}</button></div>
+      <div class="padpics">${PICS.map(([l, e, n]) => `<button class="padpic" data-l="${l}" aria-label="${n}"><i>${e}</i><small>${n}</small></button>`).join('')}</div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn blue" id="join" disabled>${icon('people')}Join</button></div>
+      ${recent.length ? `<h3 style="margin:16px 0 8px">Played together before</h3><div class="recent">${recent.map((c) => `<button class="recentbtn" data-code="${c}" aria-label="${esc(codeWords(c))}">${picsHtml(c, true)}</button>`).join('')}</div>` : ''}`
+      : `<p class="muted">${esc(app.online.reason || 'Family play needs the internet.')}</p>
+      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="solo">${icon('play')}Play on this device</button></div>`}
+    </div>`, 'center');
+    s.querySelector('#back').onclick = () => this.showTitle();
+    if (!can) { s.querySelector('#solo').onclick = () => app.startSolo('freeRoam', 0); return; }
+    const slots = s.querySelectorAll(".cslot"), join = s.querySelector('#join');
+    const sync = () => {
+      const ps = codePics(code);
+      slots.forEach((sl, i) => { sl.innerHTML = ps[i] ? `<i>${ps[i].emoji}</i>` : ''; sl.classList.toggle('on', !!ps[i]); });
+      join.disabled = code.length !== 4;
+    };
+    s.querySelectorAll('.padpic').forEach((b) => (b.onclick = () => { if (code.length < 4) { code += b.dataset.l; this.app.audio.play('click', { vol: 0.5 }); sync(); } }));
+    s.querySelector('#bk').onclick = () => { code = code.slice(0, -1); sync(); };
+    join.onclick = () => { if (code.length === 4) app.joinFamily(code); };
+    s.querySelectorAll('.recentbtn').forEach((b) => (b.onclick = () => app.joinFamily(b.dataset.code)));
+    sync();
+  }
+
+  showTrophies(tab = 'ach') {
+    this.app.profile.checkAchievements();
+    const s = this.screen(`<div class="sheet panel trophies">${trophiesHtml(this.app.profile, tab)}</div>`, 'troph-screen');
+    s.querySelector('#back').onclick = () => this.showTitle();
+    s.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { this.app.audio.play('click'); this.showTrophies(b.dataset.tab); }));
+  }
+  // Trophies inside the game (they used to be on the title screen)
+  trophiesModal(tab = 'ach') {
+    this.app.profile.checkAchievements();
+    const m = this.modal(`<div class="trophies">${trophiesHtml(this.app.profile, tab)}</div>`);
+    m.classList.add('wide');
+    const bk = m.querySelector('#back'); if (bk) bk.onclick = () => this.closeModal();
+    m.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { this.app.audio.play('click'); this.trophiesModal(b.dataset.tab); }));
+  }
+  avatar(ch) { return `<span class="av" style="background:${CHAR_COLORS[ch] || '#e8364f'};color:${ch === 'frosty' ? '#14204a' : '#fff'}">${esc(CHARACTERS[ch].name[0])}</span>`; }
+
+
+
+  showChars() {
+    const p = this.app.profile, d = p.data;
+    let ch = d.char;
+    this.app.menuView('chars', ch, d.cos);
+    const s = this.screen(`<div class="chars-stage"></div><div class="sheet panel" style="background:rgba(20,32,74,.8)">
+      <header><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2>Characters</h2><button class="btn gold small" id="done">Done</button></header>
+      <div class="charpanel">
+        <div>
+          <div class="chars" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,46%),1fr))">${PLAYABLE.map((id) => `<button class="char" data-c="${id}" aria-pressed="${id === ch}"><div class="dot" style="background:${CHAR_COLORS[id]}"></div><b>${CHARACTERS[id].name}</b><span>${CHARACTERS[id].kind}</span></button>`).join('')}</div>
+          <div class="field" style="margin-top:14px"><label for="nm">Your name</label><div class="row"><input type="text" id="nm" maxlength="16" value="${esc(d.name)}" autocomplete="off"><button class="ibtn" id="dice" aria-label="Random name">${icon('dice')}</button></div></div>
+        </div>
+        <div id="info"></div>
+      </div></div>`, 'chars-screen');
+    const info = s.querySelector('#info');
+    const render = () => {
+      const C = CHARACTERS[ch], A = ABILITIES[C.ability], st = C.stats;
+      const bar = (lbl, v, max) => `<div class="stat">${lbl}<i><b style="width:${Math.round(Math.min(1, v / max) * 100)}%"></b></i></div>`;
+      const owned = new Set(d.cosmetics);
+      const hats = Object.values(COSMETICS).filter((c) => c.slot === 'hat'), scarves = Object.values(COSMETICS).filter((c) => c.slot === 'scarf');
+      info.innerHTML = `<h3 style="font-size:28px">${C.name} <span style="color:var(--muted);font-size:16px">${C.kind}</span></h3>
+        <p style="margin:6px 0;color:var(--muted)">${C.blurb}</p>
+        <div class="stats">${bar('Speed', st.speed, 1.2)}${bar('Jump', st.jump, 1.3)}${bar('Warmth', st.warmth, 130)}${bar('Throw rate', st.throwRate, 1.2)}${bar('Snowball size', st.ballSize, 1.4)}</div>
+        <div class="chip" style="background:rgba(255,201,60,.25)">${icon(A.icon, 'style="width:18px;height:18px"')} ${A.name}</div><p style="font-size:14px;margin:6px 0 12px">${A.desc}</p>
+        <div class="chip mchip">Mastery ${masteryLevel(d.mastery[ch] | 0)}</div>
+        <div class="field"><label>Colours</label><div class="swatches">${C.palettes.map((pl, i) => { const lock = pl.shiny && !owned.has('pal_' + ch); return `<button class="sw ${pl.shiny ? 'shiny' : ''} ${lock ? 'locked' : ''}" data-pal="${i}" aria-pressed="${(d.cos.palette | 0) === i}" style="background:linear-gradient(135deg,${pl.main} 50%,${pl.accent} 50%)" aria-label="${pl.name || 'Colour ' + (i + 1)}" title="${pl.shiny ? (lock ? 'Aurora colours: reach ' + C.name + ' mastery 2' : 'Aurora colours') : ''}"></button>`; }).join('')}</div></div>
+        <div class="field" style="margin-top:10px"><label>Hat</label><div class="cosgrid">${hats.map((h) => `<button class="cos ${owned.has(h.id) ? '' : 'locked'}" data-hat="${h.id}" aria-pressed="${d.cos.hat === h.id}">${h.name}${owned.has(h.id) ? '' : `<small>${h.unlock}</small>`}</button>`).join('')}</div></div>
+        <div class="field" style="margin-top:10px"><label>Scarf</label><div class="swatches">${scarves.map((c) => `<button class="sw ${owned.has(c.id) ? '' : 'locked'}" data-scarf="${c.id}" aria-pressed="${d.cos.scarf === c.id}" style="background:${c.color}" title="${c.name}${owned.has(c.id) ? '' : ' - ' + c.unlock}" aria-label="${c.name}"></button>`).join('')}</div></div>
+        ${['trail', 'fin', 'title'].map((slot) => { const items = Object.values(COSMETICS).filter((c) => c.slot === slot); const none = { trail: 'No trail', fin: 'Classic sparkle', title: 'No title' }[slot]; return `<div class="field" style="margin-top:10px"><label>${{ trail: 'Snowball trail', fin: 'Freeze finisher', title: 'Title' }[slot]}</label><div class="cosgrid"><button class="cos" data-slot="${slot}" data-id="" aria-pressed="${!d.cos[slot]}">${none}</button>${items.map((c) => `<button class="cos ${owned.has(c.id) ? '' : 'locked'}" data-slot="${slot}" data-id="${c.id}" aria-pressed="${d.cos[slot] === c.id}">${esc(c.name)}${owned.has(c.id) ? '' : `<small>${esc(c.unlock)}</small>`}</button>`).join('')}</div></div>`; }).join('')}
+        <div class="field" style="margin-top:10px"><label>Pet companion</label><div class="cosgrid"><button class="cos" data-pet="" aria-pressed="${!d.pet}">No pet</button>${Object.values(PETS).map((pt) => `<button class="cos ${d.pets.includes(pt.id) ? '' : 'locked'}" data-pet="${pt.id}" aria-pressed="${d.pet === pt.id}">${pt.name.split(' the ')[0]}${d.pets.includes(pt.id) ? '' : `<small>${pt.source}</small>`}</button>`).join('')}</div></div>`;
+      info.querySelectorAll('[data-pal]').forEach((b) => (b.onclick = () => { if (b.classList.contains('locked')) { this.toast('Aurora colours: reach ' + C.name + ' mastery 2 (play as ' + C.name + ' to earn mastery)', 'tip'); return; } d.cos.palette = +b.dataset.pal; p.save(); render(); }));
+      info.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => { const id = b.dataset.id; if (id && !owned.has(id)) { this.toast('Unlock: ' + COSMETICS[id].unlock, 'tip'); return; } d.cos[b.dataset.slot] = id || null; p.save(); this.app.audio.play('click'); render(); }));
+      info.querySelectorAll('[data-hat]').forEach((b) => (b.onclick = () => { if (!owned.has(b.dataset.hat)) { this.toast('Unlock: ' + COSMETICS[b.dataset.hat].unlock, 'tip'); return; } d.cos.hat = b.dataset.hat; p.save(); render(); }));
+      info.querySelectorAll('[data-scarf]').forEach((b) => (b.onclick = () => { if (!owned.has(b.dataset.scarf)) { this.toast('Unlock: ' + COSMETICS[b.dataset.scarf].unlock, 'tip'); return; } d.cos.scarf = b.dataset.scarf; p.save(); render(); }));
+      info.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { const id = b.dataset.pet; if (id && !d.pets.includes(id)) { this.toast('Unlock: ' + PETS[id].source, 'tip'); return; } d.pet = id || null; p.save(); render(); }));
+      this.app.menuView('chars', ch, d.cos);
+    };
+    s.querySelectorAll('.char').forEach((b) => (b.onclick = () => {
+      ch = b.dataset.c; d.char = ch; d.cos.palette = 0; p.save();
+      s.querySelectorAll('.char').forEach((x) => x.setAttribute('aria-pressed', x.dataset.c === ch));
+      this.app.audio.play('click'); render();
+    }));
+    const nm = s.querySelector('#nm');
+    nm.onchange = () => { if (!p.setName(nm.value)) { this.toast('Let\'s pick a different name', 'bad'); nm.value = d.name; } };
+    s.querySelector('#dice').onclick = () => { nm.value = randomName(); p.setName(nm.value); };
+    const done = () => { if (nm.value !== d.name) p.setName(nm.value); this.showTitle(); };
+    s.querySelector('#back').onclick = done; s.querySelector('#done').onclick = done;
+    render();
+  }
+
+  showSettings(back, inModal) {
+    const st = this.app.settings;
+    const html = `<header style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2 style="flex:1">Settings</h2></header>
+      <div class="settings-grid">
+        <div>
+          <div class="field"><label>Bot difficulty</label><div class="seg" id="blv">${[['auto', 'Auto'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([k, n]) => `<button data-bl="${k}" aria-pressed="${(st.get('botLevel') || 'auto') === k}">${n}</button>`).join('')}</div><small style="color:var(--muted)">Auto starts gentle and adjusts to how you're doing.</small></div>
+          <div class="field"><label>Graphics</label><div class="seg" id="q">${['auto', 'low', 'medium', 'high'].map((q) => `<button data-q="${q}" aria-pressed="${st.get('quality') === q}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div><small style="color:var(--muted)">Lower settings run cooler on older phones. Some changes apply after reloading.</small></div>
+          <div class="field"><label>Frame rate</label><div class="seg" id="fr">${[[true, '60 fps'], [false, '120 fps']].map(([k, n]) => `<button data-fr="${k ? 60 : 120}" aria-pressed="${!!st.get('batterySaver') === k}">${n}</button>`).join('')}</div><small style="color:var(--muted)">60 is the battery saver: cooler, and the battery lasts longer. 120 is smoothest on phones with a 120 Hz screen (most newer Android phones), but runs warmer.</small></div>
+          <div class="field"><label>Camera distance</label><div class="seg" id="camd">${[['close', 'Close'], ['normal', 'Normal'], ['far', 'Far']].map(([k, n]) => `<button data-cd="${k}" aria-pressed="${!st.get('firstPerson') && camPreset(st.get('camDist')) === k}">${n}</button>`).join('')}</div><small style="color:var(--muted)" id="camd-note">${this.camNote()}</small></div>
+          ${this.toggle('firstPerson', 'First-person camera')}
+          ${this.slider('sensitivity', 'Look sensitivity', 0.3, 2.5, 0.05)}
+          ${this.toggle('aimAssist', 'Lock-on aiming (snowballs aim at the target in the red brackets)')}
+          ${this.toggle('autoCamera', 'Camera follows you and your target')}
+          ${this.toggle('autoThrow', 'Auto-throw when aiming at someone')}
+          ${this.toggle('invertY', 'Invert look up/down')}
+          ${this.toggle('leftHanded', 'Swap thumbs (walk with the right thumb)')}
+        </div>
+        <div>
+          ${this.slider('volMaster', 'Main volume', 0, 1, 0.05)}
+          ${this.slider('volMusic', 'Music', 0, 1, 0.05)}
+          ${this.slider('volSfx', 'Sound effects', 0, 1, 0.05)}
+          ${this.toggle('reducedMotion', 'Reduce motion and camera shake')}
+          ${this.toggle('colorblind', 'Colour-blind friendly team colours')}
+          ${this.toggle('showFps', 'Show frame rate')}
+          <div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>
+          <div class="field" style="margin-top:12px"><label>Controls</label><p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Touch: the move pad (bottom left) drags to walk, taps to talk, double-taps for your power; hold your thumb still on it to crouch (keep holding and drag to sneak, let go to stand). The action pad (bottom right) taps to throw at the target in red brackets, holds to pack harder, swipes up to jump (again to flip), down to slide and sideways to roll; jump mid-slide for a long jump. Swipe anywhere else to turn the camera, or tap an enemy to lock on. Pinch with two fingers to move the camera in or out (all the way in is first person). Standing still in Adventure, swipe down hops on your sled. Tap the hammer to build: aim with the camera, tap the right side to place (hold to keep placing), jump and place to build up under yourself. Frozen? Tap fast to wiggle free.</p><p style="margin:0;font-size:14px;color:var(--muted)">Keyboard: WASD move · Mouse look · Click throw (hold to pack harder) · Space jump (twice to double jump) · Shift sprint · C crouch (hold; while running it slides) · Ctrl slide · Q ability · E interact · R reload or scoop snow · G sled · B build (aim + click to place, 1-5 pieces, X turns) · V first person · Ctrl + wheel (or trackpad pinch) camera distance · 1-5 equipment · Z cocoa · T emotes · Tab scores · M map · Esc menu. Controllers work too: click in the left stick to crouch.</p></div>
+        </div>
+      </div>`;
+    let wrap;
+    if (inModal) { wrap = this.modal(html); }
+    else { wrap = this.screen(`<div class="sheet panel">${html}</div>`, 'center'); }
+    wrap.querySelector('#back').onclick = () => { if (inModal) this.closeModal(); back && back(); };
+    wrap.querySelectorAll('[data-bl]').forEach((b) => (b.onclick = () => { st.set('botLevel', b.dataset.bl); wrap.querySelectorAll('[data-bl]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.bl === b.dataset.bl)); }));
+    const camSync = () => {
+      const pre = st.get('firstPerson') ? '' : camPreset(st.get('camDist'));
+      wrap.querySelectorAll('[data-cd]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.cd === pre));
+      const fpBox = wrap.querySelector('input[data-k=firstPerson]'); if (fpBox) fpBox.checked = !!st.get('firstPerson');
+      wrap.querySelector('#camd-note').textContent = this.camNote();
+    };
+    wrap.querySelectorAll('[data-cd]').forEach((b) => (b.onclick = () => {
+      // picking a distance means you want to see your character: leave first person
+      st.set('camDist', CAM_DIST[b.dataset.cd]); st.set('firstPerson', false);
+      const g = this.app.game; if (g) { g.setCamDist(CAM_DIST[b.dataset.cd], false); g.rig.fp = false; }
+      camSync();
+    }));
+    const nf = wrap.querySelector('#newfam');
+    if (nf) nf.onclick = () => { this.app.settings.set('familyCode', randomFamilyCode()); nf.previousElementSibling.outerHTML = picsHtml(this.app.familyCode(), true); this.toast('New family code: ' + codeWords(this.app.familyCode()), 'good'); };
+    wrap.querySelectorAll('[data-fr]').forEach((b) => (b.onclick = () => { st.set('batterySaver', b.dataset.fr === '60'); wrap.querySelectorAll('[data-fr]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.fr === b.dataset.fr)); }));
+    wrap.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { st.set('quality', b.dataset.q); wrap.querySelectorAll('[data-q]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.q === b.dataset.q)); this.app.applyQuality(); }));
+    wrap.querySelectorAll('input[data-k]').forEach((inp) => {
+      inp.oninput = () => { const k = inp.dataset.k; st.set(k, inp.type === 'checkbox' ? inp.checked : +inp.value); if (k.startsWith('vol')) this.app.audio.applyVolumes(); if (k === 'firstPerson') { if (this.app.game) this.app.game.rig.fp = inp.checked; camSync(); } };
+    });
+  }
+  camNote() {
+    const st = this.app.settings;
+    if (st.get('firstPerson')) return 'First person is on. Pick a distance to see your character again.';
+    return (camPreset(st.get('camDist')) ? '' : 'Custom distance from pinching. ') + (this.isTouch ? 'In game, pinch with two fingers to fine-tune.' : 'In game, Ctrl + mouse wheel (or a trackpad pinch) fine-tunes it.');
+  }
+  slider(k, label, min, max, step) { const v = this.app.settings.get(k); return `<div class="field" style="margin:10px 0"><label for="s-${k}">${label}</label><input type="range" id="s-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`; }
+  toggle(k, label) { return `<label class="toggle"><span>${label}</span><input type="checkbox" data-k="${k}" ${this.app.settings.get(k) ? 'checked' : ''}></label>`; }
+
+  // ---------------- HUD ----------------
+  showHud(game) {
+    this.clearScreens();
+    this.hideHud();
+    const touch = this.isTouch;
+    const hud = el(`<div id="hud">
+      <div class="frost" id="frost"></div><div class="hurt" id="hurt"></div>
+      <div class="hud-tl">
+        <div class="warmth"><div class="lbl"><span>${icon('snowflake', 'style="width:14px;height:14px;vertical-align:-2px"')} Warmth</span><span id="wnum">100</span></div><div class="wbar" id="wbar"><i id="wfill" style="width:100%"></i></div><div class="sbar full" id="sbar" title="Stamina: dodging and blocking use it, it comes back by itself"><i id="sfill" style="width:100%"></i></div>
+          <div class="xpline" style="margin-top:6px"><span id="lvl">Lv 1</span><i><b id="xpb"></b></i><span id="coins"></span></div></div>
+        <div class="quest hidden" id="quest"></div>
+      </div>
+      <div class="hud-tc"><div class="scorebox hidden" id="score"></div><div class="callout" id="callout"></div><div class="kfeed" id="kfeed"></div><div class="zonechip" id="zone"></div><div class="evcard hidden" id="evcard"></div><div class="cpanel hidden" id="cpanel"></div></div>
+      <div class="hud-tr">
+        <div class="topbtns"><button class="ibtn" id="h-emote" aria-label="Emotes and messages">${icon('emote')}</button><button class="ibtn" id="h-bag" aria-label="Inventory">${icon('bag')}</button><button class="ibtn" id="h-board" aria-label="Scores">${icon('trophy')}</button><button class="ibtn" id="h-menu" aria-label="Menu">${icon('menu')}</button></div>
+        <div class="minimap" id="mm"><canvas width="220" height="220"></canvas></div>
+        <div class="feed" id="feed"></div>
+      </div>
+      <div class="crosshair" id="xh"><svg viewBox="-23 -23 46 46"><circle class="ring" r="16" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><circle class="chg" r="16" fill="none" stroke="#fff" stroke-width="3.5" stroke-dasharray="0 101" transform="rotate(-90)"/><circle class="dot" r="3" fill="#fff"/></svg></div>
+      <div class="hitmark" id="hm"></div>
+      <div class="lock" id="lock"><i></i><i></i><i></i><i></i></div>
+      <div class="splats" id="splats"></div>
+      <div class="pop" id="pop"></div>
+      <div class="powchips" id="powchips"></div>
+      <div class="bhint" id="bhint"></div>
+      <div class="ammo" id="ammo"></div>
+      <div class="hotbar" id="hotbar"></div>
+      <button class="prompt hidden" id="prompt"></button>
+      <div class="frozenmsg hidden" id="frz"></div>
+      <button class="ibtn t-menu" id="t-menu" aria-label="Menu">${icon('menu')}</button>
+      <div class="t-gear"><button class="t-chip" id="t-weap" aria-label="Change snowball launcher"><span id="t-wi"></span><b id="t-wn"></b></button><span class="t-abil" id="t-abil"><span id="t-ai"></span><i id="t-acd"></i></span><button class="t-chip t-buildbtn" id="t-bld" aria-label="Build">${icon('hammer')}</button></div>
+      <div class="t-build hidden" id="t-build"><button class="t-chip" id="t-rot" aria-label="Turn piece">${icon('reload')}Turn</button><button class="t-chip done" id="t-done" aria-label="Done building">${icon('close')}Done</button></div>
+    </div>`);
+    this.root.appendChild(hud);
+    this.hud = hud;
+    // new players start Adventure with fewer buttons: building turns up after Snowball School (battles always have it)
+    document.body.classList.toggle('newbie', !this.app.profile.data.tips.school && !game.mode.teams);
+    const $ = (id) => hud.querySelector('#' + id);
+    this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), bhint: $('bhint'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
+    this.h.cpanel = $('cpanel');
+    $('h-menu').onclick = () => this.togglePause(game);
+    $('h-board').onclick = () => this.toggleBoard(game);
+    $('h-emote').onclick = () => this.toggleChat(game);
+    $('h-bag').onclick = () => this.toggleInventory(game);
+    $('mm').onclick = () => this.toggleMap(game);
+    this.h.prompt.onclick = () => game.prompt && game.prompt.act();
+    if (touch) {
+      Object.assign(this.h, { wn: $('t-wn'), wi: $('t-wi'), abil: $('t-abil'), ai: $('t-ai'), acd: $('t-acd'), build: $('t-build') });
+      $('t-menu').onclick = () => this.toggleTouchMenu(game);
+      $('t-weap').onclick = () => { const ws = game.me.weapons || ['snowball']; game.equip(ws[(ws.indexOf(game.me.weapon) + 1) % ws.length]); };
+      hud.querySelector('.warmth').onclick = () => { if ((game.me.cons?.cocoa | 0) > 0) game.useItem('cocoa'); else this.toast('Stand by a campfire to warm up', 'tip'); };
+      $('t-rot').onclick = () => game.turnPiece();
+      $('t-bld').onclick = () => game.toggleBuild();
+      $('t-done').onclick = () => game.toggleBuild();
+      this.zoneShowT = 0;
+    }
+    this.mapImg = this.isTouch ? null : this.makeMapImage(660);
+    // phones have no minimap: prepare the map's relief while idle so opening the map is instant
+    if (this.isTouch) (window.requestIdleCallback || ((f) => setTimeout(f, 3000)))(() => bakeRelief(), { timeout: 8000 });
+    if (touch) this.touch = setupTouch(this, game);
+    this.fpsT = 0; // the frame-rate pill (Settings → Show frame rate) is added and removed live in the HUD update
+    this.hotbarKey = '';
+    this.lastZone = null;
+  }
+  hideHud() {
+    document.body.classList.remove('has-ev');
+    if (this.hud) this.hud.remove(); this.hud = null;
+    if (this.touch) { this.touch.remove(); this.touch = null; }
+    if (this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
+    if (this.coach) { this.coach.remove(); this.coach = null; }
+    this.closeModal(); this.closeDialog();
+    for (const t of this.tags.values()) t.el.remove(); this.tags.clear();
+    this.tagsEl.innerHTML = ''; this.floats = []; this.bubbles = [];
+  }
+
+  onWelcome(game, m) {
+    if (!this.hud) this.showHud(game);
+    this.hideTransition();
+    this.quests(game);
+    const M = game.mode;
+    if (M.teams) this.banner(M.name, 'You are on ' + TEAMS[game.me.team].name + '! ' + (M.objective === 'present' ? 'Grab their present, bring it home.' : M.objective === 'freezeAll' ? 'Freeze the whole other team.' : `First team to freeze the other ${M.scoreLimit} times wins. Thaw your friends!`));
+    else if (game.connInfo.back) this.banner('Back in the snow', 'Step on a circle for another battle');
+    else this.banner('Welcome to Snowtopia', game.connInfo.joined ? 'You joined your family\'s world' : 'Explore, find treasure, and say hi to the villagers');
+    const tips = this.app.profile.data.tips;
+    // first time in Adventure: Snowball School (hands-on); first time in a battle: the gesture cheat sheet
+    if (!M.teams && !tips.school) { tips.gestures = 1; tips.controls = 1; this.app.profile.save(); setTimeout(() => this.startSchool(game), 1800); }
+    else if (this.isTouch) { if (!tips.gestures) { tips.gestures = 1; this.app.profile.save(); setTimeout(() => this.gestureCoach(), 600); } }
+    else if (!tips.controls) { tips.controls = 1; this.app.profile.save(); setTimeout(() => this.toast('WASD to move, mouse to look, hold click to pack a snowball and release to throw, hold C to crouch', 'tip'), 3500); }
+    this.connection({ state: 'open' });
+  }
+  playerAdded(p) {
+    if (p.isMe) return;
+    const t = el(`<div class="tag ${p.info.bot && !p.info.imp ? 'bot' : ''} ${p.info.chief ? 'chief' : ''} t-${p.team}"><span class="nm"></span><span class="wb"><b></b></span></div>`);
+    // bots carry a BOT badge, so their tag drops the "Bot " prefix from the name
+    t.querySelector('.nm').textContent = p.info.chief ? 'Imp Chief' : p.info.imp ? 'Snow Imp' : p.info.bot ? p.info.name.replace(/^Bot\s+/, '') : p.info.name;
+    const ttl = p.info.cos && COSMETICS[p.info.cos.title];
+    if (ttl) { const e = el('<small class="ttl"></small>'); e.textContent = ttl.name; t.insertBefore(e, t.querySelector('.wb')); }
+    const col = p.team === 'peppermint' ? '#ffb3c1' : p.team === 'frost' ? '#a8d8ff' : p.info.imp ? '#c8f0ff' : '#ffffff';
+    t.style.color = col;
+    this.tagsEl.appendChild(t);
+    this.tags.set(p.id, { el: t, p, wb: t.querySelector('.wb b') });
+  }
+  playerRemoved(p) { const t = this.tags.get(p.id); if (t) { t.el.remove(); this.tags.delete(p.id); } }
+
+  update(game, dt) {
+    if (!this.hud || !game.me) return;
+    const me = game.me, h = this.h;
+    this.hudT -= dt;
+    this.castlePanel(game);
+    // fast: crosshair & overlays
+    const ch = me.charge || 0;
+    h.chg.setAttribute('stroke-dasharray', (ch * 100.5).toFixed(1) + ' 101');
+    h.xh.classList.toggle('enemy', !!game.aimTarget);
+    h.xh.classList.toggle('counter', (game.counterUntil || 0) > game.now);
+    h.xh.classList.toggle('build', !!me.building);
+    this.updateLock(game);
+    // active power-ups
+    const E = me.eff || {}, act = [];
+    if (E.triple > 0) act.push(['#5cc8ff', 'Triple', Math.ceil(E.triple) + 's']);
+    if (E.giant > 0) act.push(['#ffffff', 'Giant', '×' + E.giant]);
+    if (E.speed > 0) act.push(['#7be07b', 'Zoom', Math.ceil(E.speed) + 's']);
+    if (E.shield > 0) act.push(['#ffb3d9', 'Shield', Math.ceil(E.shield) + 's']);
+    if (E.frenzy > 0) act.push(['#ffcc4d', 'Frenzy', Math.ceil(E.frenzy) + 's']);
+    const pk = act.map((a) => a.join()).join('|');
+    if (h.pows.dataset.k !== pk) { h.pows.dataset.k = pk; h.pows.innerHTML = act.map(([c, n, t]) => `<span style="--pc:${c}"><b>${n}</b>${t}</span>`).join(''); }
+    const wr = me.warmth / me.max;
+    // stamina: a thin bar under warmth, faded out when full
+    const sr = Math.max(0, Math.min(1, (me.stamina ?? 100) / 100));
+    h.sfill.style.width = (sr * 100).toFixed(1) + '%';
+    if (h.sbar.classList.contains('full') !== sr > 0.995) h.sbar.classList.toggle('full', sr > 0.995);
+    if (h.sbar.classList.contains('low') !== sr < 0.26) h.sbar.classList.toggle('low', sr < 0.26);
+    if (h.sbar.classList.contains('blk') !== !!me.blocking) h.sbar.classList.toggle('blk', !!me.blocking);
+    h.frost.style.opacity = me.frozen ? 0.95 : Math.max(0, (0.45 - wr) * 2).toFixed(2);
+    this.updateTags(game);
+    if (this.hudT > 0) return;
+    this.hudT = 0.1;
+    h.wnum.textContent = Math.max(0, Math.round(me.warmth));
+    h.wfill.style.width = Math.max(0, wr * 100).toFixed(1) + '%';
+    h.wbar.classList.toggle('cold', wr < 0.3);
+    const lv = this.app.profile.levelInfo();
+    h.lvl.textContent = 'Lv ' + lv.level; h.xpb.style.width = Math.round((lv.into / lv.need) * 100) + '%';
+    h.coins.textContent = (me.coins ?? this.app.profile.data.coins) + ' coins';
+    // mode box
+    const M = game.mode;
+    if (this.hud.classList.contains('teams') !== !!M.teams) this.hud.classList.toggle('teams', !!M.teams);
+    if (M.teams) {
+      h.score.classList.remove('hidden');
+      if (!this.scoreBar || this.scoreBar.root !== h.score) this.scoreBar = new ScoreBar(h.score);
+      this.scoreBar.update(game);
+      // clock callouts
+      const tl = Math.max(0, game.timeLeft | 0), was = this.lastTl ?? tl;
+      if (game.state === 'playing' && !game.overtime) {
+        if (was > 60 && tl <= 60) this.callout('1 minute left!', 'even');
+        if (tl <= 10 && tl < was && tl > 0) this.app.audio.play('click', { vol: 0.5 });
+      }
+      this.lastTl = tl;
+    } else h.score.classList.add('hidden');
+    // inside a walk-in building, that building is the place you're in (and a discovery of its own)
+    const indoor = game.interiorAt ? game.interiorAt(me.m.x, me.m.z, me.m.y) : null;
+    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : game.world.T.zoneAt(me.m.x, me.m.z);
+    const zname = zone ? zone.name : 'The Wilds';
+    h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + timeLabel(game.env.phase || 0.5) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
+    if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
+    if (zone && zone.id !== this.lastZone && !M.teams) {
+      this.lastZone = zone.id; this.zoneShowT = 3.5;
+      const disc = this.app.profile.data.discovered;
+      if (!disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('quest'); }
+      if (zone.music) this.app.audio.music(zone.music);
+    }
+    // ammo + hotbar
+    const W = LAUNCHERS[me.weapon] || LAUNCHERS.snowball;
+    if (me.building) {
+      const sn = Math.max(0, me.snow + me.snowPred), lbl = `<b class="snowct">${icon('snowflake')} ${sn}/${MAX_SNOW}</b> ${this.isTouch ? 'Aim, then tap the right side to place · hold to keep placing' : 'Click to place · hold to keep placing · X turns · hold R to scoop snow'}`;
+      if (h.ammo.dataset.l !== lbl) { h.ammo.dataset.l = lbl; h.ammo.innerHTML = lbl; }
+    }
+    else { h.ammo.dataset.l = ''; h.ammo.innerHTML = `<span class="rar-${W.rarity}">${W.name}</span> · ${me.eff.frenzy > 0 ? 'FRENZY!' : me.reloadT > 0 ? 'Scooping snow...' : (me.ammo[me.weapon] | 0) + '/' + W.clip}`; }
+    this.renderHotbar(game);
+    if (this.isTouch) this.updateTouchHud(game, W);
+    // prompt
+    if (game.prompt && !this.dlgEl && !this.modalEl) { h.prompt.classList.remove('hidden'); const lbl = this.isTouch ? `<span class="tap">${icon('talk')}</span>${esc(game.prompt.label)}` : `<kbd>E</kbd>${esc(game.prompt.label)}`; if (h.prompt.dataset.l !== lbl) { h.prompt.dataset.l = lbl; h.prompt.innerHTML = lbl; } }
+    else h.prompt.classList.add('hidden');
+    if (this.touch) this.touch.update(game);
+    if (me.frozen) {
+      // mirrors Room.unfreezeIn: each wiggle shaves 0.3 s, down to 45% of the wait
+      const base = respawnDelay(game.mode, game.scores, me.team);
+      const need = base ? Math.max(base * 0.45, base - (me.wiggles || 0) * 0.3) : 0;
+      const el2 = (performance.now() - (this.frozenAt || 0)) / 1000, pct = need ? Math.min(1, el2 / need) : 0;
+      const who = game.mode.teams ? 'a teammate' : 'a friend';
+      const tap = this.isTouch ? 'Tap tap tap' : 'Press any key';
+      const tv = me.thawV || 0;
+      const html = tv > 0.02
+        ? `Thawing!<small>A friend is warming you up. Hang on!</small><span class="wbar2 warm"><b style="width:${(tv * 100).toFixed(0)}%"></b></span>`
+        : `Frozen solid!<small>${tap} to wiggle free · or wait for ${who}</small><span class="wbar2"><b style="width:${(pct * 100).toFixed(0)}%"></b></span>`;
+      if (h.frz.dataset.h !== html) { h.frz.dataset.h = html; h.frz.innerHTML = html; }
+      h.frz.classList.toggle('thawing', tv > 0.02);
+    }
+    this.mapT -= 0.1;
+    if (this.mapT <= 0 && this.mapImg) { this.mapT = 0.2; this.drawMinimap(game); }
+    // frame rate: follows the setting live (it can be switched on mid-match), sits under the warmth bar where
+    // no thumb covers it, and refreshes four times a second so the numbers can be read
+    const wantFps = !!this.app.settings.get('showFps');
+    if (wantFps && !this.fpsEl) { const tl = document.querySelector('#hud .hud-tl'); if (tl) { this.fpsEl = el('<div class="fps" id="fps"></div>'); tl.appendChild(this.fpsEl); this.fpsT = 0; } }
+    else if (!wantFps && this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
+    if (this.fpsEl && performance.now() - (this.fpsT || 0) > 250) {
+      this.fpsT = performance.now();
+      this.fpsEl.textContent = this.app.fps.toFixed(0) + ' fps' + (this.app.settings.get('batterySaver') ? ' (60 max)' : '') + ' · ' + game.r.stats.calls + ' draws · ' + Math.round(game.r.stats.tris / 1000) + 'k tris' + (game.ping ? ' · ' + Math.round(game.ping) + ' ms' : '');
+    }
+  }
+
+  updateTouchHud(game, W) {
+    const me = game.me, h = this.h;
+    const wkey = me.weapon + (me.weapons || []).length;
+    if (h.wi.dataset.k !== wkey) { h.wi.dataset.k = wkey; h.wi.innerHTML = icon(me.weapon); h.wi.parentElement.classList.toggle('multi', (me.weapons || []).length > 1); h.wi.parentElement.style.setProperty('--rar', RARITIES[W.rarity].color); }
+    h.wn.textContent = me.eff.frenzy > 0 ? '∞' : me.reloadT > 0 ? '…' : String(me.ammo[me.weapon] | 0);
+    const ab = ABILITIES[CHARACTERS[me.info.char].ability];
+    if (h.ai.dataset.k !== ab.id) { h.ai.dataset.k = ab.id; h.ai.innerHTML = icon(ab.id); }
+    const frac = me.abilityMax ? Math.min(1, Math.max(0, me.abilityCd / me.abilityMax)) : 0;
+    h.acd.style.height = (frac * 100).toFixed(0) + '%';
+    h.abil.classList.toggle('ready', frac <= 0);
+    h.build.classList.toggle('hidden', !me.building);
+    this.hud.classList.toggle('building', !!me.building);
+  }
+
+  // why the ghost is red (or a short flash when a placement is refused)
+  buildHint(text, flash) {
+    const e = this.h && this.h.bhint; if (!e) return;
+    if (flash) { e.textContent = text; e.className = 'bhint show flash'; clearTimeout(this.bhintT); this.bhintT = setTimeout(() => { e.className = 'bhint'; }, 1400); return; }
+    if (e.classList.contains('flash')) return;
+    if (e.textContent !== text) e.textContent = text;
+    e.className = 'bhint' + (text ? ' show' : '');
+  }
+
+  // One menu for everything that isn't moment-to-moment play (touch).
+  toggleTouchMenu(game) {
+    if (this.modalEl && this.modalEl.dataset.k === 'tmenu') { this.closeModal(); return; }
+    const online = game.transport.kind !== 'local';
+    const tiles = [
+      ['bag', 'Backpack', () => this.toggleInventory(game)],
+      ['emote', 'Wave & cheer', () => this.toggleChat(game)],
+      ['map', 'Map', () => this.toggleMap(game)],
+      ['people', 'Family', () => this.familySheet(game)],
+      ['trophy', 'Scores', () => this.toggleBoard(game)],
+      ['star', 'Quests', () => this.questSheet(game)],
+      ['crown', 'Trophies', () => this.trophiesModal()],
+      ['hammer', game.me && game.me.building ? 'Stop building' : 'Build', () => { this.closeModal(); game.toggleBuild(); }],
+      ['sled', game.me && game.me.m.sled ? 'Hop off sled' : 'Sled', () => { this.closeModal(); game.toggleSled(); }],
+      ['user', game.rig.fp ? 'Third person' : 'First person', () => { this.closeModal(); game.setFirstPerson(!game.rig.fp); }],
+      ['gear', 'Settings', () => this.showSettings(() => {}, true)],
+      ['snowflake', 'How to play', () => this.helpChooser(game)],
+    ];
+    const fam = this.familyCode(game);
+    const m = this.modal(`<div class="tmenu-h"><h2>Menu</h2>${fam ? `<span class="code">${picsHtml(fam, true)}</span>` : ''}<button class="ibtn fs-btn" id="tm-fs"></button><button class="ibtn" id="tm-x" aria-label="Close">${icon('close')}</button></div>
+      <div class="tiles">${tiles.map(([ic, l], i) => `<button class="tile" data-i="${i}">${icon(ic)}<span>${l}</span></button>`).join('')}</div>
+      <button class="btn small ghost" id="tm-quit" style="margin-top:12px;width:100%">Leave game</button>`);
+    m.dataset.k = 'tmenu'; m.classList.add('tmenu');
+    m.querySelector('#tm-x').onclick = () => this.closeModal();
+    this.fsButton(m.querySelector('#tm-fs'));
+    m.querySelectorAll('.tile').forEach((b) => (b.onclick = () => tiles[+b.dataset.i][2]()));
+    m.querySelector('#tm-quit').onclick = () => { this.closeModal(); this.app.leaveGame(); };
+  }
+  questSheet(game) {
+    const act = Object.entries(game.quests || {}).filter(([id, st]) => QUESTS[id] && !st.done);
+    const done = Object.entries(game.quests || {}).filter(([id, st]) => QUESTS[id] && st.done).length;
+    const rows = act.map(([id, st]) => {
+      const Q = QUESTS[id], step = Q.steps[st.step];
+      const prog = step && step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step && step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '';
+      return `<div class="qrow"><b>${esc(Q.name)}</b><span>${esc(step ? step.text : '')}${prog}</span></div>`;
+    }).join('');
+    const b = this.app.profile.data.bounty;
+    const brows = b && b.ids ? b.ids.map((k) => { const B = BOUNTIES[k], n = Math.min(B.goal, (b.prog || {})[k] | 0), ok = (b.done || []).includes(k); return `<div class="qrow"><b>${esc(B.name)}${ok ? ' ✓' : ''}</b><span>${esc(B.desc)} (${n}/${B.goal}) · +${B.coins} coins</span></div>`; }).join('') : '';
+    this.modal(`<h2>Quests</h2>${rows || '<p style="color:var(--muted)">No quests right now. Look for villagers with a <b style="color:var(--gold)">!</b> above their heads.</p>'}${done ? `<p style="color:var(--muted);font-size:13px">${done} finished</p>` : ''}${brows ? `<h3 style="margin:12px 0 6px">Today's bounties</h3>${brows}` : ''}<button class="btn blue" id="ok" style="margin-top:10px">OK</button>`).querySelector('#ok').onclick = () => this.closeModal();
+  }
+
+  // Snowball School (client/js/ui/tutorial.js): Adventure only, so nobody is pelting you while you learn
+  startSchool(game) {
+    if (!game || this.app.game !== game || !game.me) return;
+    if (game.mode.teams) { this.toast('Snowball School runs in Adventure. Start Adventure to practise the moves.', 'tip'); return; }
+    if (game.coach) game.coach.remove();
+    if (this.coachEl) { this.coachEl.remove(); this.coachEl = null; this.app.input.uiOpen = !!(this.modalEl || this.dlgEl); }
+    this.coach = game.coach = new Coach(this, game);
+  }
+  // How to play: practise the moves, or the cheat sheet (touch) / full guide
+  helpChooser(game) {
+    const m = this.modal(`<h2>How to play</h2>
+      <div style="display:grid;gap:10px;margin-top:8px">
+        <button class="btn blue" id="hp-school">${icon('snowflake')}Snowball School: practise the moves</button>
+        ${this.isTouch ? `<button class="btn ghost" id="hp-sheet">${icon('star')}Gesture cheat sheet</button>` : ''}
+        <button class="btn ghost" id="hp-guide">${icon('compass')}Everything else (warmth, launchers, building...)</button>
+      </div>
+      ${game.mode.teams ? '<p style="margin:10px 0 0;font-size:14px;color:var(--muted)">Snowball School runs in Adventure.</p>' : ''}`);
+    m.querySelector('#hp-school').onclick = () => { this.closeModal(); this.startSchool(game); };
+    const sh = m.querySelector('#hp-sheet'); if (sh) sh.onclick = () => { this.closeModal(); this.gestureCoach(); };
+    m.querySelector('#hp-guide').onclick = () => this.howTo();
+  }
+  // First-play overlay that teaches the two-thumb gestures.
+  gestureCoach() {
+    if (this.coachEl) this.coachEl.remove();
+    const swap = !!this.app.settings.get('leftHanded');
+    const L = `<div class="coach-side ${swap ? 'right' : 'left'}"><div class="coach-pad"></div><h3>Move pad</h3><ul><li><b>Drag</b> to move: push further to go faster</li><li><b>Tap</b> to talk or open things</li><li><b>Double-tap</b> for your special power</li><li><b>Hold still</b> to crouch (drag to sneak)</li></ul></div>`;
+    const C = `<div class="coach-side mid"><div class="coach-ico">⟲</div><h3>Middle and top</h3><ul><li><b>Swipe</b> to turn the camera any way</li><li><b>Tap an enemy</b> to lock on to them</li></ul></div>`;
+    const R = `<div class="coach-side ${swap ? 'left' : 'right'}"><div class="coach-pad act"></div><h3>Action pad</h3><ul><li><b>Tap</b> to throw at the <span style="color:#ff7a90">red brackets</span></li><li><b>Hold</b> to pack it harder, let go to throw</li><li><b>Swipe up</b> jump (again to flip)</li><li><b>Swipe down</b> slide · <b>sideways</b> roll</li><li><b>Swipe down and hold</b> to block</li></ul></div>`;
+    const c = el(`<div class="coach">${swap ? R + C + L : L + C + R}<div class="coach-go">Frozen? Tap fast to wiggle free! · Tap anywhere to play</div></div>`);
+    c.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); c.remove(); this.coachEl = null; this.app.input.uiOpen = !!(this.modalEl || this.dlgEl); });
+    document.body.appendChild(c);
+    this.coachEl = c; this.app.input.uiOpen = true;
+  }
+
+  renderHotbar(game) {
+    const me = game.me;
+    let items;
+    const PI = { block: 'pBlock', wall: 'pWall', ramp: 'pRamp', floor: 'pFloor', snowman: 'pSnowman' };
+    if (me.building) {
+      // build bar: Turn · the five pieces (snow cost on each) · Done
+      const snow = me.snow + me.snowPred;
+      items = [{ k: 'turn', label: 'Turn the piece', icon: 'turn', n: '', key: 'X', tool: true, act: () => game.turnPiece() }];
+      items.push(...BUILD_ORDER.map((k, i) => ({ k: 'b:' + k, label: BUILD_PIECES[k].name, name: BUILD_PIECES[k].short, icon: PI[k], n: BUILD_PIECES[k].cost, sel: me.building.piece === k, dim: snow < BUILD_PIECES[k].cost, key: i + 1, act: () => { me.building.piece = k; game.audio.play('click', { vol: 0.4 }); } })));
+      items.push({ k: 'done', label: 'Done building', icon: 'check', n: '', key: 'B', tool: true, done: true, act: () => game.toggleBuild() });
+    }
+    else items = (me.weapons || ['snowball']).slice(0, 5).map((w, i) => ({ k: w, icon: w, n: me.weapon === w ? '' : '', sel: me.weapon === w, key: i + 1, rar: LAUNCHERS[w].rarity, act: () => game.equip(w) }));
+    const cons = ['cocoa', 'candy', 'mallow'].map((c, i) => ({ k: c, icon: c, n: me.cons ? me.cons[c] | 0 : 0, cons: true, key: ['Z', '7', '8'][i], act: () => game.useItem(c) }));
+    const key = JSON.stringify([items.map((i) => [i.k, i.sel, i.n, i.dim]), cons.map((c) => c.n), me.building ? 1 : 0]);
+    if (key === this.hotbarKey) return;
+    this.hotbarKey = key;
+    const hb = this.h.hotbar;
+    hb.innerHTML = '';
+    for (const it of [...items, ...(me.building ? [] : cons)]) {
+      const b = el(`<button class="slot ${it.sel ? 'sel' : ''} ${it.cons ? 'cons' : ''} ${it.tool ? 'tool' : ''} ${it.done ? 'done' : ''} ${it.name ? 'piece' : ''}" aria-label="${esc(it.label || it.k)}">${icon(it.icon)}<span class="k">${it.key}</span>${it.n !== '' ? `<span class="n">${it.n}</span>` : ''}${it.name ? `<span class="pn">${it.name}</span>` : ''}${it.rar ? `<span class="rb" style="background:${RARITIES[it.rar].color}"></span>` : ''}</button>`);
+      if (it.dim) b.classList.add('dim');
+      if (it.cons && !it.n) b.style.opacity = 0.45;
+      b.onclick = (e) => { e.stopPropagation(); it.act(); };
+      hb.appendChild(b);
+    }
+  }
+
+  updateTags(game) {
+    const cam = game.cam, w = innerWidth, hgt = innerHeight, out = [0, 0, 0];
+    const me = game.me;
+    // project, then place nearest first; a tag that would overlap one already placed is lifted
+    // above it, and if there is still no room it is hidden (so names never pile on top of each other)
+    const vis = [];
+    for (const t of this.tags.values()) {
+      const p = t.p;
+      const d = Math.hypot(p.x - me.m.x, p.z - me.m.z);
+      const scr = d < (p.info.chief ? 46 : p.info.imp ? 26 : this.isTouch ? 30 : 42) && p.view.root.visible ? cam.project(p.x, p.y + p.view.height + 0.45, p.z, w, hgt, out) : null;
+      if (scr) vis.push({ t, d, x: scr[0], y: scr[1] }); else if (t.vis !== false) { t.el.style.display = 'none'; t.vis = false; }
+    }
+    vis.sort((a, b) => a.d - b.d);
+    const placed = [];
+    for (const v of vis) {
+      const t = v.t, p = t.p;
+      if (t.vis !== true) { t.el.style.display = ''; t.vis = true; t.w = 0; }
+      if (!t.w) { t.w = t.el.offsetWidth || 80; t.h = t.el.offsetHeight || 22; }
+      let y = v.y, ok = false;
+      for (let k = 0; k < 3 && !ok; k++) {
+        const hit = placed.find((r) => Math.abs(r.x - v.x) < (r.w + t.w) / 2 + 2 && y > r.y - r.h - 1 && y - t.h < r.y + 1);
+        if (!hit) ok = true; else y = hit.y - hit.h - 2;
+      }
+      if (!ok) { t.el.style.display = 'none'; t.vis = false; continue; }
+      placed.push({ x: v.x, y, w: t.w, h: t.h });
+      t.el.style.transform = `translate(${v.x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-100%)`;
+      t.el.style.opacity = y < v.y - 1 ? 0.85 : 1;
+      const pct = Math.max(0, Math.min(1, p.warmth / (p.max || 100)));
+      const friend = p.frozen && !p.info.imp && (game.mode.teams ? p.team === me.team : !!game.mode.thawAnyone);
+      const fz = p.frozen ? (friend ? 'friend' : 'foe') : '';
+      if (t.fz !== fz) { t.fz = fz; t.el.classList.toggle('frz', !!fz); t.el.classList.toggle('thawme', fz === 'friend'); t.w = 0; }
+      if (p.frozen) {
+        const tv = p.thawV || 0;
+        t.wb.style.width = (friend ? Math.max(4, tv * 100) : 100).toFixed(0) + '%';
+        t.wb.style.background = friend ? 'linear-gradient(90deg,#ffb347,#ffe08a)' : '#ffffff';
+      } else {
+        t.wb.style.width = (pct * 100).toFixed(0) + '%';
+        t.wb.style.background = pct < 0.3 ? '#ff6b6b' : '#7fd4ff';
+      }
+    }
+    // NPC quest markers
+    if (!this.npcTags) {
+      this.npcTags = getLayout().npcs.map((n) => { const e = el(`<div class="tag" style="color:#fff"><span class="mk"></span><span class="nm"></span></div>`); e.querySelector('.nm').textContent = n.name; this.tagsEl.appendChild(e); return { n, e, mk: e.querySelector('.mk') }; });
+    }
+    for (const t of this.npcTags) {
+      const n = t.n, d = Math.hypot(n.x - me.m.x, n.z - me.m.z);
+      const scr = d < 30 ? cam.project(n.x, n.y + 2.3, n.z, w, hgt, out) : null;
+      if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
+      t.e.style.display = '';
+      t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
+      t.mk.textContent = this.npcMarker(game, n.id);
+      t.e.style.opacity = d < 14 ? 1 : 0.6;
+    }
+    // bubbles & floats
+    const now = performance.now();
+    this.bubbles = this.bubbles.filter((b) => {
+      if (now > b.until || !game.players.has(b.p.id)) { b.el.remove(); return false; }
+      const p = b.p, src = p.isMe ? me.m : p;
+      const scr = cam.project(src.x, src.y + p.view.height + 1.0, src.z, w, hgt, out);
+      b.el.style.display = scr ? '' : 'none';
+      if (scr) b.el.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
+      return true;
+    });
+    this.floats = this.floats.filter((f) => {
+      if (now > f.until) { f.el.remove(); return false; }
+      const scr = cam.project(f.x, f.y, f.z, w, hgt, out);
+      f.el.style.display = scr ? '' : 'none';
+      if (scr) { f.el.style.left = scr[0].toFixed(0) + 'px'; f.el.style.top = scr[1].toFixed(0) + 'px'; }
+      return true;
+    });
+  }
+
+  npcMarker(game, id) {
+    for (const [qid, st] of Object.entries(game.quests)) {
+      const Q = QUESTS[qid]; if (!Q || st.done) continue;
+      const step = Q.steps[st.step];
+      if (step && ((step.type === 'talk' && step.npc === id) || (step.type === 'deliver' && step.npcs.includes(id) && !(st.got || []).includes(id)))) return '?';
+    }
+    for (const Q of Object.values(QUESTS)) {
+      if (Q.giver !== id || game.quests[Q.id]) continue;
+      if (Q.requires && !(game.quests[Q.requires] && game.quests[Q.requires].done)) continue;
+      return '!';
+    }
+    return '';
+  }
+
+  quests(game) {
+    if (!this.h) return;
+    const q = this.h.quest;
+    const act = Object.entries(game.quests).filter(([id, st]) => QUESTS[id] && !st.done);
+    if (!act.length || game.mode.id !== 'freeRoam') {
+      q.classList.toggle('hidden', game.mode.id !== 'freeRoam');
+      q.innerHTML = '<b>QUEST</b>Talk to villagers with a <span style="color:var(--gold)">!</span> above their head' + this.bountyLine();
+      return;
+    }
+    q.classList.remove('hidden');
+    q.innerHTML = act.slice(0, 2).map(([id, st]) => {
+      const Q = QUESTS[id], step = Q.steps[st.step];
+      const prog = step && step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step && step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '';
+      return `<div><b>${esc(Q.name).toUpperCase()}</b>${esc(step ? step.text : '')}${prog}</div>`;
+    }).join('<div style="height:6px"></div>') + this.bountyLine();
+  }
+  // the room event card under the top bar: what to do together, how far along, time left (null hides it)
+  eventCard(info) {
+    const c = this.h && this.h.evcard; if (!c) return;
+    document.body.classList.toggle('has-ev', !!info);
+    if (!info) { c.classList.add('hidden'); c.dataset.k = ''; return; }
+    const k = info.name + '|' + info.icon;
+    if (c.dataset.k !== k) {
+      c.dataset.k = k;
+      c.innerHTML = `<div class="evtop"><span class="evi">${icon(info.icon)}</span><b></b><span class="evt"></span></div><div class="evbar"><i></i></div><div class="evhow"></div>`;
+      c.querySelector('b').textContent = info.name; c.querySelector('.evhow').textContent = info.how;
+      c.classList.remove('hidden'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
+    }
+    c.querySelector('.evt').textContent = info.p + '/' + info.goal + ' · ' + Math.floor(info.t / 60) + ':' + String(info.t % 60).padStart(2, '0');
+    c.querySelector('.evbar i').style.width = Math.min(100, (info.p / Math.max(1, info.goal)) * 100) + '%';
+  }
+  // the first unfinished daily bounty, under the quests
+  bountyLine() {
+    const g = this.app.game, wl = g && g.explore ? g.explore.wonderLine() : '';
+    return this.bountyText() + (wl ? `<div style="height:6px"></div><div><b class="wd">TODAY</b>${esc(wl)}</div>` : '');
+  }
+  bountyText() {
+    const b = this.app.profile.data.bounty; if (!b || !b.ids) return '';
+    const k = b.ids.find((id) => !(b.done || []).includes(id)); if (!k) return '<div style="height:6px"></div><div><b class="bt">BOUNTIES</b>All done for today!</div>';
+    const B = BOUNTIES[k];
+    return `<div style="height:6px"></div><div><b class="bt">BOUNTY · ${esc(B.name).toUpperCase()}</b>${esc(B.desc)} (${Math.min(B.goal, (b.prog || {})[k] | 0)}/${B.goal})</div>`;
+  }
+
+  // ---------------- feedback ----------------
+  toast(text, kind = '', onceKey) {
+    // during Snowball School only what matters right now gets through (world news and tips wait)
+    if (this.coach && !this.coach.finished && (kind === '' || kind === 'tip' || kind === 'quest')) return;
+    if (onceKey) { const t = this.app.profile.data.tips; if (t[onceKey]) return; t[onceKey] = 1; this.app.profile.save(); }
+    const t = el(`<div class="toast ${kind}"></div>`); t.textContent = text;
+    this.toastsEl.appendChild(t);
+    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    setTimeout(() => t.remove(), 4600);
+  }
+  reward(why, bits) {
+    const t = el(`<div class="toast good"></div>`);
+    t.innerHTML = esc(why) + (bits ? ' <b>' + esc(bits) + '</b>' : '');
+    this.toastsEl.appendChild(t);
+    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    setTimeout(() => t.remove(), 4600);
+  }
+  // a short line under the score bar ("Your team takes the lead!")
+  callout(text, kind = '') {
+    const c = this.h && this.h.callout; if (!c) return;
+    c.textContent = text; c.className = 'callout show ' + kind;
+    clearTimeout(this.calloutT); this.calloutT = setTimeout(() => { c.className = 'callout ' + kind; }, 2600);
+    this.app.audio.play(kind === 'down' ? 'whistle' : 'quest', { vol: 0.5 });
+  }
+  // compact freeze feed under the score bar (team modes)
+  kfeed(by, v) {
+    const k = this.h && this.h.kfeed; if (!k) return;
+    const col = (p) => (p && TEAMS[p.team] ? TEAMS[p.team].color : '#fff');
+    const line = el(`<div class="kf"><b></b><i>${icon('snowflake')}</i><b></b></div>`);
+    const [a, b] = line.querySelectorAll('b');
+    a.textContent = by ? (by.isMe ? 'You' : by.info.name) : 'The cold'; a.style.color = col(by);
+    b.textContent = v.isMe ? 'You' : v.info.name; b.style.color = col(v);
+    if ((by && by.isMe) || v.isMe) line.classList.add(v.isMe ? 'bad' : 'good');
+    k.prepend(line);
+    while (k.children.length > 2) k.lastChild.remove();
+    setTimeout(() => line.remove(), 4000);
+  }
+  banner(title, sub) {
+    document.querySelectorAll('.banner').forEach((b) => b.remove());
+    const b = el(`<div class="banner"><h2></h2><p></p></div>`);
+    b.querySelector('h2').textContent = title; b.querySelector('p').textContent = sub || '';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 3500);
+  }
+  feed(text, cls = '') {
+    if (!this.h) return;
+    const d = el(`<div class="${cls}"></div>`); d.textContent = text;
+    this.h.feed.appendChild(d);
+    while (this.h.feed.children.length > 5) this.h.feed.firstChild.remove();
+    setTimeout(() => d.remove(), 5000);
+  }
+  float(text, x, y, z, color, big) {
+    const e = el(`<div class="float${big ? ' big' : ''}${big === 'crit' ? ' crit' : ''}"></div>`); e.textContent = text; e.style.color = color || '#fff';
+    this.tagsEl.appendChild(e); this.floats.push({ el: e, x, y, z, until: performance.now() + (big === 'crit' ? 1400 : 1000) });
+  }
+  bubble(p, idx, text) {
+    const e = el(`<div class="bubble"></div>`); e.textContent = text || PHRASES[idx] || '...';
+    this.tagsEl.appendChild(e);
+    this.bubbles = this.bubbles.filter((b) => { if (b.p.id === p.id) { b.el.remove(); return false; } return true; });
+    this.bubbles.push({ el: e, p, until: performance.now() + 3500 });
+    this.app.audio.play('talk', { pitch: 1.2 });
+  }
+  staminaFlash() { if (!this.h) return; const e = this.h.sbar; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+  hitmarker(big) { if (!this.h) return; const e = this.h.hm; e.classList.remove('on'); e.classList.toggle('big', !!big); e.classList.toggle('crit', big === 'crit'); e.classList.toggle('heavy', big === 'heavy'); void e.offsetWidth; e.classList.add('on'); }
+  // the crosshair pulses when a snowball is fully packed
+  chargeFull() { if (!this.h) return; const e = this.h.xh; e.classList.remove('full'); void e.offsetWidth; e.classList.add('full'); }
+  achievement(a) { achievementBanner(this, a); }
+  streak(name, n) { streakBanner(this, name, n); }
+  // a quick coloured flash around the screen edges (perfect dodge, crits)
+  flash(kind) {
+    if (this.app.settings.get('reducedMotion')) return;
+    const f = el(`<div class="edgeflash ${kind}"></div>`); document.body.appendChild(f); setTimeout(() => f.remove(), kind === 'speed' ? 800 : 700);
+  }
+  // a secret spot found: a big card in the middle of the screen
+  discovery(name, sub) {
+    document.querySelectorAll('.discovery').forEach((d) => d.remove());
+    const d = el(`<div class="discovery"><i></i><small>Secret spot found!</small><h2></h2><p></p></div>`);
+    d.querySelector('h2').textContent = name; d.querySelector('p').textContent = sub || '';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 3300);
+  }
+  // Big centred word ("Frozen!", "Double freeze!", "Dodged!")
+  pop(text, kind = '') {
+    if (!this.h) return;
+    const e = this.h.pop; e.textContent = text; e.className = 'pop ' + kind; void e.offsetWidth; e.classList.add('on');
+  }
+  // A snowball splat stuck to the screen on the side the hit came from
+  splat(m) {
+    if (!this.h) return;
+    const g = this.app.game; let side = 0;
+    if (g && g.me) { const by = g.players.get(m.by); if (by) { const rel = Math.atan2(by.x - g.me.m.x, by.z - g.me.m.z) - g.rig.yaw; side = -Math.sin(rel); } }
+    const d = document.createElement('i');
+    const x = 50 + side * 32 + (Math.random() - 0.5) * 16, y = 35 + Math.random() * 35, sz = 70 + Math.random() * 60 + Math.min(60, (m.d || 10) * 2);
+    d.style.cssText = `left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;transform:translate(-50%,-50%) rotate(${(Math.random() * 360) | 0}deg)`;
+    this.h.splats.appendChild(d);
+    while (this.h.splats.children.length > 4) this.h.splats.firstChild.remove();
+    setTimeout(() => d.remove(), 1600);
+  }
+  updateLock(game) {
+    const L = this.h.lock, t = game.lockTarget, me = game.me;
+    if (!t || me.building || me.frozen || !t.view.root.visible) { if (L.style.display !== 'none') L.style.display = 'none'; return; }
+    const scr = game.cam.project(t.x, t.y + (t.view.height || 1.5) * 0.55, t.z, innerWidth, innerHeight, this.lockOut || (this.lockOut = [0, 0, 0]));
+    if (!scr) { L.style.display = 'none'; return; }
+    const d = Math.hypot(t.x - me.m.x, t.z - me.m.z), size = Math.max(34, Math.min(84, 900 / Math.max(d, 1)));
+    const ch = me.charge || 0;
+    L.style.display = 'block';
+    L.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-50%) scale(${(1 - ch * 0.35).toFixed(2)}) rotate(${(ch * 90).toFixed(0)}deg)`;
+    L.style.width = L.style.height = size.toFixed(0) + 'px';
+    L.classList.toggle('charged', ch > 0.95);
+  }
+  hurt(m) {
+    if (!this.h) return;
+    const g = this.app.game; let hx = 50;
+    if (g && g.me) { const by = g.players.get(m.by); if (by) { const dx = by.x - g.me.m.x, dz = by.z - g.me.m.z; const rel = Math.atan2(dx, dz) - g.rig.yaw; hx = 50 - Math.sin(rel) * 40; } }
+    this.h.hurt.style.setProperty('--hx', hx.toFixed(0) + '%');
+    const e = this.h.hurt; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+    if (navigator.vibrate && this.isTouch) try { navigator.vibrate(30); } catch (err) { /* ignore */ }
+  }
+  frozen(on) {
+    if (!this.h) return;
+    this.h.frz.classList.toggle('hidden', !on);
+    if (on) this.frozenAt = performance.now();
+  }
+  levelUp(lv) { this.banner('Level ' + lv + '!', 'New rewards may be waiting in Characters'); }
+  connection(s) {
+    let c = document.querySelector('.conn');
+    if (s.state === 'open') { if (c) c.remove(); return; }
+    if (!c) { c = el('<div class="conn"></div>'); document.body.appendChild(c); }
+    c.textContent = s.state === 'reconnecting' ? 'Connection lost, reconnecting...' : s.state === 'closed' ? 'Disconnected from the room' : s.msg || 'Connection problem';
+    if (s.state === 'closed') setTimeout(() => { if (c.isConnected) c.remove(); }, 6000);
+  }
+  lootReveal(it, temp, quiet) {
+    if (it.launcher && !quiet) {
+      // the big card only the first time you ever get a launcher; after that, a small chip that doesn't get in
+      // the way (v0.19: running over the same launchers again and again kept covering the screen)
+      const prof = this.app.profile.data, seen = (prof.seenL ||= []);
+      if (seen.includes(it.launcher)) { this.lootChip(it, temp); return; }
+      seen.push(it.launcher); this.app.profile.save();
+      const st = it.star | 0, max = st >= 5 && it.coins;
+      const tag = temp ? 'For this match' : it.star ? (max ? 'Maxed! +25 coins' : 'Powered up!') : 'New!';
+      document.querySelectorAll('.loot').forEach((l) => l.remove());
+      const l = el(`<div class="loot cardpop" style="--c:${RARITIES[LAUNCHERS[it.launcher].rarity].color}">${itemCardHtml(it.launcher, temp ? 0 : (it.star ?? prof.stars?.[it.launcher] ?? 0), { tag, noStars: temp })}</div>`);
+      document.body.appendChild(l);
+      this.app.audio.play(RARITIES[LAUNCHERS[it.launcher].rarity].rank >= 3 ? 'fanfare' : 'collect');
+      l.onclick = () => l.remove();
+      setTimeout(() => l.remove(), 3400);
+      return;
+    }
+    let name = '', rar = 'common', desc = '', ic = 'star';
+    if (it.launcher) { const W = LAUNCHERS[it.launcher]; name = W.name; rar = W.rarity; desc = temp ? 'Yours for this match!' : W.desc; ic = it.launcher; }
+    else if (it.cosmetic) { name = COSMETICS[it.cosmetic].name; rar = 'epic'; desc = 'New look unlocked! Equip it in Characters.'; ic = 'star'; }
+    else if (it.pet) { name = PETS[it.pet].name; rar = 'legendary'; desc = 'A new friend will follow you around!'; ic = 'snowflake'; }
+    else if (it.consumable && !quiet) { this.reward('Found', (it.qty || 1) + ' x ' + CONSUMABLES[it.consumable].name); return; }
+    else return;
+    if (quiet && !it.launcher && !it.cosmetic && !it.pet) return;
+    document.querySelectorAll('.loot').forEach((l) => l.remove());
+    const col = RARITIES[rar].color;
+    const l = el(`<div class="loot panel" style="--c:${col}"><div class="burst">${icon(ic)}</div><div class="rr" style="color:${col}">${RARITIES[rar].name.toUpperCase()}</div><h3></h3><p></p></div>`);
+    l.querySelector('h3').textContent = name; l.querySelector('p').textContent = desc;
+    document.body.appendChild(l);
+    this.app.audio.play(RARITIES[rar].rank >= 3 ? 'fanfare' : 'collect');
+    l.onclick = () => l.remove();
+    setTimeout(() => l.remove(), 2600);
+  }
+
+  // A small note near the bottom of the screen for a launcher you already know: its icon, name and what
+  // happened (refilled, powered up, yours for this match). It never takes taps and is gone in two seconds.
+  lootChip(it, temp) {
+    const W = LAUNCHERS[it.launcher], R = RARITIES[W.rarity], st = it.star | 0;
+    const tag = it.refill ? 'Refilled' : temp ? 'For this match' : st ? (st >= 5 && it.coins ? 'Maxed! +25 coins' : 'Powered up ' + '★'.repeat(st)) : 'Got it';
+    document.querySelectorAll('.lootchip').forEach((l) => l.remove());
+    const l = el(`<div class="lootchip" style="--c:${R.color}" role="status"><span class="lc-ic">${icon(it.launcher)}</span><span class="lc-t"><b></b><small></small></span></div>`);
+    l.querySelector('b').textContent = W.name; l.querySelector('small').textContent = tag;
+    document.body.appendChild(l);
+    this.app.audio.play('collect', { vol: 0.45 });
+    setTimeout(() => l.classList.add('out'), 1700); setTimeout(() => l.remove(), 2100);
+  }
+
+  // ---------------- modals ----------------
+  // "Get the app" on the title screen (v0.20): the browser's own install where it has one; on an iPhone, the three
+  // steps of Safari's Add to Home Screen. Hidden once it's installed and opened from the home screen.
+  refreshInstall() {
+    const b = document.querySelector('#b-install'); if (!b) return;
+    const m = this.app.installMode();
+    b.classList.toggle('hidden', !m);
+    b.onclick = async () => {
+      this.app.audio.play('click', { vol: 0.5 });
+      if (m === 'prompt') { if (!(await this.app.install())) this.refreshInstall(); }
+      else if (m === 'ios') this.iosInstall();
+    };
+  }
+  iosInstall() {
+    const m = this.modal(`<h2 style="margin-bottom:6px">Put Snowtopia on your home screen</h2>
+      <p class="muted" style="margin:0 0 12px">It opens full screen, like any other app, and starts up faster.</p>
+      <ol class="steps"><li>Tap the <b>Share</b> button ${icon('share')} (at the bottom of Safari, or by the address bar)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>, then open Snowtopia from your home screen</li></ol>
+      <button class="btn blue" id="ok" style="width:100%;margin-top:14px">Got it</button>`);
+    m.querySelector('#ok').onclick = () => this.closeModal();
+  }
+
+  // full screen: one helper for every button (title, touch menu, pause); iPhones and embedded copies get advice
+  fsButton(b) {
+    if (!b) return;
+    // opened from the home screen it's already full screen, so there's no button
+    if (this.app.isApp && this.app.isApp()) { b.classList.add('hidden'); return; }
+    this.paintFs(b);
+    b.onclick = async () => {
+      this.app.audio.play('click', { vol: 0.5 });
+      const r = await toggleFullscreen();
+      if (r === 'no') this.dialogOk('Full screen', fsHelp());
+      this.paintFs(b);
+    };
+  }
+  paintFs(b) {
+    const on = fsActive(), label = on ? 'Leave full screen' : 'Full screen';
+    b.setAttribute('aria-label', label); b.title = label;
+    b.innerHTML = icon(on ? 'shrink' : 'expand') + (b.classList.contains('wide') ? label : '');
+  }
+  dialogOk(title, text) {
+    const m = this.modal(`<h2 style="margin-bottom:8px"></h2><p style="margin:0 0 16px;line-height:1.45"></p><button class="btn blue" id="ok" style="width:100%">OK</button>`);
+    m.querySelector('h2').textContent = title; m.querySelector('p').textContent = text;
+    m.querySelector('#ok').onclick = () => this.closeModal();
+  }
+  modal(html, onClose) {
+    this.closeModal();
+    const m = el(`<div class="modal"><div class="panel">${html}</div></div>`);
+    m.addEventListener('pointerdown', (e) => { if (e.target === m) this.closeModal(); });
+    document.body.appendChild(m);
+    this.modalEl = m; this.modalClose = onClose;
+    this.app.input.uiOpen = true; this.app.input.unlock();
+    return m;
+  }
+  closeModal() { if (this.modalEl) { this.modalEl.remove(); this.modalEl = null; this.app.input.uiOpen = !!this.dlgEl; if (this.modalClose) this.modalClose(); this.modalClose = null; } }
+
+  togglePause(game) {
+    if (this.modalEl) { this.closeModal(); return; }
+    const online = game.transport.kind !== 'local';
+    const m = this.modal(`<h2 style="margin-bottom:6px">Paused</h2>
+      ${this.familyCode(game) ? `<p style="margin:0 0 14px;color:var(--muted)">Family code: ${picsHtml(this.familyCode(game), true)}</p>` : online ? `<p style="margin:0 0 14px;color:var(--muted)">A battle from the castle</p>` : `<p style="margin:0 0 14px;color:var(--muted)">${online ? '' : 'Solo game (the world keeps running while this menu is open)'}</p>`}
+      <div style="display:grid;gap:10px"><button class="btn blue" id="res">${icon('play')}Resume</button><button class="btn ghost" id="fam">${icon('people')}Family</button><button class="btn ghost" id="tro">${icon('crown')}Trophies</button><button class="btn ghost" id="set">${icon('gear')}Settings</button><button class="btn ghost fs-btn wide" id="p-fs"></button><button class="btn ghost" id="help">How to play</button><button class="btn" id="quit">Leave game</button></div>`);
+    m.querySelector('#res').onclick = () => this.closeModal();
+    m.querySelector('#fam').onclick = () => this.familySheet(game);
+    m.querySelector('#tro').onclick = () => this.trophiesModal();
+    m.querySelector('#set').onclick = () => this.showSettings(() => {}, true);
+    this.fsButton(m.querySelector('#p-fs'));
+    m.querySelector('#help').onclick = () => this.helpChooser(game);
+    m.querySelector('#quit').onclick = () => { this.closeModal(); this.app.leaveGame(); };
+  }
+
+  // ---------------- family (v0.18) ----------------
+  // the family code of the world you're in (null when you're playing on this device only, or in a battle)
+  familyCode(game) { return game && game.transport && game.transport.kind !== 'local' && isFamilyCode(game.code) ? game.code : null; }
+  // Family: your world's picture code and an invite link, everyone who's here (with Go to), and the castle
+  familySheet(game) {
+    const fam = this.familyCode(game), battle = game.mode.teams;
+    const others = [...game.players.values()].filter((p) => !p.isMe && !p.info.bot && !p.info.imp);
+    const m = this.modal(`<h2>Family</h2>
+      ${fam ? `<p class="muted" style="margin:0 0 8px">Your family code. To play together, family tap <b>Join family</b> and these four pictures:</p>
+        <div class="famcode">${picsHtml(fam)}</div>
+        <div class="row" style="justify-content:center;margin:10px 0 4px"><button class="btn ghost small" id="share">${icon('copy')}Send an invite link</button></div>`
+      : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : esc(this.app.forceSolo ? 'This world is on this device only.' : this.app.online.available ? 'This world is on this device only. Leave and tap Play to open your family world.' : (this.app.online.reason || 'Family play needs the internet.'))}</p>`}
+      ${battle ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>
+      ${others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
+      <button class="btn" id="tocastle" style="width:100%;margin-top:12px">${icon('ball')}Battle at Glacier Keep</button>`}
+      <button class="btn ghost small" id="fx" style="width:100%;margin-top:8px">Close</button>`);
+    m.querySelector('#fx').onclick = () => this.closeModal();
+    m.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { game.send({ t: 'goto', to: b.dataset.go }); this.closeModal(); }));
+    const tc = m.querySelector('#tocastle'); if (tc) tc.onclick = () => { game.send({ t: 'goto', to: 'castle' }); this.closeModal(); };
+    const sh = m.querySelector('#share');
+    if (sh) sh.onclick = () => {
+      const url = location.origin + location.pathname + '?join=' + fam, text = 'Come and play Snowtopia with us! Our family code is ' + codeWords(fam) + '.';
+      if (navigator.share) navigator.share({ title: 'Snowtopia', text, url }).catch(() => {});
+      else { try { navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Invite link copied: paste it in a message to family', 'good'), () => this.toast(url)); } catch (e) { this.toast(url); } }
+    };
+  }
+  // the castle battle panel: shown near the circles (and whenever a battle countdown is on and you're on one)
+  castlePanel(game) {
+    const el2 = this.h && this.h.cpanel; if (!el2) return;
+    const me = game.me, cb = game.castle;
+    const near = !game.mode.teams && Math.hypot(me.m.x - CASTLE_SPOT.x, me.m.z - CASTLE_SPOT.z) < 16;
+    const mine = cb && cb.on ? (cb.on.find((e) => e[0] === me.id) || [])[1] : null;
+    if (!cb || (!near && !mine)) { if (el2.dataset.k !== 'off') { el2.dataset.k = 'off'; el2.classList.add('hidden'); document.body.classList.remove('has-cp'); } return; }
+    const name = (id) => { const p = game.players.get(id); return p ? (p.isMe ? 'You' : p.info.name) : '?'; };
+    const red = cb.on.filter((e) => e[1] === 'peppermint').map((e) => name(e[0])), blue = cb.on.filter((e) => e[1] === 'frost').map((e) => name(e[0]));
+    const key = [cb.n, cb.mode, red.join(), blue.join(), cb.live ? cb.live.mode : '', !!mine].join('|');
+    if (el2.dataset.k === key) return;
+    el2.dataset.k = key; el2.classList.remove('hidden');
+    const head = cb.live ? `A ${MODES[cb.live.mode].name} battle is on! Step on a circle to join in.`
+      : cb.n > 0 ? `${MODES[cb.mode].name} starts in <b>${cb.n}</b>`
+      : 'Stand in the <span style="color:#ff6b81">red</span> or <span style="color:#6fb6ff">blue</span> circle to start a battle';
+    el2.innerHTML = `<div class="cp-h">${head}</div>
+      ${cb.n > 0 ? `<div class="cp-teams"><span class="r">${red.length ? red.map(esc).join(', ') : '<em>bots</em>'}</span><i>vs</i><span class="b">${blue.length ? blue.map(esc).join(', ') : '<em>bots</em>'}</span><small>· bots fill the rest</small></div>` : ''}
+      ${cb.live ? '' : `<div class="cp-modes">${BATTLE_MODES.map((id) => { const a = MODE_ART[id]; return `<button data-cm="${id}" aria-pressed="${cb.mode === id}" style="--a:${a[0]};--b:${a[1]}">${icon(a[2])}<span>${MODES[id].short}</span></button>`; }).join('')}<button class="cp-horn" id="cp-horn">${icon('horn')}Call everyone</button></div>`}
+      ${cb.live ? `<div class="cp-modes"><button class="cp-horn" id="cp-horn">${icon('horn')}Call everyone</button></div>` : ''}`;
+    el2.querySelectorAll('[data-cm]').forEach((b) => (b.onclick = () => { game.send({ t: 'cmode', mode: b.dataset.cm }); this.app.audio.play('click', { vol: 0.5 }); }));
+    el2.querySelector('#cp-horn').onclick = () => game.send({ t: 'horn' });
+    // toasts and banners step down below the panel instead of covering it
+    const r = el2.getBoundingClientRect();
+    document.body.style.setProperty('--cpb', Math.round(r.bottom) + 'px'); document.body.classList.add('has-cp');
+  }
+  // someone blew the battle horn: an invitation card with one-tap Go
+  hornInvite(game, m) {
+    document.querySelectorAll('.horncard').forEach((e) => e.remove());
+    const c = el(`<div class="horncard"><div>${icon('horn')}<span><b></b> is calling everyone to a battle at Glacier Keep!<small></small></span></div><div class="row"><button class="btn small" id="hc-go">Go!</button><button class="btn ghost small" id="hc-no">Not now</button></div></div>`);
+    c.querySelector('b').textContent = m.by; c.querySelector('small').textContent = MODES[m.mode] ? MODES[m.mode].name : '';
+    document.body.appendChild(c);
+    const close = () => { c.remove(); };
+    c.querySelector('#hc-go').onclick = () => { game.send({ t: 'goto', to: 'castle' }); close(); };
+    c.querySelector('#hc-no').onclick = close;
+    setTimeout(close, 15000);
+    this.app.audio.play('horn', { vol: 0.8 });
+  }
+  // a short full-screen card while you sled off to a battle (or back), covering the switch
+  transition(title, sub) {
+    this.hideTransition();
+    const t = el('<div class="transit"><div class="tr-sled">🛷</div><h2></h2><p></p></div>');
+    t.querySelector('h2').textContent = title; t.querySelector('p').textContent = sub || '';
+    document.body.appendChild(t); this.transitEl = t;
+    this.transitT = setTimeout(() => this.hideTransition(), 9000);
+  }
+  hideTransition() {
+    clearTimeout(this.transitT);
+    if (!this.transitEl) return;
+    const t = this.transitEl; this.transitEl = null;
+    t.classList.add('out'); setTimeout(() => t.remove(), 450);
+  }
+  howTo() {
+    this.modal(`<h2>How to play</h2>
+      <p><b>Throw snowballs:</b> ${this.isTouch ? 'tap the right side of the screen to throw. Hold it to pack a snowball tighter, then let go.' : 'click to throw. Hold to pack a snowball tighter, let go to throw.'} Snowballs fly in an arc toward your crosshair.</p>
+      <p><b>Warmth:</b> every hit chills you. At zero you freeze into an ice block (in a funny pose). Friends can thaw you by standing next to you: a warm ring on the snow fills up, and everyone who helps earns XP (more when you rescue someone together). Or ${this.isTouch ? 'tap fast' : 'press keys fast'} to wiggle free sooner. Campfires and hot cocoa warm you up.</p>
+      <p><b>Launchers:</b> each one plays differently. Candy canes boing along the ground before they burst, the Blizzard Blaster throws a wild flurry, and Santa's secret launcher sprinkles magic that warms your friends. A fully packed snowball flies like a comet and hits with a shove.</p>
+      <p><b>Dodge:</b> ${this.isTouch ? 'swipe down' : 'press Ctrl'} to slide: snowballs that arrive just as you start sliding miss you. Time it right for a <b>Perfect Dodge</b>: everything slows down, you warm up a little and your next throw is a <b>counter</b> critical hit. Jump during a slide for a long jump.</p>
+      <p><b>Block:</b> ${this.isTouch ? 'swipe down on the action pad and keep holding' : 'hold F (controller: left trigger)'}. Snowballs from in front only chill you a little. Raise the block just as one arrives for a <b>Perfect Block</b>: no chill and a counter-crit.</p>
+      <p><b>Stamina:</b> the thin bar under your warmth. Dodging (slide or roll) and blocking hits use it, and it fills back up by itself in a few seconds. Out of stamina you still slide and roll, you just don't dodge, and a block can break.</p>
+      <p><b>Throwing hand:</b> you throw with the hand nearest the crosshair, normally your right. Behind cover, peek out round the left side and the camera swaps to your left shoulder and you throw left-handed; if you need to, you lean out round the edge.</p>
+      <p><b>Critical hits:</b> bonk someone on the head, land a counter, or use your launcher's signature perk (a fully packed snowball always crits). Freeze several in a row without being frozen for a streak: On a Roll, Unstoppable, Snowstorm!</p>
+      <p><b>Grow stronger:</b> finding a launcher you already own in Adventure powers it up with a star (+8% damage each, up to 5). Earn achievements, character mastery and daily bounties for hats, scarves, snowball trails, freeze finishers and titles. Look for the Imp Chief out in the wilds: it always drops treasure.</p>
+      <p><b>Explore:</b> wrapped presents, chests and golden snowflakes are hidden everywhere: rooftops, caves, towers, islands. Anything you haven't found yet glows from far away, sparkles more the closer you get, and a little music box plays when you're near. Villagers with a <b style="color:var(--gold)">!</b> have quests.</p>
+      <p><b>Secret spots:</b> six hideouts are just too high to jump to (the Belfry, Owl's Nook, Crystal Hollow, the Toy Works rooftop, Aurora Perch, Starfall Plateau). Build your way up with snow blocks, or find the trick: a springboard (${this.isTouch ? 'swipe up' : 'press jump'} just as you land to bounce higher each time), a geyser that erupts every few seconds, or the ice bridge that freezes at night. Each has a treasure box with the best loot.</p>
+      <p><b>Something new every day:</b> each real day has a wonder (Present Day, Ice Bridge Day, Aurora Night, Bouncy Day, Glitter Day). At night a trail of moonlight wisps leads to a moonlight gift. Santa's sleigh flies over now and then: listen for the bells, catch his gifts and his golden bell, and every present in the world gets wrapped up again.</p>
+      <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
+      <p><b>Build:</b> tap the hammer (or press B), aim where you want a piece and place it. Blocks stack, floors bridge out from the side of a piece, ramps climb one block, walls hide you when you crouch. Pieces you build are solid for everyone and crumble when they're hit enough (anything resting only on a broken piece falls too). Snow refills by itself. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
+      <p><b>Be kind:</b> the village plaza is a Cocoa Truce Zone where snowballs don't chill anyone.</p>
+      <button class="btn blue" id="ok">Got it</button>`).querySelector('#ok').onclick = () => this.closeModal();
+  }
+  toggleBoard(game) {
+    if (this.modalEl && this.modalEl.dataset.k === 'board') { this.closeModal(); return; }
+    const m = this.modal('<div id="bd"></div>');
+    m.dataset.k = 'board';
+    this.board(game);
+    game.send({ t: 'board' });
+  }
+  board(game) {
+    const bd = this.modalEl && this.modalEl.querySelector('#bd');
+    if (!bd) return;
+    if (game.mode.teams) {
+      bd.innerHTML = `<h2 style="margin-bottom:8px">Scores</h2><div class="end-tables">${teamTables(game, game.board || [])}</div>${statKey(game.mode)}<button class="btn ghost small" id="cl" style="margin-top:12px">Close</button>`;
+      bd.querySelector('#cl').onclick = () => this.closeModal();
+      return;
+    }
+    const rows = (game.board || []).map((r) => ({ r, p: game.players.get(r[0]) })).filter((x) => x.p).sort((a, b) => b.r[4] - a.r[4]);
+    bd.innerHTML = `<h2 style="margin-bottom:10px">${game.mode.teams ? `<span style="color:${TEAMS.peppermint.color}">${game.scores.peppermint}</span> : <span style="color:${TEAMS.frost.color}">${game.scores.frost}</span>` : 'Players'}</h2>
+      <table class="board"><tr><th>Name</th><th>Freezes</th><th>Thaws</th><th>Frozen</th>${game.mode.objective === 'present' ? '<th>Caps</th>' : ''}</tr>
+      ${rows.map(({ r, p }) => `<tr class="${p.isMe ? 'me' : ''}"><td>${p.team !== 'explorers' ? `<span class="teamdot" style="background:${TEAMS[p.team]?.color || '#fff'}"></span>` : ''}${esc(p.info.name)}${p.info.bot ? ' <small style="color:var(--muted)">bot</small>' : ''}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td>${game.mode.objective === 'present' ? `<td>${r[5]}</td>` : ''}</tr>`).join('')}</table>
+      <button class="btn ghost small" id="cl" style="margin-top:12px">Close</button>`;
+    bd.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  toggleChat(game) {
+    if (this.modalEl && this.modalEl.dataset.k === 'chat') { this.closeModal(); return; }
+    const m = this.modal(`<h3 style="margin-bottom:10px">Emotes</h3><div class="emotes">${EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')}</div>
+      <h3 style="margin:16px 0 10px">Say something friendly</h3><div class="emotes">${PHRASES.map((p, i) => `<button data-s="${i}">${esc(p)}</button>`).join('')}</div>`);
+    m.dataset.k = 'chat';
+    m.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => { game.emote(+b.dataset.e); this.closeModal(); }));
+    m.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { game.say(+b.dataset.s); this.closeModal(); }));
+  }
+  toggleInventory(game) {
+    if (this.modalEl && this.modalEl.dataset.k === 'inv') { this.closeModal(); return; }
+    const me = game.me, p = this.app.profile.data;
+    const st = (W) => { const b = (l, v, max) => `<div>${l}<i><b style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></b></i></div>`; return `<div class="mini-stats">${b('Power', W.dmg * (W.count || 1), 60)}${b('Speed', W.speed, 62)}${b('Rate', 1 / W.cd, 9)}${b('Splash', W.splash || 0, 3.6)}</div>`; };
+    const flakes = p.collected.filter((c) => c.startsWith('f')).length;
+    const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>
+      <div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}"><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>
+      <p style="color:var(--muted);font-size:14px">Tap to equip. ${game.mode.loot === 'arena' ? 'In battles everyone starts equal: launchers found in the arena last for the match.' : 'Launchers you find are kept forever. Finding one you already have powers it up: +8% damage per star, up to 5 stars.'}</p>
+      <h3 style="margin:14px 0 8px">Collection</h3>
+      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.length}/${Object.keys(LAUNCHERS).length}</span><span class="chip">Places ${p.discovered.length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>
+      <button class="btn ghost small" id="cl" style="margin-top:14px">Close</button>`);
+    m.dataset.k = 'inv';
+    m.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { game.equip(b.dataset.w); if (game.mode.loot === 'world') { this.app.profile.data.weapon = b.dataset.w; this.app.profile.save(); } this.closeModal(); }));
+    m.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  toggleMap(game) {
+    if (this.modalEl && this.modalEl.dataset.k === 'map') { this.closeModal(); return; }
+    this.closeModal();
+    const ms = new MapScreen(this, game);
+    ms.el.dataset.k = 'map';
+    this.modalEl = ms.el; this.modalClose = () => ms.destroy();
+    this.app.input.uiOpen = true; this.app.input.unlock();
+  }
+  dialog(game, m) {
+    this.closeDialog();
+    const npc = getLayout().npcs.find((n) => n.id === m.npc);
+    const lines = m.lines || [];
+    let i = 0;
+    const d = el(`<div class="dialog panel"><h3></h3><p></p><div class="row"></div></div>`);
+    d.querySelector('h3').textContent = npc ? npc.name : '';
+    const next = () => {
+      d.querySelector('p').textContent = lines[i];
+      const row = d.querySelector('.row'); row.innerHTML = '';
+      const btn = (label, cls, fn) => { const b = el(`<button class="btn small ${cls}"></button>`); b.textContent = label; b.onclick = fn; row.appendChild(b); };
+      if (i < lines.length - 1) btn('Next', 'blue', () => { i++; next(); });
+      else {
+        if (m.offer) { btn('Not now', 'ghost', () => this.closeDialog()); btn('Accept quest', 'gold', () => { game.send({ t: 'accept', q: m.offer }); this.closeDialog(); }); }
+        else if (m.shop) { btn('Bye!', 'ghost', () => this.closeDialog()); btn('Shop', 'gold', () => { this.closeDialog(); this.shop(game, m.shop); }); }
+        else btn('OK', 'blue', () => this.closeDialog());
+      }
+    };
+    next();
+    document.body.appendChild(d);
+    this.dlgEl = d; this.app.input.uiOpen = true; this.app.input.unlock();
+  }
+  closeDialog() { if (this.dlgEl) { this.dlgEl.remove(); this.dlgEl = null; this.app.input.uiOpen = !!this.modalEl; } }
+  shop(game, kind) {
+    const items = kind === 'cocoa' ? ['cocoa'] : ['cocoa', 'candy', 'mallow', ...Object.values(COSMETICS).filter((c) => c.price).map((c) => c.id)];
+    const m = this.modal(`<h2>${kind === 'cocoa' ? "Auntie Cocoa's stand" : 'The Toy Shop'}</h2><p style="color:var(--muted);margin-top:4px">You have <b id="cc">${game.me.coins}</b> coins. Coins are earned by playing. Nothing here costs real money.</p>
+      <div class="invgrid">${items.map((id) => { const C = CONSUMABLES[id] || COSMETICS[id]; return `<button class="inv" data-buy="${id}"><b>${C.name}</b><small>${C.desc || 'Cosmetic'}</small><div style="margin-top:6px;font-weight:700;color:var(--gold)">${C.price} coins</div></button>`; }).join('')}</div>
+      <button class="btn ghost small" id="cl" style="margin-top:14px">Close</button>`);
+    m.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { game.send({ t: 'buy', item: b.dataset.buy }); this.app.audio.play('click'); setTimeout(() => { const c = m.querySelector('#cc'); if (c) c.textContent = game.me.coins; }, 300); }));
+    m.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  endScreen(game, msg) {
+    clearInterval(this.endTimer);
+    if (!msg) { if (this.modalEl && this.modalEl.dataset.k === 'end') this.closeModal(); return; }
+    const m = this.modal(endScreenHtml(game, msg));
+    m.dataset.k = 'end'; m.classList.add('wide');
+    let n = msg.next || 15;
+    this.endTimer = setInterval(() => { n = Math.max(0, n - 1); const e = m.querySelector('#endn'); if (e) e.textContent = n; if (!n || !this.modalEl) clearInterval(this.endTimer); }, 1000);
+    const st = m.querySelector('#stay'); if (st) st.onclick = () => this.closeModal();
+    const lv = m.querySelector('#leave'); if (lv) lv.onclick = () => { this.closeModal(); this.app.leaveGame(); };
+    const bk = m.querySelector('#back-now'); if (bk) bk.onclick = () => { this.closeModal(); this.app.backToWorld(); };
+  }
+
+  // ---------------- maps ----------------
+  // the minimap uses the same painted map as the big map screen (without labels)
+  makeMapImage(size) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    paintStatic(cv.getContext('2d'), { s: size / 300, ox: size / 2, oy: size / 2, w: size, h: size }, { noLabels: true });
+    return cv;
+  }
+  drawMinimap(game) {
+    const cv = this.h.mm, x = cv.getContext('2d'), S = cv.width, me = game.me;
+    const zoom = 2.2, scale = (S / 300) * zoom;
+    x.save(); x.fillStyle = '#e6eef9'; x.fillRect(0, 0, S, S);
+    x.translate(S / 2, S / 2); x.rotate(Math.PI + game.rig.yaw);
+    x.translate(-(me.m.x + 150) * scale, -(me.m.z + 150) * scale);
+    x.drawImage(this.mapImg, 0, 0, this.mapImg.width, this.mapImg.height, 0, 0, 300 * scale, 300 * scale);
+    const dot = (wx, wz, col, r = 4) => { x.fillStyle = col; x.beginPath(); x.arc((wx + 150) * scale, (wz + 150) * scale, r, 0, Math.PI * 2); x.fill(); };
+    if (game.mode.arena) { const A = game.L.arena; x.strokeStyle = 'rgba(255,77,109,.6)'; x.lineWidth = 3; x.strokeRect((A.x - A.hx + 150) * scale, (A.z - A.hz + 150) * scale, A.hx * 2 * scale, A.hz * 2 * scale); }
+    for (const o of Object.values(game.objViews)) if (o.obj) dot(o.obj.x, o.obj.z, TEAMS[o.obj.team].color, 7);
+    if (game.mode.id === 'freeRoam') {
+      for (const n of game.L.npcs) { const mk = this.npcMarker(game, n.id); if (mk) dot(n.x, n.z, '#ffc93c', 5); }
+      if (game.shards.size >= 5 && !game.treeLit) dot(0, 0, '#ffe066', 7);
+      if (game.explore) for (const mk of game.explore.markers()) dot(mk.x, mk.z, mk.col, 6);
+    }
+    for (const p of game.players.values()) {
+      if (p.isMe) continue;
+      const friend = !game.isEnemy(p);
+      if (!friend && Math.hypot(p.x - me.m.x, p.z - me.m.z) > 45) continue;
+      dot(p.x, p.z, p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d', 4);
+    }
+    x.restore();
+    x.fillStyle = '#ff4d6d'; x.beginPath(); x.moveTo(S / 2, S / 2 - 9); x.lineTo(S / 2 - 6, S / 2 + 6); x.lineTo(S / 2 + 6, S / 2 + 6); x.closePath(); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+  }
+}

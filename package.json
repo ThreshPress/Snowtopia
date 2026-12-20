@@ -1,0 +1,29 @@
+{
+  "name": "snowtopia",
+  "version": "0.20.0",
+  "description": "Snowtopia: Snowball Showdown - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:rpg": "node tests/e2e/rpg.mjs",
+    "test:lean": "node tests/e2e/lean.mjs",
+    "test:juice": "node tests/e2e/juice.mjs",
+    "test:explore": "node tests/e2e/explore.mjs",
+    "test:camera": "node tests/e2e/camera.mjs",
+    "test:school": "node tests/e2e/school.mjs",
+    "test:indoors": "node tests/e2e/indoors.mjs",
+    "test:sled": "node tests/e2e/sled.mjs",
+    "test:overlook": "node tests/e2e/overlook.mjs",
+    "test:family": "node tests/e2e/family.mjs",
+    "test:launchers": "node tests/e2e/launchers.mjs",
+    "test:app": "node tests/e2e/app.mjs",
+    "build:single": "node tools/build-single.mjs",
+    "icons": "node tools/make-icons.mjs"
+  },
+  "license": "UNLICENSED"
+}

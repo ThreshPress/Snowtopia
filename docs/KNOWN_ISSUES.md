@@ -1,0 +1,83 @@
+# Known issues and limits (v0.20)
+
+- **Installing:** Chrome and Edge only offer **Get the app** once they've decided the site can be installed (after a few seconds on the page, over https). Firefox on Android has no install offer: use its menu → Add to Home screen. On iPhones, only Safari (and, on iOS 16.4+, other browsers' share menus) can add to the home screen, and it must be done by hand.
+- **The installed app needs the server once:** opened from the home screen with no connection, solo play works if the game was opened online at least once since the last update (the service worker keeps its files).
+- **On Render's free plan the server sleeps** after about 15 minutes with nobody playing; the next start takes up to a minute, and family worlds start fresh.
+
+- **The far dissolve is a fine dot pattern.** Groups of props in the last quarter of their draw distance thin out with a screen-space dither (no pop any more). On a slow phone at low resolution the dots can be visible on large shapes far away for a moment.
+- **A boomerang can be lost:** if it hits a wall or a person on the way, it bursts like any snowball and doesn't come back. If you've moved more than about 1.7 m from where it comes home, it drops near you instead of being caught.
+- **The Avalanche Roller rolls on open snow only:** it bursts on anything it meets (walls, rocks, forts, ramps), and rolls off ledges. It can't roll over a snow block.
+- **Snow Globe shards come from where the Room says it burst:** if the globe hits a person that your screen showed just missing, its little snowballs start from there.
+- **Bots don't go looking for pickups:** they grab one only when their path takes them over it.
+- **Launcher variety in Adventure:** launcher drops prefer ones you don't own yet. Once you own every one in a rarity, drops of that rarity power up the one with the fewest stars.
+
+- **Full screen doesn't work everywhere** (v0.18.1). iPhones don't let any web page go full screen, so the button explains how to add the game to the Home Screen instead. A copy of the game shown inside another page, like a preview, only goes full screen if that page allows it; otherwise the button says to open the game from its own address. Leaving full screen with the phone's back gesture works as usual. The game doesn't lock the screen's orientation.
+
+- **A family code lives on one device.** Each device makes its own family code the first time; the family world opens wherever someone taps Play with that code. Two parents' phones have different codes unless one joins the other (joined families are remembered, up to four). Settings → New code makes a fresh one. Codes aren't tied to an account (there are no accounts).
+- **Picture codes can be guessed in principle** (160,000 codes). Guessing is limited to 12 tries a minute per address, a code only leads somewhere while someone is playing in that world, and there is no chat, so a guesser could only walk around and throw snowballs. A family that wants to stop sharing can make a new code.
+- **The battle room is new each time:** the family world keeps running for anyone who didn't go, but battle rooms close a minute after they empty. Going back to an old battle isn't possible; step on a circle again.
+- **Teams follow the circles, not a balancer:** everyone (late joiners too) plays on the team of the circle they stood on, so if most of the family picks red, red has more people. Bots are removed as people arrive and moved between teams to even the numbers, but people are never moved.
+- **Go to looks for a clear spot beside your family member** on the same floor (8 directions, 1.6 m away, with nothing in between). If there's none, say on a narrow ledge, it puts you right where they're standing (players don't push each other, so you just overlap until one of you moves).
+- **Snowball School and building:** building stays hidden until school is finished or skipped. Someone who already knows the game can skip it in one tap; the hammer appears straight away.
+- **The single-file version (the artifact preview) has no server**, so Play opens a world on the device and the circles start battles against bots there. Family codes need the hosted game.
+
+- **Lake ice costs a little more to draw up close:** with the cracks, fracture planes and bubbles drawn in the ice, a frame with Aurora Lake filling the screen took about 20% longer on the software renderer used for testing (6% looking out over the fjord's sea ice). Graphics: Low skips the deep layer and the bubbles.
+- **The zipline only goes one way** (lookout to keep). To ride again, walk back out of the north gate and up the ramp.
+- **Other riders' trolleys:** you see another player hanging from their own trolley; the one waiting on the deck stays put while they ride.
+
+- **The summit's fall line points at Santa's Toy Works:** sledding straight down from the summit without steering ends at the back wall of the Toy Works at full speed (a thump and a bounce). The marked sled run bends away from it.
+- **The sled speed blur is drawn in the final picture pass**, so it only shows where post-processing is on (it is off at Graphics: Low); wind streaks and spray still show there.
+
+- **Only three buildings are walk-in** (Holly Cottage, Tinker's Toy Shop, Santa's Toy Works); the others are solid. Interiors cost about 13k triangles and a dozen draw calls when you're near one (they're only drawn within 28 m).
+- **Indoors, the camera gets close:** in the small cottage it sits just behind you under the ceiling, and your character fades into a fine dither when the camera is practically inside it.
+- **Characters aren't dimmed indoors:** rooms use a dimmer indoor light, but players and NPCs keep their outdoor lighting.
+- **The soft world costs triangles:** about a third more scenery triangles (a fifth more in view; about 16% slower frames on the software renderer used for testing, where triangles are the bottleneck; a phone GPU handles them more cheaply). Low-end phones on Auto keep the plain world; anyone can pick Graphics: Low.
+- **Snowball School is Adventure-only** and client-side: in an online room the other players keep playing around you while you learn.
+- **The dissolve near the camera is a fine dither** (a screen-door pattern), not smooth transparency; it only shows on things within about 3 m of the camera, and a whole merged block of the village switches to the dissolving shader while the camera is inside its bounds (checked for speed on a software renderer only, not on a phone GPU).
+- **A pinch must start with the two fingers close together** (under about 260 px apart) and landing within about a fifth of a second of each other (0.4 s if the first finger is in the middle or top of the screen), so very wide or slow pinches turn the camera instead. This is what keeps both thumbs on the pads from ever counting as a pinch.
+- **Achievements, mastery and lifetime stats are kept in your browser** and counted from what the server tells you happened (your freezes, crits, perfect dodges...). Like the rest of progress they can be edited by someone determined; their rewards are cosmetic and XP only, so they can't make anyone stronger in a fight. Bounties, stars and coins go through the server in Adventure.
+- **Slow motion is visual only:** on a perfect dodge, animation and particles slow for half a second, but movement and snowballs keep real time so everyone's game stays in sync. Reduced motion turns it (and hit-stop) off.
+- **Head bonks use a simple height test** on the hit capsule; a lobbed snowball landing on top of someone counts as a head bonk too.
+- **Bots don't block** (they dodge, within the same stamina rules). Blocking is a people's skill for now.
+- **Leaning is visual plus a shifted throw point**: your hit box stays where you stand, so leaning out doesn't make you easier to hit (kept forgiving on purpose).
+- **Perfect Block timing is judged on the server**, so on a slow connection the window feels a little earlier than on your screen.
+- **Progress is stored per browser.** Clearing site data resets it; it doesn't follow you to another device. Online rewards are granted by the server but saved by the client (see roadmap for server-side profiles).
+- **Free Render instances sleep**; the first visit after idling is slow and rooms reset.
+- **Movement is client-predicted** with server speed/bounds checks; a determined cheater could still walk through walls in their own view. Hits and rewards remain server-decided.
+- **Draw calls are ~250 in busy views** (characters are part hierarchies). Fine on modern phones; very old devices should use Graphics: Low.
+- **Name tags in a crowd:** when several players stand in one spot, the farther tags are lifted above the nearer ones or hidden until there is room.
+- **The camera can clip into the giant tree's branches** when you stand right next to it facing away.
+- **Graphics are natural-looking but still stylised.** v0.5 lighting is physically inspired (linear light, filmic tone curve, soft shadows, bounce light, lamp light, contact shading), but every model is still procedural geometry with vertex colours: no image textures, normal maps or real reflections. Characters stay toy-like on purpose. Real GLB art can replace any model via `assets/manifest.json`.
+- **The v0.5 lighting has only been checked on a software GPU** (headless Chrome). Phones get 4 shadow taps instead of 8, and if frames stay slow the game lowers resolution, then turns off contact shading. Graphics: Low still works on old phones.
+- **Post-processing costs GPU time** on older phones; Graphics: Low turns it off (dynamic resolution and the contact-shading fallback kick in automatically).
+- **Lock-on picks the enemy nearest the middle of the view**; tap another enemy in the middle or top of the screen to switch.
+- **Snowbanks and drifts are decoration**: you walk through them (they don't block snowballs either).
+- **Auto bot difficulty is shared by the whole room**, so in a room with several people it follows how the group is doing, not each person.
+- **Weather is cosmetic** apart from visibility in a blizzard (Adventure only).
+- **Lock-on makes touch players more accurate than mouse players** (mouse aiming has no lock-on). Fine against bots and family; there is no public matchmaking.
+- **Swipe timing is tuned by testing, not by real thumbs yet**: a vertical look-drag faster than about 0.4 s can register as a jump or slide.
+- **GLB support is partial**: no textures in merged props, no skinning or animation clips.
+- **Music replacement** via manifest is not wired yet (sound effects are).
+- **Online play inside the Claude artifact preview** isn't available: the artifact is a single static page with no server. Use the Render deployment for family worlds.
+- **Bots route with a waypoint map inside the battle arena** but still use local steering in Adventure, where they can hug a wall for a moment. Snow walls that players build mid-match aren't on the waypoint map; bots steer round them or hop when stuck.
+- **Bot-only matches can be one-sided** for a while (one team freezes a few players and pushes); the catch-up respawn timing evens this out. Tested in headless bot-only matches, not yet with a full room of people.
+- **Built pieces aren't on the bots' waypoint map**: bots steer round them or hop when stuck, but can lose a few seconds behind a big wall.
+- **Building near a moving player** can be refused for a moment while the server catches up with where they are (the ghost then shows red with the reason).
+- **Snowbanks outside the arena are still decoration** you can walk through (inside the battle arena there are none).
+- Headless testing used a software GPU; real-device performance has not been measured yet (about 620k triangles drawn in the village view, shadow pass included; distant characters use a light build).
+- **The land beyond the edge is scenery:** its trees have no collisions and nothing out there can be picked up. Snowballs thrown over the edge land on its snow.
+- **Grid lines on the snow** were traced to shader noise and contact shading and fixed in v0.8.1, but only checked on a software GPU here; if lines still show on a particular phone, Settings → Graphics: Low turns contact shading off.
+- **Effects are cosmetic and pooled:** in a very busy fight the oldest snow chunks and splat marks are recycled early. Chunks land on the surface under the impact and don't collide with walls on the way.
+- **Impact effects can play twice** when your own copy of a snowball bursts on the snow just behind someone and then the server says it hit them (the burst on the player is the one that counts).
+- **The camera kick and FOV punch** are tuned on a software renderer; on a real phone they may want to be a little softer. Reduced Motion turns them off, along with hit-stop, slow motion and the screen-edge flashes.
+- **Santa's warmth for friends** only counts friends standing within the burst's splash; it doesn't revive frozen friends.
+- **The Blizzard's flutter** is part of the shared physics, so everyone sees the same path, but your screen and the server step it at slightly different rates; the server's hit decision is the one that counts, as for every snowball.
+- **Exploring progress lives in your browser like the rest:** which secret spots, chests and snowflakes you've found is sent to the server when you join and checked there for every reward, but it's stored by your browser, so clearing site data lets you find them all again (and re-earn their first-find bonuses).
+- **The wonder of the day changes at midnight UTC**, not local midnight.
+- **Room events need people:** they don't start in a room with only bots, and bots don't help with them. In an online room everyone sees the same event; in solo play it's just you, so the goals are set for one person.
+- **Your copy of a snowball pops on the Jolly Star or a lantern** using the same test as the server, but the server's decision is the one that counts (on a slow connection a near miss can pop on your screen without counting).
+- **Night trails skip spots on top of buildings and rocks**, so the wisps can have a small gap where the path passes something tall.
+- **The ice bridge can melt under you** at dawn if you ignore the warning; you drop onto the slope below, unhurt.
+- **Secret-spot heights were checked in the shared physics, not with real thumbs:** two blocks are enough from at least one side for most characters; heavier characters (Frosty) need three.
+- **Beacons and music boxes are cosmetic hints only** and can be seen through walls (on purpose: they're there to lead you).
+

@@ -1,0 +1,776 @@
+// The hand-designed Snowtopia map plus seeded scatter (trees, presents, lamps).
+// Produces plain data used by: renderer (visuals), physics (colliders), server
+// (loot, quests, bots). Deterministic: identical on every machine.
+import { WORLD_SEED, WORLD_HALF } from '../constants.js';
+import { rng, polylineDist, TAU, smoothstep } from '../math.js';
+import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, RINKS, VILLAGE_RING, OVERLOOK } from './terrain.js';
+import { ZIP, zipPoint } from './zipline.js';
+import { CIRCLES } from './castle.js';
+import { circle, box, ramp, topAt } from './colliders.js';
+import { OPEN, toWorld } from './interiors.js';
+
+const off = (p, lx, lz) => {
+  const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);
+  return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
+};
+const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+
+// ---------- collider generators per prop type ----------
+function roofRamps(p, W, D, wallTop, roofH, col) {
+  const [ax, az] = off(p, 0, -D / 4), [bx, bz] = off(p, 0, D / 4);
+  col.push(ramp(ax, az, W, D / 2, wallTop - 0.2, wallTop, wallTop + roofH, p.rot));
+  col.push(ramp(bx, bz, W, D / 2, wallTop - 0.2, wallTop + roofH, wallTop, p.rot));
+}
+
+// A building you can walk into (OPEN in interiors.js): a floor, four walls with a doorway in the front one and a
+// lintel over it, a ceiling (so you bump your head and the camera stays inside), and the furniture.
+function openHouse(p, col) {
+  const S = OPEN[p.open], r = p.rot || 0, w = p.w, d = p.d, H = p.wallH, t = S.t, F = S.floor, dw = S.door, dh = S.doorH;
+  const bx = (lx, lz, bw, bd, y0, y1, extra, rot = 0) => { const [x, z] = toWorld(p, lx, lz); col.push(box(x, z, bw, bd, p.y + y0, p.y + y1, r + rot, extra)); };
+  bx(0, 0, w, d, -1, F);
+  bx(0, -d / 2 + t / 2, w, t, F, H);
+  bx(-w / 2 + t / 2, 0, t, d, F, H); bx(w / 2 - t / 2, 0, t, d, F, H);
+  const sw = (w - dw) / 2;
+  bx(-(dw / 2 + sw / 2), d / 2 - t / 2, sw, t, F, H); bx(dw / 2 + sw / 2, d / 2 - t / 2, sw, t, F, H);
+  bx(0, d / 2 - t / 2, dw, t, F + dh, H);
+  bx(0, 0, w - t * 2, d - t * 2, H - 0.15, H, { ceiling: 1 });
+  // a hinged front door stands open against the inside of the wall, beside the doorway
+  if (S.swing) bx(-dw / 2 - 0.05, d / 2 - t - (dw - 0.05) / 2, 0.09, dw - 0.05, F, F + dh - 0.05);
+  // a stone step outside the door, half way up to the floor
+  bx(0, d / 2 + 0.25, dw + 0.5, 0.5, -1, F * 0.5);
+  for (const it of S.items) {
+    if (it.solid === false) continue;
+    if (it.r) { const [x, z] = toWorld(p, it.x, it.z); col.push(circle(x, z, it.r, p.y + F - 0.5, p.y + F + it.h)); }
+    else bx(it.x, it.z, it.w, it.d, F - 0.5, F + it.h, undefined, it.rot || 0);
+  }
+}
+
+export const COLLIDE = {
+  cottage(p, col) { if (OPEN[p.open]) openHouse(p, col); else col.push(box(p.x, p.z, p.w, p.d, p.y - 1, p.y + p.wallH, p.rot)); roofRamps(p, p.w + 0.6, p.d + 0.9, p.y + p.wallH, p.roofH, col); },
+  workshop(p, col) { if (OPEN[p.open]) openHouse(p, col); else col.push(box(p.x, p.z, p.w, p.d, p.y - 1, p.y + p.wallH, p.rot)); roofRamps(p, p.w + 0.6, p.d + 1, p.y + p.wallH, p.roofH, col); },
+  cabin(p, col) { COLLIDE.cottage(p, col); },
+  gingerHouse(p, col) { COLLIDE.cottage(p, col); },
+  giantTree(p, col) { col.push(circle(p.x, p.z, 4.4, p.y - 1, p.y + 20)); },
+  pine(p, col) { col.push(circle(p.x, p.z, 0.32 + 0.22 * p.s, p.y - 1, p.y + 7.5 * p.s)); },
+  rock(p, col) { col.push(circle(p.x, p.z, 0.95 * p.s, p.y - 1, p.y + 1.1 * p.s)); },
+  lamp(p, col) { col.push(circle(p.x, p.z, 0.18, p.y - 1, p.y + 3.6)); },
+  fence(p, col) { col.push(box(p.x, p.z, 0.25, p.len, p.y - 1, p.y + 1.0, p.rot)); },
+  stand(p, col) { col.push(box(p.x, p.z, 3.2, 2.0, p.y - 1, p.y + 2.8, p.rot)); },
+  board(p, col) { col.push(box(p.x, p.z, 2.2, 0.4, p.y - 1, p.y + 2.4, p.rot)); },
+  conveyor(p, col) { col.push(box(p.x, p.z, 1.5, p.len, p.y - 1, p.y + 0.85, p.rot, { conveyor: 1.8 })); },
+  machine(p, col) { col.push(box(p.x, p.z, 2.2, 2.2, p.y - 1, p.y + 2.6, p.rot)); },
+  campfire(p, col) { col.push(circle(p.x, p.z, 0.9, p.y - 1, p.y + 0.6)); },
+  bench(p, col) { col.push(box(p.x, p.z, 1.9, 0.7, p.y - 1, p.y + 0.5, p.rot)); },
+  snowman(p, col) { col.push(circle(p.x, p.z, 0.6, p.y - 1, p.y + 1.9)); },
+  target(p, col) { col.push(circle(p.x, p.z, 0.6, p.y - 1, p.y + 1.9, { target: p.id })); },
+  // Castle walls: `tall` walls (the outer curtain) can't be stood on; `walk` walls have a wall-walk with
+  // battlements on both sides, broken by `gapsIn`/`gapsOut` where a ramp arrives.
+  wall(p, col) {
+    const top = p.y + p.h;
+    col.push(box(p.x, p.z, p.len, p.thick, p.y - 2, p.tall ? p.y + 40 : top, p.rot));
+    if (p.walk) for (const s of [-1, 1]) {
+      const lz = s * (p.thick / 2 - PARA_T / 2), gaps = s === p.inner ? p.gapsIn : p.gapsOut;
+      paraLine(p, col, top, -p.len / 2, lz, p.len / 2, lz, (gaps || []).map(([a, b]) => [a + p.len / 2, b + p.len / 2]));
+    }
+  },
+  tower(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 2, p.tall ? p.y + 40 : p.y + p.h)); },
+  // round corner bastion: its top is level with the wall-walks, so the walkway runs all the way round
+  bastion(p, col) {
+    const top = p.y + p.h, { R, seg, angles } = bastionSegs(p), r0 = p.rot || 0;
+    col.push(circle(p.x, p.z, p.r, p.y - 2, top));
+    col.push(circle(p.x, p.z, 0.75, top, top + 6)); // ice spire
+    for (const a0 of angles) { const a = a0 + r0; col.push(box(p.x + Math.sin(a) * R, p.z + Math.cos(a) * R, seg, PARA_T, top, top + PARA_H, a, { para: 1 })); }
+  },
+  keep(p, col) {
+    const top = p.y + p.h, w = p.w / 2, i = PARA_T / 2, G = p.gaps || {}, sh = (g) => (g || []).map(([a, b]) => [a + w, b + w]);
+    col.push(box(p.x, p.z, p.w, p.w, p.y - 1, top, p.rot));
+    if (!p.walk) return;
+    paraLine(p, col, top, -w, -w + i, w, -w + i, sh(G.s));
+    paraLine(p, col, top, -w, w - i, w, w - i, sh(G.n));
+    paraLine(p, col, top, -w + i, -w, -w + i, w, sh(G.w));
+    paraLine(p, col, top, w - i, -w, w - i, w, sh(G.e));
+  },
+  pillar(p, col) { col.push(box(p.x, p.z, p.w, p.w, p.y - 1, p.y + p.h, p.rot)); },
+  // snow geyser: stepping on it launches you to a landing spot (on a wall-walk)
+  pad(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + 0.16, { pad: { up: p.up, tx: p.tx, tz: p.tz, t: p.t } })); },
+  // seals a gate during battles only (moved to layout.arenaColliders)
+  barrier(p, col) { col.push(box(p.x, p.z, p.span, p.thick + 0.2, p.y - 2, p.y + 40, p.rot, { arenaOnly: 1 })); },
+  // a ramp; `land` adds a flat landing at the top so you can step off sideways onto a walkway
+  rampP(p, col) {
+    const L = p.land || 0, [sx, sz] = off(p, 0, -L / 2);
+    col.push(ramp(sx, sz, p.w, p.len - L, (p.y0 ?? p.y) - 1, p.ya ?? p.y, p.yb, p.rot));
+    if (L > 0) { const [lx, lz] = off(p, 0, p.len / 2 - L / 2); col.push(box(lx, lz, p.w, L, (p.y0 ?? p.y) - 1, p.yb, p.rot)); }
+  },
+  gate(p, col) {
+    const top = p.y + p.h, y1 = p.tall ? p.y + 40 : top;
+    const [lx, lz] = off(p, -p.span / 2 - 0.7, 0), [rx, rz] = off(p, p.span / 2 + 0.7, 0);
+    col.push(box(lx, lz, 1.4, p.thick + 0.3, p.y - 2, y1, p.rot), box(rx, rz, 1.4, p.thick + 0.3, p.y - 2, y1, p.rot));
+    col.push(box(p.x, p.z, p.span + 2.8, p.thick, top - 1.7, y1, p.rot));
+    if (p.walk) for (const s of [-1, 1]) { const L = p.span / 2 + 1.4, lz2 = s * (p.thick / 2 - PARA_T / 2); paraLine(p, col, top, -L, lz2, L, lz2, []); }
+  },
+  bridge(p, col) {
+    col.push(box(p.x, p.z, 2.8, p.len, p.deck - 0.35, p.deck, p.rot));
+    const [ax, az] = off(p, -1.5, 0), [bx, bz] = off(p, 1.5, 0);
+    col.push(box(ax, az, 0.2, p.len, p.deck, p.deck + 1, p.rot), box(bx, bz, 0.2, p.len, p.deck, p.deck + 1, p.rot));
+  },
+  treehouse(p, col) {
+    col.push(circle(p.x, p.z, 0.9, p.y - 1, p.y + 10));
+    col.push(box(p.x, p.z, 6.4, 6.4, p.y + 4.5, p.y + 4.8, p.rot));
+    const [hx, hz] = off(p, -0.8, 0.6);
+    col.push(box(hx, hz, 3.4, 3.0, p.y + 4.8, p.y + 7.2, p.rot));
+    const [rx, rz] = off(p, 2.4, -7.9);
+    col.push(ramp(rx, rz, 1.6, 9.6, p.y - 1, p.y, p.y + 4.8, p.rot));
+  },
+  hut(p, col) { col.push(box(p.x, p.z, 2.8, 2.6, p.y - 1, p.y + 2.5, p.rot)); },
+  candyCane(p, col) { col.push(circle(p.x, p.z, 0.3 * p.s, p.y - 1, p.y + 4 * p.s)); },
+  lollipop(p, col) { col.push(circle(p.x, p.z, 0.15, p.y - 1, p.y + 3)); },
+  cave(p, col) {
+    const R = p.r, n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * TAU; // a=0 is local +Z (entrance)
+      const lx = Math.sin(a) * R, lz = Math.cos(a) * R;
+      if (Math.abs(lx) < 1.5 && lz > 0) continue; // doorway
+      const [wx, wz] = off(p, lx, lz);
+      col.push(box(wx, wz, (TAU * R) / n + 0.4, 1.0, p.y - 1, p.y + 3.8, (p.rot || 0) + a));
+    }
+    col.push(box(p.x, p.z, R * 2 + 1, R * 2 + 1, p.y + 3.4, p.y + 5.2, p.rot, { roof: 1 }));
+  },
+  kicker(p, col) { col.push(ramp(p.x, p.z, 4.2, 5, p.y - 2, p.ya, p.yb, p.rot)); },
+  fort(p, col) { col.push(box(p.x, p.z, p.len, 0.9, p.y - 1, p.y + 1.45, p.rot)); },
+  sign(p, col) { col.push(circle(p.x, p.z, 0.15, p.y - 1, p.y + 2.4)); },
+  liftTower(p, col) { col.push(circle(p.x, p.z, 0.4, p.y - 1, p.y + 9)); },
+  crystal(p, col) { col.push(circle(p.x, p.z, 0.55 * p.s, p.y - 1, p.y + 2.4 * p.s)); },
+  presentPile(p, col) { col.push(circle(p.x, p.z, 1.0, p.y - 1, p.y + 1.2)); },
+  tent(p, col) { col.push(box(p.x, p.z, 3, 3, p.y - 1, p.y + 2.4, p.rot)); },
+  flagBase(p, col) { col.push(circle(p.x, p.z, 1.2, p.y - 1, p.y + 0.5)); },
+  waterfall(p, col) { col.push(box(p.x, p.z, p.w, 1.6, p.y - 1, p.y + 11, p.rot)); },
+  telescope(p, col) { col.push(circle(p.x, p.z, 0.35, p.y - 1, p.y + 1.6)); },
+  // Frostwatch Overlook (v0.17). The carved-ice railing along the cliff: one box per span between posts (each
+  // post stands on the ground, p.posts: [x, y] in order along the rail), about waist high
+  balustrade(p, col) {
+    for (let i = 0; i < p.posts.length - 1; i++) {
+      const [x0, y0] = p.posts[i], [x1, y1] = p.posts[i + 1];
+      col.push(box((x0 + x1) / 2, p.z, x1 - x0 + 0.12, 0.5, Math.min(y0, y1) - 1, Math.max(y0, y1) + 1.15));
+    }
+  },
+  // the lookout deck the zipline leaves from: a walkable platform (p.h up) on posts, railed round, with gaps
+  // where the ramp arrives (east) and where you ride off (south)
+  lookout(p, col) {
+    const top = p.y + p.h, hw = p.w / 2, hd = p.d / 2, R = top + 1.1;
+    col.push(box(p.x, p.z, p.w, p.d, top - 0.35, top, 0, { deck: 1 }));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) col.push(circle(p.x + sx * (hw - 0.2), p.z + sz * (hd - 0.2), 0.2, p.y - 1, top));
+    col.push(box(p.x, p.z + hd - 0.05, p.w, 0.12, top, R)); // north
+    col.push(box(p.x - hw + 0.05, p.z, 0.12, p.d, top, R)); // west
+    const g0 = p.gapS[0], g1 = p.gapS[1]; // south, with the launch gap
+    col.push(box((p.x - hw + g0) / 2, p.z - hd + 0.05, g0 - (p.x - hw), 0.12, top, R), box((g1 + p.x + hw) / 2, p.z - hd + 0.05, p.x + hw - g1, 0.12, top, R));
+    const e0 = p.gapE[0], e1 = p.gapE[1]; // east, with the ramp gap
+    col.push(box(p.x + hw - 0.05, (p.z - hd + e0) / 2, 0.12, e0 - (p.z - hd), top, R), box(p.x + hw - 0.05, (e1 + p.z + hd) / 2, 0.12, p.z + hd - e1, top, R));
+    // the gantry that holds the cable
+    for (const gx of [-1.1, 1.1]) col.push(circle(p.x + gx, ZIP.a[2], 0.14, top, top + 3.1));
+  },
+  zipEnd(p, col) { col.push(circle(p.x, p.z, 0.25, p.y - 1, p.y + 2.8)); },
+  banner(p, col) { col.push(circle(p.x, p.z, 0.12, p.y - 1, p.y + 4.4)); },
+  // the castle battle circles' pennant poles (the circle itself is flat snow)
+  teamCircle(p, col) { for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; col.push(circle(p.x + Math.cos(a) * (p.r + 0.35), p.z + Math.sin(a) * (p.r + 0.35), 0.08, p.y - 1, p.y + 2)); } },
+  liftStation(p, col) { col.push(box(p.x, p.z, 4, 3, p.y - 1, p.y + 0.4, p.rot)); },
+  pen(p) {},
+  // ---- v0.11 exploration ----
+  // a stone bell tower: its walls are sheer (the door is frozen shut), so the loft on top is for builders
+  belfry(p, col) {
+    const top = p.y + p.h, w = p.w;
+    col.push(box(p.x, p.z, w, w, p.y - 1, top, p.rot));
+    for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = off(p, lx * (w / 2 - 0.18), lz * (w / 2 - 0.18)); col.push(box(x, z, 0.32, 0.32, top, top + 2.5, p.rot)); }
+    col.push(box(p.x, p.z, w + 0.6, w + 0.6, top + 2.5, top + 3.6, p.rot, { roof: 1 }));
+  },
+  // a tall natural rock column with a flat, snowy top (Owl's Nook)
+  rockPillar(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + p.h)); },
+  // a raised rock shelf with a little cave on top (Crystal Hollow)
+  plinth(p, col) { col.push(box(p.x, p.z, p.w, p.d, p.y - 1, p.y + p.h, p.rot)); },
+  // a tall rock mesa (Aurora Perch) and the high plateau the ice bridge reaches (Starfall Plateau)
+  mesa(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + p.h)); },
+  plateau(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 2, p.top)); },
+  // a candy-striped springboard: land on it to bounce; jump just as you land to bounce higher each time
+  spring(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + 0.35, { spring: { base: p.base, max: p.max } })); },
+  // an erupting snow geyser: a little hop between eruptions, a big launch to its landing spot while it erupts
+  geyser(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + 0.16, { pad: { up: p.up, tx: p.tx, tz: p.tz, t: p.t, cyc: p.cyc, hop: 8 } })); },
+  lakeLantern(p, col) { col.push(circle(p.x, p.z, 0.25, p.y - 1, p.y + 2.2)); },
+};
+
+// Battlements: low walls along the edge of a walkway (local segment a->b of prop p), with gaps
+// given as distance ranges from a. Players can hop over them but can't walk off by accident.
+export const PARA_T = 0.35, PARA_H = 1.0;
+// the solid stretches of [0, len] once the gaps are cut out (shared by colliders and visuals)
+export function solidRuns(len, gaps) {
+  const cuts = (gaps || []).map(([a, b]) => [Math.max(0, a), Math.min(len, b)]).filter(([a, b]) => b > a).sort((q, r) => q[0] - r[0]);
+  const out = []; let t = 0;
+  for (const [a, b] of [...cuts, [len, len]]) { if (a - t > 0.25) out.push([t, a]); t = Math.max(t, b); }
+  return out;
+}
+// which parapet segments of a round bastion stand (the rest are openings where walls join)
+export const BASTION_SEGS = 18;
+export function bastionSegs(p) {
+  const R = p.r - PARA_T / 2, half = Math.asin(Math.min(1, 1.75 / R)), out = [];
+  for (let i = 0; i < BASTION_SEGS; i++) {
+    const a = ((i + 0.5) / BASTION_SEGS) * TAU;
+    if (!(p.open || []).some((o) => Math.abs(angDiff(a, o)) < half + Math.PI / BASTION_SEGS)) out.push(a);
+  }
+  return { R, seg: 2 * R * Math.sin(Math.PI / BASTION_SEGS) + 0.06, angles: out };
+}
+function paraLine(p, col, top, ax, az, bx, bz, gaps) {
+  const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+  const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), wdx = ux * c + uz * s, wdz = -ux * s + uz * c, rot = Math.atan2(-wdz, wdx);
+  for (const [t0, t1] of solidRuns(len, gaps)) {
+    const m = (t0 + t1) / 2, [wx, wz] = off(p, ax + ux * m, az + uz * m);
+    col.push(box(wx, wz, t1 - t0, PARA_T, top, top + PARA_H, rot, { para: 1 }));
+  }
+}
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+
+// The walled battle arena around Glacier Keep (plus a margin): kept clear of random scatter.
+export const KEEP_AREA = { x: 0, z: 95, hx: 39.2, hz: 49.2 };
+export function inKeepArea(x, z, m = 0) { return Math.abs(x - KEEP_AREA.x) < KEEP_AREA.hx + m && Math.abs(z - KEEP_AREA.z) < KEEP_AREA.hz + m; }
+// Battle-arena bounds helpers (rectangle inside the outer curtain wall)
+export function inArena(A, x, z, m = 0) { return Math.abs(x - A.x) <= A.hx + m && Math.abs(z - A.z) <= A.hz + m; }
+export function clampArena(A, s) {
+  let hit = false;
+  if (s.x < A.x - A.hx) { s.x = A.x - A.hx; s.vx = Math.max(0, s.vx || 0); hit = true; }
+  if (s.x > A.x + A.hx) { s.x = A.x + A.hx; s.vx = Math.min(0, s.vx || 0); hit = true; }
+  if (s.z < A.z - A.hz) { s.z = A.z - A.hz; s.vz = Math.max(0, s.vz || 0); hit = true; }
+  if (s.z > A.z + A.hz) { s.z = A.z + A.hz; s.vz = Math.min(0, s.vz || 0); hit = true; }
+  return hit;
+}
+
+let cached = null;
+export function getLayout() { return cached || (cached = buildLayout()); }
+
+function buildLayout() {
+  const T = getTerrain();
+  const R = rng(WORLD_SEED);
+  const props = [], colliders = [];
+  const groundY = (x, z) => T.heightAt(x, z);
+  const add = (type, x, z, params = {}) => {
+    const p = { type, x, z, rot: 0, ...params };
+    if (p.y === undefined) p.y = groundY(x, z);
+    props.push(p);
+    const gen = COLLIDE[type];
+    if (gen) gen(p, colliders);
+    return p;
+  };
+
+  // ===== Christmas Village =====
+  add('giantTree', 0, 0);
+  const village = [];
+  const COTTAGE_COLORS = ['#c94f4f', '#3f8f7a', '#e0a64a', '#5a79c9', '#a8678f', '#e07a4a', '#4a9fbf', '#86a83f', '#c97a9a'];
+  [-72, 54, 72, 108, 155, 200, 225, 250].forEach((deg, i) => {
+    const a = (deg * Math.PI) / 180, r = 29;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    // the first cottage (red, south-east of the tree) is Holly Cottage: you can go inside
+    village.push(add('cottage', x, z, { rot: faceTo(x, z, 0, 0), w: 6 + (i % 3) * 0.6, d: 5.2, wallH: 3.0, roofH: 2.4, color: COTTAGE_COLORS[i], v: i, lit: true, ...(i === 0 ? { open: 'home', id: 'home' } : {}) }));
+  });
+  {
+    const a = (10 * Math.PI) / 180, x = Math.cos(a) * 30, z = Math.sin(a) * 30;
+    add('cottage', x, z, { rot: faceTo(x, z, 0, 0), w: 8.5, d: 6.2, wallH: 3.6, roofH: 2.8, color: '#d9485f', v: 20, shop: true, lit: true, id: 'shop', open: 'shop' });
+  }
+  add('stand', 9, 9, { rot: faceTo(9, 9, 0, 0), id: 'cocoa' });
+  add('board', -9, 9, { rot: faceTo(-9, 9, 0, 0), id: 'questboard' });
+  add('campfire', 8, -8, { station: true });
+  [[0, -7.5], [7.5, 0], [0, 7.5], [-7.5, 0]].forEach(([x, z]) => add('bench', x, z, { rot: faceTo(x, z, 0, 0) }));
+  const targets = [[-8.5, -7.5], [-11, -3.5], [-4, -11]].map(([x, z], i) => add('target', x, z, { rot: faceTo(x, z, 0, 0), id: 't' + i }));
+  [[15, -17], [-17, 15], [-20, -14], [18, 20]].forEach(([x, z], i) => add('snowman', x, z, { rot: faceTo(x, z, 0, 0), react: true, v: i }));
+  [[3.6, 3.4], [-3.8, 3.0], [3.2, -3.8], [-3.5, -3.4]].forEach(([x, z], i) => add('presentPile', x, z, { v: i }));
+  add('rink', RINKS[0].x, RINKS[0].z, { r: RINKS[0].r, y: RINKS[0].y });
+
+  // Santa's Toy Works (yard + workshop)
+  add('workshop', 0, -63, { w: 22, d: 8, wallH: 6, roofH: 3.4, color: '#b83a3a', id: 'workshop', open: 'workshop' });
+  const yardFence = [
+    [-14, -56, Math.PI / 2 * 0, 18, 0], // west side, along z
+    [14, -60, 0, 10, 0], // east side (north part)
+  ];
+  add('wall', -14, -55.5, { len: 0.8, thick: 17, h: 1.3, rot: 0, style: 'hedge' });
+  add('wall', 14, -60, { len: 0.8, thick: 8, h: 1.3, rot: 0, style: 'hedge' });
+  add('wall', 14, -47.5, { len: 0.8, thick: 3, h: 1.3, rot: 0, style: 'hedge' });
+  add('wall', -8.75, -47, { len: 10.5, thick: 0.8, h: 1.3, rot: 0, style: 'hedge' });
+  add('wall', 8.75, -47, { len: 10.5, thick: 0.8, h: 1.3, rot: 0, style: 'hedge' });
+  void yardFence;
+  add('conveyor', -6, -54, { len: 10, rot: Math.PI / 2 });
+  add('conveyor', 5, -56.5, { len: 10, rot: -Math.PI / 2 });
+  add('machine', -12, -54, { v: 0 });
+  add('machine', 11.2, -56.5, { v: 1 });
+  add('machine', 0, -52, { v: 2 });
+  add('presentPile', -11, -64.5, { v: 4 });
+  add('presentPile', 11, -51, { v: 5 });
+  add('campfire', -8, -50, { station: true });
+
+  // Reindeer pen
+  {
+    const cx = 32, cz = -30, r = 6.5, n = 14;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, am = (a0 + a1) / 2;
+      const gateA = Math.atan2(-25 - cz, 27 - cx);
+      let da = Math.abs(((am - gateA + Math.PI) % TAU + TAU) % TAU - Math.PI);
+      if (da < 0.35) continue;
+      const x = cx + Math.cos(am) * r, z = cz + Math.sin(am) * r;
+      add('fence', x, z, { len: 2 * r * Math.sin(Math.PI / n) + 0.1, rot: faceTo(x, z, cx, cz) + Math.PI / 2 });
+    }
+    add('hut', cx + 2.5, cz - 3, { rot: faceTo(cx + 2.5, cz - 3, cx, cz), style: 'stable', color: '#8a5a3c' });
+  }
+
+  // ===== Signposts =====
+  [[17, -1, 'Aurora Lake', 0], [-17, -3, 'Frostpine Forest', 1], [3, -20, 'Toy Works & Snowcap', 2], [-14, 18, 'Gingerbread Hamlet', 3], [3, 22, 'Glacier Keep', 4], [14, -12, 'Reindeer Pen', 5]].forEach(([x, z, text, v]) => add('sign', x, z, { text, v, rot: faceTo(x, z, 0, 0) }));
+
+  // ===== Frostpine Forest =====
+  add('cabin', -88, -32, { rot: faceTo(-88, -32, -96, -28), w: 6, d: 5, wallH: 2.8, roofH: 2.2, color: '#6b4f3a', v: 30, old: true, id: 'cabin' });
+  add('treehouse', -81, 34, { rot: 0, id: 'treehouse' });
+  add('campfire', -70, -14, { station: true });
+  // imp camp
+  {
+    const cx = -112, cz = 22;
+    [0, 1, 2, 3].forEach((i) => { const a = i / 4 * TAU + 0.4; add('tent', cx + Math.cos(a) * 6.5, cz + Math.sin(a) * 6.5, { rot: faceTo(cx + Math.cos(a) * 6.5, cz + Math.sin(a) * 6.5, cx, cz), color: '#7fb8e6', imp: true }); });
+    add('campfire', cx, cz, { imp: true });
+  }
+  // Whisperfall: frozen waterfall + pond + hidden grotto
+  add('waterfall', -119.5, -58, { w: 9, rot: Math.PI / 2, y: groundY(-114, -58) });
+  add('cave', -112, -72, { r: 4.3, rot: Math.PI / 2, id: 'grotto' });
+  [[-108, -67.5, 1.4], [-107, -69, 1.0], [-108.5, -76, 1.2], [-106.5, -75, 0.8], [-110, -66, 0.9]].forEach(([x, z, s]) => add('crystal', x, z, { s }));
+
+  // ===== Snowcap Mountains =====
+  add('campfire', -10, -125, { station: true });
+  add('telescope', -1, -134, { rot: Math.PI, look: 0, pitch: -0.22 }); // points down at the village
+  add('flagBase', -6, -136, { flag: '#e8364f' });
+  add('sign', 0, -124, { text: 'Sled Run ↓', v: 6, rot: Math.PI });
+  for (let i = 1; i < SLED_RUN.length - 1; i += 1) {
+    if (i === 3) continue;
+    const [ax, az] = SLED_RUN[i], [bx, bz] = SLED_RUN[i + 1];
+    const t = 0.55, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    const kp = { x, z, rot: faceTo(ax, az, bx, bz) };
+    const [ux, uz] = off(kp, 0, -2.5), [dx2, dz2] = off(kp, 0, 2.5);
+    add('kicker', x, z, { rot: kp.rot, ya: groundY(ux, uz) - 0.15, yb: groundY(dx2, dz2) + 1.5 });
+  }
+  add('cave', 30, -108, { r: 4.3, rot: -Math.PI / 2, id: 'glimmer' });
+  // chairlift
+  const lift = { base: [27, -70], top: [-1, -122], towers: [] };
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5, x = lift.base[0] + (lift.top[0] - lift.base[0]) * t, z = lift.base[1] + (lift.top[1] - lift.base[1]) * t;
+    lift.towers.push(add('liftTower', x + 2.2, z, { rot: faceTo(lift.base[0], lift.base[1], lift.top[0], lift.top[1]) }));
+  }
+  add('liftStation', lift.base[0] + 2.2, lift.base[1], { rot: faceTo(lift.base[0], lift.base[1], lift.top[0], lift.top[1]), id: 'liftBase' });
+  add('liftStation', lift.top[0] + 2.2, lift.top[1], { rot: faceTo(lift.base[0], lift.base[1], lift.top[0], lift.top[1]), id: 'liftTop' });
+  lift.y0 = groundY(...lift.base); lift.y1 = groundY(...lift.top);
+
+  // ===== Aurora Lake =====
+  [[76, 31], [98, -3], [113, 33]].forEach(([x, z], i) => add('hut', x, z, { rot: faceTo(x, z, LAKE.x, LAKE.z) + Math.PI, color: ['#e2574c', '#f2b134', '#3a9fd6'][i], v: i, id: 'hut' + i }));
+  add('pine', ISLAND.x - 1.5, ISLAND.z - 1.5, { s: 1.2, v: 1 });
+  add('campfire', 47, 24, { station: true });
+  [[80, 12, 1.3], [96, 38, 1.0], [108, 8, 1.6], [70, 2, 0.9], [118, 20, 1.1]].forEach(([x, z, s]) => add('crystal', x, z, { s }));
+  add('bench', 50, 20, { rot: faceTo(50, 20, LAKE.x, LAKE.z) });
+
+  // ===== Glacier Keep: ice castle and battle arena =====
+  // A concentric ice castle. The outer curtain wall encloses the whole arena: two base yards
+  // (south: Peppermint, north: Frost), two flank lanes, and the inner ward around the keep.
+  // The layout is point-symmetric about its centre, so neither team has an advantage.
+  // Wall-walks, corner bastions and the keep roof are walkable with battlements; every ramp ends
+  // on a walkway, and snow geysers in the lanes launch you up onto the walls. In battles the outer
+  // gates are sealed with ice (arena-only colliders) so nobody wanders out of the match.
+  const CX = 0, CZ = 95, Y0 = 0.4, H = 6.5, TH = 3, OH = 8, OTH = 2.4, RW = 2.4;
+  const mir = (x, z) => [2 * CX - x, 2 * CZ - z];
+  const both = (type, x, z, params = {}, mparams = {}) => {
+    add(type, x, z, { ...params });
+    const [mx, mz] = mir(x, z);
+    add(type, mx, mz, { ...params, ...mparams, rot: (params.rot || 0) + Math.PI });
+  };
+  // a wall from (x0,z0) to (x1,z1); gaps are pairs of world points along it
+  const wallBoth = (x0, z0, x1, z1, o) => {
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+    const rot = Math.atan2(-uz, ux), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    const inner = (CX - mx) * Math.sin(rot) + (CZ - mz) * Math.cos(rot) > 0 ? 1 : -1;
+    const loc = ([px, pz]) => (px - mx) * ux + (pz - mz) * uz;
+    const conv = (gs) => (gs || []).map(([a, b]) => [Math.min(loc(a), loc(b)), Math.max(loc(a), loc(b))]);
+    both('wall', mx, mz, { len, thick: o.thick, h: o.h, rot, style: 'ice', y: Y0, walk: !!o.walk, tall: !!o.tall, inner, gapsIn: conv(o.gapsIn), gapsOut: conv(o.gapsOut) });
+  };
+  // packed-snow stairs: white against the blue ice so you can spot the way up
+  const ramp = (x, z, len, rot, yb) => both('rampP', x, z, { len, w: RW, rot, ya: Y0, yb, y: Y0, style: 'snow', land: 2.8 });
+
+  // inner ward: walls with wall-walks, gates on all four sides, round bastions at the corners
+  const IR = 4, bEdge = Math.sqrt(IR * IR - (TH / 2) ** 2) - 0.3;
+  wallBoth(-24 + bEdge, 71, -4.4, 71, { thick: TH, h: H, walk: true, gapsIn: [[[-9.2, 71], [-4.4, 71]]] });
+  wallBoth(4.4, 71, 24 - bEdge, 71, { thick: TH, h: H, walk: true, gapsOut: [[[15.2, 71], [21, 71]]] });
+  wallBoth(24, 71 + bEdge, 24, 90.6, { thick: TH, h: H, walk: true });
+  wallBoth(24, 99.4, 24, 119 - bEdge, { thick: TH, h: H, walk: true, gapsIn: [[[24, 110.2], [24, 116]]] });
+  both('gate', 0, 71, { span: 6, thick: TH, h: H, y: Y0, rot: 0, walk: true });
+  both('gate', 24, 95, { span: 6, thick: TH, h: H, y: Y0, rot: Math.PI / 2, walk: true });
+  both('bastion', 24, 71, { r: IR, h: H, y: Y0, open: [-Math.PI / 2, 0], v: 0 });
+  both('bastion', -24, 71, { r: IR, h: H, y: Y0, open: [Math.PI / 2, 0], v: 1 });
+  // the keep in the middle: the high ground, reached by one ramp from each team's side
+  add('keep', CX, CZ, { w: 12, h: 8, y: Y0, walk: true, gaps: { w: [[1.6, 6]], e: [[-6, -1.6]] } });
+  ramp(-6 - RW / 2, CZ - 2, 16, 0, Y0 + 8);
+  // ramps up to the wall-walks: one inside by each gate, one inside by a bastion, one from each base yard
+  ramp(-12.2, 71 + TH / 2 + RW / 2, 15, Math.PI / 2, Y0 + H);
+  ramp(24 - TH / 2 - RW / 2, 107.5, 15, 0, Y0 + H);
+  ramp(12.5, 71 - TH / 2 - RW / 2, 15, Math.PI / 2, Y0 + H);
+  // snow geysers in the flank lanes launch you onto the side wall-walks
+  both('pad', 28.2, 78, { r: 0.85, up: 21, tx: 23.6, tz: 78, t: 1.21, y: Y0 }, { tx: -23.6, tz: 112 });
+  both('pad', 28.2, 112, { r: 0.85, up: 21, tx: 23.6, tz: 112, t: 1.21, y: Y0 }, { tx: -23.6, tz: 78 });
+
+  // outer curtain: too tall to climb or stand on; gates open in Adventure, sealed in battles
+  const TR = 4.2, tEdge = Math.sqrt(TR * TR - (OTH / 2) ** 2) - 0.3;
+  wallBoth(-38 + tEdge, 47, -4.4, 47, { thick: OTH, h: OH, tall: true });
+  wallBoth(4.4, 47, 38 - tEdge, 47, { thick: OTH, h: OH, tall: true });
+  wallBoth(38, 47 + tEdge, 38, 90.6, { thick: OTH, h: OH, tall: true });
+  wallBoth(38, 99.4, 38, 143 - tEdge, { thick: OTH, h: OH, tall: true });
+  both('gate', 0, 47, { span: 6, thick: OTH, h: OH, y: Y0, rot: 0, tall: true });
+  both('gate', 38, 95, { span: 6, thick: OTH, h: OH, y: Y0, rot: Math.PI / 2, tall: true });
+  both('tower', 38, 47, { r: TR, h: 12, y: Y0, v: 0, tall: true });
+  both('tower', -38, 47, { r: TR, h: 12, y: Y0, v: 1, tall: true });
+  both('barrier', 0, 47, { span: 6.2, thick: OTH, y: Y0, rot: 0 });
+  both('barrier', 38, 95, { span: 6.2, thick: OTH, y: Y0, rot: Math.PI / 2 });
+
+  // base yards
+  const arena = { x: CX, z: CZ, hx: 36.4, hz: 46.4, r: 59, bases: { peppermint: { x: 0, z: 57 }, frost: { x: 0, z: 133 } }, pickups: [] };
+  both('flagBase', 0, 57, { team: 'peppermint' }, { team: 'frost' });
+  both('campfire', -10, 54.5, { station: true, team: 'peppermint' }, { team: 'frost' });
+  both('campfire', 10, 54.5, { station: true, team: 'peppermint' }, { team: 'frost' });
+  both('tent', 17.5, 51.8, { rot: -Math.PI / 2, color: '#ff4d6d', team: 'peppermint' }, { color: '#3d9bff', team: 'frost' });
+  both('fort', -11, 63, { len: 4.2, rot: 0.15 }); both('fort', 11, 63, { len: 4.2, rot: -0.15 }); both('fort', 0, 65.2, { len: 4.2 });
+  both('fort', -28, 61.5, { len: 4.2, rot: 0.6 }); both('fort', 28, 61.5, { len: 4.2, rot: -0.6 });
+  both('pine', -31, 53, { s: 1.05, v: 0 }); both('pine', 32, 55.5, { s: 0.95, v: 2 });
+  // flank lanes: staggered cover so you can't be sniped from one end to the other
+  both('fort', 30.5, 84, { len: 4.2 }); both('fort', 32.6, 95, { len: 4.2 }); both('fort', 30.5, 106, { len: 4.2 });
+  // inner ward: cover around the keep, slippery rinks in two corners
+  both('pillar', -11.5, 90, { w: 1.8, h: 3.4, y: Y0 }); both('pillar', 11.5, 90, { w: 1.8, h: 3.4, y: Y0 });
+  both('fort', -14.5, 82, { len: 4.2, rot: 0.35 }); both('fort', 18, 95, { len: 4.2, rot: Math.PI / 2 });
+  add('rink', RINKS[1].x, RINKS[1].z, { r: RINKS[1].r, y: Y0 }); add('rink', RINKS[3].x, RINKS[3].z, { r: RINKS[3].r, y: Y0 });
+  // lamps light the arena at night
+  for (const [x, z] of [[-5.6, 68.3], [-9.8, 84], [9.8, 84], [35.4, 72], [35.4, 118]]) both('lamp', x, z, { v: 'lantern' });
+  arena.pickups = [[-20, 61], [20, 61], [33.5, 89], [0, 79.5]].flatMap(([x, z]) => [[x, z], mir(x, z)]).concat([[0, 95, 'top']]);
+
+  // ===== Gingerbread Hamlet =====
+  {
+    const cx = -78, cz = 84;
+    const GH = [[-10, -6], [9, -8], [12, 6], [-9, 9], [1, 14]];
+    GH.forEach(([dx, dz], i) => add('gingerHouse', cx + dx, cz + dz, { rot: faceTo(cx + dx, cz + dz, cx, cz), w: 5, d: 4.4, wallH: 2.6, roofH: 2.1, v: i, lit: true }));
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + 0.2, rr = 19 + (i % 2) * 2;
+      add(i % 2 ? 'candyCane' : 'lollipop', cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, { s: 1 + (i % 3) * 0.25, v: i, rot: a });
+    }
+    add('campfire', cx + 6, cz - 2, { station: true });
+  }
+
+  // ===== v0.11: places to explore =====
+  // Hideouts: just out of jumping reach (about 5.4 m up, where a double jump tops out near 4.5 m for even the
+  // bounciest character), so you build your way up (two stacked blocks and a jump), or find another way.
+  const belfry = add('belfry', 27, -15, { rot: faceTo(27, -15, 0, 0), w: 3.0, h: 5.2, id: 'belfry' });
+  add('sign', 24.4, -12.2, { text: 'Belfry: builders welcome!', v: 7, rot: faceTo(24.4, -12.2, 0, 0) });
+  const owl = add('rockPillar', -98, 9, { r: 1.9, h: 5.25, id: 'owl' });
+  add('sign', -95.2, 12.4, { text: "Owl's Nook ↑", v: 8, rot: faceTo(-95.2, 12.4, -80, 24) });
+  const hol = add('plinth', 70, -62, { w: 7.6, d: 7.6, h: 5.45, rot: faceTo(70, -62, 52, -50), id: 'hollowBase' });
+  add('cave', 70, -62, { r: 2.8, rot: hol.rot, y: hol.y + hol.h, id: 'hollow', small: true });
+  { const [sx, sz] = off(hol, 2.6, 5.6); add('sign', sx, sz, { text: 'Crystal Hollow ↑', v: 9, rot: hol.rot }); }
+  // Aurora Perch: a tall mesa on the lake's north shore; its geyser erupts every few seconds. Step on while it
+  // erupts and it throws you up onto the top. (Flight: up 26 m/s for 1.6 s, over the edge with room to spare.)
+  const perch = add('mesa', 79, -33, { r: 3.2, h: 8.5, id: 'perch' });
+  {
+    // the geyser stands a few steps from the mesa; the flight is the shortest one that clears the rim with room to
+    // spare (checked along the whole arc, for a body 0.45 m wide) and lands in the middle of the top
+    const dir = [0.21, 0.98], dl = Math.hypot(dir[0], dir[1]), gd = perch.r + 4.2;
+    const gx = perch.x + (dir[0] / dl) * gd, gz = perch.z + (dir[1] / dl) * gd, gy = groundY(gx, gz), top = perch.y + perch.h;
+    const tx = perch.x, tz = perch.z, D = Math.hypot(tx - gx, tz - gz);
+    const upFor = (t) => (top + 0.05 - gy + 13 * t * t) / t;
+    const clears = (t) => { const up = upFor(t); for (let k = 1; k <= 60; k++) { const tau = (k / 60) * t, rr = D - (tau / t) * D; if (rr < perch.r + 0.45 && rr > perch.r - 0.6 && gy + up * tau - 13 * tau * tau < top + 0.35) return false; } return true; };
+    let t = 1.0; while (t < 2.4 && !clears(t)) t += 0.05;
+    add('geyser', gx, gz, { r: 0.9, y: gy, tx, tz, t, up: upFor(t), cyc: [5, 1.4, 0], id: 'perchGeyser' });
+  }
+  // springboards: one at the Toy Works by the workshop wall (three bounces in time reach the roof),
+  // one in the village just for fun
+  add('spring', -6.5, -57.7, { r: 1.0, base: 11, max: 23, id: 'springWorks' });
+  add('spring', 13, 15.5, { r: 1.0, base: 11, max: 23, id: 'springPlaza' });
+  // Starfall Plateau: a rock tower below the summit ridge, its top level with the ridge 17 m away. At night (and
+  // all day on Ice Bridge days) a bridge of starlit ice reaches it from the ridge.
+  const SB = { x: 11, z: -125, a: 4.16, D: 17 };
+  const SA = [SB.x + Math.cos(SB.a) * SB.D, SB.z + Math.sin(SB.a) * SB.D];
+  const plat = add('plateau', SB.x, SB.z, { r: 3.6, top: groundY(SA[0], SA[1]) + 0.05, id: 'starfall' });
+  const iceBridge = (() => {
+    const ux = (SA[0] - SB.x) / SB.D, uz = (SA[1] - SB.z) / SB.D, s0 = plat.r - 0.6, s1 = SB.D - 0.6, len = s1 - s0;
+    const cx = SB.x + ux * (s0 + len / 2), cz = SB.z + uz * (s0 + len / 2), rot = Math.atan2(ux, uz), y = plat.top;
+    const cols = [box(cx, cz, 2.6, len, y - 0.35, y, rot, { iceBridge: 1 })];
+    for (const sd of [-1, 1]) { const [rx, rz] = off({ x: cx, z: cz, rot }, sd * 1.35, 0); cols.push(box(rx, rz, 0.22, len, y, y + 0.9, rot, { iceBridge: 1 })); }
+    return { x: cx, z: cz, rot, len, y, w: 2.6, from: [SA[0], SA[1]], to: [SB.x + ux * s0, SB.z + uz * s0], cols };
+  })();
+  // lanterns round Aurora Lake (lit together in the Lantern Lights room event)
+  const lanterns = [];
+  for (let k = 0; k < 6; k++) {
+    for (let tries = 0; tries < 8 && lanterns.length === k; tries++) {
+      const a = (k / 6) * TAU + 0.35 + tries * 0.09 * (tries % 2 ? 1 : -1), dd = 1.12 + (tries > 3 ? 0.05 : 0);
+      const x = LAKE.x + Math.cos(a) * LAKE.rx * dd, z = LAKE.z + Math.sin(a) * LAKE.rz * dd;
+      if (colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.br + 1.6)) continue;
+      lanterns.push(add('lakeLantern', x, z, { v: k, rot: faceTo(x, z, LAKE.x, LAKE.z) }));
+    }
+  }
+
+  // ===== Bridge where the lake path crosses the river =====
+  const bridges = [];
+  {
+    const path = PATHS[2];
+    let best = { d: Infinity };
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, az] = path[i], [bx, bz] = path[i + 1], L = Math.hypot(bx - ax, bz - az);
+      for (let s = 0; s <= L; s += 0.5) {
+        const x = ax + (bx - ax) * (s / L), z = az + (bz - az) * (s / L);
+        const d = polylineDist(x, z, RIVER);
+        if (d < best.d) best = { d, x, z, rot: faceTo(ax, az, bx, bz) };
+      }
+    }
+    const p = { x: best.x, z: best.z, rot: best.rot };
+    const [ex, ez] = off(p, 0, 8.5), [fx, fz] = off(p, 0, -8.5);
+    const deck = Math.max(groundY(ex, ez), groundY(fx, fz), -0.2) + 0.25;
+    bridges.push(add('bridge', best.x, best.z, { rot: best.rot, len: 16, deck, y: deck }));
+  }
+
+  // ===== Lamps along paths =====
+  const lampPts = [];
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * TAU + 0.13, r = VILLAGE_RING + 3.1;
+    lampPts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  PATHS.forEach((path) => {
+    let side = 1, acc = 6;
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, az] = path[i], [bx, bz] = path[i + 1], L = Math.hypot(bx - ax, bz - az);
+      const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let s = acc; s < L; s += 12) {
+        const x = ax + (bx - ax) * (s / L) + nx * 3.1 * side, z = az + (bz - az) * (s / L) + nz * 3.1 * side;
+        lampPts.push([x, z]); side = -side;
+      }
+      acc = 6;
+    }
+  });
+  const nearCollider = (x, z, pad) => colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.br + pad);
+  for (const [x, z] of lampPts) {
+    if (Math.abs(x) > WORLD_HALF - 6 || Math.abs(z) > WORLD_HALF - 6) continue;
+    if (T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.05 || nearCollider(x, z, 1.4)) continue;
+    if (inKeepArea(x, z, 6)) continue;
+    add('lamp', x, z, { v: Math.hypot(x, z) < 50 || Math.hypot(x + 78, z - 84) < 30 ? 'cane' : 'lantern' });
+  }
+
+  // ===== Scatter: rocks & pines =====
+  const notHere = (x, z) => {
+    if (Math.abs(x) > WORLD_HALF - 3 || Math.abs(z) > WORLD_HALF - 3) return true;
+    if (pathDist(x, z) < 4.5) return true;
+    if (T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.08) return true;
+    if (polylineDist(x, z, RIVER) < 7) return true;
+    if (polylineDist(x, z, SLED_RUN) < 7.5) return true;
+    if (Math.hypot(x, z) < 38) return true;
+    if (Math.hypot(x, z + 56) < 22) return true;
+    if (Math.hypot(x + 78, z - 84) < 23) return true;
+    if (inKeepArea(x, z, 7)) return true;
+    if (Math.hypot(x - 32, z + 30) < 11) return true;
+    if (polylineDist(x, z, [[29.2, -68], [1.2, -124]]) < 5.5) return true;
+    return nearCollider(x, z, 2.2);
+  };
+  const density = (x, z) => {
+    const h = T.heightAt(x, z);
+    if (h > 34) return 0.04;
+    let d = 0.22;
+    d += smoothstep(-48, -75, x) * 0.62; // forest
+    d += smoothstep(-70, -95, z) * 0.18 * (1 - smoothstep(20, 34, h)); // mountain foothills
+    if (lakeDist(x, z) < 1.4) d = 0.16;
+    if (x > 60 && z < -40) d += 0.15;
+    return Math.min(0.9, d);
+  };
+  for (let gz = -WORLD_HALF + 4; gz < WORLD_HALF - 3; gz += 6.5) {
+    for (let gx = -WORLD_HALF + 4; gx < WORLD_HALF - 3; gx += 6.5) {
+      const x = gx + R.range(-2.6, 2.6), z = gz + R.range(-2.6, 2.6);
+      const roll = R(), roll2 = R(), sizeRoll = R(), vRoll = R();
+      if (notHere(x, z)) continue;
+      const n = T.normalAt(x, z);
+      if (n[1] < 0.72) { if (roll < 0.25) add('rock', x, z, { s: 0.8 + sizeRoll * 1.4, v: Math.floor(vRoll * 3), rot: roll2 * TAU }); continue; }
+      if (roll < density(x, z)) add('pine', x, z, { s: 0.75 + sizeRoll * 0.75, v: Math.floor(vRoll * 3), rot: roll2 * TAU });
+      else if (roll < density(x, z) + 0.035) add('rock', x, z, { s: 0.5 + sizeRoll * 1.0, v: Math.floor(vRoll * 3), rot: roll2 * TAU });
+    }
+  }
+  // ---------- snow decoration (visual only, own random stream so nothing else moves) ----------
+  const D = rng(WORLD_SEED + 991);
+  // plowed snowbanks along both edges of every path
+  for (const line of PATHS) {
+    for (let k = 0; k < line.length - 1; k++) {
+      const [ax, az] = line[k], [bx, bz] = line[k + 1], len = Math.hypot(bx - ax, bz - az);
+      const ux = (bx - ax) / len, uz = (bz - az) / len, rot = Math.atan2(ux, uz);
+      for (let t = 2; t < len - 1; t += 3.6 + D() * 1.2) {
+        for (const side of [-1, 1]) {
+          if (D() < 0.12) continue;
+          const off = 3.3 + D() * 0.5, x = ax + ux * t - uz * off * side, z = az + uz * t + ux * off * side;
+          if (Math.hypot(x, z) < 17 || inKeepArea(x, z, 3) || T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.1 || nearCollider(x, z, 0.6)) continue;
+          if (Math.abs(x) > WORLD_HALF - 4 || Math.abs(z) > WORLD_HALF - 4) continue;
+          add('bank', x, z, { rot: rot + (D() - 0.5) * 0.25, s: 0.8 + D() * 0.5, v: Math.floor(D() * 3) });
+        }
+      }
+    }
+  }
+  // wind-blown drifts piled against the back and one side of houses
+  for (const h of props.filter((q) => q.type === 'cottage' || q.type === 'cabin' || q.type === 'gingerHouse')) {
+    const fx = Math.sin(h.rot), fz = Math.cos(h.rot), rx = Math.cos(h.rot), rz = -Math.sin(h.rot), d = (h.d || 5) / 2, w = (h.w || 6) / 2;
+    // wall: how far the house wall is from the drift's centre along its +z (the drift is cut off there)
+    add('drift', h.x - fx * (d + 0.9), h.z - fz * (d + 0.9), { rot: h.rot, s: (h.w || 6) / 6, v: 0, wall: 0.9 });
+    const sd = D() < 0.5 ? 1 : -1;
+    add('drift', h.x + rx * (w + 0.8) * sd, h.z + rz * (w + 0.8) * sd, { rot: h.rot - sd * Math.PI / 2, s: (h.d || 5) / 6.5, v: 1, wall: 0.8 });
+  }
+  // lumps, dry grass poking through and pebbles scattered over open snow
+  for (let gz = -WORLD_HALF + 3; gz < WORLD_HALF - 3; gz += 5) {
+    for (let gx = -WORLD_HALF + 3; gx < WORLD_HALF - 3; gx += 5) {
+      const x = gx + D.range(-2.2, 2.2), z = gz + D.range(-2.2, 2.2), r = D(), sz = D(), vr = D();
+      if (Math.hypot(x, z) < 15 || inKeepArea(x, z, 2) || pathDist(x, z) < 3.8 || T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.1 || nearCollider(x, z, 0.8)) continue;
+      if (T.normalAt(x, z)[1] < 0.8) continue;
+      if (r < 0.0) add('lump', x, z, { rot: vr * TAU, s: 0.6 + sz * 1.2, v: Math.floor(vr * 3) });
+      else if (r < 0.08) add('tuft', x, z, { rot: vr * TAU, s: 0.7 + sz * 0.6, v: Math.floor(vr * 3) });
+      else if (r < 0.11) add('pebbles', x, z, { rot: vr * TAU, s: 0.6 + sz * 0.6, v: Math.floor(vr * 3) });
+    }
+  }
+
+
+  // ===== Frostwatch Overlook: behind Glacier Keep, where the land ends (v0.17) =====
+  // The north gate used to open onto a slope that ran into the edge of the world. Now it opens onto a terrace
+  // on top of a sea cliff, railed along the edge, looking out over a frozen fjord (seen, never walked on: the
+  // railing is the edge). A lookout deck at the west end launches the Frostwatch Zipline back over the curtain
+  // wall into the keep. Added after the scatter, so nothing random moves.
+  {
+    const TY = OVERLOOK.y, posts = [];
+    for (let x = -46; x <= 46.01; x += 2) posts.push([x, T.heightAt(x, OVERLOOK.rail)]);
+    add('balustrade', 0, OVERLOOK.rail, { posts, y: TY });
+    const deck = { w: 7, d: 3.9, h: 10 }, dz = 146.35, rampZ = 146.3;
+    add('lookout', ZIP.a[0], dz, { ...deck, y: TY, gz: ZIP.a[2], gapS: [-27.6, -26.0], gapE: [rampZ - 1.3, rampZ + 1.3] });
+    add('rampP', -13.6, rampZ, { len: 20, w: 2.4, rot: -Math.PI / 2, ya: TY, yb: TY + deck.h, y: TY, style: 'snow', land: 2.8 });
+    add('telescope', 11.5, 147.7, { y: TY, rot: Math.PI + 0.46, look: 0.46, pitch: -0.07, name: 'Overlook telescope' }); // trained on the lighthouse
+    add('bench', 16.5, 147.35, { y: TY, rot: 0 }); add('bench', 25, 147.35, { y: TY, rot: 0 }); // facing the sea
+    for (const x of [7.5, 20.8, 31.5]) add('lamp', x, 147.95, { y: TY, v: 'lantern' });
+    for (const x of [-4.7, 4.7]) add('banner', x, 145.0, { y: TY });
+    add('zipEnd', ZIP.b[0], ZIP.b[2], { y: 7.8 });
+  }
+  const zip = { ...ZIP, deckY: OVERLOOK.y + 10, board: zipPoint(ZIP, ZIP.t0) };
+  // ===== the castle battle circles (v0.18): stand in one to start a battle (shared/sim/castle.js) =====
+  for (const team of ['peppermint', 'frost']) add('teamCircle', CIRCLES[team].x, CIRCLES[team].z, { team, r: CIRCLES.r });
+
+  // ---------- helpers that need all colliders ----------
+  const topY = (x, z) => {
+    let y = T.heightAt(x, z);
+    for (const c of colliders) {
+      if (Math.abs(c.x - x) > c.br + 1 || Math.abs(c.z - z) > c.br + 1 || c.roof) continue;
+      const t = topAt(c, x, z);
+      if (t > y && t < 40) y = t;
+    }
+    return y;
+  };
+
+  // ===== Loot: chests (hand-placed secrets) =====
+  const chests = [
+    ['c_summit', -2, -128, 'gold'], ['c_island', 102.5, 24, 'gold'], ['c_grotto', -113.5, -72, 'crystal'], ['c_glimmer', 31.5, -108, 'gold'],
+    ['c_treehouse', -83.4, 31.6, 'wood', 'top'], ['c_cabin', -92, -36, 'wood'], ['c_tower', 25.6, 69.4, 'gold', 'top'], ['c_keep', 3, 98.5, 'wood', 'top'],
+    ['c_hamlet', -93, 90, 'wood'], ['c_workshop', -12, -61, 'wood'], ['c_falls', -114, -52, 'wood'], ['c_penguin', 132, -18, 'wood'], ['c_ridge', -58, -122, 'gold'],
+  ].map(([id, x, z, tier, top]) => ({ id, x, z, y: top ? topY(x, z) : T.heightAt(x, z), tier, rot: R() * TAU }));
+  // chests inside the buildings you can walk into (v0.15): on the floor, by hand, outside the R stream
+  for (const b of props.filter((q) => OPEN[q.open])) {
+    const S = OPEN[b.open], [x, z] = toWorld(b, S.chest.x, S.chest.z), id = b.open === 'workshop' ? 'c_workshop' : 'c_' + b.open;
+    const c = { id, x, z, y: b.y + S.floor, tier: b.open === 'workshop' ? 'gold' : 'wood', rot: (b.rot || 0) + S.chest.rot, indoor: b.open };
+    const i = chests.findIndex((q) => q.id === id);
+    if (i >= 0) chests[i] = c; else chests.push(c);
+  }
+  // a golden chest at the top of the Frostwatch lookout (v0.17), for the climb
+  chests.push({ id: 'c_lookout', x: ZIP.a[0] - 2.4, z: 147.45, y: zip.deckY, tier: 'gold', rot: Math.PI * 0.9 });
+  // hideout stashes (v0.11): a ribboned treasure box at the top of each hard-to-reach place. `hid` names the
+  // hideout for discovery tracking; they don't use the R stream, so nothing else moves.
+  {
+    const [bx, bz] = off(belfry, 0, -0.45), [hx, hz] = off(hol, 0, -1.4);
+    [
+      ['h_belfry', bx, bz, 'belfry', 'Belfry Loft'], ['h_owl', owl.x + 0.5, owl.z - 0.3, 'owl', "Owl's Nook"],
+      ['h_hollow', hx, hz, 'hollow', 'Crystal Hollow'], ['h_perch', perch.x - 0.6, perch.z + 0.7, 'perch', 'Aurora Perch'],
+      ['h_roof', 5, -63, 'roof', 'Toy Works Rooftop'], ['h_star', plat.x + 0.4, plat.z + 0.6, 'starfall', 'Starfall Plateau'],
+    ].forEach(([id, x, z, hid, name], i) => chests.push({ id, x, z, y: topY(x, z), tier: 'stash', hid, name, rot: faceTo(x, z, 0, 0) + i * 0.3 }));
+  }
+
+  // ===== Presents (random, respawning) =====
+  const presents = [];
+  {
+    const P = rng(WORLD_SEED + 7);
+    for (let gz = -WORLD_HALF + 19; gz < WORLD_HALF - 10; gz += 38) {
+      for (let gx = -WORLD_HALF + 19; gx < WORLD_HALF - 10; gx += 38) {
+        for (let tries = 0; tries < 6; tries++) {
+          const x = gx + P.range(-9, 9), z = gz + P.range(-9, 9);
+          if (Math.abs(x) > WORLD_HALF - 8 || Math.abs(z) > WORLD_HALF - 8) continue;
+          if (nearCollider(x, z, 0.8) || T.heightAt(x, z) > 36 || T.normalAt(x, z)[1] < 0.8) continue;
+          presents.push({ id: 'p' + presents.length, x, z, y: T.heightAt(x, z) });
+          break;
+        }
+      }
+    }
+  }
+
+  // ===== Collectibles =====
+  const roofTop = (p) => ({ x: p.x, z: p.z, top: true });
+  const flakes = [
+    roofTop(village[5]), roofTop(props.find((p) => p.id === 'shop')), { x: 0, z: -4.9 }, { x: 0, z: -52, top: true }, { x: 32, z: -30 },
+    { x: -79, z: 37, top: true }, roofTop(props.find((p) => p.id === 'cabin')), { x: -107, z: -58 }, { x: -111, z: -71 }, { x: -112, z: 22.5, dy: 0.8 },
+    { x: -136, z: 8 }, { x: -9, z: -133 }, { x: 13.5, z: -97, dy: 3.2 }, { x: 29, z: -108 }, { x: 99.5, z: 20 },
+    { x: 98, z: -3, top: true }, { x: 86, z: 42 }, { x: 128, z: -15 }, { x: -25.6, z: 120.6, top: true }, { x: -3, z: 96, top: true },
+  ].map((f, i) => ({ id: 'f' + i, kind: 'snowflake', x: f.x, z: f.z, y: (f.top ? topY(f.x, f.z) : T.heightAt(f.x, f.z)) + 1.1 + (f.dy || 0) }));
+  const shards = [[-110.5, -73.5], [-5, -131], [-2, 99, 'top'], [100, 25.5], [-78, 70]]
+    .map(([x, z, top], i) => ({ id: 's' + i, kind: 'shard', x, z, y: (top ? topY(x, z) : T.heightAt(x, z)) + 1.3 }));
+  const calves = [[-92, 18], [18, -96], [119, -26]].map(([x, z], i) => ({ id: 'r' + i, kind: 'calf', x, z, y: T.heightAt(x, z) }));
+
+  // ===== Night trails (v0.11): at night a trail of glowing lights leads from the plaza to a moonlight gift.
+  // A different trail each night (see Room.tickWorld); the lights follow the paths, then strike off.
+  const nightTrails = [
+    { name: 'Whisperfall', pts: [[-6, 0], [-20, 0], [-50, -3], [-72, -7], [-92, -20], [-104, -46], [-104, -55]] },
+    { name: 'the Treehouse Glade', pts: [[-6, 0], [-20, 0], [-50, -3], [-72, -7], [-80, 24], [-74, 30]] },
+    { name: 'Gingerbread Hamlet', pts: [[-4, 5], [-14, 14], [-40, 42], [-64, 72], [-72, 80]] },
+    { name: 'the frozen lake', pts: [[6, -1], [19, -4], [44, -8], [60, -14], [64, -11], [72, -4], [80, 4]] },
+    { name: 'the Reindeer Pen', pts: [[5, -5], [14, -14], [27, -25], [24, -36]] },
+    { name: 'the foot of Snowcap', pts: [[0, -6], [0, -20], [0, -45], [14, -50], [19, -62], [22, -72], [16, -80]] },
+  ].map((t) => { const [gx, gz] = t.pts[t.pts.length - 1]; return { ...t, gift: { x: gx, z: gz, y: T.heightAt(gx, gz) } }; });
+  // where the room events happen
+  const eventSpots = {
+    star: [[0, 15, 'the village plaza'], [-78, 84, 'Gingerbread Hamlet'], [58, 26, 'the shore of Aurora Lake']].map(([x, z, place]) => ({ x, z, place, y: T.heightAt(x, z) + 6.5 })),
+    parade: { x: 0, z: 0, r: 17, place: 'the village plaza' },
+  };
+
+  // ===== NPCs =====
+  const npcs = [
+    { id: 'mayor', name: 'Mayor Marzipan', model: 'elf', look: 1, x: -4.5, z: 5.2 },
+    { id: 'auntie', name: 'Auntie Cocoa', model: 'bear', look: 0, x: 10.8, z: 10.6 },
+    { id: 'pepper', name: 'Pepper', model: 'elf', look: 2, x: 25.05, z: 6.43, shop: true }, // beside her shop door (you can walk in now)
+    { id: 'keeper', name: 'Holly the Herder', model: 'elf', look: 3, x: 26, z: -23.5 },
+    { id: 'tinker', name: 'Tinker Tock', model: 'elf', look: 4, x: 2, z: -54.5 },
+    { id: 'fisher', name: 'Old Floe', model: 'snowman', look: 0, x: 73.5, z: 28.5 },
+    { id: 'sergeant', name: 'Sergeant Sleet', model: 'snowman', look: 1, x: 7, z: 41.5 },
+    { id: 'crumbs', name: 'Crumbs', model: 'ginger', look: 0, x: -75, z: 82 },
+  ].map((n) => ({ ...n, y: T.heightAt(n.x, n.z), rot: faceTo(n.x, n.z, 0, 0) }));
+  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60] };
+  for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
+  for (const n of npcs) colliders.push(circle(n.x, n.z, 0.55, n.y - 1, n.y + 1.8, { npc: n.id }));
+
+  const stations = props.filter((p) => p.type === 'campfire' && p.station).map((p) => ({ x: p.x, z: p.z, y: p.y, r: 5.5, team: p.team || null }));
+  const spawns = { freeRoam: [], peppermint: [], frost: [] };
+  const signs = props.filter((p) => p.type === 'sign');
+  for (let i = 0; i < 24 && spawns.freeRoam.length < 12; i++) {
+    const a = (i / 24) * TAU + 0.2, x = Math.cos(a) * 15.5, z = Math.sin(a) * 15.5;
+    if (nearCollider(x, z, 2.2) || signs.some((s) => Math.hypot(s.x - x, s.z - z) < 7)) continue;
+    spawns.freeRoam.push([x, z]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const dx = (i % 4) * 4 - 6, z = 51.2 + Math.floor(i / 4) * 2.6;
+    spawns.peppermint.push([dx, z]); spawns.frost.push([-dx, 190 - z]);
+  }
+  arena.pickups = arena.pickups.map(([x, z, top]) => ({ x, z, y: top ? topY(x, z) : T.heightAt(x, z), ...(top ? { top: true } : {}) }));
+
+  // gate seals exist only in battles
+  const arenaColliders = colliders.filter((c) => c.arenaOnly);
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].arenaOnly) colliders.splice(i, 1);
+
+  return {
+    // the walk-in buildings: their floor area, for the "you found it" banner and indoor effects
+    interiors: props.filter((q) => OPEN[q.open]).map((q) => ({ id: 'in_' + q.open, kind: q.open, name: OPEN[q.open].name, sub: OPEN[q.open].sub, x: q.x, z: q.z, y: q.y + OPEN[q.open].floor, rot: q.rot || 0, hw: q.w / 2 - OPEN[q.open].t, hd: q.d / 2 - OPEN[q.open].t, h: q.wallH - OPEN[q.open].floor })),
+    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip,
+    iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
+    hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),
+    targets: targets.map((t) => ({ id: t.id, x: t.x, z: t.z, y: t.y })),
+    impZones: [{ x: 0, z: 95, r: 30, count: 4 }, { x: -112, z: 22, r: 14, count: 3 }],
+    safe: { x: 0, z: 0, r: 34 },
+  };
+}

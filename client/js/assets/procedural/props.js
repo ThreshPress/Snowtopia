@@ -1,0 +1,1124 @@
+// Procedural prop models in local space (ground at y=0, front faces +Z).
+// Each builder receives layer builders {main, ice, cave} already transformed to the prop's
+// world placement, plus the prop record from shared/world/layout.js.
+import { EMIT, GQ } from '../../engine/geometry.js';
+import { C } from '../palette.js';
+import { hexToRgb } from '../../engine/math3d.js';
+import { BUILD_PIECES } from '../../../../shared/content/items.js';
+import { OPEN } from '../../../../shared/world/interiors.js';
+import { hollowShell, openDoor, furnish } from './interiors.js';
+import { solidRuns, bastionSegs, PARA_T } from '../../../../shared/world/layout.js';
+
+const TAU = Math.PI * 2;
+let lightIdx = 0;
+export function bulb(g, x, y, z, r = 0.075) {
+  g.sphere(x, y, z, r, C.lights[lightIdx++ % C.lights.length], { detail: 0, e: EMIT.TWINKLE, jitter: 0 });
+}
+export function lightsAlong(g, ax, ay, az, bx, by, bz, spacing = 0.5, sag = 0.12, r = 0.075) {
+  const L = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(2, Math.round(L / spacing));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = Math.sin(Math.PI * t) * sag;
+    bulb(g, ax + (bx - ax) * t, ay + (by - ay) * t - s, az + (bz - az) * t, r);
+  }
+}
+export function stripedPole(g, x, y, z, r, h, a = C.red, b = C.white, band = 0.28) {
+  const n = Math.ceil(h / band);
+  for (let i = 0; i < n; i++) g.cyl(x, y + i * band, z, r, r, Math.min(band, h - i * band), 8, i % 2 ? a : b, { jitter: 0.02, caps: i === n - 1 || i === 0 });
+}
+function icicles(g, x0, x1, y, z, seed = 1) {
+  for (let x = x0; x <= x1; x += 0.32) {
+    const h = 0.18 + ((Math.sin(x * 12.9 + seed) * 43758.5) % 1 + 1) % 1 * 0.42;
+    g.cyl(x, y - h, z, 0.055, 0, h, 4, C.iceLight, { jitter: 0.02 });
+  }
+}
+function snowCap(g, x, y, z, sx, sz, h = 0.18) { g.box(x, y, z, sx, h, sz, C.snow, { taper: 0.12, jitter: 0.02, ...(GQ.bevel ? { round: 0.45 } : {}) }); }
+
+// ---------- buildings ----------
+// A pane of window glass (EMIT.GLASS) at depth z facing +z*face: the vertex colours are the room's light behind
+// it, warm and bright in the middle (a lamp), deeper amber at the edges.
+export function glassPane(g, x, y, z, w, h, face = 1, warm = '#ffd690', edge = '#c4733a') {
+  const W = hexToRgb(warm), E = hexToRgb(edge), hw = w / 2;
+  const c = [x, y + h * 0.42, z], q = [[x - hw, y, z], [x + hw, y, z], [x + hw, y + h, z], [x - hw, y + h, z]];
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4];
+    // face the pane outwards (+z * face)
+    const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (nz * face > 0) g.tri3(a, b, c, E, E, W, EMIT.GLASS); else g.tri3(a, c, b, E, W, E, EMIT.GLASS);
+  }
+}
+const CURTAINS = ['#b23a48', '#3f7d5a', '#e9d8b8', '#4f5fa8', '#c0783a'];
+// A cottage window: a recessed frame (four bars), the glass with the room glowing behind it at night, curtains
+// drawn to the sides (softly lit from inside at night), mullions, and a sill with a cushion of snow.
+function window_(g, x, y, z, w = 0.9, h = 0.95, frame = C.white, face = 1, curtain) {
+  const t = 0.09, d = 0.13, fz = z + 0.035 * face;
+  g.box(x, y - 0.06, fz, w + 0.18, t, d, frame, { jitter: 0.01 });
+  g.box(x, y + h - 0.03, fz, w + 0.18, t, d, frame, { jitter: 0.01 });
+  for (const s of [-1, 1]) g.box(x + s * (w / 2 + 0.045), y - 0.02, fz, t, h + 0.02, d, frame, { jitter: 0.01 });
+  glassPane(g, x, y + 0.02, z + 0.012 * face, w, h - 0.05, face);
+  const cc = curtain || CURTAINS[Math.abs(Math.round(x * 7 + z * 3)) % CURTAINS.length];
+  for (const s of [-1, 1]) g.box(x + s * (w / 2 - w * 0.13), y + 0.02, z + 0.03 * face, w * 0.22, h - 0.06, 0.025, cc, { e: EMIT.SOFT, jitter: 0.04, bevel: 0 });
+  g.box(x - 0.02, y, z + 0.06 * face, 0.05, h - 0.02, 0.04, frame, { jitter: 0, bevel: 0 });
+  g.box(x, y + h / 2 - 0.03, z + 0.06 * face, w, 0.05, 0.04, frame, { jitter: 0, bevel: 0 });
+  g.box(x, y - 0.14, z + 0.1 * face, w + 0.26, 0.08, 0.2, frame, { jitter: 0 });
+  snowCap(g, x, y - 0.06, z + 0.12 * face, w + 0.3, 0.24, 0.07);
+}
+
+export function cottage(L, p) {
+  const g = L.main, w = p.w, d = p.d, H = p.wallH, R = p.roofH;
+  const wall = p.old ? C.woodDark : p.color || C.red;
+  const roof = p.old ? '#4b4f5e' : p.shop ? '#2e7d6b' : C.roofs[(p.v || 0) % C.roofs.length];
+  g.box(0, -0.6, 0, w + 0.35, 0.95, d + 0.35, C.stone, { top: C.snowShade });
+  if (p.old) {
+    for (let y = 0.35; y < H; y += 0.36) g.box(0, y, 0, w + ((y * 7) % 0.2), 0.34, d + 0.05, (y * 10) % 2 > 1 ? C.woodDark : '#6b4a33', { jitter: 0.06 });
+  } else {
+    // a walk-in cottage (Holly Cottage, the toy shop) has hollow walls, a doorway and a furnished room
+    if (OPEN[p.open]) hollowShell(L, p, wall, [
+      { side: 'front', x: -w * 0.3, y: 1.25, w: 0.9, h: 0.93 }, { side: 'front', x: w * 0.3, y: 1.25, w: 0.9, h: 0.93 },
+      { side: 'left', y: 1.25, w: 0.9, h: 0.93 }, { side: 'right', y: 1.25, w: 0.9, h: 0.93 }, { side: 'back', x: 0, y: 1.25, w: 0.9, h: 0.93 },
+    ]);
+    else g.box(0, 0.35, 0, w, H - 0.35, d, wall, { jitter: 0.03 });
+    // timber trim and corner posts
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * (w / 2 - 0.06), 0.35, sz * (d / 2 - 0.06), 0.18, H - 0.35, 0.18, C.white, { jitter: 0 });
+    // the trim band round the top of the walls (four bars for a walk-in house, so nothing hangs under its ceiling)
+    if (OPEN[p.open]) { for (const s of [-1, 1]) { g.box(0, H - 0.18, s * (d / 2 - 0.02), w + 0.06, 0.18, 0.1, C.white, { jitter: 0 }); g.box(s * (w / 2 - 0.02), H - 0.18, 0, 0.1, 0.18, d + 0.06, C.white, { jitter: 0 }); } }
+    else g.box(0, H - 0.18, 0, w + 0.06, 0.18, d + 0.06, C.white, { jitter: 0 });
+  }
+  // door
+  const fz = d / 2;
+  if (OPEN[p.open]) {
+    // an open doorway: a white frame round it, the door standing open inside, the wreath over the top, a step
+    const S = OPEN[p.open], dw = S.door, dh = S.doorH, F = S.floor;
+    for (const s of [-1, 1]) g.box(s * (dw / 2 + 0.07), F, fz, 0.14, dh + 0.07, 0.12, C.white, { jitter: 0 });
+    g.box(0, F + dh, fz, dw + 0.28, 0.14, 0.12, C.white, { jitter: 0 });
+    openDoor(L, p, C.door);
+    g.pushT(0, F + dh + 0.42, fz + 0.1, 0, Math.PI / 2); g.torus(0, 0, 0, 0.22, 0.075, 10, 5, C.pine); g.pop();
+    g.sphere(0, F + dh + 0.22, fz + 0.16, 0.07, C.red, { detail: 0 });
+    g.box(0, 0, fz + 0.25, dw + 0.5, F * 0.5, 0.5, C.stone, { top: '#c9c3b8', jitter: 0.04 });
+    furnish(L, p);
+  } else {
+    g.box(0, 0.35, fz, 1.25, 2.25, 0.12, C.white, { jitter: 0 });
+    g.box(0, 0.35, fz + 0.05, 1.05, 2.1, 0.1, p.old ? '#3d2a1c' : C.door);
+    g.sphere(0.33, 1.35, fz + 0.14, 0.06, C.gold, { detail: 0 });
+    if (!p.old) {
+      // wreath with bow
+      g.pushT(0, 2.0, fz + 0.14, 0, Math.PI / 2); g.torus(0, 0, 0, 0.26, 0.09, 10, 5, C.pine); g.pop();
+      g.sphere(0, 1.75, fz + 0.2, 0.08, C.red, { detail: 0 });
+      for (let i = 0; i < 6; i++) bulb(g, Math.cos(i) * 0.26, 2.0 + Math.sin(i) * 0.26, fz + 0.25, 0.04);
+    }
+  }
+  // windows front + sides + back
+  const wy = 1.25;
+  if (p.old) { g.box(-w * 0.3, wy, fz + 0.03, 0.9, 0.9, 0.08, '#2a2a33'); for (const k of [-0.2, 0.15]) g.pushT(-w * 0.3, wy + 0.45 + k, fz + 0.1, 0, 0, k * 1.5).box(0, 0, 0, 1.1, 0.14, 0.06, C.plank).pop(); }
+  else { window_(g, -w * 0.3, wy, fz); window_(g, w * 0.3, wy, fz); }
+  for (const side of [-1, 1]) {
+    g.pushT(side * w / 2, 0, 0, side * Math.PI / 2);
+    if (!p.old) window_(g, 0, wy, 0.0);
+    g.pop();
+  }
+  g.pushT(0, 0, -d / 2, Math.PI); if (!p.old) window_(g, 0, wy, 0); g.pop();
+  // roof (coloured) + snow layer + overhang drips
+  g.roof(0, H, 0, w + 0.6, d + 0.9, R, roof, { side: p.old ? C.woodDark : wall });
+  g.roof(0, H + 0.16, 0, w + 0.42, d + 1.06, R + 0.1, C.snow, { side: C.snowShade });
+  for (let x = -w / 2; x <= w / 2; x += 0.55) for (const s of [-1, 1]) g.sphere(x, H + 0.1, s * (d / 2 + 0.5), 0.17, C.snow, { detail: 0, sy: 0.6, jitter: 0.02 });
+  icicles(g, -w / 2, w / 2, H + 0.02, fz + 0.48, p.v || 0);
+  icicles(g, -w / 2, w / 2, H + 0.02, -fz - 0.48, (p.v || 0) + 3);
+  // chimney
+  const cx = w * 0.22, cz = -d * 0.18;
+  g.box(cx, H + R * 0.3, cz, 0.7, R * 0.85 + 0.4, 0.7, p.old ? C.stone : C.brick);
+  snowCap(g, cx, H + R * 1.15 + 0.4, cz, 0.85, 0.85, 0.16);
+  // lights along front eave
+  if (p.lit) lightsAlong(g, -w / 2 - 0.2, H + 0.05, fz + 0.5, w / 2 + 0.2, H + 0.05, fz + 0.5, 0.42, 0.12);
+  if (p.shop) {
+    // striped awning + sign
+    for (let i = 0; i < 8; i++) g.pushT(-w * 0.42 + i * (w * 0.84 / 7), 2.75, fz + 0.55, 0, -0.45).box(0, 0, 0, w * 0.84 / 7 + 0.02, 0.06, 1.0, i % 2 ? C.white : C.red, { jitter: 0 }).pop();
+    g.box(0, H + 0.2, fz + 0.62, 3.2, 0.9, 0.16, C.gold);
+    g.box(0, H + 0.28, fz + 0.72, 2.9, 0.7, 0.06, C.red, { e: EMIT.WINDOW });
+    // toy train on sign
+    g.box(-0.7, H + 0.45, fz + 0.8, 0.5, 0.3, 0.06, C.white, { e: EMIT.WINDOW }); g.box(-0.2, H + 0.45, fz + 0.8, 0.4, 0.22, 0.06, C.white, { e: EMIT.WINDOW }); g.box(0.25, H + 0.45, fz + 0.8, 0.4, 0.22, 0.06, C.white, { e: EMIT.WINDOW });
+  }
+  // snow drifts along walls
+  g.sphere(-w / 2 - 0.1, 0.05, d * 0.2, 0.7, C.snow, { detail: 0, sy: 0.35, jitter: 0.02 });
+  g.sphere(w / 2 + 0.1, 0.05, -d * 0.25, 0.8, C.snow, { detail: 0, sy: 0.32, jitter: 0.02 });
+}
+
+export function gingerHouse(L, p) {
+  const g = L.main, w = p.w, d = p.d, H = p.wallH, R = p.roofH;
+  g.box(0, -0.5, 0, w + 0.3, 0.8, d + 0.3, C.gingerDark, { top: C.snowShade });
+  g.box(0, 0.3, 0, w, H - 0.3, d, C.gingerbread, { jitter: 0.05 });
+  // icing trims
+  for (const y of [0.3, H - 0.1]) g.box(0, y, 0, w + 0.08, 0.12, d + 0.08, C.icing, { jitter: 0 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * w / 2, 0.3, sz * d / 2, 0.14, 0.14, H - 0.3, 6, C.red, { jitter: 0 });
+  const fz = d / 2;
+  g.box(0, 0.3, fz, 1.1, 1.9, 0.12, C.icing); g.box(0, 0.3, fz + 0.05, 0.9, 1.75, 0.1, '#5a2e14');
+  for (const sx of [-0.3, 0.3]) { g.box(sx * w, 1.15, fz, 0.85, 0.85, 0.12, C.icing); glassPane(g, sx * w, 1.2, fz + 0.065, 0.65, 0.65, 1, '#ffc27a', '#b0602e'); }
+  g.roof(0, H, 0, w + 0.6, d + 0.9, R, '#7a3b1e', { side: C.gingerbread });
+  g.roof(0, H + 0.14, 0, w + 0.5, d + 1.0, R + 0.08, C.icing, { side: C.snowShade });
+  // icing drips + gumdrops on the ridge
+  for (let x = -w / 2; x <= w / 2; x += 0.42) for (const s of [-1, 1]) g.cyl(x, H - 0.15, s * (d / 2 + 0.48), 0.07, 0.02, 0.25, 4, C.icing);
+  for (let x = -w / 2 + 0.3; x <= w / 2 - 0.2; x += 0.6) g.sphere(x, H + R + 0.28, 0, 0.16, C.gumdrops[Math.abs(Math.round(x * 3)) % 5], { detail: 0, sy: 0.8 });
+  for (let x = -w / 2 + 0.3; x <= w / 2; x += 0.7) g.cyl(x, 0.3, fz + 0.3, 0.12, 0.12, 0.06, 8, C.gumdrops[Math.abs(Math.round(x * 5)) % 5], { e: EMIT.TWINKLE });
+  if (p.lit) lightsAlong(g, -w / 2, H + 0.02, fz + 0.48, w / 2, H + 0.02, fz + 0.48, 0.45, 0.1);
+}
+
+export function workshop(L, p) {
+  const g = L.main, w = p.w, d = p.d, H = p.wallH, R = p.roofH;
+  g.box(0, -0.5, 0, w + 0.4, 0.9, d + 0.4, C.stone, { top: C.snowShade });
+  const open = OPEN[p.open];
+  if (open) hollowShell(L, p, p.color, [
+    ...[-7, -4.3, 4.3, 7].map((x) => ({ side: 'front', x, y: 1.6, w: 1.3, h: 1.9 })), ...[-6, -2, 2, 6].map((x) => ({ side: 'front', x, y: 4.45, w: 0.95, h: 0.9 })),
+  ]);
+  else g.box(0, 0.4, 0, w, H - 0.4, d, p.color);
+  for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 6) if (!open || Math.abs(x) > open.door / 2 + 0.3) g.box(x, 0.4, d / 2 - 0.08, 0.35, H - 0.4, 0.3, C.white, { jitter: 0 });
+  // big doors: closed, or (walk-in) both leaves swung wide open into the yard under a lit frame
+  if (open) {
+    for (const s of [-1, 1]) {
+      g.box(s * 2.1, 0.4, d / 2 + 1.05, 0.14, 3.85, 2.05, C.woodDark);
+      for (const zz of [0.45, 1.65]) g.box(s * 2.1, 0.45, d / 2 + zz, 0.18, 3.75, 0.08, C.gold, { jitter: 0, bevel: 0 });
+      g.box(s * (open.door / 2 + 0.09), 0.4, d / 2, 0.18, open.doorH + 0.1, 0.2, C.gold, { jitter: 0 });
+    }
+    g.box(0, 0.4 + open.doorH, d / 2, open.door + 0.36, 0.2, 0.22, C.gold, { jitter: 0 });
+    lightsAlong(g, -open.door / 2 - 0.1, 0.5 + open.doorH + 0.2, d / 2 + 0.14, open.door / 2 + 0.1, 0.5 + open.doorH + 0.2, d / 2 + 0.14, 0.3, 0.08);
+    g.box(0, 0, d / 2 + 0.25, open.door + 0.5, open.floor * 0.5, 0.5, C.stone, { top: '#c9c3b8', jitter: 0.04 });
+    furnish(L, p);
+  } else {
+    g.box(0, 0.4, d / 2 + 0.05, 4.2, 3.8, 0.15, C.woodDark);
+    g.box(0, 0.4, d / 2 + 0.12, 0.08, 3.8, 0.1, C.gold, { jitter: 0 });
+    g.cyl(0, 4.2, d / 2 + 0.08, 2.1, 2.1, 0.12, 12, C.woodDark, { a0: 0 });
+  }
+  for (const x of [-7, -4.3, 4.3, 7]) { g.box(x, 1.5, d / 2, 1.6, 2.2, 0.12, C.white); glassPane(g, x, 1.6, d / 2 + 0.065, 1.3, 1.9, 1, '#ffe2a6', '#c98a44'); }
+  for (const x of [-6, -2, 2, 6]) { g.box(x, 4.4, d / 2, 1.2, 1.1, 0.12, C.white); glassPane(g, x, 4.45, d / 2 + 0.065, 0.95, 0.9, 1, '#ffe2a6', '#c98a44'); }
+  g.roof(0, H, 0, w + 0.8, d + 1.2, R, '#2c5d48');
+  g.roof(0, H + 0.2, 0, w + 0.6, d + 1.4, R + 0.12, C.snow, { side: C.snowShade });
+  // sign + clock
+  g.box(0, H + 0.6, d / 2 + 0.75, 7, 1.3, 0.2, C.gold);
+  g.box(0, H + 0.7, d / 2 + 0.87, 6.6, 1.1, 0.06, C.redDark, { e: EMIT.WINDOW });
+  g.pushT(0, H + R - 0.4, d * 0.32, 0, Math.PI / 2); g.cyl(0, 0, 0, 0.9, 0.9, 0.2, 14, C.white, { e: EMIT.WINDOW }); g.pop();
+  for (const cx of [-w * 0.3, w * 0.3]) { g.cyl(cx, H + R * 0.4, -d * 0.2, 0.45, 0.45, R * 0.9 + 1.2, 8, C.brick); snowCap(g, cx, H + R * 1.3 + 1.2, -d * 0.2, 1.1, 1.1, 0.2); }
+  lightsAlong(g, -w / 2 - 0.3, H + 0.05, d / 2 + 0.6, w / 2 + 0.3, H + 0.05, d / 2 + 0.6, 0.5, 0.14);
+  icicles(g, -w / 2, w / 2, H + 0.02, d / 2 + 0.58, 9);
+}
+
+// ---------- nature ----------
+// One rounded, drooping branch tier (lathe) with a snow cap on top.
+export function pineTier(g, y, r, h, col, snow, seg = 9, a0 = 0) {
+  if (GQ.bevel) return branchTier(g, y, r, h, col, snow, seg, a0);
+  g.pushT(0, y, 0, a0);
+  g.lathe(0, 0, 0, [[r, 0.0], [r * 0.82, h * 0.25], [r * 0.4, h * 0.68], [0, h]], seg, col, { jitter: 0.06 });
+  g.lathe(0, 0, 0, [[0, 0.15], [r, 0.0]], seg, col, { jitter: 0.04 });
+  if (snow) g.lathe(0, 0, 0, [[r * 0.72, h * 0.36 + 0.07], [r * 0.38, h * 0.72 + 0.06], [0, h + 0.05]], seg, snow, { jitter: 0.02 });
+  g.pop();
+}
+// The soft world's branch tier: a full, rounded skirt whose rim is a ring of drooping branch tips (lobes), with
+// snow resting on the upper half (in the vertex colours, so it costs no extra triangles) and a darker underside.
+// About the same triangle count as the old tier; the props' normal smoothing makes it read as one soft shape.
+// tierShape() is the same shape as numbers, so decorations (the Great Tree's lights, ornaments, snow) can sit
+// exactly on the branches instead of floating beside them.
+export function tierShape(y, r, h, seg, a0) {
+  const lobes = Math.max(5, Math.round(seg * 0.75)), n = lobes * 2;
+  const rim = (k) => { k = ((k % n) + n) % n; const tip = k % 2 === 0, a = a0 + (k / n) * TAU, rr = r * (tip ? 1.06 : 0.8); return [Math.cos(a) * rr, y + (tip ? -h * 0.1 : h * 0.04), Math.sin(a) * rr]; };
+  const sho = (k) => { k = ((k % n) + n) % n; const a = a0 + ((k + 0.5) / n) * TAU, rr = r * 0.5; return [Math.cos(a) * rr, y + h * 0.5, Math.sin(a) * rr]; };
+  const lerp = (A, B, u) => [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u];
+  // a point on the upper surface at angle a: f = 0 on the rim, 1 at the shoulder ring, 2 at the very top
+  const at = (a, f) => {
+    let q = ((a - a0) / TAU) * n; q = ((q % n) + n) % n;
+    const k0 = Math.floor(q), R = lerp(rim(k0), rim(k0 + 1), q - k0);
+    let qs = q - 0.5; qs = ((qs % n) + n) % n;
+    const s0 = Math.floor(qs), S = lerp(sho(s0), sho(s0 + 1), qs - s0);
+    return f <= 1 ? lerp(R, S, f) : lerp(S, [0, y + h, 0], f - 1);
+  };
+  return { lobes, n, rim, sho, at, tipAngle: (j) => a0 + ((2 * j) / n) * TAU, valleyAngle: (j) => a0 + ((2 * j + 1) / n) * TAU };
+}
+function branchTier(g, y, r, h, col, snow, seg, a0) {
+  const { n, rim, sho } = tierShape(y, r, h, seg, a0);
+  const green = hexToRgb(col), dark = [green[0] * 0.62, green[1] * 0.62, green[2] * 0.66], lite = [green[0] * 1.1, green[1] * 1.1, green[2] * 1.06];
+  const white = hexToRgb(C.snow), shade = hexToRgb(C.snowShade);
+  const tip = [0, y + h, 0], under = (k) => { const a = a0 + (k / n) * TAU; return [Math.cos(a) * r * 0.3, y + h * 0.08, Math.sin(a) * r * 0.3]; };
+  const mix = (a, bb, t) => [a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t, a[2] + (bb[2] - a[2]) * t];
+  // wind every triangle to face away from a point inside the tier (up and out for the top, down for the underside)
+  const T = (A, B, Cc, ca, cb, cc, inY) => {
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Cc[0] - A[0], vy = Cc[1] - A[1], vz = Cc[2] - A[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const mx = (A[0] + B[0] + Cc[0]) / 3, my = (A[1] + B[1] + Cc[1]) / 3 - inY, mz = (A[2] + B[2] + Cc[2]) / 3;
+    if (nx * mx + ny * my + nz * mz < 0) g.tri3(A, Cc, B, ca, cc, cb); else g.tri3(A, B, Cc, ca, cb, cc);
+  };
+  const inTop = y + h * 0.2, inUnder = y + h * 0.4;
+  for (let k = 0; k < n; k++) {
+    const k1 = (k + 1) % n, isTip = k % 2 === 0;
+    // the rim up to the shoulder: green, lighter at the tips; a snowy tier has snow sitting on the shoulder
+    const cRim = isTip ? lite : green, cRim1 = (k1 % 2 === 0) ? lite : green;
+    const cSho = snow ? mix(green, white, 0.75) : mix(green, lite, 0.5);
+    T(rim(k), sho(k), rim(k1), cRim, cSho, cRim1, inTop);
+    // shoulder to the top: snow cap (snowy tiers) or green
+    const cTop = snow ? white : lite;
+    T(sho(k), tip, sho(k1), snow ? mix(cSho, shade, 0.5) : cSho, cTop, snow ? white : cSho, inTop);
+    // the shoulder ring between neighbouring lobes
+    T(rim(k1), sho(k), sho(k1), cRim1, cSho, cSho, inTop);
+    // underside: from the rim in towards the trunk, darker
+    T(rim(k), rim(k1), under(k1), mix(cRim, dark, 0.5), mix(cRim1, dark, 0.5), dark, inUnder);
+    T(rim(k), under(k1), under(k), mix(cRim, dark, 0.5), dark, dark, inUnder);
+  }
+}
+export function pine(L, p) {
+  const g = L.main, s = p.s || 1, v = p.v || 0;
+  g.cyl(0, 0, 0, 0.16 * s, 0.26 * s, 1.4 * s, 7, C.bark);
+  const greens = [C.pine, C.pineLight, C.pineTeal];
+  const tiers = v === 1 ? [[0.9, 1.9, 1.7], [2.0, 1.55, 1.55], [3.0, 1.2, 1.4], [3.9, 0.85, 1.2], [4.7, 0.5, 1.0]]
+    : v === 2 ? [[0.9, 1.35, 1.9], [2.2, 1.1, 1.75], [3.4, 0.85, 1.6], [4.5, 0.6, 1.4], [5.5, 0.35, 1.2]]
+      : [[1.0, 1.85, 2.0], [2.35, 1.5, 1.8], [3.6, 1.12, 1.6], [4.7, 0.76, 1.4], [5.7, 0.42, 1.2]];
+  tiers.forEach(([y, r, h], i) => pineTier(g, y * s, r * s, h * s, greens[(i + v) % 3], i === tiers.length - 1 || i % 2 === 0 ? C.snow : null, 7, i * 0.7 + (p.rot || 0)));
+}
+
+export function rock(L, p) {
+  const g = L.main, s = p.s || 1, v = p.v || 0;
+  const sx = [1.2, 0.9, 1.4][v], sy = [0.8, 1.1, 0.6][v], sz = [1.0, 1.2, 0.8][v];
+  g.sphere(0, 0.2 * s, 0, s, C.rock, { detail: 0, sx, sy, sz, noise: 0.18, jitter: 0.12 });
+  g.sphere(0, (0.2 + sy * 0.55) * s, 0, s * 0.8, C.snow, { detail: 0, sx: sx * 0.95, sy: 0.35, sz: sz * 0.95, cut: -0.1, jitter: 0.03 });
+}
+
+// Plowed snowbank: a long, soft, slightly lumpy mound (along paths).
+// ---- snow piles: height maps that start at zero on their rim, so they sink into the snowfield instead of sitting
+// on it like eggs. WorldView then drapes them onto the terrain (DRAPE), so on a slope every edge still meets the
+// ground. hf(x, z) is the height above the ground in local metres (0 or less outside the pile).
+const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  const a = hash2(xi, zi), b = hash2(xi + 1, zi), c = hash2(xi, zi + 1), d = hash2(xi + 1, zi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function mound(g, hw, hd, hf, o = {}) {
+  const cell = o.cell || 0.3, nx = Math.max(2, Math.ceil((hw * 2) / cell)), nz = Math.max(2, Math.ceil((hd * 2) / cell));
+  const snow = hexToRgb(o.col || C.snow), shade = hexToRgb(C.snowShade), warm = hexToRgb(C.snowWarm);
+  const H = [], P = [], Cc = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const x = -hw + (i / nx) * hw * 2, z = -hd + (j / nz) * hd * 2, h = hf(x, z);
+    H.push(h);
+    // the rim sinks a little below the ground so the pile melts into the snowfield
+    P.push([x, Math.max(-0.05, h > 0.001 ? h : -0.05), z]);
+    // lower slopes a touch bluer (they catch less light), crests a touch warmer
+    const k = Math.min(1, Math.max(0, h / (o.hMax || 1)));
+    Cc.push(k < 0.35 ? [snow[0] + (shade[0] - snow[0]) * (0.35 - k) * 0.5, snow[1] + (shade[1] - snow[1]) * (0.35 - k) * 0.5, snow[2] + (shade[2] - snow[2]) * (0.35 - k) * 0.5]
+      : [snow[0] + (warm[0] - snow[0]) * (k - 0.35) * 0.35, snow[1] + (warm[1] - snow[1]) * (k - 0.35) * 0.35, snow[2] + (warm[2] - snow[2]) * (k - 0.35) * 0.35]);
+  }
+  const id = (i, j) => j * (nx + 1) + i;
+  const T = (a, b, c) => {
+    const A = P[a], B = P[b], Cv = P[c], ny = (B[2] - A[2]) * (Cv[0] - A[0]) - (B[0] - A[0]) * (Cv[2] - A[2]);
+    if (ny >= 0) g.tri3(A, B, Cv, Cc[a], Cc[b], Cc[c]); else g.tri3(A, Cv, B, Cc[a], Cc[c], Cc[b]);
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), d = id(i, j + 1);
+    if (Math.max(H[a], H[b], H[c], H[d]) <= 0.001) continue; // bare ground: leave it to the terrain
+    T(a, b, c); T(a, c, d);
+  }
+}
+const smooth01 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+// Plowed snowbank along a path: a long ridge of chunky, shovelled clumps.
+export function bank(L, p) {
+  const s = p.s || 1, v = p.v || 0, len = 2.3 * s, wid = 1.0 * s, H = 0.72 * s, seed = v * 7.3 + (p.x || 0) * 0.13;
+  mound(L.main, len + 0.2, wid + 0.25, (x, z) => {
+    const along = smooth01((len - Math.abs(x)) / (0.9 * s)), across = Math.max(0, 1 - (z / wid) ** 2);
+    if (along <= 0 || across <= 0) return 0;
+    const clumps = 0.72 + 0.4 * vnoise(x * 1.4 + seed, z * 1.4) + 0.14 * vnoise(x * 4 + seed, z * 4);
+    return H * along * across ** 0.8 * clumps;
+  }, { hMax: H, cell: 0.36 });
+}
+// Wind drift banked against a wall (local +z is the wall): steep and tall where it meets the wall, a long gentle
+// tail away from it, tapering at the ends, with faint wind ripples.
+export function drift(L, p) {
+  const s = p.s || 1, len = 3.1 * s, H = 1.05, seed = (p.x || 0) * 0.21 + (p.z || 0) * 0.17, wall = p.wall ?? 0.9;
+  mound(L.main, len + 0.3, 2.0, (x, z) => {
+    if (z > wall - 0.05) return 0; // cut off at the wall (it would poke into a room you can walk into)
+    const along = smooth01((len - Math.abs(x) + vnoise(x * 0.6 + seed, 3) * 0.8) / 1.6);
+    const t = (z + 1.9) / 2.6; // 0 at the far edge of the tail, 1 against the wall
+    if (along <= 0 || t <= 0) return 0;
+    const prof = t >= 1 ? 1 : Math.pow(smooth01(t), 1.6);
+    const ripples = 1 + 0.06 * Math.sin(x * 2.6 + z * 0.8 + seed) * (1 - prof);
+    return H * along * prof * ripples * (0.85 + 0.25 * vnoise(x * 0.9 + seed, z * 0.9));
+  }, { hMax: H, cell: 0.32 });
+}
+// A soft mound of snow out in the open, blown into a gentle tail on its downwind side.
+export function lump(L, p) {
+  const s = p.s || 1, v = p.v || 0, a = 1.5 * s, b = 1.2 * s, H = (0.36 + v * 0.06) * s, seed = (p.x || 0) * 0.3;
+  mound(L.main, a * 1.25, b * 2.1, (x, z) => {
+    const bz = z < 0 ? b * 1.9 : b; // the tail
+    let h = H * Math.exp(-((x / a) ** 2 + (z / bz) ** 2) * 2.2) * (0.88 + 0.24 * vnoise(x * 1.2 + seed, z * 1.2));
+    if (v === 2) h += H * 0.6 * Math.exp(-(((x - 0.7 * s) / (0.6 * s)) ** 2 + ((z - 0.3 * s) / (0.5 * s)) ** 2) * 2.2);
+    return h - 0.015;
+  }, { hMax: H, cell: 0.3 });
+}
+// Dry winter grass poking through the snow, with a little snow collar.
+export function tuft(L, p) {
+  const g = L.main, s = p.s || 1, v = p.v || 0;
+  const cols = ['#b9a37a', '#a48f66', '#c8b48a'];
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4 + v, r = 0.06 + (i % 3) * 0.05;
+    g.pushT(Math.cos(a) * r * s, 0, Math.sin(a) * r * s, 0, (Math.cos(a) * 0.35), (Math.sin(a) * 0.35));
+    g.cone(0, 0, 0, 0.025 * s, (0.35 + (i % 3) * 0.12) * s, 3, cols[i % 3], { jitter: 0.06 });
+    g.pop();
+  }
+  g.sphere(0, -0.02, 0, 1, C.snow, { detail: 1, sx: 0.34 * s, sy: 0.1 * s, sz: 0.34 * s, cut: 0, jitter: 0.01 });
+}
+// A few pebbles half buried.
+export function pebbles(L, p) {
+  const g = L.main, s = p.s || 1, v = p.v || 0;
+  for (let i = 0; i < 4 + v; i++) {
+    const a = i * 1.9 + v, r = 0.15 + (i % 3) * 0.12;
+    g.sphere(Math.cos(a) * r * s, 0.0, Math.sin(a) * r * s, (0.07 + (i % 2) * 0.05) * s, i % 2 ? C.rock : '#8a93a8', { detail: 0, sy: 0.6, noise: 0.15, jitter: 0.08 });
+  }
+}
+
+export function crystal(L, p) {
+  const g = L.ice, s = p.s || 1;
+  const parts = [[0, 0, 0, 2.4, 0.42, 0], [0.45, 0, 0.2, 1.6, 0.3, 0.35], [-0.4, 0, -0.1, 1.8, 0.3, -0.3], [0.1, 0, -0.45, 1.3, 0.25, 0.2]];
+  for (const [x, y, z, h, r, tilt] of parts) {
+    g.pushT(x * s, y, z * s, tilt * 2, tilt, -tilt);
+    g.cyl(0, 0, 0, r * s, r * s * 0.8, h * s * 0.75, 6, C.iceDeep, { e: EMIT.SOFT, jitter: 0.08 });
+    g.cone(0, h * s * 0.75, 0, r * s, h * s * 0.3, 6, C.iceLight, { e: EMIT.SOFT });
+    g.pop();
+  }
+}
+
+// ---------- village furniture ----------
+export function lamp(L, p) {
+  const g = L.main;
+  if (p.v === 'cane') {
+    g.cyl(0, 0, 0, 0.22, 0.26, 0.25, 8, C.iron);
+    stripedPole(g, 0, 0.25, 0, 0.1, 3.05);
+    g.pushT(0.3, 3.3, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.3, 0.1, 8, 6, C.red, { arc: Math.PI, stripe: C.white, a0: Math.PI }); g.pop();
+    g.cyl(0.6, 2.75, 0, 0.12, 0.2, 0.3, 6, C.iron);
+    g.sphere(0.6, 2.62, 0, 0.17, '#fff2c4', { detail: 1, e: EMIT.GLOW });
+    g.box(0.15, 2.2, 0.0, 0.5, 0.05, 0.05, C.pine);
+    bulb(g, 0.4, 2.15, 0.05, 0.05); bulb(g, 0.1, 2.15, 0.05, 0.05);
+  } else {
+    g.cyl(0, 0, 0, 0.2, 0.25, 0.3, 6, C.iron);
+    g.cyl(0, 0.3, 0, 0.07, 0.09, 2.7, 6, C.iron);
+    g.box(0, 3.0, 0, 0.42, 0.5, 0.42, C.iron);
+    g.box(0, 3.05, 0, 0.32, 0.4, 0.32, '#ffe2a0', { e: EMIT.GLOW });
+    g.cone(0, 3.5, 0, 0.36, 0.3, 4, C.iron, { a0: Math.PI / 4 });
+    g.cone(0, 3.58, 0, 0.26, 0.22, 4, C.snow, { a0: Math.PI / 4 });
+  }
+}
+
+export function fence(L, p) {
+  const g = L.main, len = p.len;
+  const n = Math.max(1, Math.round(len / 1.3));
+  for (let i = 0; i <= n; i++) { const z = -len / 2 + (i / n) * len; g.box(0, 0, z, 0.16, 1.05, 0.16, C.wood); snowCap(g, 0, 1.05, z, 0.22, 0.22, 0.1); }
+  for (const y of [0.4, 0.82]) g.box(0, y, 0, 0.08, 0.12, len, C.woodLight);
+  snowCap(g, 0, 0.94, 0, 0.12, len, 0.06);
+}
+
+export function stand(L, p) {
+  const g = L.main;
+  g.box(0, 0, 0.2, 3.0, 1.1, 1.2, C.woodLight);
+  g.box(0, 1.1, 0.2, 3.2, 0.1, 1.4, C.woodDark, { top: C.snow });
+  for (const x of [-1.45, 1.45]) g.box(x, 0, -0.6, 0.14, 2.7, 0.14, C.wood);
+  for (let i = 0; i < 7; i++) g.pushT(-1.5 + i * 0.5, 2.55, 0.5, 0, -0.4).box(0, 0, 0, 0.52, 0.06, 1.6, i % 2 ? C.white : C.red, { jitter: 0 }).pop();
+  for (let i = 0; i < 4; i++) { const x = -1 + i * 0.6; g.cyl(x, 1.2, 0.5, 0.11, 0.1, 0.22, 8, [C.red, C.white, C.green, C.gold][i]); g.cyl(x, 1.42, 0.5, 0.09, 0.09, 0.02, 8, '#6b3a1f'); }
+  // giant mug sign
+  g.cyl(0, 2.9, 0.2, 0.42, 0.38, 0.75, 12, C.white, { e: EMIT.WINDOW }); g.cyl(0, 3.65, 0.2, 0.38, 0.38, 0.03, 12, '#7a4122');
+  g.pushT(0.45, 3.25, 0.2, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.18, 0.06, 8, 4, C.white, { arc: Math.PI, a0: -Math.PI / 2 }); g.pop();
+  for (let i = 0; i < 3; i++) g.sphere(-0.15 + i * 0.15, 3.72, 0.2, 0.1, C.snowWarm, { detail: 0 });
+  lightsAlong(g, -1.5, 2.3, 1.25, 1.5, 2.3, 1.25, 0.35, 0.08);
+}
+
+export function board(L, p) {
+  const g = L.main;
+  for (const x of [-0.95, 0.95]) g.box(x, 0, 0, 0.14, 2.4, 0.14, C.wood);
+  g.box(0, 0.9, 0, 2.0, 1.25, 0.12, C.woodLight);
+  const notes = [[-0.55, 1.3, '#fff6d6'], [0.1, 1.4, '#ffe0e8'], [0.62, 1.2, '#e0f4ff'], [-0.3, 1.0, '#e8ffe0'], [0.45, 0.98, '#fff6d6']];
+  for (const [x, y, c] of notes) g.box(x, y, 0.07, 0.42, 0.36, 0.03, c, { jitter: 0 });
+  g.sphere(0.1, 1.62, 0.1, 0.05, C.red, { detail: 0 });
+  g.roof(0, 2.25, 0, 2.5, 0.8, 0.4, C.woodDark); g.roof(0, 2.32, 0, 2.4, 0.9, 0.4, C.snow);
+  g.box(0, 1.95, 0.1, 1.1, 0.22, 0.04, C.gold, { e: EMIT.WINDOW });
+}
+
+export function bench(L, p) {
+  const g = L.main;
+  for (const x of [-0.8, 0.8]) { g.box(x, 0, 0, 0.1, 0.45, 0.6, C.iron); g.box(x, 0.45, -0.25, 0.1, 0.55, 0.08, C.iron); }
+  g.box(0, 0.42, 0, 1.9, 0.08, 0.6, C.woodLight, { top: C.snow });
+  g.box(0, 0.7, -0.27, 1.9, 0.3, 0.06, C.woodLight);
+  snowCap(g, 0, 1.0, -0.27, 1.9, 0.1, 0.06);
+}
+
+export function presentPile(L, p) {
+  const g = L.main, v = p.v || 0;
+  const items = [[0, 0, 0.9, '#e8364f', C.gold], [0.7, 0.1, 0.6, '#3d9bff', C.white], [-0.6, 0.3, 0.7, '#2fa45a', C.red], [0.15, 0.9, 0.55, '#b56bff', C.gold], [-0.2, -0.65, 0.5, C.gold, C.red]];
+  items.forEach(([x, z, s, c, rib], i) => {
+    const y = i === 3 ? 0.9 : 0;
+    g.pushT(x, y, z, (v + i) * 0.7);
+    g.box(0, 0, 0, s, s, s, c);
+    g.box(0, 0, 0, s + 0.02, s + 0.01, 0.12, rib, { jitter: 0 }); g.box(0, 0, 0, 0.12, s + 0.01, s + 0.02, rib, { jitter: 0 });
+    g.sphere(-0.08, s + 0.06, 0, 0.1, rib, { detail: 0, sx: 1.4 }); g.sphere(0.08, s + 0.06, 0, 0.1, rib, { detail: 0, sx: 1.4 });
+    g.pop();
+  });
+}
+
+export function campfire(L, p) {
+  const g = L.main;
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; g.sphere(Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85, 0.24, i % 2 ? C.rock : C.rockDark, { detail: 0, sy: 0.7, jitter: 0.1 }); }
+  for (let i = 0; i < 4; i++) g.pushT(0, 0.18, 0, (i / 4) * Math.PI, 0, 0.35).cyl(0, -0.55, 0, 0.09, 0.11, 1.1, 6, C.bark).pop();
+  g.cyl(0, 0.02, 0, 0.5, 0.55, 0.08, 8, '#3a2a22');
+  if (p.imp) g.cyl(0, 0.08, 0, 0.35, 0.4, 0.08, 8, '#7fd4ff', { e: EMIT.GLOW });
+  // log seats
+  if (!p.imp) for (const a of [0.6, 2.6, 4.4]) g.pushT(Math.cos(a) * 2.3, 0.24, Math.sin(a) * 2.3, -a, 0, Math.PI / 2).cyl(0, -0.7, 0, 0.22, 0.22, 1.4, 7, C.bark, { top: '#c8925f' }).pop();
+}
+
+export function snowmanDeco(L, p) {
+  const g = L.main;
+  g.sphere(0, 0.5, 0, 0.55, C.snow, { detail: 2, jitter: 0 }); g.sphere(0, 1.25, 0, 0.4, C.snow, { detail: 2, jitter: 0 }); g.sphere(0, 1.8, 0, 0.3, C.snow, { detail: 2, jitter: 0 });
+  for (const x of [-0.1, 0.1]) g.sphere(x, 1.88, 0.26, 0.04, C.black, { detail: 0 });
+  g.pushT(0, 1.8, 0.28, 0, Math.PI / 2).cone(0, 0, 0, 0.06, 0.32, 6, C.orange).pop();
+  for (let i = 0; i < 3; i++) g.sphere(0, 1.05 + i * 0.16, 0.39 - i * 0.02, 0.045, C.black, { detail: 0 });
+}
+
+export function target(L, p) {
+  const g = L.main;
+  snowmanDeco(L, p);
+  g.pushT(0, 1.0, 0.5, 0, Math.PI / 2);
+  [[0.5, C.red], [0.38, C.white], [0.26, C.red], [0.13, C.gold]].forEach(([r, c], i) => g.cyl(0, i * 0.02, 0, r, r, 0.04, 14, c, { jitter: 0 }));
+  g.pop();
+  g.cyl(0, 0, -0.6, 0.05, 0.05, 1.4, 5, C.wood);
+}
+
+export function sign(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.08, 0.1, 2.4, 6, C.wood);
+  g.box(0, 1.65, 0.08, 1.9, 0.5, 0.1, C.woodLight);
+  g.box(0, 1.6, 0.06, 2.0, 0.6, 0.06, C.woodDark);
+  snowCap(g, 0, 1.9, 0.08, 1.95, 0.16, 0.07);
+  g.cone(0, 2.4, 0, 0.12, 0.2, 5, C.snow);
+}
+
+export function hut(L, p) {
+  const g = L.main;
+  if (p.style === 'stable') {
+    for (const sx of [-1.3, 1.3]) for (const sz of [-1.1, 1.1]) g.box(sx, 0, sz, 0.18, 2.4, 0.18, C.wood);
+    g.box(0, 0, -1.2, 2.8, 2.2, 0.15, C.wood);
+    g.roof(0, 2.4, 0, 3.2, 2.9, 0.9, C.woodDark); g.roof(0, 2.5, 0, 3.0, 3.0, 0.9, C.snow);
+    g.box(0, 0, -0.6, 2.2, 0.5, 0.8, '#d9b45a', { top: '#e8c76a' });
+    return;
+  }
+  g.box(0, 0, 0, 2.6, 2.2, 2.4, p.color || C.red);
+  g.box(0, 0, 1.22, 0.85, 1.7, 0.08, C.white); g.box(0, 0.05, 1.25, 0.7, 1.55, 0.06, C.woodDark);
+  g.pushT(1.31, 0, 0, Math.PI / 2); window_(g, 0, 1.2, 0, 0.6, 0.6); g.pop();
+  g.roof(0, 2.2, 0, 3.0, 2.9, 0.8, C.white); g.roof(0, 2.3, 0, 2.9, 3.0, 0.8, C.snow);
+  g.cyl(-0.7, 2.4, -0.5, 0.1, 0.1, 1.2, 6, C.iron);
+  // fishing hole + rod
+  g.cyl(0.4, 0.01, 2.6, 0.55, 0.55, 0.03, 10, '#1d4f7a', { jitter: 0 });
+  g.cyl(0.4, 0.0, 2.6, 0.68, 0.7, 0.06, 10, C.snow, { capTop: false });
+  g.pushT(-0.4, 0.4, 2.0, 0.4, 0.9).cyl(0, 0, 0, 0.03, 0.03, 1.8, 4, C.woodDark).pop();
+}
+
+export function tent(L, p) {
+  const g = L.main;
+  g.pushT(0, 0, 0, 0); g.roof(0, 0, 0, 3.0, 3.0, 2.4, p.color || C.red, { side: p.imp ? C.iceLight : C.white }); g.pop();
+  g.roof(0, 0.6, 0.02, 3.05, 2.4, 1.9, C.snow);
+  g.cyl(0, 2.3, 0, 0.04, 0.04, 0.7, 4, C.woodDark);
+  g.box(0, 2.85, 0.2, 0.02, 0.35, 0.5, p.color || C.red, { jitter: 0 });
+}
+
+export function flagBase(L, p) {
+  const g = L.main;
+  const col = p.team === 'peppermint' ? '#ff4d6d' : p.team === 'frost' ? '#3d9bff' : p.flag || C.red;
+  g.cyl(0, 0, 0, 2.2, 2.4, 0.4, 12, p.team ? C.white : C.stone, { top: p.team ? col : C.snow });
+  g.cyl(0, 0.4, 0, 1.4, 1.4, 0.06, 12, col, { e: p.team ? EMIT.GLOW : 0 });
+  g.cyl(-2.0, 0, 0, 0.08, 0.08, 5.5, 6, C.iron);
+  g.box(-1.2, 4.3, 0, 1.6, 1.0, 0.06, col, { jitter: 0 });
+  if (p.team) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; bulb(g, Math.cos(a) * 2.25, 0.45, Math.sin(a) * 2.25, 0.07); }
+}
+
+export function telescope(L, p) {
+  const g = L.main;
+  for (let i = 0; i < 3; i++) g.pushT(0, 0, 0, (i / 3) * TAU, 0.3).cyl(0, 0, 0, 0.03, 0.03, 1.3, 4, C.woodDark).pop();
+  g.pushT(0, 1.25, 0, 0, -0.5).cyl(0, -0.5, 0, 0.09, 0.12, 1.2, 8, C.gold).pop();
+}
+
+// ---- castle battle circles (v0.18) ----
+// A team circle in the snow outside Glacier Keep: a glowing ring in the team's colour round a patch of packed
+// snow, the team's emblem in the middle (a peppermint swirl or a snowflake) and four pennants. Drawn flat and
+// draped onto the ground (WorldView DRAPE), so every part of it sits on the snow.
+export function teamCircle(L, p) {
+  const g = L.main, R = p.r, red = p.team === 'peppermint', col = red ? '#e8364f' : '#3d8bff', pale = red ? '#ffd9df' : '#d6e8ff';
+  const ring = hexToRgb(col), patch = hexToRgb(red ? '#f6eef0' : '#eef4fb'), N = 40;
+  const pt = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU, b = ((i + 1) / N) * TAU;
+    // packed snow inside, then the glowing ring
+    g.tri([0, 0.03, 0], pt(b, R - 0.3, 0.03), pt(a, R - 0.3, 0.03), patch);
+    const A0 = pt(a, R - 0.3, 0.045), B0 = pt(b, R - 0.3, 0.045), A1 = pt(a, R, 0.045), B1 = pt(b, R, 0.045);
+    g.tri(A0, B0, B1, ring, EMIT.SOFT); g.tri(A0, B1, A1, ring, EMIT.SOFT);
+  }
+  // the emblem
+  if (red) {
+    for (let k = 0; k < 6; k++) { const a0 = (k / 6) * TAU; for (let j = 0; j < 6; j++) { const a = a0 + j * 0.12, b = a0 + (j + 1) * 0.12, r0 = 0.15 + j * 0.13, r1 = 0.15 + (j + 1) * 0.13; g.tri([0, 0.05, 0], pt(b, r1, 0.05), pt(a, r0, 0.05), ring); } }
+  } else {
+    for (let k = 0; k < 6; k++) g.pushT(0, 0.05, 0, (k / 6) * Math.PI).box(0, 0, 0, 1.9, 0.02, 0.14, col, { jitter: 0 }).pop();
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.pushT(Math.cos(a) * 0.6, 0.055, Math.sin(a) * 0.6, -a + Math.PI / 2).box(0, 0, 0, 0.36, 0.02, 0.09, col, { jitter: 0 }).pop(); }
+  }
+  // four pennants round the edge
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * TAU + Math.PI / 4, x = Math.cos(a) * (R + 0.35), z = Math.sin(a) * (R + 0.35);
+    g.cyl(x, 0, z, 0.05, 0.05, 1.9, 5, C.wood);
+    g.sphere(x, 1.95, z, 0.07, C.gold, { detail: 0 });
+    const t = hexToRgb(col), f = hexToRgb(pale);
+    g.tri([x, 1.85, z], [x, 1.4, z], [x + Math.cos(a + 1.2) * 0.7, 1.62, z + Math.sin(a + 1.2) * 0.7], k % 2 ? f : t);
+    g.tri([x, 1.4, z], [x, 1.85, z], [x + Math.cos(a + 1.2) * 0.7, 1.62, z + Math.sin(a + 1.2) * 0.7], k % 2 ? f : t);
+  }
+}
+
+// ---- Frostwatch Overlook (v0.17) ----
+// Carved-ice balustrade along the cliff edge: squat posts with snow caps, a thick rounded top rail, and
+// turned balusters between. Each post stands on the ground (p.posts, world x and y), so it follows the slope
+// past the terrace. Drawn in world space (the prop sits at x 0 with no turn), into the ice layer.
+export function balustrade(L, p) {
+  const g = L.ice, gm = L.main, y0 = p.y, ps = p.posts;
+  for (let i = 0; i < ps.length; i++) {
+    const [x, y] = ps[i], ly = y - y0;
+    g.box(x, ly - 0.2, 0, 0.42, 1.32, 0.42, C.iceLight, { jitter: 0.01, ...(GQ.bevel ? { round: 0.25 } : {}) });
+    g.box(x, ly + 1.12, 0, 0.5, 0.08, 0.5, C.ice, { jitter: 0 });
+    snowCap(gm, x, ly + 1.2, 0, 0.5, 0.5, 0.12);
+    if (i % 6 === 3) { g.sphere(x, ly + 1.42, 0, 0.13, C.iceLight, { detail: 1, e: EMIT.SOFT }); }
+    if (i === ps.length - 1) break;
+    const [x1, y1] = ps[i + 1], l1 = y1 - y0, len = Math.hypot(x1 - x, l1 - ly), mx = (x + x1) / 2, my = (ly + l1) / 2, tilt = Math.atan2(l1 - ly, x1 - x);
+    // top rail and bottom rail, following the slope
+    g.pushT(mx, my + 0.98, 0, 0, 0, tilt); g.box(0, 0, 0, len, 0.14, 0.3, C.iceLight, { jitter: 0, ...(GQ.bevel ? { round: 0.5 } : {}) }); g.pop();
+    gm.pushT(mx, my + 1.06, 0, 0, 0, tilt); gm.box(0, 0, 0, len - 0.3, 0.06, 0.28, C.snow, { jitter: 0.01, ...(GQ.bevel ? { round: 0.6 } : {}) }); gm.pop();
+    g.pushT(mx, my + 0.12, 0, 0, 0, tilt); g.box(0, 0, 0, len, 0.12, 0.26, C.iceLight, { jitter: 0 }); g.pop();
+    // balusters: fat in the middle, like turned stone
+    for (let k = 1; k <= 4; k++) {
+      const u = k / 5, bx = x + (x1 - x) * u, by = ly + (l1 - ly) * u;
+      g.lathe(bx, by + 0.18, 0, [[0.06, 0], [0.1, 0.18], [0.07, 0.42], [0.05, 0.62], [0.07, 0.74]], 6, C.ice);
+    }
+  }
+}
+// The lookout deck the zipline leaves from: log posts with cross braces, a plank deck with snow on it, rails
+// round three sides, and a gantry over the south edge holding the cable (lanterns on top)
+export function lookout(L, p) {
+  const g = L.main, hw = p.w / 2, hd = p.d / 2, H = p.h, top = H;
+  const corners = [[-hw + 0.2, -hd + 0.2], [hw - 0.2, -hd + 0.2], [-hw + 0.2, hd - 0.2], [hw - 0.2, hd - 0.2]];
+  for (const [x, z] of corners) g.cyl(x, -0.4, z, 0.2, 0.24, H + 0.4, 7, C.wood, { caps: false });
+  // cross braces on all four sides, at two levels
+  const brace = (ax, az, bx, bz, y0, y1) => {
+    const l = Math.hypot(bx - ax, bz - az, y1 - y0), yaw = Math.atan2(bx - ax, bz - az), pitch = -Math.asin((y1 - y0) / l);
+    g.pushT((ax + bx) / 2, (y0 + y1) / 2, (az + bz) / 2, yaw, pitch); g.box(0, 0, 0, 0.12, 0.12, l, C.woodDark, { jitter: 0 }); g.pop();
+  };
+  for (const [a, b] of [[0, 1], [2, 3], [0, 2], [1, 3]]) {
+    const [ax, az] = corners[a], [bx, bz] = corners[b];
+    brace(ax, az, bx, bz, 0.6, H * 0.5); brace(bx, bz, ax, az, 0.6, H * 0.5);
+    brace(ax, az, bx, bz, H * 0.5, H - 0.4); brace(bx, bz, ax, az, H * 0.5, H - 0.4);
+  }
+  // the deck: beams, planks, a skin of snow
+  g.box(0, top - 0.42, 0, p.w + 0.2, 0.18, p.d + 0.2, C.woodDark, { jitter: 0 });
+  // (boards edge to edge: gaps between them flickered as dashed lines with the sea showing through) (v0.19)
+  for (let i = 0; i < 9; i++) g.box(-hw + (i + 0.5) * (p.w / 9), top - 0.17, 0, p.w / 9, 0.16, p.d, i % 2 ? C.plank : C.woodLight, { jitter: 0.01 });
+  g.box(0.3, top - 0.06, 0.3, p.w * 0.7, 0.08, p.d * 0.6, C.snow, { jitter: 0.03, ...(GQ.bevel ? { round: 0.6 } : {}) });
+  // rails (gaps east where the ramp arrives, south where you ride off)
+  const rail = (ax, az, bx, bz) => {
+    const l = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
+    g.pushT((ax + bx) / 2, top, (az + bz) / 2, yaw); g.box(0, 1.0, 0, 0.12, 0.12, l, C.woodLight, { jitter: 0 }); g.box(0, 0.5, 0, 0.08, 0.08, l, C.woodLight, { jitter: 0 }); g.pop();
+    for (let k = 0; k <= Math.round(l / 1.2); k++) { const u = k / Math.max(1, Math.round(l / 1.2)); g.box(ax + (bx - ax) * u, top + 0.5, az + (bz - az) * u, 0.1, 1.05, 0.1, C.wood, { jitter: 0 }); }
+    snowCap(g, (ax + bx) / 2, top + 1.06, (az + bz) / 2, Math.abs(bx - ax) + 0.14, Math.abs(bz - az) + 0.14, 0.05);
+  };
+  const gS0 = p.gapS[0] - p.x, gS1 = p.gapS[1] - p.x, gE0 = p.gapE[0] - p.z, gE1 = p.gapE[1] - p.z;
+  rail(-hw, hd, hw, hd); rail(-hw, -hd, -hw, hd);
+  rail(-hw, -hd, gS0, -hd); rail(gS1, -hd, hw, -hd);
+  rail(hw, -hd, hw, gE0); rail(hw, gE1, hw, hd);
+  // the gantry: two posts and a crossbar over the deck, the cable's anchor, a lantern on each post
+  const gz = p.gz - p.z;
+  for (const gx of [-1.1, 1.1]) {
+    g.cyl(gx, top, gz, 0.13, 0.15, 3.1, 7, C.woodDark);
+    g.box(gx, top + 3.18, gz, 0.4, 0.42, 0.4, C.iron); g.box(gx, top + 3.18, gz, 0.28, 0.32, 0.28, '#ffe2a0', { e: EMIT.GLOW });
+    snowCap(g, gx, top + 3.42, gz, 0.46, 0.46, 0.08);
+  }
+  g.box(0, top + 2.9, gz, 2.5, 0.2, 0.22, C.woodDark, { jitter: 0 });
+  g.cyl(0, top + 2.72, gz, 0.11, 0.11, 0.22, 8, C.iron);
+  snowCap(g, 0, top + 3.0, gz, 2.5, 0.24, 0.06);
+  // a pennant flying from the gantry
+  g.cyl(-1.1, top + 3.4, gz, 0.03, 0.03, 1.2, 4, C.iron);
+  const red = hexToRgb(C.red);
+  g.tri([-1.1, top + 4.55, gz], [-1.1, top + 4.15, gz], [-0.25, top + 4.38, gz + 0.1], red);
+  g.tri([-1.1, top + 4.15, gz], [-1.1, top + 4.55, gz], [-0.25, top + 4.38, gz + 0.1], red);
+}
+// Where the zipline ends: a stout post on the inner parapet with a padded buffer
+export function zipEnd(L, p) {
+  const g = L.main;
+  g.box(0, 0, 0, 0.62, 0.3, 0.62, C.stone);
+  g.cyl(0, 0.3, 0, 0.2, 0.24, 2.5, 8, C.woodDark);
+  g.cyl(0, 2.3, 0, 0.11, 0.11, 0.25, 8, C.iron);
+  g.sphere(0, 2.0, 0.28, 0.3, C.red, { detail: 1, sy: 0.8 });
+  snowCap(g, 0, 2.82, 0, 0.5, 0.5, 0.1);
+}
+// A tall pole with a hanging banner (a white snowflake on deep blue), either side of the north gate
+export function banner(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.09, 0.11, 4.4, 6, C.iron);
+  g.sphere(0, 4.45, 0, 0.13, C.gold, { detail: 1 });
+  g.box(0, 4.05, 0, 0.9, 0.06, 0.06, C.iron);
+  g.box(0, 3.1, 0.06, 0.84, 1.9, 0.05, '#2a4f9e', { jitter: 0 });
+  const blue = hexToRgb('#2a4f9e');
+  g.tri([-0.42, 2.15, 0.06], [0.42, 2.15, 0.06], [0, 1.75, 0.06], blue); g.tri([0.42, 2.15, 0.06], [-0.42, 2.15, 0.06], [0, 1.75, 0.06], blue);
+  for (let i = 0; i < 3; i++) g.pushT(0, 3.15, 0.1, 0, 0, (i / 3) * Math.PI).box(0, 0, 0, 0.62, 0.07, 0.03, C.white, { jitter: 0 }).pop();
+}
+
+export function liftTower(L, p) {
+  const g = L.main;
+  g.box(0, 0, 0, 0.7, 0.4, 0.7, C.stone);
+  g.cyl(0, 0.4, 0, 0.2, 0.25, 8.4, 6, '#d14b4b');
+  g.box(0, 8.6, 0, 3.6, 0.25, 0.3, '#d14b4b');
+  for (const x of [-1.6, 1.6]) g.pushT(x, 8.9, 0, 0, 0, Math.PI / 2).cyl(0, -0.1, 0, 0.3, 0.3, 0.2, 10, C.iron).pop();
+  snowCap(g, 0, 8.85, 0, 3.6, 0.3, 0.08);
+}
+export function liftStation(L, p) {
+  const g = L.main;
+  g.box(0, 0, 0, 4, 0.4, 3, C.woodLight, { top: C.plank });
+  for (const sx of [-1.8, 1.8]) for (const sz of [-1.3, 1.3]) g.box(sx, 0.4, sz, 0.15, 3.2, 0.15, C.wood);
+  g.roof(0, 3.6, 0, 4.6, 3.6, 1.2, '#d14b4b'); g.roof(0, 3.7, 0, 4.4, 3.8, 1.2, C.snow);
+  g.pushT(0, 3.1, 0, 0, 0, Math.PI / 2).torus(0, 0, 0, 1.3, 0.1, 14, 4, C.iron).pop();
+  lightsAlong(g, -2.2, 3.55, 1.8, 2.2, 3.55, 1.8, 0.4, 0.1);
+}
+
+export function conveyor(L, p) {
+  const g = L.main, len = p.len;
+  for (let z = -len / 2 + 0.4; z <= len / 2 - 0.3; z += 1.6) for (const x of [-0.6, 0.6]) g.box(x, 0, z, 0.12, 0.6, 0.12, C.iron);
+  g.box(0, 0.55, 0, 1.5, 0.2, len, '#4a5165');
+  g.box(0, 0.75, 0, 1.3, 0.08, len, '#2b2f3a');
+  for (const x of [-0.72, 0.72]) g.box(x, 0.75, 0, 0.08, 0.18, len, C.gold, { jitter: 0 });
+  for (const z of [-len / 2, len / 2]) g.pushT(0, 0.65, z, 0, 0, Math.PI / 2).cyl(0, -0.75, 0, 0.18, 0.18, 1.5, 8, C.iron).pop();
+}
+
+export function machine(L, p) {
+  const g = L.main, v = p.v || 0;
+  const body = ['#d84a5a', '#3f7fd6', '#e0a13a'][v];
+  g.box(0, 0, 0, 2.2, 2.2, 2.2, body);
+  g.box(0, 2.2, 0, 2.3, 0.2, 2.3, C.white, { top: C.snow });
+  for (let i = 0; i < 3; i++) g.pushT(-0.6 + i * 0.6, 1.4, 1.12, 0, Math.PI / 2).cyl(0, 0, 0, 0.18, 0.18, 0.06, 10, ['#3ddc84', '#ffd23f', '#ff4d6d'][i], { e: EMIT.TWINKLE }).pop();
+  g.box(0, 0.4, 1.12, 1.2, 0.6, 0.08, '#20242e');
+  g.cyl(0.6, 2.4, -0.5, 0.18, 0.18, 1.0, 8, C.iron); stripedPole(g, -0.6, 2.4, -0.4, 0.14, 0.9, C.red, C.white, 0.18);
+  g.pushT(-1.12, 1.3, 0, 0, 0, Math.PI / 2).torus(0, 0, 0, 0.45, 0.1, 12, 4, C.gold).pop();
+}
+
+// ---------- castle ----------
+function iceBlock(g, x, y, z, sx, sy, sz) { g.box(x, y, z, sx, sy, sz, C.iceDeep, { top: C.iceLight, jitter: 0.07 }); }
+export function wall(L, p) {
+  if (p.style === 'hedge') {
+    const g = L.main;
+    g.box(0, 0, 0, p.len, p.h, p.thick, C.pineDark, { jitter: 0.06 });
+    snowCap(g, 0, p.h, 0, p.len + 0.15, p.thick + 0.15, 0.2);
+    const L2 = Math.max(p.len, p.thick); const alongZ = p.thick > p.len;
+    lightsAlong(g, alongZ ? 0 : -L2 / 2, p.h + 0.05, alongZ ? -L2 / 2 : 0.0, alongZ ? 0 : L2 / 2, p.h + 0.05, alongZ ? L2 / 2 : 0, 0.5, 0.0, 0.06);
+    return;
+  }
+  const g = L.ice, len = p.len, th = p.thick, H = p.h;
+  iceBlock(g, 0, -1.5, 0, len, H + 1.5, th);
+  if (p.walk) {
+    // wall-walk: packed snow underfoot, battlements on both edges (gaps where ramps arrive)
+    L.main.box(0, H, 0, len, 0.07, th - 2 * PARA_T, C.snow, { jitter: 0.02 });
+    for (const sd of [-1, 1]) {
+      const gaps = (sd === p.inner ? p.gapsIn : p.gapsOut) || [];
+      for (const [a, b] of solidRuns(len, gaps.map(([u, v]) => [u + len / 2, v + len / 2]))) battlement(g, L.main, a - len / 2, b - len / 2, sd * (th / 2 - PARA_T / 2), H);
+    }
+  } else {
+    // curtain wall: a row of merlons along both edges, snow on top
+    L.main.box(0, H, 0, len, 0.1, th - 0.5, C.snow, { jitter: 0.02 });
+    for (const sd of [-1, 1]) for (let x = -len / 2 + 0.55; x <= len / 2 - 0.4; x += 1.5) { iceBlock(g, x, H, sd * (th / 2 - 0.3), 0.85, 1.0, 0.6); snowCap(L.main, x, H + 1.0, sd * (th / 2 - 0.3), 0.9, 0.65, 0.12); }
+  }
+}
+// low parapet with merlons from x=a to x=b along local x at depth z (top of wall at y=H)
+function battlement(g, snow, a, b, z, H) {
+  const len = b - a, mid = (a + b) / 2;
+  g.box(mid, H, z, len, 0.55, PARA_T, C.iceDeep, { top: C.iceLight, jitter: 0.04 });
+  const n = Math.max(1, Math.round(len / 1.3));
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + 0.5) * (len / n), w = Math.min(0.72, len / n - 0.1);
+    g.box(x, H + 0.55, z, w, 0.5, PARA_T + 0.04, C.iceDeep, { top: C.iceLight, jitter: 0.05 });
+    snow.box(x, H + 1.05, z, w + 0.04, 0.09, PARA_T + 0.1, C.snow, { taper: 0.15, jitter: 0.02 });
+  }
+}
+export function tower(L, p) {
+  const g = L.ice, r = p.r, H = p.h;
+  g.cyl(0, -2, 0, r, r * 1.08, H + 2, 12, C.iceDeep, { top: C.iceLight, jitter: 0.06 });
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; iceBlock(g, Math.cos(a) * (r - 0.35), H, Math.sin(a) * (r - 0.35), 0.7, 0.9, 0.7); }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; L.main.pushT(Math.cos(a) * (r + 0.02), H * 0.6, Math.sin(a) * (r + 0.02), Math.PI / 2 - a).box(0, 0, 0, 0.5, 1.1, 0.1, '#bfe9ff', { e: EMIT.SOFT }).pop(); }
+  // a slim spire on two of the towers, open tops on the others (walkable)
+  if (p.v === 1 || p.v === 2) {
+    L.main.cone(0, H + 0.9, 0, r * 0.55, 3.2, 10, '#5b6fd6');
+    L.main.cone(0, H + 3.0, 0, r * 0.25, 1.2, 10, C.snow);
+    L.main.cyl(0, H + 4.1, 0, 0.04, 0.04, 1.2, 4, C.iron); L.main.box(0.35, H + 4.8, 0, 0.7, 0.45, 0.04, p.v === 1 ? '#ff4d6d' : '#3d9bff', { jitter: 0 });
+  }
+  L.main.cyl(0, H, 0, r - 0.3, r - 0.3, 0.08, 12, C.snow, { jitter: 0 });
+}
+export function keep(L, p) {
+  const g = L.ice, w = p.w, H = p.h, hw = w / 2, G = p.gaps || {};
+  iceBlock(g, 0, -1, 0, w, H + 1, w);
+  // battlements on the roof edges, with openings where the ramps arrive
+  const edge = (gaps, fn) => { for (const [a, b] of solidRuns(w, (gaps || []).map(([u, v]) => [u + hw, v + hw]))) fn(a - hw, b - hw); };
+  edge(G.s, (a, b) => battlement(g, L.main, a, b, -hw + PARA_T / 2, H));
+  edge(G.n, (a, b) => battlement(g, L.main, a, b, hw - PARA_T / 2, H));
+  for (const [sd, gg] of [[-1, G.w], [1, G.e]]) edge(gg, (a, b) => { g.pushT(sd * (hw - PARA_T / 2), 0, 0, Math.PI / 2); battlement(g, L.main, -b, -a, 0, H); g.pop(); });
+  for (const [x, z, ry] of [[0, hw + 0.02, 0], [0, -hw - 0.02, Math.PI], [hw + 0.02, 0, Math.PI / 2], [-hw - 0.02, 0, -Math.PI / 2]]) {
+    L.main.pushT(x, 0, z, ry);
+    L.main.box(0, 0, 0, 2.4, 3.2, 0.2, '#3b6fb8'); L.main.cyl(0, 3.2, 0.0, 1.2, 1.2, 0.2, 10, '#3b6fb8', { a0: 0 });
+    L.main.box(-2.5, 4.2, 0.05, 1.2, 2.2, 0.06, '#ff4d6d', { jitter: 0 }); L.main.box(2.5, 4.2, 0.05, 1.2, 2.2, 0.06, '#3d9bff', { jitter: 0 });
+    L.main.box(0, 5.4, 0.05, 1.0, 1.0, 0.08, '#bfe9ff', { e: EMIT.SOFT });
+    L.main.pop();
+  }
+  L.main.box(0, H, 0, w - 2 * PARA_T, 0.07, w - 2 * PARA_T, C.snow, { jitter: 0.01 });
+}
+// A solid ice ramp (wedge) with a flat landing at the top; faces are wound to point outward.
+export function rampP(L, p) {
+  const g = p.style === 'ice' ? L.ice : L.main;
+  const hw = p.w / 2, hl = p.len / 2, ya = (p.ya ?? p.y) - p.y, yb = p.yb - p.y, y0 = -0.6, land = p.land || 0, zl = hl - land;
+  const side = hexToRgb(p.style === 'ice' ? C.iceDeep : C.snowShade), top = hexToRgb(p.style === 'ice' ? C.iceLight : C.snow);
+  // profile along local z: bottom end (ya) -> start of landing (yb) -> top end (yb)
+  const prof = [[-hl, ya], [zl, yb], [hl, yb]];
+  const ctr = [0, (ya + yb) / 2 * 0.5, 0];
+  const out = (a, b, c, d, col) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const mx = (a[0] + b[0] + c[0] + d[0]) / 4 - ctr[0], my = (a[1] + b[1] + c[1] + d[1]) / 4 - ctr[1], mz = (a[2] + b[2] + c[2] + d[2]) / 4 - ctr[2];
+    if (nx * mx + ny * my + nz * mz >= 0) g.quad(a, b, c, d, col); else g.quad(a, d, c, b, col);
+  };
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [z0, h0] = prof[i], [z1, h1] = prof[i + 1];
+    if (z1 - z0 < 0.01) continue;
+    out([-hw, h0, z0], [hw, h0, z0], [hw, h1, z1], [-hw, h1, z1], top);       // walking surface
+    out([-hw, y0, z0], [-hw, h0, z0], [-hw, h1, z1], [-hw, y0, z1], side);    // left side
+    out([hw, y0, z0], [hw, y0, z1], [hw, h1, z1], [hw, h0, z0], side);        // right side
+  }
+  out([-hw, y0, hl], [-hw, yb, hl], [hw, yb, hl], [hw, y0, hl], side);       // top end
+  if (ya > y0 + 0.05) out([-hw, y0, -hl], [hw, y0, -hl], [hw, ya, -hl], [-hw, ya, -hl], side);
+  // snow on top and frosty step edges to read as stairs
+  const n = Math.floor((p.len - land) / 0.8);
+  for (let i = 1; i < n; i++) { const z = -hl + (i / n) * (p.len - land), y = ya + (yb - ya) * (i / n); g.box(0, y - 0.03, z, p.w - 0.1, 0.07, 0.1, p.style === 'ice' ? C.iceLight : '#dfe8f5', { jitter: 0 }); }
+  if (land) L.main.box(0, yb, hl - land / 2, p.w - 0.06, 0.06, land - 0.06, C.snow, { jitter: 0.01 });
+}
+export function gate(L, p) {
+  const g = L.ice, H = p.h, sp = p.span, th = p.thick, half = sp / 2 + 1.4;
+  for (const sd of [-1, 1]) iceBlock(g, sd * (sp / 2 + 0.7), -1.5, 0, 1.4, H + 1.5 + (p.tall ? 1.6 : 0), th + 0.3);
+  iceBlock(g, 0, H - 1.7, 0, sp + 2.8, 1.7, th);
+  for (const fz of [1, -1]) {
+    L.main.pushT(0, H - 0.85, fz * (th / 2 + 0.05), fz > 0 ? 0 : Math.PI, Math.PI / 2);
+    for (let i = 0; i < 3; i++) L.main.pushT(0, 0, 0, i * Math.PI / 3).box(0, 0.0, -0.08, 0.14, 0.04, 1.4, '#e6f7ff', { e: EMIT.GLOW }).pop();
+    L.main.pop();
+  }
+  if (p.walk) {
+    L.main.box(0, H, 0, sp + 2.8, 0.07, th - 2 * PARA_T, C.snow, { jitter: 0 });
+    for (const sd of [-1, 1]) battlement(g, L.main, -half, half, sd * (th / 2 - PARA_T / 2), H);
+  } else {
+    L.main.box(0, H, 0, sp + 2.8, 0.1, th - 0.5, C.snow, { jitter: 0 });
+    for (const sd of [-1, 1]) { snowCap(L.main, sd * (sp / 2 + 0.7), H + 1.6, 0, 1.5, th + 0.4, 0.2); for (let x = -sp / 2 + 0.5; x <= sp / 2 - 0.4; x += 1.5) { iceBlock(g, x, H, sd * (th / 2 - 0.3), 0.85, 1.0, 0.6); snowCap(L.main, x, H + 1.0, sd * (th / 2 - 0.3), 0.9, 0.65, 0.12); } }
+  }
+}
+// round corner bastion: walkable top level with the wall-walks, battlement ring, ice spire
+export function bastion(L, p) {
+  const g = L.ice, r = p.r, H = p.h, { R, seg, angles } = bastionSegs(p);
+  g.cyl(0, -1.5, 0, r, r * 1.05, H + 1.5, 22, C.iceDeep, { top: C.iceLight, jitter: 0.04 });
+  L.main.cyl(0, H, 0, r - PARA_T, r - PARA_T, 0.07, 22, C.snow, { jitter: 0 });
+  for (const a of angles) { g.pushT(Math.sin(a) * R, 0, Math.cos(a) * R, a); battlement(g, L.main, -seg / 2, seg / 2, 0, H); g.pop(); }
+  g.cyl(0, H, 0, 0.6, 0.75, 3.4, 10, C.iceDeep, { top: C.iceLight, jitter: 0.03 });
+  g.cone(0, H + 3.4, 0, 0.62, 2.6, 10, C.iceLight, { jitter: 0.02 });
+  L.main.sphere(0, H + 6.15, 0, 0.22, '#dff6ff', { detail: 1, e: EMIT.GLOW, jitter: 0 });
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.3; L.main.pushT(Math.sin(a) * (r + 0.02), H * 0.55, Math.cos(a) * (r + 0.02), a).box(0, 0, 0, 0.45, 1.0, 0.08, '#bfe9ff', { e: EMIT.SOFT }).pop(); }
+}
+// snow geyser: an icy vent ring with an arrow showing where it throws you
+export function pad(L, p) {
+  const g = L.main, r = p.r;
+  const yaw = Math.atan2(p.tx - p.x, p.tz - p.z) - (p.rot || 0);
+  L.ice.cyl(0, -0.2, 0, r + 0.25, r + 0.4, 0.36, 18, C.iceDeep, { top: C.iceLight, jitter: 0.03 });
+  g.cyl(0, 0.16, 0, r - 0.05, r - 0.05, 0.02, 18, '#e9fbff', { e: EMIT.GLOW, jitter: 0 });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; g.sphere(Math.sin(a) * (r + 0.18), 0.18, Math.cos(a) * (r + 0.18), 0.14, C.snow, { detail: 0 }); }
+  g.pushT(0, 0.2, 0, yaw);
+  for (const dz of [-0.25, 0.2]) { g.pushT(0, 0, dz, 0, Math.PI / 2); g.cone(0, -0.02, 0, 0.32, 0.4, 3, '#7fd4ff', { e: EMIT.GLOW, jitter: 0 }); g.pop(); }
+  g.pop();
+}
+export function pillar(L, p) {
+  const g = L.ice, w = p.w, H = p.h;
+  iceBlock(g, 0, -0.5, 0, w, H + 0.5, w);
+  iceBlock(g, 0, H - 0.25, 0, w + 0.3, 0.35, w + 0.3);
+  snowCap(L.main, 0, H + 0.1, 0, w + 0.32, w + 0.32, 0.22);
+}
+// the ice curtain that seals a gate in battles (shown only in battle modes)
+export function barrier(L, p) {
+  const g = L.main, sp = p.span, th = p.thick;
+  g.box(0, -0.2, 0, sp, 7.2, 0.25, '#cdefff', { jitter: 0 });
+  for (let i = -2; i <= 2; i++) g.box(i * sp / 5, -0.2, 0.16, 0.1, 7.2, 0.06, '#eefaff', { e: EMIT.SOFT, jitter: 0 });
+  void th;
+}
+export function fort(L, p) {
+  const g = L.main, len = p.len;
+  g.box(0, -0.4, 0, len, 1.85, 0.9, C.snowShade, { top: C.snow, jitter: 0.04 });
+  for (let x = -len / 2 + 0.35; x < len / 2; x += 0.7) g.box(x + ((x * 3) % 0.2), 1.45, 0, 0.6, 0.3, 0.75, C.snow, { jitter: 0.06 });
+  for (let x = -len / 2 + 0.6; x < len / 2; x += 1.2) g.sphere(x, 0.05, 0.55, 0.22, C.snow, { detail: 0 });
+}
+
+// ---------- outdoors features ----------
+export function bridge(L, p) {
+  const g = L.main, len = p.len;
+  for (let z = -len / 2; z < len / 2; z += 0.45) g.box(0, -0.18, z + 0.22, 2.9, 0.18, 0.42, (Math.round(z * 2.2) % 2) ? C.plank : C.woodLight, { top: C.snowShade, jitter: 0.05 });
+  for (const x of [-1.5, 1.5]) {
+    for (let z = -len / 2; z <= len / 2 + 0.01; z += len / 6) { g.box(x, -1.6, z, 0.22, 2.7, 0.22, C.wood); snowCap(g, x, 1.1, z, 0.3, 0.3, 0.1); }
+    g.box(x, 0.85, 0, 0.12, 0.14, len, C.woodLight); snowCap(g, x, 0.99, 0, 0.16, len, 0.06);
+    lightsAlong(g, x, 0.95, -len / 2, x, 0.95, len / 2, 0.5, 0.0, 0.06);
+  }
+}
+export function treehouse(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.7, 1.0, 9.5, 8, C.bark);
+  for (const [a, y] of [[0.5, 3.2], [2.4, 3.6], [4.2, 2.9]]) g.pushT(0, y, 0, a, 0, 0.9).cyl(0, 0, 0, 0.2, 0.28, 2.0, 5, C.bark).pop();
+  g.box(0, 4.5, 0, 6.4, 0.3, 6.4, C.plank, { top: C.snowShade });
+  for (const sx of [-3.1, 3.1]) for (const sz of [-3.1, 3.1]) g.box(sx, 0, sz, 0.2, 4.5, 0.2, C.wood);
+  for (const [x, z, w2, d2] of [[0, -3.15, 6.4, 0.12], [-3.15, 0, 0.12, 6.4], [3.15, 1.5, 0.12, 3.4]]) g.box(x, 4.8, z, w2, 0.9, d2, C.woodLight);
+  g.pushT(-0.8, 4.8, 0.6, 0);
+  g.box(0, 0, 0, 3.4, 2.4, 3.0, '#a8693f'); g.box(0, 0, 1.52, 0.9, 1.7, 0.08, C.woodDark);
+  window_(g, -1.0, 1.25, 1.5, 0.6, 0.6);
+  g.roof(0, 2.4, 0, 3.9, 3.6, 1.3, C.redDark); g.roof(0, 2.5, 0, 3.8, 3.8, 1.3, C.snow);
+  g.pop();
+  // foliage crown with snow
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; g.sphere(Math.cos(a) * 2.2, 9.0 + (i % 2) * 0.6, Math.sin(a) * 2.2, 1.6, C.pine, { detail: 0, jitter: 0.1 }); g.sphere(Math.cos(a) * 2.1, 9.8 + (i % 2) * 0.6, Math.sin(a) * 2.1, 1.2, C.snow, { detail: 0, sy: 0.5 }); }
+  // ramp planks
+  g.pushT(2.4, 0, -7.9, 0);
+  const n = 18;
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, z = -4.8 + t * 9.6, y = t * 4.8; g.box(0, y - 0.15, z, 1.6, 0.12, 9.6 / n - 0.04, i % 2 ? C.plank : C.woodLight); }
+  for (const x of [-0.8, 0.8]) for (let i = 0; i <= 4; i++) { const t = i / 4; g.box(x, -0.3 + t * 4.8, -4.8 + t * 9.6, 0.1, 1.3, 0.1, C.wood); }
+  g.pop();
+  lightsAlong(g, -3.2, 5.7, 3.2, 3.2, 5.7, 3.2, 0.45, 0.2);
+  lightsAlong(g, -3.2, 5.7, -3.2, -3.2, 5.7, 3.2, 0.45, 0.2);
+}
+export function cave(L, p) {
+  const g = L.cave, R = p.r + 0.9;
+  // rough hemisphere shell with a doorway towards +Z (double-sided material)
+  const shell = new (g.constructor)();
+  shell.sphere(0, 0, 0, R, (x, y) => (y > 0.75 ? C.snow : y > 0.55 ? C.rockLight : C.rock), { detail: 2, sy: 0.95, noise: 0.07, jitter: 0.1 });
+  const P = shell.p, Cc = shell.c;
+  for (let i = 0; i < P.length; i += 9) {
+    const cx = (P[i] + P[i + 3] + P[i + 6]) / 3, cy = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, cz = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
+    if (cy < -0.2) continue;
+    if (cz > R * 0.55 && Math.abs(cx) < 1.6 && cy < 2.9) continue;
+    const ci = (i / 3) * 4;
+    g.tri([P[i], P[i + 1], P[i + 2]], [P[i + 3], P[i + 4], P[i + 5]], [P[i + 6], P[i + 7], P[i + 8]], [Cc[ci], Cc[ci + 1], Cc[ci + 2]]);
+  }
+  // inner glow crystals
+  const ks = p.small ? p.r / 4.3 : 1;
+  for (const [x0, z0, h] of [[-2.2, -1.5, 1.4], [2.0, -2.0, 1.1], [-1.4, 2.0, 0.9], [2.6, 0.8, 1.3], [0.3, -3.0, 1.6]]) {
+    const x = x0 * ks, z = z0 * ks;
+    L.main.pushT(x, 0, z, x, 0.2 * x, 0.15 * z); L.main.cyl(0, 0, 0, 0.22, 0.28, h, 5, '#7fe0ff', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.22, 0.4, 5, '#c8f6ff', { e: EMIT.GLOW }); L.main.pop();
+  }
+  // arch rocks framing the doorway
+  for (const s of [-1, 1]) L.main.sphere(s * 1.9, 0.6, R - 0.4, p.small ? 0.6 : 0.8, C.rockDark, { detail: 0, sy: 1.6, noise: 0.15 });
+}
+export function waterfall(L, p) {
+  const g = L.ice, w = p.w;
+  for (let i = 0; i < 9; i++) {
+    const s = -w / 2 + (i + 0.5) * (w / 9), h = 9.5 + Math.sin(i * 2.3) * 1.5, r = 0.55 + (i % 3) * 0.18;
+    g.cyl(0.2 + (i % 2) * 0.3, 0, s, r * 0.7, r, h, 6, i % 2 ? C.iceDeep : C.ice, { e: EMIT.SOFT, jitter: 0.06 });
+    g.cyl(0.6, h - 0.2, s, 0.5, 0.0, -1.6, 5, C.iceLight);
+  }
+  g.box(0.8, -0.3, 0, 1.6, 0.6, w + 1, C.iceLight);
+  g.box(-0.6, 9.8, 0, 2.6, 1.4, w + 2.5, C.rock);
+  for (let i = 0; i < 12; i++) g.cyl(0.9 + (i % 3) * 0.2, 9.4, -w / 2 + i * (w / 11), 0.12, 0, -0.9 - (i % 4) * 0.4, 4, C.iceLight);
+}
+export function kicker(L, p) {
+  const g = L.main, ya = p.ya - p.y, yb = p.yb - p.y;
+  const hw = 2.1, hl = 2.5, y0 = Math.min(ya, yb) - 1.5;
+  const A = [-hw, y0, -hl], B = [hw, y0, -hl], Cc = [hw, y0, hl], D = [-hw, y0, hl];
+  const At = [-hw, ya, -hl], Bt = [hw, ya, -hl], Ct = [hw, yb, hl], Dt = [-hw, yb, hl];
+  const c = hexToRgb(C.snowShade), t = hexToRgb(C.snow);
+  g.quad(At, Bt, Ct, Dt, t); g.quad(D, Dt, Ct, Cc, c); g.quad(A, D, Dt, At, c); g.quad(B, Bt, Ct, Cc, c); g.quad(Cc, Ct, Bt, B, c); g.quad(A, At, Dt, D, c);
+  for (const x of [-hw, hw]) for (let i = 0; i < 4; i++) { const t2 = i / 3; g.cyl(x, ya + (yb - ya) * t2, -hl + t2 * 2 * hl, 0.08, 0.08, 0.7, 5, i % 2 ? C.red : C.white); }
+}
+export function rink(L, p) {
+  const g = L.main;
+  const n = Math.round(p.r * 2.2);
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.sphere(Math.cos(a) * (p.r + 0.4), 0, Math.sin(a) * (p.r + 0.4), 0.45, C.snow, { detail: 0, sy: 0.55, jitter: 0.03 }); }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + 0.4, x = Math.cos(a) * (p.r + 1.1), z = Math.sin(a) * (p.r + 1.1);
+    g.cyl(x, 0, z, 0.06, 0.06, 2.6, 5, C.iron); g.sphere(x, 2.65, z, 0.12, '#fff2c4', { detail: 0, e: EMIT.GLOW });
+    const b = ((i + 1) / 4) * TAU + 0.4; lightsAlong(g, x, 2.5, z, Math.cos(b) * (p.r + 1.1), 2.5, Math.sin(b) * (p.r + 1.1), 0.5, 0.5, 0.06);
+  }
+}
+export function candyCane(L, p) {
+  const g = L.main, s = p.s || 1;
+  stripedPole(g, 0, 0, 0, 0.18 * s, 3.4 * s, C.red, C.white, 0.35 * s);
+  g.pushT(0.45 * s, 3.4 * s, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.45 * s, 0.18 * s, 8, 6, C.red, { arc: Math.PI, stripe: C.white, a0: Math.PI }); g.pop();
+}
+export function lollipop(L, p) {
+  const g = L.main, v = p.v || 0;
+  g.cyl(0, 0, 0, 0.06, 0.06, 2.4, 5, C.white);
+  g.pushT(0, 2.9, 0, 0, Math.PI / 2);
+  const cols = [[C.gumdrops[v % 5], C.white], [C.gumdrops[(v + 2) % 5], C.gumdrops[(v + 3) % 5]]][v % 2];
+  for (let i = 0; i < 5; i++) g.cyl(0, -0.1 + i * 0.001, 0, 0.75 - i * 0.14, 0.75 - i * 0.14, 0.2 + i * 0.01, 12, cols[i % 2], { jitter: 0 });
+  g.pop();
+}
+
+// Snow pieces built by players (used for both local preview ghosts and real pieces).
+// Player-built pieces. The base sits at y=0 and the top at exactly the piece height (what you see is
+// what you bump into); pieces resting on the snow get a skirt that reaches a little below it.
+export function buildPiece(g, k, grounded = true) {
+  const B = BUILD_PIECES[k], y0 = grounded ? -0.4 : 0;
+  if (k === 'block') {
+    g.box(0, y0, 0, B.w, B.h - y0, B.d, C.snowShade, { top: C.snow, jitter: 0.04 });
+    g.box(0, B.h * 0.5 - 0.02, 0, B.w + 0.02, 0.04, B.d + 0.02, C.snowBlue, { jitter: 0 });
+    for (const [x, z] of [[-0.3, -0.3], [0.32, 0.25], [-0.25, 0.3]]) g.sphere(x, B.h - 0.02, z, 0.11, C.snow, { detail: 0, sy: 0.35, jitter: 0.02 });
+  } else if (k === 'wall') {
+    const body = B.h - 0.2;
+    g.box(0, y0, 0, B.w, body - y0, B.d, C.snowShade, { top: C.snow, jitter: 0.04 });
+    for (let y = 0.45; y < body - 0.1; y += 0.45) g.box(0, y, 0, B.w + 0.02, 0.04, B.d + 0.02, C.snowBlue, { jitter: 0 });
+    for (let x = -B.w / 2 + 0.3; x < B.w / 2; x += 0.6) g.box(x, body, 0, 0.5, 0.2, B.d, C.snow, { jitter: 0.03 });
+  } else if (k === 'ramp') {
+    const hw = B.w / 2, hl = B.d / 2, h = B.h, side = hexToRgb(C.snowShade), top = hexToRgb(C.snow);
+    const out = (a, b, c, d, col) => {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const mx = (a[0] + b[0] + c[0] + d[0]) / 4, my = (a[1] + b[1] + c[1] + d[1]) / 4 - h * 0.3, mz = (a[2] + b[2] + c[2] + d[2]) / 4;
+      if (nx * mx + ny * my + nz * mz >= 0) g.quad(a, b, c, d, col); else g.quad(a, d, c, b, col);
+    };
+    out([-hw, 0, -hl], [hw, 0, -hl], [hw, h, hl], [-hw, h, hl], top);
+    out([-hw, y0, -hl], [-hw, 0, -hl], [-hw, h, hl], [-hw, y0, hl], side);
+    out([hw, y0, -hl], [hw, y0, hl], [hw, h, hl], [hw, 0, -hl], side);
+    out([-hw, y0, hl], [-hw, h, hl], [hw, h, hl], [hw, y0, hl], side);
+    if (y0 < 0) out([-hw, y0, -hl], [hw, y0, -hl], [hw, 0, -hl], [-hw, 0, -hl], side);
+    for (let i = 1; i < 4; i++) { const z = -hl + (i / 4) * B.d, y = (i / 4) * h; g.box(0, y - 0.03, z, B.w - 0.1, 0.06, 0.1, '#dfe8f5', { jitter: 0 }); }
+  } else if (k === 'floor') {
+    g.box(0, 0, 0, B.w, B.h, B.d, C.snowShade, { top: C.snow, jitter: 0.03 });
+    for (const s of [-1, 1]) { g.box(s * (B.w / 2 - 0.05), B.h - 0.02, 0, 0.1, 0.06, B.d, C.snowBlue, { jitter: 0 }); g.box(0, B.h - 0.02, s * (B.d / 2 - 0.05), B.w, 0.06, 0.1, C.snowBlue, { jitter: 0 }); }
+    if (grounded) g.box(0, -0.4, 0, B.w - 0.1, 0.4, B.d - 0.1, C.snowShade, { jitter: 0.03 });
+  } else if (k === 'snowman') {
+    snowmanDeco({ main: g }, {});
+    g.cyl(0, 2.05 - 0.15, 0, 0.2, 0.22, 0.05, 10, C.black); g.cyl(0, 1.93, 0, 0.15, 0.15, 0.25, 10, C.black);
+    g.cyl(0, 1.58, 0, 0.32, 0.34, 0.12, 10, C.red);
+    for (const s of [-1, 1]) g.pushT(s * 0.35, 1.3, 0, 0, 0, -s * 1.0).cyl(0, 0, 0, 0.03, 0.04, 0.7, 4, C.woodDark).pop();
+  }
+}
+// cracks drawn over a damaged piece
+export function buildCracks(g, k) {
+  const B = BUILD_PIECES[k], col = '#6f8fbf';
+  if (k === 'snowman') { g.box(0.2, 0.6, 0.5, 0.04, 0.4, 0.02, col, { jitter: 0 }); return; }
+  const hh = k === 'ramp' ? B.h * 0.5 : B.h;
+  for (const s of [-1, 1]) {
+    g.pushT(0, 0, s * (B.d / 2 + 0.01), 0);
+    g.pushT(-B.w * 0.18, hh * 0.55, 0, 0, 0, 0.7).box(0, 0, 0, 0.05, Math.min(0.5, hh * 0.45), 0.02, col, { jitter: 0 }).pop();
+    g.pushT(B.w * 0.22, hh * 0.35, 0, 0, 0, -0.5).box(0, 0, 0, 0.05, Math.min(0.4, hh * 0.35), 0.02, col, { jitter: 0 }).pop();
+    g.pop();
+  }
+}
+
+// ---------- v0.11: places to explore ----------
+// A snow-brick bell tower with an open belfry on top (the bell itself swings, so it's drawn by ExploreView).
+export function belfry(L, p) {
+  const g = L.main, w = p.w, H = p.h, top = H;
+  g.box(0, -1, 0, w, top + 1, w, C.stone, { top: C.snowShade, jitter: 0.05 });
+  // brick courses and corner stones
+  for (let y = 0.6; y < top - 0.2; y += 0.9) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(sx * (w / 2 - 0.12), y, sz * (w / 2 - 0.12), 0.34, 0.42, 0.34, (y * 3) % 2 > 1 ? '#aeb6c8' : '#8f98ad', { jitter: 0.05 });
+  for (let y = 1.0; y < top - 0.3; y += 0.9) for (let s2 = 0; s2 < 4; s2++) { g.pushT(0, 0, 0, (s2 * Math.PI) / 2); g.box(0, y, w / 2 + 0.01, w - 0.6, 0.06, 0.04, '#7e879c', { jitter: 0 }); g.pop(); }
+  // an arched door and little windows (painted on: the inside is solid)
+  g.box(0, 0, w / 2 + 0.03, 1.0, 1.7, 0.06, C.door, { jitter: 0.03 }); g.sphere(0, 1.7, w / 2 + 0.03, 0.5, C.door, { detail: 0, sz: 0.12, cut: 0 });
+  g.sphere(0.3, 0.85, w / 2 + 0.08, 0.06, C.gold, { detail: 0 });
+  for (let s2 = 0; s2 < 4; s2++) { g.pushT(0, 0, 0, (s2 * Math.PI) / 2); window_(g, 0, top - 1.7, w / 2 + 0.02, 0.55, 0.75); g.pop(); }
+  // snowy ledge round the belfry floor
+  g.box(0, top - 0.14, 0, w + 0.3, 0.24, w + 0.3, C.stone, { top: C.snow, jitter: 0.03 });
+  snowCap(g, 0, top + 0.08, 0, w + 0.3, w + 0.3, 0.12);
+  // corner posts and a peaked roof
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(sx * (w / 2 - 0.18), top, sz * (w / 2 - 0.18), 0.32, 2.5, 0.32, C.woodDark, { jitter: 0.03 });
+  g.box(0, top + 2.4, 0, w + 0.1, 0.22, w + 0.1, C.wood, { jitter: 0.02 });
+  g.pushT(0, top + 2.55, 0, Math.PI / 4); g.cone(0, 0, 0, (w + 0.7) * 0.74, 1.55, 4, C.redDark, { jitter: 0.03 }); g.cone(0, 0.12, 0, (w + 0.5) * 0.74, 1.45, 4, C.snow, { jitter: 0.02, caps: false }); g.pop();
+  g.sphere(0, top + 4.25, 0, 0.16, C.gold, { detail: 1, e: EMIT.GLOW });
+  for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) lightsAlong(g, ax * (w / 2 + 0.06), top + 2.36, az * (w / 2 + 0.06), bx * (w / 2 + 0.06), top + 2.36, bz * (w / 2 + 0.06), 0.42, 0.16);
+  // a little stack of snow bricks by the door, a hint for builders
+  for (const [x, y, z] of [[1.9, 0, 1.4], [2.3, 0, 0.6], [2.05, 0.42, 1.0]]) g.box(x, y, z, 0.6, 0.42, 0.42, C.snowShade, { top: C.snow, jitter: 0.06 });
+}
+// Owl's Nook: a tall stack of weathered rocks with a snowy top and an owl who likes the view.
+export function rockPillar(L, p) {
+  const g = L.main, r = p.r, H = p.h;
+  const rings = [[0.2, 1.15, 1.0], [1.3, 1.0, 1.1], [2.4, 1.08, 0.95], [3.4, 0.95, 1.05], [4.35, 1.04, 0.9]];
+  rings.forEach(([y, k, sy], i) => g.sphere(Math.sin(i * 2.1) * 0.15, y, Math.cos(i * 1.7) * 0.15, r * k, i % 2 ? C.rock : C.rockDark, { detail: 1, sy: 0.62 * sy, noise: 0.14, jitter: 0.1 }));
+  g.cyl(0, H - 0.7, 0, r * 1.02, r * 0.95, 0.7, 10, C.rockLight, { jitter: 0.08 });
+  g.cyl(0, H - 0.04, 0, r + 0.08, r + 0.1, 0.2, 12, C.snow, { jitter: 0.02 });
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; g.sphere(Math.cos(a) * r * 0.9, H - 0.2 - (i % 2) * 0.3, Math.sin(a) * r * 0.9, 0.32, C.snow, { detail: 0, sy: 0.5 }); }
+  // the owl, on a twig nest at the back
+  g.pushT(-0.4, H + 0.12, -0.55, 0.4);
+  g.torus(0, 0.06, 0, 0.36, 0.1, 10, 4, C.bark, { jitter: 0.12 });
+  g.sphere(0, 0.42, 0, 0.3, '#e9e4d8', { detail: 1, sy: 1.15 });
+  g.sphere(0, 0.42, 0.18, 0.2, '#fffaf0', { detail: 0, sy: 1.1, sz: 0.5 });
+  for (const sx of [-0.1, 0.1]) { g.sphere(sx, 0.62, 0.24, 0.085, '#ffffff', { detail: 0 }); g.sphere(sx, 0.62, 0.31, 0.045, '#ffc93c', { detail: 0, e: EMIT.GLOW }); g.sphere(sx, 0.62, 0.345, 0.022, C.black, { detail: 0 }); }
+  g.cone(0, 0.52, 0.3, 0.035, 0.08, 4, '#f0a030'); for (const sx of [-0.17, 0.17]) g.pushT(sx, 0.74, 0, 0, 0, -sx * 2).cone(0, 0, 0, 0.06, 0.16, 4, '#d8d2c4').pop();
+  g.pop();
+}
+// Crystal Hollow's base: a broad rock shelf with icicles and boulders round its foot.
+export function plinth(L, p) {
+  const g = L.main, w = p.w, d = p.d, H = p.h;
+  g.box(0, -1, 0, w, H + 1, d, C.rock, { top: C.snow, jitter: 0.07 });
+  for (let y = 0.9; y < H - 0.3; y += 1.25) g.box(0, y, 0, w + 0.12, 0.35, d + 0.12, y % 2.5 > 1.2 ? C.rockLight : C.rockDark, { jitter: 0.08 });
+  snowCap(g, 0, H - 0.02, 0, w + 0.2, d + 0.2, 0.2);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3, rr = Math.max(w, d) * 0.62; g.sphere(Math.cos(a) * rr, 0.25, Math.sin(a) * rr, 0.7 + (i % 3) * 0.25, i % 2 ? C.rock : C.rockDark, { detail: 0, sy: 0.75, noise: 0.15, jitter: 0.1 }); }
+  icicles(L.ice, -w / 2 + 0.3, w / 2 - 0.3, H - 0.1, d / 2 + 0.06, 3);
+  // a crystal or two poking out, so you can spot it from the river
+  for (const [x, z, h] of [[w / 2 + 0.1, 1.4, 1.2], [-w / 2 - 0.1, -1.6, 0.9]]) { L.main.pushT(x, 0.3, z, 0, x * 0.08, 0.2); L.main.cyl(0, 0, 0, 0.18, 0.24, h, 5, '#7fe0ff', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.18, 0.35, 5, '#c8f6ff', { e: EMIT.GLOW }); L.main.pop(); }
+}
+// Aurora Perch: a tall banded mesa by the lake.
+export function mesa(L, p) {
+  const g = L.main, r = p.r, H = p.h;
+  g.cyl(0, -1, 0, r, r * 1.22, H + 1, 11, C.rock, { jitter: 0.1 });
+  g.cyl(0, H - 0.02, 0, r + 0.12, r + 0.16, 0.22, 12, C.snow, { jitter: 0.02 });
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; g.sphere(Math.cos(a) * r * 0.95, H - 0.25, Math.sin(a) * r * 0.95, 0.38, C.snow, { detail: 0, sy: 0.45 }); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; g.sphere(Math.cos(a) * r * 1.35, 0.2, Math.sin(a) * r * 1.35, 0.8, C.rockDark, { detail: 0, sy: 0.7, noise: 0.15 }); }
+  crags(g, r * 1.05, 0.2, H - 0.5, 3);
+  icicles(L.ice, -r * 0.6, r * 0.6, H - 0.15, r + 0.12, 5);
+}
+// rough boulders all round a cliff so it reads as rock, not a barrel (they stay within ~12% of the collider)
+function crags(g, r, y0, y1, seed) {
+  const rows = Math.max(2, Math.round((y1 - y0) / 1.5));
+  for (let k = 0; k < rows; k++) {
+    const y = y0 + ((k + 0.5) / rows) * (y1 - y0), n = 7 + (k % 2);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + k * 0.45 + seed, rr = r * (0.72 + 0.06 * Math.sin(i * 2.7 + k + seed));
+      g.sphere(Math.cos(a) * rr, y, Math.sin(a) * rr, r * (0.36 + 0.06 * Math.cos(i * 1.9 + k)), (i + k) % 3 === 0 ? C.rockDark : (i + k) % 3 === 1 ? C.rock : C.rockLight, { detail: 0, sy: 0.85 + 0.3 * ((i * k) % 2), noise: 0.2, jitter: 0.12 });
+    }
+  }
+}
+// Starfall Plateau: a rock tower below the summit ridge, crowned with little star crystals.
+export function plateau(L, p) {
+  const g = L.main, r = p.r, H = p.top - p.y;
+  g.cyl(0, -2.5, 0, r, r * 1.35, H + 2.5, 11, C.rock, { jitter: 0.1 });
+  for (let i = 0; i < 3; i++) { const y = H * (0.25 + i * 0.25); g.cyl(0, y, 0, r * (1.05 + (1 - y / H) * 0.25), r * (1.08 + (1 - y / H) * 0.28), 0.35, 11, i % 2 ? C.rockDark : C.rockLight, { jitter: 0.1 }); }
+  crags(g, r, -1, H - 0.6, 1);
+  g.cyl(0, H - 0.02, 0, r + 0.12, r + 0.16, 0.22, 12, C.snow, { jitter: 0.02 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.5, x = Math.cos(a) * (r - 0.5), z = Math.sin(a) * (r - 0.5), h = 0.5 + (i % 3) * 0.25;
+    L.main.pushT(x, H, z, a, 0.2, 0.15); L.main.cyl(0, 0, 0, 0.12, 0.16, h, 5, '#ffe9a6', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.12, 0.25, 5, '#fff6d0', { e: EMIT.GLOW }); L.main.pop();
+  }
+}
+// A candy-striped springboard. The bouncy top squashes when you land, so ExploreView draws it.
+export function spring(L, p) {
+  const g = L.main, r = p.r;
+  g.cyl(0, -0.15, 0, r + 0.12, r + 0.22, 0.22, 16, C.iron, { jitter: 0.02 });
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.sphere(Math.sin(a) * (r + 0.24), 0.02, Math.cos(a) * (r + 0.24), 0.13, C.snow, { detail: 0, sy: 0.7 }); }
+}
+// An erupting snow geyser: a rocky vent with an arrow pointing where it throws you.
+export function geyser(L, p) {
+  const g = L.main, r = p.r;
+  const yaw = Math.atan2(p.tx - p.x, p.tz - p.z) - (p.rot || 0);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; g.sphere(Math.sin(a) * (r + 0.42), 0.08, Math.cos(a) * (r + 0.42), 0.36, i % 2 ? C.rock : C.rockDark, { detail: 0, sy: 0.6, noise: 0.15 }); }
+  L.ice.cyl(0, -0.2, 0, r + 0.2, r + 0.35, 0.34, 18, C.iceDeep, { top: C.iceLight, jitter: 0.03 });
+  g.cyl(0, 0.14, 0, r - 0.05, r - 0.05, 0.02, 18, '#e9fbff', { e: EMIT.GLOW, jitter: 0 });
+  g.pushT(0, 0.18, 0, yaw);
+  for (const dz of [-0.25, 0.2]) { g.pushT(0, 0, dz, 0, Math.PI / 2); g.cone(0, -0.02, 0, 0.3, 0.38, 3, '#7fd4ff', { e: EMIT.GLOW, jitter: 0 }); g.pop(); }
+  g.pop();
+}
+// A lantern post by Aurora Lake (its flame is drawn by ExploreView, lit or dark).
+export function lakeLantern(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.16, 0.2, 0.25, 8, C.rockDark, { jitter: 0.05 });
+  g.cyl(0, 0.2, 0, 0.07, 0.08, 1.55, 6, C.woodDark, { jitter: 0.03 });
+  g.box(0, 1.72, 0, 0.42, 0.06, 0.42, C.iron, { jitter: 0 });
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(sx * 0.18, 1.76, sz * 0.18, 0.04, 0.42, 0.04, C.iron, { jitter: 0 });
+  g.pushT(0, 2.18, 0, Math.PI / 4); g.cone(0, 0, 0, 0.34, 0.26, 4, C.iron, { jitter: 0 }); g.cone(0, 0.04, 0, 0.3, 0.22, 4, C.snow, { jitter: 0, caps: false }); g.pop();
+  g.torus(0, 2.5, 0, 0.06, 0.02, 8, 4, C.iron, { jitter: 0 });
+}
+
+export const BUILDERS = {
+  cottage, cabin: cottage, gingerHouse, workshop, pine, rock, crystal, lamp, fence, stand, board, bench, presentPile, campfire,
+  snowman: snowmanDeco, target, sign, hut, tent, flagBase, telescope, liftTower, liftStation, conveyor, machine, balustrade, lookout, zipEnd, banner, teamCircle,
+  wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
+  bank, drift, lump, tuft, pebbles,
+  belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
+};

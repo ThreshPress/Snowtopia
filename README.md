@@ -1,0 +1,107 @@
+# Snowtopia: Snowball Showdown
+
+![Snowtopia: Snowball Showdown, a cosy snowball adventure for the whole family](assets/brand/social.png)
+
+A cosy, kid-friendly 3D winter game for the browser. Explore a snowy Christmas village, a frosty forest with a hidden grotto, a frozen lake with fish under the ice, mountains with a sled run and a chairlift, an ice castle, and a gingerbread hamlet. Throw snowballs (nobody gets hurt: you just get chilly and turn into an ice block in a funny pose until a friend thaws you), find treasure, do quests, build snow forts, collect launchers, pets and hats, and play team battles with your family.
+
+Everything you haven't found yet glows from far away and plays a little music box when you're close. Six secret spots wait just out of jumping reach: build up with snow, time your bounces on a springboard, ride an erupting geyser or cross the ice bridge that freezes at night. Each day has its own wonder, a trail of moonlight wisps leads somewhere new every night, Santa drops a golden bell, and every few minutes the whole room can team up for an event (a giant Snowball Star, a Snowman Parade, Lantern Lights) that ends in a big celebration.
+
+Runs on phones, tablets and computers with touch, keyboard + mouse, or a gamepad. No download, no ads, no purchases, no free chat, no strangers.
+
+## Starting out
+
+The title screen has one big **Play** button. Tap it and you're in Adventure, the open world, as a character picked for you (tap your name chip to choose another). Snowball School starts by itself; building turns up once it's done.
+
+**Playing with family.** When the game is hosted on the server, Play opens your **family world**. Its code is four pictures (say, Penguin · Star · Mitten · Moon), shown in Menu → Family with a Share button for an invite link. Others tap **Join family** and tap the same four pictures, or open the link. The code stays the same on that device, so the family world is always in the same place; it stays open while anyone is in it. Menu → Family lists who's here, with **Go to** to hop next to them. There is no matchmaking with strangers.
+
+**Battles start from the world.** In front of Glacier Keep there's a red and a blue circle. Stand in one: a 20-second countdown starts (4 seconds once everyone in the world is on a circle). The panel at the top picks the game (Battle, Capture, Freeze Tag) and has **Call everyone**, a battle horn that gives everyone a card with a one-tap Go. When the countdown ends, everyone on the circles goes to a private battle room on their circle's team; labelled bots fill the empty spots. When it ends you're back at the circles. Anyone who steps on a circle while a battle is on can join it.
+
+## Controls
+
+**Phones and tablets: two thumb pads, and the rest of the screen turns the camera.**
+
+| | Move pad (bottom left) | Action pad (bottom right) | Middle and top of the screen |
+|---|---|---|---|
+| Drag / swipe | Move: the further you push, the faster you go (a creep near the centre, a run at the edge; on a sled a comfortable push is full speed, faster than a sprint) | Slow drag looks around | Turn the camera any way |
+| Tap | Talk / open things | Throw (aims at the enemy in the red brackets) | Tap an enemy to lock on to them |
+| Hold | | Pack it harder, let go to throw (drag while holding to aim) | |
+| Double-tap | Special power | | |
+| Swipe up | | Jump (again in the air: flip) | |
+| Swipe down | | Slide (dodges snowballs as it starts; jump mid-slide for a long jump). Standing still in Adventure: hop on or off your sled | |
+| Swipe down and hold | | Block (mittens up) until you let go | |
+| Swipe left / right | | Dodge roll | |
+| Pinch (two fingers) | | | Camera in or out (all the way in: first person; pinch back out to leave it) |
+| While frozen | Tap fast anywhere to wiggle free sooner | | |
+
+Some buildings have their doors open: walk into **Holly Cottage**, **Tinker's Toy Shop** and **Santa's Toy Works** (each has a chest inside).
+
+New players get **Snowball School** the first time they enter Adventure: a coach teaches each gesture by having you do it (an animated finger shows where), ending with a target to hit; Menu → How to play runs it again. **Full screen:** the corner button on the title screen (and in the game menu's header, or the pause menu on a computer) hides the browser bars on Android phones, tablets and computers. iPhones don't allow it for web pages: Share → Add to Home Screen opens the game without the browser bars instead. Settings → **Frame rate** picks **60 fps** (the battery saver, the default on phones) or **120 fps** (smoothest on a 120 Hz screen).
+
+Besides the two faint pads, the screen shows a slim warmth bar (tap: drink cocoa), a small launcher chip (tap: switch), a power-ready light and one menu button (backpack, emotes, map, scores, quests, build, sled, camera, settings, how to play, leave). Settings → "Swap thumbs" mirrors the pads. The camera helps on touch: it keeps your locked-on target in view and swings behind you as you run (Settings → "Camera follows you"; "Lock-on aiming"). Settings → "Camera distance" picks Close, Normal (the default) or Far, and a pinch fine-tunes it in game; on a computer, Ctrl + mouse wheel or a trackpad pinch does the same.
+
+**Keyboard + mouse:** WASD move · mouse look · click throw (hold to pack harder) · Space jump · Shift sprint · C crouch · Ctrl slide · F block (hold) · double-tap A/D dodge roll · Q power · E interact · R reload/scoop · G sled · B build · Tab scores · M map · Esc menu. Gamepads work too.
+
+## Play it locally
+
+```bash
+node server/index.js        # or: npm start
+# open http://localhost:3000
+```
+
+Requires Node 20+ and **no `npm install`**: the server, WebSocket layer and 3D engine are all dependency-free.
+
+## Put it online (Render) and on your phone
+
+1. Push this folder to a GitHub repository.
+2. In Render: **New → Blueprint**, pick the repo, **Apply**. `render.yaml` creates one web service (the free plan works).
+3. Open the service address. Play opens your family world; others join with its four pictures; the castle circles start online battles.
+4. On a phone, tap **Get the app** on the title screen (Android: Install; iPhone: Share → Add to Home Screen). It opens full screen from its own icon.
+
+Step by step, custom domains, the free plan's sleep, and app stores: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## What's in the game (v0.20)
+
+| Area | Highlights |
+|---|---|
+| Modes | Adventure (free roam, quests, imps), Snowball Battle (4v4 deathmatch: freeze the other team 12 times, or have been frozen less when time runs out; overtime on a tie), Capture the Present, Freeze Tag |
+| Movement | Walk, sprint, crouch (hold the move pad still; a smaller target), double jump with a flip, slide, dodge roll, long jump, sledding, ice skating |
+| Battle arena | Glacier Keep, an enclosed concentric ice castle: base yards, flank lanes, inner ward, wall-walks with battlements, the keep roof, snow geysers; a clear score bar, callouts and an end-of-match scoreboard with medals |
+| Characters | Jingle the Elf, Frosty the Snowman, Flurry the Yeti, Waddles the Penguin, Gingersnap the Gingerbread Kid, Sprinkles the Reindeer, each with stats and a special ability. v0.8 models: big glossy eyes, brows and smiles, mittens, curled elf shoes, a stylised tufted yeti, piped icing, baked soft shading in the creases, and bouncy ears, tails and hat tips |
+| Combat | Throw with the hand nearest the crosshair (right normally, left when peeking round the left of cover, leaning out if needed); blocking with Perfect Blocks; stamina for dodges and blocks that refills by itself; arcing snowballs, hold-to-charge throws, splash, bounce, multi-shot, warmth meter, snow piling up on you, ice-block freezing, team thaws, campfires. **Critical hits** (head bonks, counters, launcher perks), **Perfect Dodge** (slow-mo, warmth, a counter-crit), **freeze streaks** (On a Roll, Unstoppable, Snowstorm, Legendary) and streak breakers |
+| Gear | 17 launchers from Common to Mythic, each with a signature perk and an item card (v0.19 added a gumdrop goo blaster, a skipping ice puck, a catchable snowflake boomerang, a pushing flurry fan, a growing avalanche roller, a shattering snow globe and a comet that flies through people); the big card shows only the first time you get each; in Adventure, duplicates power a launcher up to 5 stars (+8% damage each); rarity light beams over good loot; hot cocoa, candy canes, marshmallow shields |
+| World | 8 areas inside a 300 m square, and the land carries on past the edge (drifts, a forest you can't get through, mountain ranges in the haze); 13 treasure chests, 57 respawning presents, 20 golden snowflakes, 5 star shards, Santa's gift-dropping flyovers, day/night with aurora, weather |
+| Look | Natural lighting: filmic tone curve, soft shadows, snow that bounces light, lamps and campfires that light the ground at night, packed-ice block walls, contact shading |
+| Progress | XP and levels, 7 quests, 28 achievements (Trophies screen), character mastery with Aurora colour sets and titles, 3 daily Adventure bounties, the Imp Chief (an elite imp with guaranteed treasure), MVP gifts, first-win-of-the-day bonus; cosmetics: 16 hats, 9 scarves, 5 snowball trails, 4 freeze finishers, titles, colours; 4 pets. Everything is earned by playing: no purchases, no paid randomness |
+| Building | Aim-and-place on a 1.2 m grid: blocks that stack, walls, ramps, floors that bridge out, snowmen; solid for everyone, crack and crumble, unsupported pieces fall; jump + place to build up under yourself |
+| Sandbox | Sledding anywhere (the fast way around: faster than a sprint on the flat, up to 30 m/s downhill); chairlift; the Frostwatch Zipline over Glacier Keep's wall; telescopes; ice skating; conveyor belts |
+| Multiplayer | Authoritative Node server; family worlds with 4-picture codes and invite links (no strangers, no quick play); battles started from the team circles at Glacier Keep, in private rooms only the people on the circles can enter; bots fill battle teams (clearly labelled); reconnection; preset messages and emotes only |
+
+## Project layout
+
+```
+shared/   game rules used by BOTH server and browser (world, physics, Room simulation, bots, content data)
+client/   the browser game (WebGL2 engine, procedural art, UI, audio, input)
+server/   Node HTTP + WebSocket server and room manager
+assets/   optional external models/audio + manifest.json (procedural fallbacks are built in)
+tests/    unit tests (node:test), server integration tests, browser end-to-end script
+tools/    single-file build, icon generator
+docs/     design, architecture, roadmap, assets, deployment, testing, known issues
+```
+
+## Tests
+
+```bash
+npm test               # 95 simulation + multiplayer server tests (no dependencies)
+npm run test:e2e       # browser tests at 4 screen sizes + two-browser online room (needs Playwright)
+npm run test:rpg       # browser checks for crits, perfect dodge, streaks, trophies, locker, Imp Chief, bounties, stars
+npm run test:lean      # leaning happens only when throwing round cover
+npm run test:juice     # game feel: impacts, packed throws, launcher personalities, crits, dodges, freeze poses, thaws
+npm run test:family    # the Play button, family worlds, the battle horn and castle battles (two browsers)
+npm run test:launchers # the seven v0.19 launchers in flight, the pickup chip and card, the flicker fixes
+```
+
+## Docs
+
+- [Game design](docs/GAME_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
+- [Replacing procedural art with real models](docs/ASSET_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md)
+- [Testing](docs/TESTING.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Notes for Claude](CLAUDE.md)

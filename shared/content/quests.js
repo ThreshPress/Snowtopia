@@ -1,0 +1,100 @@
+// Quests are data-driven. Step types understood by the Room's quest engine:
+//  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
+//  collect(kind,count) · freezeImp(count) · lightTree · build(piece,count)
+export const QUESTS = {
+  welcome: {
+    id: 'welcome', name: 'Welcome to Snowtopia!', giver: 'mayor',
+    intro: ["Well hello there, new neighbour! I'm Mayor Marzipan.", "Every good villager can throw a snowball. Show those practice snowmen what you've got!"],
+    steps: [
+      { type: 'hitTarget', count: 3, text: 'Hit the practice snowmen' },
+      { type: 'openPresent', count: 1, text: 'Open a wrapped present (they are hidden all over!)' },
+      { type: 'talk', npc: 'mayor', text: 'Return to Mayor Marzipan' },
+    ],
+    outro: ['Splendid! You are officially a Snowtopian. Take this hat, it suits you!'],
+    reward: { xp: 150, coins: 40, cosmetic: 'hat_pompom' },
+  },
+  cocoa: {
+    id: 'cocoa', name: 'Cocoa Run', giver: 'auntie', requires: 'welcome',
+    intro: ['Oh, my paws are full! Could you carry some hot cocoa to my friends?', 'Old Floe fishes on Aurora Lake, Tinker Tock is at the Toy Works, and Holly minds the reindeer.'],
+    steps: [
+      { type: 'deliver', npcs: ['fisher', 'tinker', 'keeper'], text: 'Deliver cocoa to Floe, Tinker Tock and Holly' },
+      { type: 'talk', npc: 'auntie', text: 'Return to Auntie Cocoa' },
+    ],
+    outro: ['You are a treasure! This little chick has been following my cocoa around. I think it likes you.'],
+    reward: { xp: 200, coins: 60, consumable: 'cocoa', qty: 3, pet: 'chick' },
+  },
+  reindeer: {
+    id: 'reindeer', name: 'Runaway Reindeer', giver: 'keeper', requires: 'welcome',
+    intro: ['Three of my reindeer calves wandered off during the last blizzard!', "One's in Frostpine Forest, one up the mountain, one by the penguins at the lake."],
+    steps: [
+      { type: 'rescue', count: 3, text: 'Find the lost reindeer calves' },
+      { type: 'talk', npc: 'keeper', text: 'Return to Holly the Herder' },
+    ],
+    outro: ['All home safe! Button here refuses to leave your side. Will you look after him?'],
+    reward: { xp: 250, coins: 80, pet: 'calf' },
+  },
+  imps: {
+    id: 'imps', name: 'Imp Mischief', giver: 'sergeant',
+    intro: ['Halt! Er, hello. Snow imps have taken over Glacier Keep and the forest camp.', 'Freeze six of the little rascals and the keep is ours again.'],
+    steps: [
+      { type: 'freezeImp', count: 6, text: 'Freeze snow imps' },
+      { type: 'talk', npc: 'sergeant', text: 'Report to Sergeant Sleet' },
+    ],
+    outro: ['Outstanding throwing, recruit! Take the Blizzard Blaster from our armoury.'],
+    reward: { xp: 250, coins: 60, launcher: 'blizzard' },
+  },
+  star: {
+    id: 'star', name: 'Light the Great Tree', giver: 'mayor', requires: 'welcome',
+    intro: ['The star on our Great Tree shattered into five glowing shards!', 'They landed in the grotto, on the summit, atop Glacier Keep, on the lake island and in the Gingerbread Hamlet. Everyone can help collect them!'],
+    steps: [
+      { type: 'collect', kind: 'shard', count: 5, shared: true, text: 'Find the star shards (shared with everyone here)' },
+      { type: 'lightTree', text: 'Light the Great Tree in the village plaza' },
+    ],
+    outro: ['Look at it SHINE! Snowtopia thanks you!'],
+    reward: { xp: 400, coins: 100, cosmetic: 'hat_star' },
+  },
+  flakes: {
+    id: 'flakes', name: 'Golden Snowflakes', giver: 'crumbs',
+    intro: ['Psst. Twenty golden snowflakes are hidden around Snowtopia. On rooftops, in caves, up towers...', 'Find ten and I will bake you something VERY special. Well, a launcher. A golden one.'],
+    steps: [
+      { type: 'collect', kind: 'snowflake', count: 10, text: 'Collect golden snowflakes' },
+      { type: 'talk', npc: 'crumbs', text: 'Visit Crumbs in the Gingerbread Hamlet' },
+    ],
+    outro: ['Ten! You have sharp eyes. One Golden Snowball launcher, fresh from the oven.'],
+    reward: { xp: 300, coins: 50, launcher: 'golden' },
+  },
+  builder: {
+    id: 'builder', name: 'Snow Architect', giver: 'tinker', requires: 'welcome',
+    intro: ['Building is half the fun! Tap the build button, pick a piece and place it.', 'Make me two snowmen and a snow wall, anywhere you like.'],
+    steps: [
+      { type: 'build', piece: 'snowman', count: 2, text: 'Build snowmen' },
+      { type: 'build', piece: 'wall', count: 1, text: 'Build a snow wall' },
+      { type: 'talk', npc: 'tinker', text: 'Show Tinker Tock' },
+    ],
+    outro: ['Marvellous engineering! Here, a Bauble Bouncer from the toy line.'],
+    reward: { xp: 180, coins: 40, launcher: 'bauble' },
+  },
+};
+
+export const NPC_CHATTER = {
+  mayor: ['Have you seen the Great Tree? Well, of course you have, it is enormous.'],
+  auntie: ['Cocoa is best with three marshmallows. Four if it has been a long day.', 'Stand near a campfire to warm up, dear.'],
+  pepper: ['Welcome to the Toy Shop! Everything here is paid for in snowflake coins you earn by playing.'],
+  keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.'],
+  tinker: ['Careful on the conveyor belts! Or do not be careful, they are quite fun.'],
+  fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
+  sergeant: ['The keep has ramps up to the walls. High ground wins snowball fights!'],
+  crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
+};
+
+// Short preset lines bots say in battles (shown as speech bubbles). Friendly teasing only.
+export const BOT_LINES = [
+  'Gotcha!', 'Brrr-illiant throw!', 'Snow way!', 'Ice to meet you!', 'Chill out!', // 0-4 after freezing someone
+  'Brrrr!', 'Ice cold!', 'Nooo, my toes!', 'Thaw me, team!', // 5-8 when frozen
+  'Missed me!', 'Too slow!', 'Whoosh!', // 9-11 after a dodge
+  'Ooh, shiny!', 'Power up!', // 12-13 grabbing a drop
+  'Nice shot!', 'Hey, that\'s cold!', // 14-15 hit by a person
+  'Thanks, buddy!', 'You\'re the best!', 'Toasty again!', // 16-18 thawed by a person
+  'Got you, friend!', 'Back in the game!', // 19-20 after thawing a person
+];
+export const BOT_LINE_GROUPS = { gotcha: [0, 1, 2, 3, 4], frozen: [5, 6, 7, 8], dodge: [9, 10, 11], power: [12, 13], ouch: [14, 15], thanks: [16, 17, 18], rescue: [19, 20] };

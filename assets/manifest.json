@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "_comment": "Map stable asset keys to external files. Leave a group empty to use the procedural models. See docs/ASSET_GUIDE.md.",
+  "characters": {},
+  "launchers": {},
+  "props": {},
+  "audio": {}
+}

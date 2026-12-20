@@ -1,0 +1,97 @@
+# Roadmap
+
+## Done in v0.1 (phases 1–2 plus much of 3 and 4)
+- Playable foundation: menus, character select and customisation, a large winter world with 8 areas, movement (sprint, double jump, slide, ice skating, sledding, chairlift), 3rd/1st-person cameras, two-thumb gesture touch controls (v0.2), keyboard/gamepad controls, cel-shaded look with outlines and bloom (v0.2), replaced by natural lighting in v0.5, snowball combat, warmth and freezing, bots, loot, sound and music, day/night, weather.
+- Multiplayer foundation: authoritative Node server, WebSocket rooms with codes, team play (quick play removed in v0.18), reconnection, scoreboards, Render config.
+- Adventure/RPG: 10 launchers with rarities, inventory, XP/levels, NPCs, 7 quests, cosmetics, pets, collectibles, hidden locations.
+- Sandbox: building, Santa world events, 4 modes.
+
+## Done in v0.8: "Feel powerful"
+- Character models rebuilt (faces, mittens and boots, tufted yeti, baked soft shading, bouncy ears/tails/hat tips).
+- RPG combat: critical hits, launcher perks, perfect dodges with counters, freeze streaks and streak breakers.
+- Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
+- Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
+
+## Done in v0.20: "Ready to share"
+- A logo: the snowball buddy (a cheerful snowball in a red knit beanie) as the app icon, and the "Snowtopia" wordmark with the buddy as its o, on the loading and title screens. Icons for Android (including the round mask), iPhone, computers and browser tabs, and a link-preview picture.
+- Get the app: the browser's install where it has one, Safari's Add to Home Screen steps on iPhones; opened from the home screen it's full screen with no install or full-screen buttons.
+- Deploy: the server serves the new image types and gives link previews a full address; DEPLOYMENT.md walks through GitHub, Render and installing on phones.
+- Next: a Google Play listing through PWABuilder, if wanted.
+
+## Done in v0.19: "More toys, less flicker"
+- Seven new launchers with their own tricks: Gumdrop Goo Blaster (sticky boots), Ice Puck Skipper (skips), Snowflake Boomerang (comes home, catch it), Flurry Fan (pushes), Avalanche Roller (rolls and grows), Snow Globe Lobber (lobs and shatters into six), Aurora Comet (flies through two people).
+- Launcher loot by rarity, preferring launchers you haven't got; presents give launchers less often.
+- Battles: fewer pickups at once, mirrored pairs, a rare one on the keep, a shuffled deck, longer respawns, a loadout of three, bots pick them up too.
+- The big launcher card only the first time; a small chip after that.
+- Flicker: far groups dissolve instead of popping, night lights hand over smoothly, floorboard gaps closed, castle mortar filtered, interiors drawn farther, a finer depth range.
+- Next: a launcher collection page (all 17, which you've found), a "favourite launcher" to start Adventure with, and bots that go for the pickup on top of the keep.
+
+- v0.18.1: a full-screen button on the title screen, in the game menu and in a computer's pause menu.
+- One Play button straight into Adventure, a random first character, building after Snowball School, trophies and character choice inside the game, no tip pop-ups during school.
+- Family worlds with 4-picture codes, a picture keypad, invite links, remembered families, Menu → Family with Go to; no quick play or strangers.
+- Battles start from the red and blue circles at Glacier Keep: countdown, three game pictures, the battle horn, private ticketed battle rooms with labelled bots, and back to the circles at the end.
+- Next: family codes that follow a household across devices (with server-side profiles), a "ready" tap so the countdown can start early with fewer people, and a co-op mode at the circles (everyone on one team against the Imp Chief).
+
+## Done in v0.17: "Where the land ends"
+- Frostwatch Overlook behind Glacier Keep: a railed terrace on a sea cliff over a frozen fjord (icebergs, a lighthouse with a sweeping beam), a working telescope (the summit one works too), a lookout deck with a golden chest, and the Frostwatch Zipline back over the curtain wall into the keep.
+- Aurora Lake's ice: the cracks are inside the ice now (fresh cracks, deep fracture planes, bubbles, skate trails, drifted snow), and the lakebed no longer shows through as pale squares.
+- Next: let the rinks and the river use the same in-ice shading; a second zipline (the summit to the village?).
+
+## Done in v0.16: "Faster sleds"
+- The sled is the fast way around: a comfortable thumb push is full throttle, past a sprint within a second, cruising at half again a sprint on the flat and up to 30 m/s downhill; speed shows through a wider view, an edge blur and air rays, wind streaks, powder spray, a wind roar, a tuck and lean, and the camera looking down the hill. Server checks still hold.
+- Next for sleds: the Great Sled Race mode on the marked run, and a snowboard as a second ride.
+
+## Done in v0.15: "Come inside"
+- Three walk-in buildings (Holly Cottage, Tinker's Toy Shop, Santa's Toy Works) with furnished, lit interiors, chests and discoveries; the Great Tree properly decorated (everything on the branches, glowing bulbs, ornaments, tinsel, fairy lights); snow piles draped on the ground with natural shapes; real window glass (sky by day, warm rooms at night, light spill).
+- Next for interiors: more buildings (the gingerbread houses, the old cabin), NPCs who live inside, and indoor lighting for characters.
+
+## Done in v0.14: "Learn it, keep it cool, soften it"
+- Snowball School (hands-on tutorial with an animated finger, Snowball Scholar achievement), Battery saver (60 fps, on by default on phones), a softer world (bevelled scenery, thick rounded roofs with snow blankets, round snow, branchy pines).
+
+## Done in v0.13: "See more of the world"
+- v0.13.2: Show frame rate works when switched on mid-match and is readable (a pill under the warmth bar; it used to be tiny white text at the bottom left, invisible on snow and under the thumb).
+- v0.13.1: ice toned down (the lake no longer blooms, clear ice darker than snow, castle ice solid, icy glows soft and night only).
+- Settings → Camera distance (Close / Normal / Far), a farther Normal default, two-finger pinch zoom (into first person and back), Ctrl + wheel on computers, and props beside the camera dissolve instead of blocking the view.
+
+## Done in v0.12: "Animated-film characters"
+- Every character re-sculpted with smooth surfaces, soft colour gradients, living eyes with lids, flush faces, and a character shader (glossy, skin, felt, fur, snow).
+- Flurry the yeti made cuddly; the imps cheeky; NPCs share the new models. Near builds lighter than before.
+
+## Done in v0.11: "What's around that corner?"
+- Secrets glow from afar, sparkle more up close and play a faint music box; bigger, sequenced discovery moments.
+- Six secret spots just out of jumping reach (build up, springboards, an erupting geyser, a night-time ice bridge) with their own treasure.
+- Springboards with timed bounces, a geyser on a cycle, a belfry bell everyone hears.
+- A wonder of the day, night trails to moonlight gifts, the starlit ice bridge, Santa's golden bell and present refills.
+- Cooperative room events (Snowball Star, Snowman Parade, Lantern Lights) and a starfall finale for the Great Tree.
+
+## Ideas for exploring next
+- Seasonal wonders tied to the real calendar (a New Year's fireworks night, a snow-day blizzard event).
+- More secret spots in the far corners, and a "secret map" item that marks one you haven't found.
+- A room event against a friendly giant (a Snow Golem you pelt together) and a weekly event with a bigger cosmetic.
+
+## Ideas for the RPG layer next
+- Server-signed profiles so achievements, stars and coins can't be edited locally (pairs with the profile item below).
+- A per-match "power curve" in Adventure: a choice of small perks when you level up during a session.
+- More elites (a Snow Golem guarding the summit), a weekly bounty with a bigger cosmetic reward.
+
+## Next milestone (v0.2): "Keep my progress safely"
+1. Server-side profiles: HMAC-signed profile blobs (stateless, survives redeploys) or Render Postgres. Make online rewards tamper-proof.
+2. Optional parent-set "family code" so public rooms can be limited to known players.
+3. Spectate when frozen in Freeze Tag; join-in-progress camera.
+4. Real-device performance pass on a mid-range Android phone and an older iPhone; tune presets from measurements.
+
+## v0.3: "Bigger winter"
+- Personal cabins (decorate, display trophies and pets), cooperative build areas that persist.
+- Boss event: the Gingerbread Giant or a runaway toy robot.
+- Great Sled Race mode (checkpoints on the existing sled run), Snow Fort Siege mode.
+- Ice fishing mini-game at the huts; snow angel collection; more NPC quests.
+- Vehicles: snowmobile, flying sleigh ride with Santa.
+
+## v0.4: "Real art"
+- Replace hero assets via the manifest: characters (rigid-part GLBs first, skinned later), launchers, cottages, trees.
+- Developer asset previewer page (load GLB, scale/rotate, export manifest entry).
+- Skeletal animation support in the GLB loader; texture support for merged props.
+- Professional music and sound effects through `assets/manifest.json` `audio` keys.
+
+## Ongoing
+Accessibility (colour-blind icons on more UI, subtitles for audio cues), seasonal festivals beyond Christmas (Lantern Night, Spring Thaw), localisation.

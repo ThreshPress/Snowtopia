@@ -1,0 +1,97 @@
+// Scene graph: Node (transform + optional geometry/material), instanced meshes, point clouds, camera.
+import { m4 } from './math3d.js';
+
+export class Material {
+  constructor(o = {}) {
+    this.tint = [1, 1, 1]; this.emissive = [0, 0, 0]; this.alpha = 1; this.spec = 0; this.sparkle = 0; this.snow = 0; this.blocks = 0;
+    this.unlit = false; this.cull = true; this.transparent = false; this.additive = false; this.depthWrite = true;
+    this.castShadow = true; this.receiveShadow = true; this.tex = null; this.toon = 1; this.rim = 1;
+    this.ice = null; // lake and sea ice: [cracks per metre, surface frost, detail (0: no deep layer)], drawn in the shader
+    Object.assign(this, o);
+  }
+  clone(o = {}) { const m = new Material(); Object.assign(m, this, { tint: [...this.tint], emissive: [...this.emissive] }, o); return m; }
+}
+
+export const DEFAULT_MAT = new Material();
+
+export class Node {
+  constructor(geo = null, mat = null) {
+    this.geo = geo; this.mat = mat || (geo ? DEFAULT_MAT : null);
+    this.pos = [0, 0, 0]; this.rot = [0, 0, 0]; this.scale = [1, 1, 1];
+    this.children = []; this.parent = null; this.visible = true;
+    this.local = m4.create(); this.world = m4.create();
+    this.static = false; this.dirty = true; this.name = ''; this.cull = true; this.order = 0;
+  }
+  add(...cs) { for (const c of cs) { if (c.parent) c.parent.remove(c); c.parent = this; this.children.push(c); } return this; }
+  remove(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; return this; }
+  setPos(x, y, z) { this.pos[0] = x; this.pos[1] = y; this.pos[2] = z; this.dirty = true; return this; }
+  setRot(x, y, z) { this.rot[0] = x; this.rot[1] = y; this.rot[2] = z; this.dirty = true; return this; }
+  setScale(x, y = x, z = x) { this.scale[0] = x; this.scale[1] = y; this.scale[2] = z; this.dirty = true; return this; }
+  find(name) { if (this.name === name) return this; for (const c of this.children) { const f = c.find(name); if (f) return f; } return null; }
+  updateWorld(parent, force) {
+    if (!this.static || this.dirty || force) {
+      m4.compose(this.local, this.pos[0], this.pos[1], this.pos[2], this.rot[0], this.rot[1], this.rot[2], this.scale[0], this.scale[1], this.scale[2]);
+      if (parent) m4.mul(this.world, parent, this.local); else m4.copy(this.world, this.local);
+      force = true; this.dirty = false;
+    }
+    for (const c of this.children) c.updateWorld(this.world, force);
+  }
+  worldPos(out = [0, 0, 0]) { out[0] = this.world[12]; out[1] = this.world[13]; out[2] = this.world[14]; return out; }
+}
+
+// Many copies of one geometry. Each instance: mat4 + rgba (rgb tint, a = emissive code).
+export class Instanced extends Node {
+  constructor(geo, mat, max) {
+    super(geo, mat);
+    this.max = max; this.count = 0; this.data = new Float32Array(max * 20); this.needsUpload = true; this.instanced = true; this.cull = false;
+    this.ibuf = null; this.ivao = null;
+  }
+  set(i, m, r = 1, g = 1, b = 1, e = 0) {
+    const o = i * 20; this.data.set(m, o); this.data[o + 16] = r; this.data[o + 17] = g; this.data[o + 18] = b; this.data[o + 19] = e; this.needsUpload = true;
+  }
+}
+
+// Point sprites (particles). Per point: xyz, size, rgba.
+export class Points extends Node {
+  constructor(max, o = {}) {
+    super(null, null);
+    this.max = max; this.count = 0; this.points = true; this.data = new Float32Array(max * 8); this.needsUpload = true;
+    this.additive = !!o.additive; this.snow = !!o.snow; this.cull = false; this.order = o.order || 0; this.buf = null; this.vao = null;
+  }
+  setPoint(i, x, y, z, s, r, g, b, a) { const o = i * 8; const d = this.data; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = s; d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = a; }
+}
+
+export class Camera {
+  constructor() {
+    this.pos = [0, 5, 10]; this.target = [0, 0, 0]; this.fov = 60 * Math.PI / 180; this.near = 0.22; this.far = 950; // (near 0.22, not 0.15: 45% finer depth, less fighting far off; v0.19) this.aspect = 1;
+    this.view = m4.create(); this.proj = m4.create(); this.vp = m4.create(); this.inv = m4.create(); this.planes = new Float32Array(24);
+  }
+  update() {
+    m4.lookAt(this.view, ...this.pos, ...this.target);
+    m4.perspective(this.proj, this.fov, this.aspect, this.near, this.far);
+    m4.mul(this.vp, this.proj, this.view);
+    m4.invert(this.inv, this.vp);
+    extractPlanes(this.vp, this.planes);
+  }
+  // world -> screen (pixels). Returns null if behind camera.
+  project(x, y, z, w, h, out = [0, 0, 0]) {
+    const m = this.vp;
+    const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (cw < 0.05) return null;
+    out[0] = (cx / cw * 0.5 + 0.5) * w; out[1] = (1 - (cy / cw * 0.5 + 0.5)) * h; out[2] = cw;
+    return out;
+  }
+}
+
+export function extractPlanes(m, p) {
+  const rows = [[m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]], [m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]],
+    [m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]], [m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]],
+    [m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]], [m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]]];
+  rows.forEach((r, i) => { const l = Math.hypot(r[0], r[1], r[2]); p[i * 4] = r[0] / l; p[i * 4 + 1] = r[1] / l; p[i * 4 + 2] = r[2] / l; p[i * 4 + 3] = r[3] / l; });
+  return p;
+}
+
+export function sphereVisible(p, x, y, z, r) {
+  for (let i = 0; i < 6; i++) if (p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] < -r) return false;
+  return true;
+}

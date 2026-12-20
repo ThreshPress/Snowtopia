@@ -1,0 +1,55 @@
+// Little point lights for the night: street lamps and campfires, nearest few to the camera.
+import { getTerrain } from '../../../shared/world/terrain.js';
+import { OPEN, toWorld } from '../../../shared/world/interiors.js';
+
+let ALL = null;
+function collect(L) {
+  const T = getTerrain(), out = [];
+  for (const p of L.props) {
+    // the fires and lamps inside the walk-in buildings (always on)
+    if (OPEN[p.open]) for (const l of OPEN[p.open].lights) { const [x, z] = toWorld(p, l.x, l.z); out.push({ x, y: T.heightAt(p.x, p.z) + l.y + OPEN[p.open].floor, z, r: l.r, c: l.c, k: l.k, fire: !!l.fire, indoor: true }); }
+    if (p.type === 'lamp') {
+      // the cane lamp's lantern hangs off to the side of the pole
+      const off = p.v === 'cane' ? 0.6 : 0, r = p.rot || 0;
+      const x = p.x + Math.cos(r) * off, z = p.z - Math.sin(r) * off;
+      out.push({ x, y: T.heightAt(p.x, p.z) + (p.v === 'cane' ? 2.55 : 3.0), z, r: 11, c: [1.0, 0.7, 0.4], k: 2.4, night: true });
+    } else if ((p.type === 'cottage' || p.type === 'gingerHouse') && p.lit !== false && !p.old) {
+      // warm light spilling from the front windows onto the snow at night
+      const r = p.rot || 0, lz = p.d / 2 + 1.4;
+      out.push({ x: p.x + Math.sin(r) * lz, y: T.heightAt(p.x, p.z) + 1.4, z: p.z + Math.cos(r) * lz, r: 7.5, c: [1.0, 0.72, 0.42], k: 1.5, night: true });
+    } else if (p.type === 'campfire') {
+      out.push({ x: p.x, y: T.heightAt(p.x, p.z) + 0.75, z: p.z, r: 12, c: [1.0, 0.52, 0.2], k: 3.0, fire: true });
+    }
+  }
+  return out;
+}
+
+// Fills env.lights = { count, pos: Float32Array(24), col: Float32Array(18) }
+export function pickLights(L, env, cam, time) {
+  if (!ALL) ALL = collect(L);
+  const glow = env.glow ?? 0;
+  const lt = env.lights || (env.lights = { count: 0, pos: new Float32Array(24), col: new Float32Array(18), tmp: [] });
+  const cx = cam.pos[0], cz = cam.pos[2], tmp = lt.tmp; tmp.length = 0;
+  for (const l of ALL) {
+    const k = l.night ? glow : 0.6 + glow * 0.4;
+    if (k < 0.02) continue;
+    const d = Math.hypot(l.x - cx, l.z - cz);
+    if (d < 60) tmp.push([d, l, k]);
+  }
+  tmp.sort((a, b) => a[0] - b[0]);
+  const n = Math.min(6, tmp.length);
+  // Only 6 lights fit in the shader. The 7th nearest is the next one waiting to come in, so the last ones fade
+  // out as it gets close and are dark by the time the two swap places: walking through the village at night,
+  // no lamp's pool of light ever switches off or on at full strength (v0.19; that showed as blinking).
+  const next = tmp.length > n ? tmp[n][0] : 99;
+  for (let i = 0; i < n; i++) {
+    const [d, l, k0] = tmp[i];
+    // fade the farthest ones in and out smoothly, and let fires flicker
+    const fade = Math.max(0, Math.min(1, (60 - d) / 15, (next - d) / 6));
+    const fl = l.fire ? 0.82 + 0.18 * Math.sin(time * 13 + l.x) * Math.sin(time * 7.3 + l.z) : 1;
+    const k = l.k * k0 * fade * fl;
+    lt.pos[i * 4] = l.x; lt.pos[i * 4 + 1] = l.y; lt.pos[i * 4 + 2] = l.z; lt.pos[i * 4 + 3] = l.r;
+    lt.col[i * 3] = l.c[0] * k; lt.col[i * 3 + 1] = l.c[1] * k; lt.col[i * 3 + 2] = l.c[2] * k;
+  }
+  lt.count = n;
+}

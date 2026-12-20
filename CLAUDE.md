@@ -1,0 +1,88 @@
+# Notes for Claude (and other contributors)
+
+Snowtopia is a browser 3D multiplayer snowball game for children and families. Read this before changing anything.
+
+## Golden rules
+
+1. **Kid-safe always.** No violence imagery, no free text chat, no personal data, no gambling-like or paid randomness, no matchmaking with strangers (people meet only through a family code or a battle ticket). Bots must stay labelled as bots.
+2. **The server decides.** Anything that affects other players or rewards (hits, freezes, loot, quest rewards, building, scores) is decided in `shared/sim/Room.js`. Clients send intents; the Room validates.
+3. **One simulation everywhere.** The same `Room` runs on the Node server (online), in the browser (solo, `LocalTransport`). Never fork game rules into client-only code.
+4. **Zero runtime dependencies.** Server and client run without `npm install`. Dev tools (esbuild, Playwright, sharp) are optional.
+5. **Gameplay never touches models.** Visuals come from `client/js/assets/AssetManager.js` by stable keys; procedural builders are the fallback. Keep it that way so real art can be dropped in.
+6. **Mobile first, buttons last.** Test at 844x390, 740x300 (Claude app landscape) and 390x844. Touch play uses two thumb pads plus a camera area (`client/js/ui/touch.js`): don't add on-screen buttons for actions; add a gesture on a pad or a tile in the touch menu (`UI.toggleTouchMenu`). Touch zones live under the HUD (`#touch` z-index 1, `#hud` z-index 2); visual-only touch elements must be `pointer-events:none`.
+
+## Where things live
+
+| Need to change... | Go to |
+|---|---|
+| Characters, abilities, pets | `shared/content/characters.js` (+ model in `client/js/assets/procedural/characters.js`, sculpted with the tools in `sculpt.js`: smooth blobs, tubes, lathes, eyes with lids, flush face decals; surface types `SURF` drive the character shader) |
+| Launchers, consumables, cosmetics, loot tables, build pieces | `shared/content/items.js` |
+| Stamina, blocking, throwing hand and leaning | rules `shared/constants.js` (STAMINA, BLOCK); server `Room.onState/onSlide/damage`; client `Game.updateSide/throwHand/dodgeStart`, `CharacterView.setHand` (rig armL = the character's right arm) |
+| Game feel: impacts, chunks, splats, stars, afterimages, auras | `client/js/game/Juice.js` (pools), `Effects.snowImpact/shatter/...`; per-launcher look, trail, bounce and burst in `client/js/game/LauncherFX.js`; ball meshes in `Snowballs.js`; camera kick/punch in `CameraRig` via `Game.kick` (respects Reduced Motion) |
+| Freeze poses and thawing | server `Room.freeze` (pose), `Room.tickPlayer` (thaw progress `thp`), `Room.thaw` (shared credit, `THAW` in constants); client `CharacterView` (`FREEZE_POSE`, ice, cracks, thaw glow), `Game.frozenFx/on_thw` |
+| Exploring: secret beacons, hideouts, springboards, geysers, wonder of the day, night trail, ice bridge, Santa's visits, room events | rules `shared/content/explore.js` + `shared/sim/Explore.js` (`room.explore`); places in `layout.js` (props, `L.hideouts`, `L.iceBridge`, `L.nightTrails`, `L.eventSpots`); geyser/spring physics in `physics.js`; client `client/js/game/ExploreView.js` (`game.explore`) |
+| Crits, perks, streaks, stars, achievements, mastery, bounties | `shared/content/progression.js` (rules in `Room.critFor/perfectDodge/freeze/bountyEvent`; UI in `client/js/ui/rpg.js`) |
+| Quests and NPC lines | `shared/content/quests.js` |
+| Game modes | `shared/content/modes.js` (+ rule hooks in `Room.js`) |
+| Terrain, lake, river, paths, zones | `shared/world/terrain.js` |
+| Map layout: buildings, chests, secrets, NPCs, spawns | `shared/world/layout.js` (+ prop visuals in `client/js/assets/procedural/props.js`) |
+| Movement, collisions, snowball flight | `shared/world/physics.js`, `shared/world/colliders.js` |
+| Bot AI | `shared/sim/bots.js`; arena waypoint map in `shared/sim/nav.js` |
+| Battle arena | Glacier Keep section of `shared/world/layout.js` (point-symmetric via `both()`); battlement/bastion helpers shared with `client/js/assets/procedural/props.js`; gate seals via `PhysicsWorld.setArena` |
+| Building rules | `shared/sim/build.js` (grid, stacking, attaching, checks, collapse; shared by client preview and server) |
+| Battle HUD | `client/js/ui/battle.js` (score bar, callouts, scoreboard, end screen, medals) |
+| Start, family worlds, castle battles (v0.18) | title and Play in `UI.title`/`App.play`; picture codes `shared/content/family.js`; circles `shared/world/castle.js` (+ `teamCircle` prop); countdown, mode pick, horn and Go to in `shared/sim/castle.js` (`room.castle`); world/battle rooms and tickets in `server/rooms.js` (`kind: world/match/custom`); switching sessions `App.startMatch/backToWorld`; panel `UI.castlePanel`, `UI.hornInvite`, `UI.familySheet`, keypad `UI.showJoin` |
+| Logo and app (v0.20) | art in `tools/brand.py` (SVG; writes `assets/brand/`, `client/js/ui/brand.js` and the loading screen's logo in `client/index.html` between `<!--brand:logo-->` marks); PNGs by `tools/brand-png.mjs`; install in `App.installMode`/`install` (main.js) and `UI.refreshInstall`/`iosInstall`; manifest `client/manifest.webmanifest`; deploy steps `docs/DEPLOYMENT.md` |
+| Launchers (v0.19) | data `shared/content/items.js` (`LAUNCHERS`, `POOLS`, `launcherRange`, `LOOT` with `{pool}`); tricks `ballInit`/`boomPath`/`splitVel` in `shared/sim/rules.js`, flight in `stepBall` (`shared/world/physics.js`), `ROLL` in `shared/constants.js`; Room: `resolveLoot`, `splitBall`, catch/pierce in `tickBalls`, perks in `critFor`; battle pickups `armPickups`…`pickupTaken`; client looks `Snowballs.js` (meshes) + `LauncherFX.js` (sounds, trails, impacts), models `assets/procedural/items.js`, icons `ui/icons.js`, perks `shared/content/progression.js`. A new launcher needs all of those plus a test in `tests/launchers.test.js` |
+| Flicker (v0.19) | far dissolve (`FAR` variant, `uFadeD`) and `cullBias`/`noDistFade` test knobs in `engine/renderer.js`; light handover in `world/lights.js` (`tests/lights.test.js`); keep layered surfaces at least a few cm apart and avoid sub-pixel gaps between boards |
+| Full screen | `client/js/ui/fullscreen.js` (API, advice); `UI.fsButton` wires any `.fs-btn` (title `#b-fs`, menu `#tm-fs`, pause `#p-fs`) |
+| Network protocol | message names in `Room.message()` (client to server) and `Game.on_*` handlers (server to client) |
+| Rendering | `client/js/engine/` (custom WebGL2: renderer, geometry builder, scene graph); point lights picked in `client/js/world/lights.js`; no ink outlines since v0.5 (they drew dark lines on snow) |
+| HUD, menus, touch | `client/js/ui/` |
+| Sound and music (synthesised) | `client/js/audio/Audio.js` |
+
+## Conventions
+
+- Units are metres, Y is up, models face +Z. Yaw `a` means forward = `(sin a, 0, cos a)`.
+- Character rigs are rigid parts named `body, head, armL, armR, legL, legR` (see `docs/ASSET_GUIDE.md`).
+- Vertex colour alpha is an emissive code: 0 none, 0.5 window glow (stronger at night), 0.75 always glowing, 1.0 twinkling lights.
+- World is deterministic: never use `Math.random()` in `shared/world/*`; use `rng(seed)`.
+- Imports from `client/` to `shared/` use relative paths that work both on disk (esbuild) and over HTTP (the server mounts `shared/` at `/shared/`).
+
+## How to verify a change
+
+```bash
+npm test                 # must stay green
+node server/index.js     # then play at http://localhost:3000
+npm run test:e2e         # if Playwright is available: screenshots in tests/e2e/out/
+npm run test:rpg         # RPG layer checks (crits, dodges, streaks, trophies, chief, bounties)
+npm run test:lean        # leaning only when throwing round cover
+npm run test:juice       # game feel, stepped frame by frame (app.hold + app.stepFrames)
+npm run test:explore     # exploring: beacons, belfry, springboard, geyser, night, ice bridge, a room event
+npm run test:camera      # camera distance: settings presets, two-finger pinch, first person, near-camera dissolve
+npm run test:school      # Snowball School (every step with real touches) and the battery saver default
+npm run test:indoors     # walk-in buildings: through the door, discovery, no snow indoors, the chest
+npm run test:sled        # sled speed: past a sprint in a second, the summit run, speed effects, server accepts it
+npm run test:overlook    # Frostwatch Overlook: the gate, railing, telescope, zipline ride, lighthouse, ice shading
+npm run test:family      # the Play button, family worlds (picture keypad), the battle horn, castle battles there and back
+npm run test:launchers   # the seven v0.19 launchers in flight, the pickup chip/card, the workshop floor and far-dissolve flicker checks
+```
+Browser suites that drive the in-browser Room open the game with `?test&solo` (Play stays on the device even when the server is up); `?join=CODE` is an invite link. Start a battle directly with `app.startSolo('teamBattle', 8)`.
+Family and castle rules: a battle room created by the castle only lets in people holding a ticket (single use, carries their circle's team), so keep that check in `server/rooms.js` if you add new ways in. `tests/family.test.js` and the castle test in `tests/server.test.js` cover the countdown, tickets, late join, the horn and Go to.
+Walk-in buildings: describe the room once in `shared/world/interiors.js` (items with footprints, lights, chest); colliders, visuals and lights all read it, so keep new item kinds in `ITEMS` (`client/js/assets/procedural/interiors.js`) the size the spec says. `tests/interiors.test.js` walks a player through each door and into every wall.
+Sled tuning lives in `SLED` (`shared/constants.js`): cruise and top speeds feed the server's sled speed check (32 m/s), so keep `top` under it; `tests/sim.test.js` runs a full-speed summit run through the server.
+Frostwatch Overlook (v0.17): the terrace height and railing line are `OVERLOOK` in `shared/world/terrain.js` (the fjord past the edge is `FJORD` and `fjordK` in `outerHeight`); the zipline's anchors, sag and board/let-go points are `ZIP` in `shared/world/zipline.js` (`tests/overlook.test.js` checks the rider clears everything and lands on the wall-walk, so re-run it if you move the line or anything near it). Lake and sea ice are drawn by the `uIce` branch of the lit shader (`Material.ice`).
+
+New scenery: build it from `GB` boxes, cylinders and roofs as usual; inside `WorldView` they come out bevelled and soft automatically (`GQ.bevel`). Pass `{ bevel: 0 }` for something that must stay crisp, `{ round: 0.45 }` for a pillowy snow shape, and check both looks (Graphics: Low builds the plain one). New moves or controls: add a Snowball School step (`client/js/ui/tutorial.js`) if a new player needs it.
+
+Character models are best checked close up with the near build forced on (a preview camera can trip the distance switch to the far build): build a `CharacterView`, set `view.loBuild = null`, and screenshot.
+
+Effects are best checked by looking: hold the clock (`app.hold = true`), step it (`app.stepFrames(n, dt)`), and screenshot. Over bright snow, additive (glowing) sprites vanish: colours that must show on snow go in normally blended layers (`Effects.soft`, `Auras.addSolid`).
+
+Exploring tests: `new Room({ wonder: 'bridge' })` fixes the wonder; `room.explore.startEvent('star')` starts an event; set `room.dayOffset` (and `game.dayOffset`) to change the time of day.
+
+Debug handle in the browser console: `window.__snowtopia` (app) and `window.__snowtopia.game` (session). Settings has a "Show frame rate" toggle with draw-call and triangle counts.
+
+## Next milestone
+
+See `docs/ROADMAP.md`. The most valuable next steps are persistence on the server (signed profiles or Postgres), real art via the asset manifest, and more content in the existing systems.

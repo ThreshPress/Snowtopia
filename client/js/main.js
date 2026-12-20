@@ -1,0 +1,337 @@
+// Snowtopia client entry: boots the engine, builds the world, runs menus and game sessions.
+import { Renderer } from './engine/renderer.js';
+import { Node, Material, Camera } from './engine/scene.js';
+import { GB } from './engine/geometry.js';
+import { AssetManager } from './assets/AssetManager.js';
+import { WorldView } from './world/WorldView.js';
+import { computeEnv } from './world/Sky.js';
+import { pickLights } from './world/lights.js';
+import { Effects } from './game/Effects.js';
+import { Input } from './game/Input.js';
+import { Game } from './game/Game.js';
+import { NPCs } from './game/NPCs.js';
+import { CharacterView, makePetNode } from './game/CharacterView.js';
+import { AudioEngine } from './audio/Audio.js';
+import { UI } from './ui/UI.js';
+import { Profile, Settings } from './profile.js';
+import { LocalTransport, WsTransport, serverUrl } from './net/transports.js';
+import { buildPet } from './assets/procedural/items.js';
+import { getTerrain } from '../../shared/world/terrain.js';
+import { getLayout } from '../../shared/world/layout.js';
+import { PhysicsWorld } from '../../shared/world/physics.js';
+import { ANIM } from '../../shared/constants.js';
+import { MODES } from '../../shared/content/modes.js';
+import { isFamilyCode, normFamilyCode, randomFamilyCode } from '../../shared/content/family.js';
+import { C } from './assets/palette.js';
+import { paceFrame } from './engine/pacing.js';
+
+// Installing as an app (v0.20). Chrome and Edge offer to install once the page qualifies (a manifest, icons,
+// https); the offer can come before the game has loaded, so it's kept here for our own Install button.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (window.__snowtopia) window.__snowtopia.ui.refreshInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; const a = window.__snowtopia; if (a) { a.ui.refreshInstall(); a.ui.toast('Snowtopia is on your home screen!', 'good'); } });
+
+const QUALITY = {
+  low: { shadow: 0, dpr: 1, aa: false, post: false },
+  medium: { shadow: 1024, dpr: 1.4, aa: false, post: true, bloom: 0.8, taps: 4, ao: 1 },
+  high: { shadow: 2048, dpr: 2, aa: false, post: true, bloom: 0.9, taps: 8, ao: 1 },
+};
+
+class Santa {
+  constructor(app) {
+    this.app = app; this.node = new Node(); this.node.visible = false; app.scene.add(this.node);
+    const g = new GB();
+    g.box(0, 0, 0, 1.6, 0.7, 2.6, C.red); g.box(0, 0.7, -0.9, 1.6, 0.9, 0.8, C.red);
+    for (const s of [-1, 1]) { g.box(s * 0.7, -0.35, 0, 0.1, 0.1, 3.2, C.gold); g.pushT(s * 0.7, -0.1, 1.6, 0, Math.PI / 2).torus(0, 0, 0, 0.28, 0.06, 6, 3, C.gold, { arc: Math.PI, a0: -Math.PI / 2 }).pop(); }
+    g.box(0, 0.7, 0.3, 1.0, 0.7, 1.0, '#7a3b1e'); // sack
+    g.sphere(0, 1.4, 0.3, 0.6, '#a8693f', { detail: 1 });
+    g.sphere(0, 1.1, -0.6, 0.45, C.red, { detail: 1 }); g.sphere(0, 1.65, -0.6, 0.3, '#f6c7a4', { detail: 1 }); g.sphere(0, 1.5, -0.38, 0.28, C.white, { detail: 1, sz: 0.6 });
+    g.pushT(0, 1.85, -0.6, 0, -0.4).cone(0, 0, 0, 0.3, 0.55, 8, C.red).pop();
+    const deer = buildPet('calf');
+    for (let i = 0; i < 4; i++) { g.pushT((i % 2 ? 0.6 : -0.6), 0.2, 3.2 + Math.floor(i / 2) * 1.8, 0, 0, 0, 1.6); g.merge(deer); g.pop(); }
+    this.node.add(new Node(app.renderer.geometry(g.pack()), app.mats.flat));
+    this.t = 0; this.dur = 0;
+  }
+  fly(from, to, dur) { this.from = from; this.to = to; this.dur = dur; this.t = 0; this.node.visible = true; }
+  update(dt) {
+    if (!this.node.visible) return;
+    this.t += dt;
+    const u = this.t / this.dur;
+    if (u >= 1) { this.node.visible = false; return; }
+    const x = this.from[0] + (this.to[0] - this.from[0]) * u, z = this.from[1] + (this.to[1] - this.from[1]) * u;
+    const y = 42 + Math.sin(this.t * 1.5) * 1.5;
+    this.node.setPos(x, y, z); this.node.setRot(Math.sin(this.t * 2) * 0.05, Math.atan2(this.to[0] - this.from[0], this.to[1] - this.from[1]), 0);
+    if (Math.random() < 0.6) this.app.effects.glow.add(x + (Math.random() - 0.5) * 2, y - 0.5, z + (Math.random() - 0.5) * 2, 0, -1, 0, 2.5, 0.35, [1, 0.9, 0.5], { grav: 0.4, drag: 0.5 });
+  }
+}
+
+class App {
+  async boot() {
+    this.profile = new Profile();
+    this.settings = new Settings(this.profile);
+    this.pending = [];
+    // ?solo plays on this device only (and keeps test scripts off the server); ?join=CODE is a family invite link
+    const q = new URLSearchParams(location.search);
+    this.forceSolo = q.has('solo');
+    this.invite = normFamilyCode(q.get('join') || '');
+    this.familyCode();
+    this.ui = new UI(this);
+    const canvas = document.getElementById('gl');
+    this.quality = this.pickQuality();
+    const Q = QUALITY[this.quality];
+    try {
+      this.renderer = new Renderer(canvas, { shadowSize: Q.shadow, dprCap: Q.dpr, antialias: Q.aa, post: Q.post, bloom: Q.bloom, preserve: /[?&]test/.test(location.search) });
+    } catch (e) {
+      this.ui.fatal('Your browser needs WebGL 2 to run Snowtopia. Try the latest Chrome, Safari, Firefox or Edge.');
+      throw e;
+    }
+    this.renderer.shadowTaps = Q.taps || 4; this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
+    this.r = this.renderer;
+    this.scene = new Node();
+    this.cam = new Camera();
+    this.mats = { flat: new Material({ toon: 0.12, rim: 0.6 }), iceBlock: new Material({ transparent: true, alpha: 0.55, spec: 1.2, castShadow: false, depthWrite: false }), shield: new Material({ transparent: true, alpha: 0.28, spec: 1, castShadow: false, depthWrite: false, emissive: [0.25, 0.1, 0.2] }) };
+    this.ui.loading(0.03, 'Unpacking mittens');
+    this.assets = new AssetManager(this.renderer);
+    if (!window.__SNOWTOPIA_SINGLE_FILE__) await this.assets.loadManifest();
+    this.audio = new AudioEngine(this.settings, this.assets);
+    this.input = new Input(canvas, this.settings);
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    await new Promise((r) => setTimeout(r, 0));
+    this.T = getTerrain(); this.L = getLayout();
+    this.physics = new PhysicsWorld(this.L, this.T);
+    this.world = this.physics;
+    this.ui.loading(0.08, 'Shaping snowdrifts');
+    this.worldView = new WorldView(this.renderer, this.assets, this.quality, this.softWorld());
+    await this.worldView.build((p, msg) => this.ui.loading(0.08 + p * 0.85, msg));
+    this.scene.add(this.worldView.root);
+    this.effects = new Effects(this, this.quality);
+    this.effects.setHalos(this.halos());
+    this.npcs = new NPCs(this);
+    this.santa = new Santa(this);
+    this.online = await this.detectOnline();
+    this.ui.loading(1, 'Ready!');
+    this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60; this.frameAvg = 16; this.slowT = 0;
+    this.ui.hideLoading();
+    this.ui.showTitle();
+    if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
+    window.__snowtopia = this;
+    let last = performance.now(), due = 0;
+    const loop = (t) => {
+      requestAnimationFrame(loop);
+      // Settings → Battery saver (on by default on phones): at most 60 frames a second, less heat and battery
+      if (this.settings.get('batterySaver')) { const d = paceFrame(t, due, 60); if (d < 0) return; due = d; }
+      const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t;
+      if (!this.hold) this.frame(dt); // test scripts can hold the clock and step frames themselves (stepFrames)
+    };
+    requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.audio.ctx) this.audio.ctx.suspend(); else if (this.audio.ctx) this.audio.ctx.resume(); });
+  }
+
+  // Test hook: advance the game by n frames of dt seconds each (with the normal loop held), e.g. to film a
+  // snowball's flight frame by frame on a slow software renderer.
+  stepFrames(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) this.frame(dt); }
+
+  // The soft world (bevelled, rounded scenery) costs about a fifth more triangles in view. Graphics: Low never
+  // uses it; on Auto, clearly low-end phones (3 GB of memory or less, or 4 cores or fewer) keep the plain one.
+  softWorld() {
+    if (this.quality === 'low') return 0;
+    if (this.settings.get('quality') !== 'auto' || !matchMedia('(pointer: coarse)').matches) return 1;
+    const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
+    return mem <= 3 || cores <= 4 ? 0 : 1;
+  }
+  pickQuality() {
+    const q = this.settings.get('quality');
+    if (q && q !== 'auto' && QUALITY[q]) return q;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const small = Math.min(screen.width, screen.height) < 500;
+    if (touch && small) return 'medium';
+    if (touch) return 'medium';
+    return 'high';
+  }
+  applyQuality() {
+    this.quality = this.pickQuality();
+    const Q = QUALITY[this.quality];
+    this.renderer.dprCap = Q.dpr; this.renderer.post = Q.post; this.renderer.postBloom = Q.bloom || 0;
+    this.renderer.shadowTaps = Q.taps || 4; this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
+    if ((this.renderer.shadowSize || 0) !== Q.shadow) this.renderer.setShadowSize(Q.shadow);
+  }
+
+  halos() {
+    const out = [];
+    for (const p of this.L.props) {
+      if (p.type === 'lamp') { const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0); const lx = p.v === 'cane' ? 0.6 : 0; out.push([p.x + lx * c, p.y + (p.v === 'cane' ? 2.62 : 3.15), p.z - lx * s, 2.4, [1, 0.85, 0.55]]); }
+      if (p.type === 'campfire') out.push([p.x, p.y + 0.8, p.z, 4.5, p.imp ? [0.5, 0.85, 1] : [1, 0.55, 0.2], 1]);
+    }
+    out.push([0, this.T.heightAt(0, 0) + 18.7, 0, 6, [1, 0.9, 0.5]]);
+    return out.slice(0, 400);
+  }
+
+  async detectOnline() {
+    if (window.__SNOWTOPIA_SINGLE_FILE__) return { available: false, reason: 'Playing together needs the Snowtopia server. This version runs on this device only: when the game is hosted (for example on Render), Play opens your family world and family can join it with your picture code.', server: false };
+    if (location.protocol === 'file:') return { available: false, reason: 'Open the game from its web address (not a file) to play with family.', server: false };
+    try {
+      const r = await fetch('/api/status', { cache: 'no-store' });
+      if (r.ok) { const s = await r.json(); return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms }; }
+    } catch (e) { /* no server */ }
+    return { available: false, reason: 'The Snowtopia server could not be reached right now, so family play is off. Play still works on this device.', server: false };
+  }
+
+  // ---------- menus ----------
+  menuView(kind, ch, cos) {
+    this.menuKind = kind;
+    if (kind === 'chars') {
+      const key = ch + JSON.stringify(cos || {});
+      if (this.previewKey !== key) {
+        if (this.preview) this.preview.dispose();
+        this.preview = new CharacterView(this, { char: ch, cos });
+        this.scene.add(this.preview.root);
+        this.previewKey = key;
+        if (this.previewPet) { this.scene.remove(this.previewPet); this.previewPet = null; }
+        if (this.profile.data.pet) { this.previewPet = makePetNode(this, this.profile.data.pet); this.scene.add(this.previewPet); }
+        this.preview.playEmote(4);
+      }
+    } else if (this.preview) { this.preview.dispose(); this.preview = null; this.previewKey = null; if (this.previewPet) { this.scene.remove(this.previewPet); this.previewPet = null; } }
+  }
+
+  frame(dt) {
+    const t0 = performance.now();
+    if (this.game) this.game.update(dt);
+    else this.menuFrame(dt);
+    // switches between your world and a castle battle wait until the frame is done (not mid-message)
+    if (this.pending.length) { const a = this.pending; this.pending = []; for (const f of a) f(); }
+    // adaptive resolution keeps phones smooth
+    this.frameAvg = this.frameAvg * 0.95 + dt * 1000 * 0.05;
+    this.fps = 1000 / this.frameAvg;
+    if (this.frameAvg > 26) { this.slowT += dt; if (this.slowT > 2) { if (this.renderer.scale > 0.6) this.renderer.scale = Math.max(0.6, this.renderer.scale - 0.1); else if (this.renderer.postAO) this.renderer.postAO = 0; else this.renderer.shadowTaps = 4; this.slowT = 0; } }
+    else if (this.frameAvg < 15) { this.slowT -= dt; if (this.slowT < -4 && this.renderer.scale < 1) { this.renderer.scale = Math.min(1, this.renderer.scale + 0.1); this.slowT = 0; } }
+    else this.slowT = 0;
+    this.lastFrameMs = performance.now() - t0;
+  }
+
+  menuFrame(dt) {
+    this.menuT += dt;
+    const env = computeEnv(this.menuPhase ?? 0.79 + Math.sin(this.menuT * 0.01) * 0.01, 'snow', this.menuT, this.menuEnv);
+    pickLights(this.L, env, this.cam, this.menuT);
+    const cam = this.cam, T = this.T;
+    if (this.menuKind === 'chars' && this.preview) {
+      const wide = innerWidth > 760;
+      const px = 4.5, pz = 13.5, py = T.heightAt(px, pz);
+      this.preview.update(dt, { x: px, y: py, z: pz, yaw: Math.PI + Math.sin(this.menuT * 0.6) * 0.45 - (wide ? 0.2 : 0), pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
+      if (this.previewPet) { this.previewPet.setPos(px + 1.1, py, pz - 0.6); this.previewPet.setRot(0, Math.PI + 0.4, 0); }
+      const h = this.preview.height;
+      if (wide) {
+        cam.pos[0] = px + 0.9; cam.pos[1] = py + h * 0.7 + 0.3; cam.pos[2] = pz - 5.4;
+        cam.target[0] = px + 1.6; cam.target[1] = py + h * 0.5; cam.target[2] = pz;
+        cam.fov = 42 * Math.PI / 180;
+      } else {
+        cam.pos[0] = px; cam.pos[1] = py + h * 0.5 + 0.4; cam.pos[2] = pz - 8.5;
+        cam.target[0] = px; cam.target[1] = py + h * 0.5 - 1.5; cam.target[2] = pz;
+        cam.fov = 50 * Math.PI / 180;
+      }
+      env.shadowCenter = [px, py, pz];
+    } else {
+      const a = this.menuT * 0.05 + 2.2, r = 34;
+      cam.pos[0] = Math.cos(a) * r; cam.pos[2] = Math.sin(a) * r; cam.pos[1] = 11 + Math.sin(this.menuT * 0.1) * 2;
+      cam.target[0] = 0; cam.target[1] = 7; cam.target[2] = 0;
+      cam.fov = 55 * Math.PI / 180;
+      env.shadowCenter = [cam.pos[0] * 0.5, 0, cam.pos[2] * 0.5];
+    }
+    this.npcs.update(dt, { x: cam.pos[0], z: cam.pos[2] });
+    if (this.menuHook) this.menuHook(dt, env); // test scripts (character lineups) hook in here
+    this.worldView.update(dt, env, this.effects);
+    this.effects.update(dt, env);
+    this.santa.update(dt);
+    this.render(env);
+  }
+
+  render(env) { this.renderer.render(this.scene, this.cam, env); }
+
+  // ---------- sessions ----------
+  beginGame(transport, info) {
+    if (this.game) this.leaveGame(true);
+    this.menuView('none');
+    this.audio.unlock();
+    this.game = new Game(this);
+    this.game.start(transport, info);
+    this.ui.showHud(this.game);
+    this.effects.setWeather('snow');
+  }
+  startSolo(mode, bots, extra = {}) { this.beginGame(new LocalTransport({ mode, bots, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.profile.hello(), ...extra } }), { solo: true }); }
+
+  // ---------- family worlds and castle battles (v0.18) ----------
+  // this device's family code (made the first time; Settings → Family code → New code makes another)
+  familyCode() {
+    let c = this.settings.get('familyCode');
+    if (!isFamilyCode(c)) { c = randomFamilyCode(); this.settings.set('familyCode', c); }
+    return c;
+  }
+  canFamily() { return !!(this.online && this.online.available) && !this.forceSolo; }
+  // The one Play button: your family's world. With the game's server there it's a private world on the
+  // server under your family code, so family can join you; otherwise the same world on this device only.
+  // Opened from the home screen (installed)?
+  isApp() { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; }
+  // How this device can install the game: 'prompt' (the browser's own install), 'ios' (Safari's Add to Home
+  // Screen, which only the player can do), or null (already installed, or this copy can't be installed, like
+  // the one-file version).
+  installMode() {
+    if (this.isApp() || !this.online || !this.online.server) return null;
+    if (installEvt) return 'prompt';
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return ios ? 'ios' : null;
+  }
+  async install() {
+    if (!installEvt) return false;
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    let ok = false; try { ok = (await e.userChoice).outcome === 'accepted'; } catch (err) { /* closed */ }
+    this.ui.refreshInstall();
+    return ok;
+  }
+
+  play() {
+    if (this.invite && this.canFamily()) { const c = this.invite; this.invite = null; return this.joinFamily(c); }
+    if (this.canFamily()) return this.playWorld(this.familyCode());
+    this.startSolo('freeRoam', 0);
+  }
+  playWorld(code, at) { this.beginGame(new WsTransport(serverUrl(), { t: 'world', code, at, hello: this.profile.hello() }), { online: true, world: code, fallbackSolo: true, back: at === 'castle' }); }
+  joinFamily(code) {
+    // remember families you've played with (for one-tap rejoining)
+    const list = (this.settings.get('families') || []).filter((c) => c !== code);
+    this.settings.set('families', [code, ...list].slice(0, 4));
+    this.beginGame(new WsTransport(serverUrl(), { t: 'join', code, hello: this.profile.hello() }), { online: true, world: code, joined: true });
+  }
+  // off to a battle from the castle circles: online with the ticket the world handed us, or locally with bots
+  startMatch(m) {
+    const g = this.game; if (!g) return;
+    const home = g.connInfo.match ? g.connInfo.match.home : { kind: g.transport.kind, code: g.transport.kind === 'local' ? null : g.code, joined: !!g.connInfo.joined };
+    this.ui.transition('Off to Glacier Keep!', (MODES[m.mode] ? MODES[m.mode].name : '') + (m.team ? ' · Team ' + (m.team === 'frost' ? 'Frost' : 'Peppermint') : ''));
+    const hello = { ...this.profile.hello(), team: m.team };
+    if (m.local || !m.code || home.kind === 'local') this.beginGame(new LocalTransport({ mode: m.mode, bots: 8, botLevel: this.settings.get('botLevel') || 'auto', hello, oneMatch: true }), { solo: true, match: { home: { kind: 'local' } } });
+    else this.beginGame(new WsTransport(serverUrl(), { t: 'join', code: m.code, ticket: m.ticket, hello }), { online: true, match: { home } });
+  }
+  // after a castle battle: back to the circles in the world you came from
+  backToWorld() {
+    const g = this.game, home = g && g.connInfo.match && g.connInfo.match.home;
+    if (!home) return this.leaveGame();
+    this.ui.transition('Back to the snow!', '');
+    if (home.kind === 'local' || !home.code) this.beginGame(new LocalTransport({ mode: 'freeRoam', bots: 0, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.profile.hello(), at: 'castle' } }), { solo: true, back: true });
+    else this.playWorld(home.code, 'castle');
+  }
+  later(f) { this.pending.push(f); }
+  leaveGame(silent) {
+    if (!this.game) return;
+    if (this.game.me && this.game.mode.loot === 'world' && this.game.me.cons) this.profile.syncInventory({ cons: this.game.me.cons, coins: this.game.me.coins });
+    this.game.dispose();
+    this.game = null;
+    this.physics.setArena(false); this.worldView.setArena(false);
+    this.input.unlock();
+    this.ui.hideHud();
+    this.audio.music('menu');
+    document.querySelectorAll('.horncard').forEach((e) => e.remove());
+    if (!silent) this.ui.showTitle();
+  }
+}
+
+const app = new App();
+app.boot().catch((e) => { console.error(e); });
