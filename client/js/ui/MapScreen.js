@@ -554,7 +554,7 @@ export class MapScreen {
     for (const p of g.players.values()) {
       if (p.isMe || !this.shows(p)) continue;
       // (someone down in a delve shows at its door; the Frost Imps down there don't show at all)
-      if (p.y > 900 && p.info.imp) continue;
+      if ((p.y > 900 && p.info.imp) || this.game.mobs.sneaking(p)) continue;
       const [pxw, pzw] = g.mapXZ(p.x, p.y, p.z), friend = !g.isEnemy(p), x = X(pxw), y = Y(pzw);
       ctx.fillStyle = p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d';
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, p.frozen ? 5 : 6, 0, TAU); ctx.fill(); ctx.stroke();

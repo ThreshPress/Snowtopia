@@ -81,6 +81,21 @@ export class AssetManager {
     return this.geo.get(key);
   }
 
+  // The same character model again (an imp coming back, a second bot): sculpting one takes 50 to 150 ms, so only the
+  // measurements are kept and its triangles, which are on the graphics card by then, are only made again if asked for.
+  rigOnce(charId, palette, opts = {}) {
+    const key = charId + ':' + palette + ':' + (opts.face ? 'f' : ''); let e = (this.rigs ||= new Map()).get(key);
+    if (e) return e;
+    const R = this.rig(charId, palette, opts);
+    if (R.external) return R;
+    let full = null; const again = () => full || (setTimeout(() => { full = null; }, 0), full = this.rig(charId, palette, opts));
+    const lazy = (o, get) => { const q = {}; for (const k of Object.keys(o)) Object.defineProperty(q, k, { enumerable: true, get: () => get(k) }); return q; };
+    e = { ...R, parts: lazy(R.parts, (k) => again().parts[k]) };
+    if (R.face) e.face = { ...R.face, eyes: R.face.eyes.map((q, i) => { const { geo, ...rest } = q; void geo; return Object.defineProperty(rest, 'geo', { get: () => again().face.eyes[i].geo }); }), lids: lazy(R.face.lids, (k) => again().face.lids[k]), mouths: R.face.mouths ? lazy(R.face.mouths, (k) => again().face.mouths[k]) : R.face.mouths };
+    this.rigs.set(key, e);
+    return R;
+  }
+
   cached(key, build) {
     if (this.geo.has(key)) return this.geo.get(key);
     const geo = this.r.geometry(build().pack());

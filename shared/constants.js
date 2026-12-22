@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.28.0';
+export const VERSION = '0.29.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // world spans -150..150 on X and Z
@@ -27,7 +27,10 @@ export const TEAMS = {
   frost: { id: 'frost', name: 'Team Frost', color: '#3d9bff', alt: '#3d9bff', icon: 'flake' },
 };
 // Animation state ids sent over the network.
-export const ANIM = { idle: 0, walk: 1, run: 2, air: 3, slide: 4, sled: 5, frozen: 6, emote: 7, skate: 8, scoop: 9, roll: 10, zip: 11 };
+export const ANIM = { idle: 0, walk: 1, run: 2, air: 3, slide: 4, sled: 5, frozen: 6, emote: 7, skate: 8, scoop: 9, roll: 10, zip: 11,
+  // creatures only (v0.29; people can't send these): a mole under the snow and popped up, seeing stars, tiptoeing,
+  // standing stock still, showing off, bumping with a cookie, running in a panic
+  under: 12, up: 13, dizzy: 14, tiptoe: 15, statue: 16, taunt: 17, bump: 18, panic: 19 };
 // Bit flags sent with player state.
 export const FLAG = { charging: 1, sprint: 2, grounded: 4, carrying: 8, shield: 16, slowed: 32, frenzy: 64, build: 128, fp: 256, away: 512, crouch: 1024, left: 2048, lean: 4096, block: 8192 };
 // Stamina: rolls and slides dodge snowballs, blocking soaks them up; both use stamina, which comes back by

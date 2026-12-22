@@ -47,7 +47,7 @@ export const PERKS = {
   blower: { name: 'Snowed In', desc: 'Keep someone in the spray for a second and they get snowed in: slowed right down for a moment.' },
 };
 // Names for each kind of critical hit (shown as the big floating word).
-export const CRIT_WORDS = { head: 'BONK!', counter: 'COUNTER!', packed: 'PACKED!', bounce: 'BANK SHOT!', brain: 'BRAIN FREEZE!', skip: 'SKIP SHOT!', boom: 'RETURN TRIP!', goo: 'GOOEY!', globe: 'SMASH!' };
+export const CRIT_WORDS = { head: 'BONK!', counter: 'COUNTER!', packed: 'PACKED!', bounce: 'BANK SHOT!', brain: 'BRAIN FREEZE!', skip: 'SKIP SHOT!', boom: 'RETURN TRIP!', goo: 'GOOEY!', globe: 'SMASH!', sneak: 'SNEAKY!', dizzy: 'WHOOPSIE!' };
 
 // ---------- character mastery ----------
 // XP earned while playing a character also counts toward that character's mastery.
@@ -86,6 +86,10 @@ export const ACHIEVEMENTS = [
   { id: 'build_40', name: 'Architect', desc: 'Place 40 snow build pieces', stat: 'builds', goal: 40, icon: 'pBlock', reward: { cos: 'hat_hardhat', xp: 150 } },
   { id: 'imps_40', name: 'Imp Wrangler', desc: 'Freeze 40 snow imps', stat: 'imps', goal: 40, icon: 'snowflake', reward: { cos: 'title_wrangler', xp: 250 } },
   { id: 'chief_1', name: 'Chief Chiller', desc: 'Freeze an Imp Chief', stat: 'chiefs', goal: 1, icon: 'crown', reward: { cos: 'fin_aurora', xp: 300 } },
+  // the creatures with tricks of their own (v0.29)
+  { id: 'cookie_12', name: 'Cookie Crumbler', desc: 'Crumble 12 Cookie Knight shields', stat: 'cookies', goal: 12, icon: 'shield', reward: { cos: 'hat_cookie', xp: 200 } },
+  { id: 'mole_15', name: 'Boop!', desc: 'Pop 15 Snow Moles out of the snow', stat: 'boops', goal: 15, icon: 'spring', reward: { cos: 'hat_miner', xp: 200 } },
+  { id: 'hats_3', name: 'Hold On to Your Hats', desc: 'Get 3 hats back from the Hat Bandit', stat: 'hatsback', goal: 3, icon: 'crown', reward: { cos: 'hat_tower', xp: 250 } },
   { id: 'chest_10', name: 'Treasure Hunter', desc: 'Open 10 treasure chests', stat: 'chests', goal: 10, icon: 'chest', reward: { cos: 'hat_tiara', xp: 200 } },
   { id: 'legend_1', name: 'Lucky Star', desc: 'Find a legendary or mythic launcher', stat: 'legendaries', goal: 1, icon: 'golden', reward: { cos: 'title_lucky', xp: 300 } },
   { id: 'stars_5', name: 'Maxed Out', desc: 'Power a launcher up to 5 stars', stat: 'maxStars', best: true, goal: 5, icon: 'star', reward: { cos: 'trail_candy', xp: 300 } },
@@ -107,6 +111,8 @@ export const BOUNTIES = {
   imps: { name: 'Imp Patrol', desc: 'Freeze 8 snow imps', goal: 8, coins: 40, xp: 120 },
   presents: { name: 'Gift Run', desc: 'Open 5 presents', goal: 5, coins: 30, xp: 90 },
   chest: { name: 'Treasure Map', desc: 'Open 2 treasure chests', goal: 2, coins: 50, xp: 120 },
+  cookies: { name: 'Snack Break', desc: 'Beat 3 Cookie Knights', goal: 3, coins: 45, xp: 130 },
+  moles: { name: 'Mole Patrol', desc: 'Pop 4 Snow Moles', goal: 4, coins: 40, xp: 120 },
   chief: { name: 'Big Chill', desc: 'Freeze an Imp Chief', goal: 1, coins: 80, xp: 200 },
   bonks: { name: 'Bonk Squad', desc: 'Land 8 head bonks', goal: 8, coins: 40, xp: 110 },
   dodges: { name: 'Slippery', desc: 'Perfect-dodge 4 snowballs', goal: 4, coins: 40, xp: 110 },

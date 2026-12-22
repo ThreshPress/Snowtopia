@@ -23,7 +23,7 @@ export function makeBrain(room, p, rand) {
 }
 
 // 0 = very gentle, 1 = sharp. Only changes how bots treat people; bot-vs-bot fights stay lively.
-const lvl = (room) => room.botLevel ?? 0.5;
+export const lvl = (room) => room.botLevel ?? 0.5;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const q = [];
@@ -35,7 +35,7 @@ function los(room, p, t) {
   return r.t >= d - 1.2;
 }
 
-function think(room, p, B) {
+export function think(room, p, B) {
   const me = p.m;
   const ch = CHARACTERS[p.char];
   const L = lvl(room);
@@ -122,7 +122,7 @@ function think(room, p, B) {
 const dist = (t, m) => Math.hypot(t.m.x - m.x, t.m.z - m.z);
 
 const q2 = [];
-function blocked(room, m, ux, uz) {
+export function blocked(room, m, ux, uz) {
   for (const st of [1.0, 2.2, 3.6]) {
     const x = m.x + ux * st, z = m.z + uz * st;
     if (room.T.heightAt(x, z) - m.y > 0.9 * st + 0.5) return true;
@@ -134,6 +134,21 @@ function blocked(room, m, ux, uz) {
     }
   }
   return false;
+}
+
+// Heading (dx, dz), with something in the way: swing around it, sticking to one side for a while. Returns the new heading.
+export function steerClear(room, m, B, dx, dz, dt) {
+  const l0 = Math.hypot(dx, dz) || 1, ux = dx / l0, uz = dz / l0, mag = Math.min(1, l0);
+  B.sideT -= dt;
+  if (!blocked(room, m, ux, uz)) return [dx, dz];
+  for (const k of [0.5, 0.9, 1.3, 1.75, 2.3]) {
+    for (const sgn of [B.side, -B.side]) {
+      const a = k * sgn, c = Math.cos(a), s2 = Math.sin(a);
+      const rx = ux * c + uz * s2, rz = -ux * s2 + uz * c;
+      if (!blocked(room, m, rx, rz)) { if (sgn !== B.side && B.sideT <= 0) { B.side = sgn; B.sideT = 2.5; } return [rx * mag, rz * mag]; }
+    }
+  }
+  return [-ux * 0.5, -uz * 0.5];
 }
 
 // Next point to walk to along a waypoint path toward B.goal (re-planned when the goal moves).
@@ -202,22 +217,7 @@ export function updateBot(room, p, dt) {
     else { dx /= d; dz /= d; }
   }
   // obstacle avoidance: probe ahead, swing around blockers, stick to one side for a while
-  if (dx || dz) {
-    const l0 = Math.hypot(dx, dz) || 1, ux = dx / l0, uz = dz / l0, mag = Math.min(1, l0);
-    B.sideT -= dt;
-    if (blocked(room, m, ux, uz)) {
-      let found = false;
-      for (const k of [0.5, 0.9, 1.3, 1.75, 2.3]) {
-        for (const sgn of [B.side, -B.side]) {
-          const a = k * sgn, c = Math.cos(a), s2 = Math.sin(a);
-          const rx = ux * c + uz * s2, rz = -ux * s2 + uz * c;
-          if (!blocked(room, m, rx, rz)) { dx = rx * mag; dz = rz * mag; if (sgn !== B.side && B.sideT <= 0) { B.side = sgn; B.sideT = 2.5; } found = true; break; }
-        }
-        if (found) break;
-      }
-      if (!found) { dx = -ux * 0.5; dz = -uz * 0.5; }
-    }
-  }
+  if (dx || dz) [dx, dz] = steerClear(room, m, B, dx, dz, dt);
   // stuck detection
   B.stuckT += dt;
   let jump = false;

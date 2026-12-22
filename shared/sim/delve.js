@@ -232,7 +232,8 @@ export class Delves {
     (D.imps || []).forEach((z, i) => {
       const [x, y, zz] = dw(D, z.x, z.y || 0, z.z);
       const zone = { x, z: zz, y, r: z.r, count: z.n, delve: D.id, dz: i };
-      for (let k = 0; k < z.n; k++) { const imp = R.addImp(zone); s.imps[i].add(imp.id); }
+      // (n in all, of them this many Cookie Knights)
+      for (let k = 0; k < z.n; k++) { const imp = R.addImp(zone, false, k < (z.knights || 0) ? 'knight' : null); s.imps[i].add(imp.id); }
     });
     this.sync(D);
   }

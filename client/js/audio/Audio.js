@@ -282,6 +282,28 @@ export class AudioEngine {
         this.hiss(d, t, 0.1, 1500, 1, 0.25, 'bandpass', 500);
         break;
       }
+      // ----- the Cookie Knight, the Snow Mole and the Hat Bandit (v0.29) -----
+      case 'cookie': // a bite out of a biscuit: two dry snaps and a scatter of crumbs
+        this.hiss(d, t, 0.05, 2600 * p, 2.2, 0.55, 'bandpass', 1500); this.hiss(d, t + 0.045, 0.05, 1900 * p, 2.4, 0.5, 'bandpass', 900); this.tone(d, 'triangle', 330 * p, 170 * p, t, 0.002, 0.16, 0.05);
+        for (let i = 0; i < 4; i++) this.hiss(d, t + 0.09 + Math.random() * 0.12, 0.02, 3000 + Math.random() * 2500, 4, 0.2, 'bandpass');
+        break;
+      case 'cookiebreak': // the whole thing goes: a big snap, a rattle of bits, and a cheeky little ta-da
+        this.hiss(d, t, 0.09, 2200, 1.6, 0.7, 'bandpass', 800); this.tone(d, 'triangle', 420, 110, t, 0.002, 0.3, 0.12);
+        for (let i = 0; i < 12; i++) this.hiss(d, t + 0.05 + i * 0.03 + Math.random() * 0.03, 0.03, 1500 + Math.random() * 3000, 3, 0.35 - i * 0.02, 'bandpass');
+        [784, 1047, 1319].forEach((f, i) => this.bell(d, f, t + 0.16 + i * 0.07, 0.13, 0.5));
+        break;
+      case 'dig': // something swimming under the snow
+        this.hiss(d, t, 0.24, 420 * p, 1.6, 0.5, 'bandpass', 900 * p); this.hiss(d, t + 0.03, 0.2, 170 * p, 1, 0.4, 'lowpass', 90);
+        break;
+      case 'popup': // out of the snow like a cork
+        this.tone(d, 'sine', 210 * p, 760 * p, t, 0.004, 0.32, 0.12); this.hiss(d, t, 0.22, 800, 0.8, 0.5, 'lowpass', 250); this.bell(d, 1319 * p, t + 0.1, 0.1, 0.3);
+        break;
+      case 'giggle': // hee hee hee: little yelps going down
+        for (let i = 0; i < 4; i++) { const f = (880 - i * 62 + Math.random() * 30) * p; this.tone(d, 'triangle', f, f * 1.28, t + i * 0.105, 0.008, 0.17, 0.065); this.tone(d, 'sine', f * 2, f * 2.4, t + i * 0.105, 0.008, 0.04, 0.05); }
+        break;
+      case 'yoink': // whipped off your head: a slide whistle going up, and a pop
+        this.tone(d, 'sine', 420 * p, 1750 * p, t, 0.01, 0.26, 0.2); this.tone(d, 'square', 900 * p, 300, t + 0.2, 0.002, 0.08, 0.05); this.hiss(d, t + 0.04, 0.2, 2400, 1, 0.2, 'bandpass', 4200);
+        break;
       case 'tink': this.bell(d, 3200 * p, t, 0.12, 0.35); break;
       case 'ping': this.tone(d, 'sine', 1900 * p, 1700, t, 0.002, 0.14, 0.12); this.hiss(d, t, 0.12, 4000, 1, 0.25, 'bandpass', 8000); break;
       case 'coin': this.bell(d, 1976, t, 0.14, 0.3); this.bell(d, 2637, t + 0.07, 0.14, 0.45); break;

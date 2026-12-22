@@ -1,6 +1,6 @@
 // Quests are data-driven. Step types understood by the Room's quest engine:
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
-//  collect(kind,count) · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
+//  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
 //
 // v0.22: The Melted Invitation. Long ago Jack Frost's invitation to the very first festival rode north in a sleigh
 // driver's mitten, right beside the cocoa urn, and arrived as a soggy blob. Nobody ever knew. He tore it into five
@@ -47,6 +47,25 @@ export const QUESTS = {
     ],
     outro: ['Outstanding throwing, recruit! Take the Blizzard Blaster from our armoury.'],
     reward: { xp: 250, coins: 60, launcher: 'blizzard' },
+  },
+  // the three creatures with tricks of their own (v0.29)
+  rascals: {
+    id: 'rascals', name: 'New Faces in the Snow', giver: 'sergeant', requires: 'imps',
+    intro: [
+      'Good timing, recruit. There are new faces out there, and they don\'t play like imps.',
+      'Two of them at the Keep are hiding behind cookies. COOKIES! Get round behind them, or pack your snowballs big and crumble those shields.',
+      'And something is swimming about under Molehill Meadow, over between the Keep and the lake. See a heap of snow moving? Jump on it!',
+    ],
+    steps: [
+      { type: 'mob', kind: 'knight', count: 2, text: 'Beat Cookie Knights: crumble the cookie, or get behind it' },
+      { type: 'mob', kind: 'mole', count: 3, text: 'Pop Snow Moles out of Molehill Meadow (jump on the moving heaps!)' },
+      { type: 'talk', npc: 'sergeant', text: 'Report to Sergeant Sleet' },
+    ],
+    outro: [
+      'Crumbs on your scarf and snow in your boots. That\'s how you know it was a good day! Have my spare helmet. It\'s a saucepan. It\'s a very good saucepan.',
+      'One more thing: hold on to your hat out in the wilds. Someone with a stripy tail has been collecting them.',
+    ],
+    reward: { xp: 350, coins: 120, cosmetic: 'hat_pan' },
   },
   cabin: {
     id: 'cabin', name: 'A Place of Your Own', giver: 'mayor', requires: 'welcome',
@@ -147,7 +166,11 @@ export const NPC_CHATTER = {
   keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.'],
   tinker: ['Careful on the conveyor belts! Or do not be careful, they are quite fun.'],
   fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
-  sergeant: ['The keep has ramps up to the walls. High ground wins snowball fights!'],
+  sergeant: [
+    'The keep has ramps up to the walls. High ground wins snowball fights!',
+    'A Cookie Knight turns slowly. Your feet don\'t. Work it out, recruit!',
+    'If something giggles behind you out there, turn round. If it stands very still and looks like a bush, it is not a bush.',
+  ],
   crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
   // the mountain (v0.24)
   bjorn: ['TIMBERRR-RIFIC!', 'I once out-snored a blizzard. True story. Ask Maple.', 'Yodel-ay-ee-HOOOO! (Snow slides off every tree in the camp.)', 'Maple pulls my log sled. Strongest moose in the North, and the gentlest. She knitted that scarf herself. Well. I knitted it. She chose the colour.', 'The chickadees in my beard? Family. They pay rent in songs.'],

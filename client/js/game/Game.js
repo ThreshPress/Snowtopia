@@ -15,6 +15,7 @@ import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
 import { RollView } from './RollView.js';
+import { MobView } from './MobView.js';
 import { HomeView } from './HomeView.js';
 import { BuildBatch } from './BuildBatch.js';
 import { Worlds } from '../keep.js';
@@ -23,7 +24,7 @@ import { buildChunk } from '../assets/procedural/hollow.js';
 import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
-const aimY = (p, k = 0.95) => p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
+const aimY = (p, k = 0.95) => p.anim === ANIM.under ? p.y + 0.3 : p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
 import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_ORDER, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
 import { CRIT, CRIT_WORDS, streakName } from '../../../shared/content/progression.js';
@@ -63,6 +64,7 @@ export class Game {
     this.delve = new DelveView(this);
     this.guide = new Guide(this);
     this.roll = new RollView(this);
+    this.mobs = new MobView(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -245,6 +247,8 @@ export class Game {
       if (m.wa !== undefined) v.warmth = m.wa;
     }
     const meHit = this.me && m.id === this.me.id, byMe = this.me && m.by === this.me.id;
+    if (m.f === 'cookie' || m.f === 'mound') { this.mobs.onHit(m, v, byMe, ball); return; }
+    if (v && m.d > 0) v.hurt = true;
     if (m.s) { this.streamHitFx(m, v, meHit, byMe); return; }
     if (m.st !== undefined && meHit) this.me.stamina = m.st;
     if (m.f === 'block' || m.f === 'guardbreak' || m.f === 'parry') { this.onBlockHit(m, v, meHit, byMe, ball); return; }
@@ -387,7 +391,7 @@ export class Game {
     if (v.info.chief) this.ui.banner('Imp Chief frozen!', by ? (by.isMe ? 'You did it! Grab the treasure' : by.info.name + ' did it!') : '');
     if (by && by.isMe && !v.isMe) {
       this.myStreak = (this.myStreak || 0) + 1; this.track('bestStreak', this.myStreak, true);
-      if (v.info.chief) { this.track('chiefs'); this.track('imps'); } else if (v.info.imp) this.track('imps'); else this.track('freezes');
+      if (v.info.chief) { this.track('chiefs'); this.track('imps'); } else if (v.info.char === 'imp' || v.info.char === 'knight') this.track('imps'); else if (!v.info.imp) this.track('freezes');
     }
     if (!v.info.imp || (by && by.isMe)) this.ui.feed((by ? by.info.name : 'The cold') + ' ❄ ' + v.info.name, by && by.isMe ? 'good' : v.isMe ? 'bad' : '');
     if (this.mode.teams) this.ui.kfeed(by, v);
@@ -650,6 +654,7 @@ export class Game {
   on_keep(m) { Worlds.set(this.worldKey(), m.w); }
   on_keepq() { const k = this.worldKey(); if (k) for (const part of Worlds.parts(k)) this.send(part); }
   on_home(m) { this.home.on_home(m); }
+  on_mob(m) { this.mobs.onMsg(m); }
   on_rb(m) { this.roll.on_rb(m); }
   on_rbx(m) { this.roll.on_rbx(m); }
   on_rh(m) { this.roll.on_rh(m); }
@@ -854,7 +859,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt);
-    this.roll.update(dt);
+    this.roll.update(dt); this.mobs.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
     this.guide.update(dt);
@@ -1529,7 +1534,7 @@ export class Game {
       // frozen/thawed come straight from the server's messages; the interpolated snapshots lag a moment behind
       const anim = p.frozen ? ANIM.frozen : p.anim === ANIM.frozen ? ANIM.idle : p.anim;
       if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, x: p.x, y: p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
-      if (p.anim !== ANIM.air && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
+      if (p.anim !== ANIM.air && p.anim !== ANIM.under && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
         const step = Math.floor(p.view.phase / Math.PI);
         if (step !== p.lastStep) { p.lastStep = step; this.effects.footprint(p.x, p.y, p.z, p.yaw, step % 2 ? 1 : -1); }
       }
@@ -1799,7 +1804,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.home.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.home.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

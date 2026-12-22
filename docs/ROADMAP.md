@@ -12,12 +12,19 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.29: "New faces in the snow"
+- **Cookie Knights** guard Glacier Keep, the forest camp and two rooms of the Icebound Workshop. A giant gingerbread cookie takes everything thrown at the front of them (it has a face, and gets more worried with every bite). They turn slowly, so run round behind and aim for the peppermint on their back; or wait for the cookie to come down as they throw; or crumble it with packed snowballs. Hug one and he shoves you.
+- **Snow Moles** live in the new **Molehill Meadow**, between the Keep and the lake. They swim about under the snow as a moving heap with a little orange flag. Jump on the heap, slide into it or pack a big one at it and out he pops, dizzy; or wait for him to come up and throw three at once.
+- **The Hat Bandit** finds you in the wilds every few minutes. He tiptoes up behind you, giggling; look round and he's a bush; look away and your hat's gone. One snowball and he drops it. The quest helper points at him, anyone in the family can save your hat (you both get something), and it always comes back, whatever happens.
+- Quest **New Faces in the Snow** (Sergeant Sleet), two bounties, three achievements and four hats to earn: the Saucepan Helmet, the Cookie Beret, the Mole Miner's Lamp (it glows) and the Tower of Hats. Looks only, like every outfit.
+- **No more stutter when an imp comes back.** Sculpting a character took 40 to 140 ms and was done again for every one that respawned; it's now done once (`AssetManager.rigOnce`), so a respawn takes well under a millisecond.
+- Next: things that take two people (hold a gate while the other runs through), a helper mode for the littlest players, then scraps 3 to 5 of the story.
+
 ## Done in v0.28: "It's still there"
 - **Your world remembers.** Everything built in a family's world stays built, and so does the cabin. The free server has no database, so the family's own devices hold the memory: the Room hands each one a small copy when something changes, and when a world opens empty, whoever arrives with the newest copy gives it back. The Room puts every piece through the ordinary building rules first, and never builds over what people have just made. Up to 48 pieces a person at a time and 120 in a world (the oldest crumbles past that). Playing on this device only works the same way.
 - **The Family Cabin**, on the road to the Toy Works: nine spots (rug, sofa, bed, corner, table, play corner, wall, lights, front yard) with 28 things to put there, 19 of them bought with coins (3,750 in all; the toy shop's outfits came to 670). Bought once for the whole family, free to swap after. A trophy shelf, a frame with room for the invitation's five torn pieces, and your pets napping by the fire. The Mayor's new quest shows you in. Family → "Go to our cabin".
 - **Move my progress** (Settings): a link, or a code to paste, with everything you've earned, your family code and your world in it. The other device asks before replacing anything. Nothing is stored on a server.
 - Forts are drawn in one go per kind of piece, so a big one costs about the same as a single block.
-- Next: enemies that play differently (a shield, a burrower, a hat thief), things that take two people, and a helper mode for the littlest players.
 
 ## Done in v0.27: "Clear air"
 - **Light and air.** Daytime haze turns blue with distance instead of white, so the mountains have shape and the summit looks out over the whole valley. A warmer sun, bluer shade on the snow, slightly richer colour. The clearer the weather, the more shows through the haze; a blizzard still closes in.

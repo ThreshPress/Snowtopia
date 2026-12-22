@@ -16,9 +16,9 @@ import { C } from '../assets/palette.js';
 
 const TAU = Math.PI * 2;
 // crease angles: higher = rounder. Boxes (90 deg edges) stay crisp under 80.
-const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, tuft: 20, pebbles: 40, pine: 80, rock: 70, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 70, rockPillar: 70, mesa: 60, plateau: 60, plinth: 45, geyser: 50, belfry: 40 };
+const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, burrow: 60, tuft: 20, pebbles: 40, pine: 80, rock: 70, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 70, rockPillar: 70, mesa: 60, plateau: 60, plinth: 45, geyser: 50, belfry: 40 };
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
-const DRAPE = new Set(['bank', 'drift', 'lump', 'teamCircle', 'yetiPrint']);
+const DRAPE = new Set(['bank', 'drift', 'lump', 'burrow', 'teamCircle', 'yetiPrint']);
 
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {

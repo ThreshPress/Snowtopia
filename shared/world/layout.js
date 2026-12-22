@@ -3,7 +3,7 @@
 // (loot, quests, bots). Deterministic: identical on every machine.
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
-import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, RINKS, VILLAGE_RING, OVERLOOK } from './terrain.js';
+import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, RINKS, VILLAGE_RING, OVERLOOK, MEADOW } from './terrain.js';
 import { ZIP, zipPoint } from './zipline.js';
 import { CIRCLES } from './castle.js';
 import { circle, box, ramp, topAt } from './colliders.js';
@@ -747,6 +747,14 @@ function buildLayout() {
     parade: { x: 0, z: 0, r: 17, place: 'the village plaza' },
   };
 
+  // ===== Molehill Meadow (v0.29): the open snow between the Keep and the lake. Old burrows (a heap with a dark
+  // hole in it: only the plain heaps move!), the moles' own little signposts, and a sign. Nothing solid but the sign.
+  {
+    [[-6, 5, 1.1], [5, 8, 0.85], [9, -3, 1.2], [-9, -6, 0.9], [0, -10, 1.05], [-13, 2, 0.8], [13, 6, 0.75], [2, 1, 0.7]]
+      .forEach(([dx, dz, s], i) => add('burrow', MEADOW.x + dx, MEADOW.z + dz, { s, v: i, rot: i * 2.4 }));
+    add('sign', MEADOW.x - 16.5, MEADOW.z + 1, { text: 'Molehill Meadow', v: 3, rot: -Math.PI / 2 });
+  }
+
   // ===== Bramblebeard Lumber Camp (v0.24): Big Bjorn's camp beside the chairlift, half buried by avalanches,
   // and the sled-sized footprints that lead up the mountain to the cave mouth of Thunderpaw's Hollow. (Placed
   // after everything else and without the random stream, so nothing that was already here moves.)
@@ -859,7 +867,12 @@ function buildLayout() {
     camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),
     targets: targets.map((t) => ({ id: t.id, x: t.x, z: t.z, y: t.y })),
-    impZones: [{ x: 0, z: 95, r: 30, count: 4 }, { x: -112, z: 22, r: 14, count: 3 }],
+    // who lives where: snow imps (count), Cookie Knights, Snow Moles, and the Imp Chief at the Keep
+    impZones: [
+      { id: 'keep', x: 0, z: 95, r: 30, count: 3, knights: 2, chief: true },
+      { id: 'camp', x: -112, z: 22, r: 14, count: 2, knights: 1 },
+      { id: 'meadow', x: MEADOW.x, z: MEADOW.z, r: MEADOW.r - 6, count: 0, moles: 3 },
+    ],
     safe: { x: 0, z: 0, r: 34 },
   };
 }

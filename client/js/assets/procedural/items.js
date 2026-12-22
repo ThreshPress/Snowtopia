@@ -3,6 +3,7 @@ import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { COSMETICS, LAUNCHERS, RARITIES } from '../../../../shared/content/items.js';
 import { stripedPole, bulb } from './props.js';
+import { panHat, cookieHat, minerHat, towerHat } from './hats.js';
 import { blob, blobZ, eye, mouth, SURF } from './sculpt.js';
 
 // ---- hats (built at the hat anchor; r = head radius) ----
@@ -112,6 +113,10 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       g.box(0, 0.0, 0.25, 0.5, 0.06, 0.06, '#efe4d0', { jitter: 0.03 }); // (the brim's front fold)
       break;
     }
+    case 'hat_pan': panHat(g); break;
+    case 'hat_cookie': cookieHat(g); break;
+    case 'hat_miner': minerHat(g); break;
+    case 'hat_tower': towerHat(g); break;
     case 'hat_bobble':
       g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 1, sy: 1.05, cut: 0, smooth: true });
       for (let i = 0; i < 3; i++) g.cyl(0, 0.02 + i * 0.07, 0, 0.275 - i * 0.03, 0.28 - i * 0.03, 0.03, 14, C.white, { jitter: 0, caps: false });

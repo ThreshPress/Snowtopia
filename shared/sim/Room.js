@@ -16,6 +16,8 @@ import { Explore } from './Explore.js';
 import { Roll } from './Roll.js';
 import { Keep, KEEP } from './Keep.js';
 import { Castle } from './castle.js';
+import { Mobs } from './Mobs.js';
+import { MOBS } from '../content/mobs.js';
 import { Delves, BOSS } from './delve.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
@@ -84,6 +86,7 @@ export class Room {
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
     this.delve = new Delves(this);
+    this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
 
@@ -96,7 +99,7 @@ export class Room {
       }
     }
     if (this.mode.loot === 'arena') this.armPickups();
-    if (this.mode.imps) for (const zn of this.L.impZones) { for (let i = 0; i < zn.count; i++) this.addImp(zn); if (zn.count >= 4) this.addImp(zn, true); }
+    if (this.mode.imps) this.mobs.populate();
     this.fillBots();
   }
 
@@ -247,14 +250,16 @@ export class Room {
 
   leaveBot(p) { this.dropObjective(p); this.players.delete(p.id); this.broadcast({ t: 'pl', id: p.id }); }
 
-  addImp(zone, chief = false) { // (returns the imp)
+  // an imp, their chief, or (mob) one of the creatures in content/mobs.js; returns it
+  addImp(zone, chief = false, mob = null) {
     const id = 'i' + this.nextId++;
-    const p = this.makePlayer(id, { name: chief ? 'Imp Chief' : zone.delve ? 'Frost Imp' : 'Snow Imp', char: 'imp', team: 'imps', bot: true, imp: true });
+    const p = this.makePlayer(id, { name: mob ? MOBS[mob].name : chief ? 'Imp Chief' : zone.delve ? 'Frost Imp' : 'Snow Imp', char: mob || 'imp', team: 'imps', bot: true, imp: true });
     p.home = zone;
     // an Imp Chief: a big, tough imp with heavy snowballs and a guaranteed good drop
     if (chief) { p.chief = true; p.maxWarmth = p.warmth = 260; }
     p.brain = makeBrain(this, p, this.rand);
     for (const w of p.weapons) p.ammo[w] = LAUNCHERS[w].clip;
+    if (mob) this.mobs.init(p, mob);
     this.players.set(id, p);
     this.spawnAt(p);
     this.broadcast({ t: 'pj', p: this.pub(p) });
@@ -304,6 +309,7 @@ export class Room {
   pub(p) {
     const o = { id: p.id, name: p.name, char: p.char, team: p.team, bot: p.bot, imp: p.imp, cos: p.cos, pet: p.pet, level: p.level, max: p.maxWarmth, warmth: p.warmth, frozen: p.frozen, weapon: p.weapon };
     if (p.chief) o.chief = 1;
+    if (p.mob) Object.assign(o, this.mobs.pub(p));
     if (p.boss) o.boss = p.boss;
     if (p.decoy) o.dc = 1;
     if (p.frozen) o.ps = p.pose;
@@ -378,7 +384,7 @@ export class Room {
     }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
     if (anim === ANIM.air) p.lastAirT = this.time; // (jumping clears a snow wave)
-    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying);
+    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen || anim > ANIM.zip || anim < 0 ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying);
     // crouch only counts on your feet and at crouching speed (otherwise it would just be a smaller hitbox)
     const crouchMax = BASE_SPEED * ch.speed * CROUCH.speed * 1.4 * 1.3 + 1;
     if ((p.flags & FLAG.crouch) && (anim === ANIM.air || anim === ANIM.run || anim === ANIM.slide || anim === ANIM.roll || anim === ANIM.sled || d > crouchMax * dt + 0.6)) p.flags &= ~FLAG.crouch;
@@ -472,6 +478,7 @@ export class Room {
     this.explore.tick(dt);
     this.castle.tick(dt);
     this.delve.tick(dt);
+    this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
     this.keep.tick(dt);
@@ -504,7 +511,7 @@ export class Room {
       p.reloadT -= dt;
       if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.weapon] = LAUNCHERS[p.weapon].clip; if (!p.bot) this.send(p.id, this.inv(p)); }
     }
-    if (p.bot) { if (this.state === 'playing' || this.state === 'ended') { if (p.boss) this.delve.bossTick(p, dt); else updateBot(this, p, dt); } }
+    if (p.bot) { if (this.state === 'playing' || this.state === 'ended') { if (p.boss) this.delve.bossTick(p, dt); else if (!(p.mob && this.mobs.tickMob(p, dt))) updateBot(this, p, dt); if (!this.players.has(p.id)) return; } }
     if (p.frozen) {
       p.anim = ANIM.frozen;
       const sinceFrozen = this.time - p.frozenT;
@@ -561,8 +568,9 @@ export class Room {
         if (Math.hypot(p.m.x - ex, p.m.z - ez) > 8 && Math.hypot(p.m.x - sx, p.m.z - sz) > 8) continue;
         // crouching players are a smaller target
         const cr = !p.imp && !p.frozen && (p.flags & FLAG.crouch);
-        const hh = p.boss ? BOSS[p.boss].hit[0] : p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
-        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (p.boss ? BOSS[p.boss].hit[1] : p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
+        const box = p.boss ? BOSS[p.boss].hit : p.mob ? this.mobs.hitBox(p) : null;
+        const hh = box ? box[0] : p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
+        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (box ? box[1] : p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
         if (h) { victim = p; at = h; head = h.y - p.m.y >= hh * CRIT.headFrac; break; }
         // a snowball whooshing right past someone mid-dodge is a perfect dodge too
         if (p.dodgeT > 0 && !p.pdRoll && !p.frozen && this.state === 'playing' && this.canHurt(b.team, b.imp, p) &&
@@ -637,6 +645,7 @@ export class Room {
     if (b.w === 'puck' && b.b0 - b.bounce >= 2) k.push(['skip', CRIT.mult]);                          // Skip Shot
     if (b.w === 'boomerang' && b.boom && (b.bt || 0) > b.boom[6] * 0.5) k.push(['boom', CRIT.mult]);  // Return Trip
     if (b.w === 'goo' && v && v.eff && v.eff.slow > 0) k.push(['goo', CRIT.mult]);                  // Gooey Combo
+    const mc = v && v.mob && this.mobs.crit(b, v); if (mc) k.push(mc);                                // in the back of a Cookie Knight, a dizzy Snow Mole
     if (b.w === 'globe') k.push(['globe', CRIT.mult]);                                                // Shatter
     if (!k.length) return [1, null];
     k.sort((x, y) => y[1] - x[1]);
@@ -663,6 +672,8 @@ export class Room {
     // one of Jack Frost's ice copies: any hit at all shatters it
     if (v.decoy) { this.broadcast({ ...base, d: 0, f: 'ice' }); this.delve.decoyHit(v); return; }
     if (v.dodgeT > 0 && b) { if (!v.pdRoll) this.perfectDodge(v, b); this.broadcast({ ...base, d: 0, f: 'dodge' }); return; }
+    // a Cookie Knight's cookie takes it, a mole under the snow only hears a thump (Mobs.onDamage)
+    if (v.mob && this.mobs.onDamage(v, dmg, by && by.id ? by : null, b, base)) return;
     // blocking: snowballs from in front are mostly soaked up; just-in-time blocks are perfect
     let blocked = null;
     if (v.blocking && v.stamina > 0 && !v.frozen) {
@@ -883,6 +894,7 @@ export class Room {
       }
       if (!by.bot) {
         if (v.chief) { this.reward(by, { xp: 150 }, 'Froze the Imp Chief!'); this.questEvent(by, 'freezeImp', {}); this.bountyEvent(by, 'chief'); this.bountyEvent(by, 'imps'); }
+        else if (v.mob) this.mobs.frozen(v, by);
         else if (v.imp) { this.reward(by, { xp: 25 }, 'Froze a snow imp'); this.questEvent(by, 'freezeImp', {}); this.bountyEvent(by, 'imps'); }
         else this.reward(by, { xp: 20 }, 'Froze ' + v.name);
         if (v.lastW === 'golden') this.reward(by, { coins: 5 }, 'Midas Touch');
@@ -924,7 +936,7 @@ export class Room {
 
   impPoof(p) {
     this.broadcast({ t: 'fx', k: 'poof', x: r2(p.m.x), y: r2(p.m.y), z: r2(p.m.z) });
-    if (p.chief || this.rand() < 0.65) {
+    if (p.chief || p.mob === 'bandit' || this.rand() < 0.65) {
       const tier = p.chief ? 'chief' : 'imp', loot = rollLoot(tier, this.rand);
       this.addEnt({ kind: 'gift', tier, x: p.m.x, y: p.m.y, z: p.m.z, ttl: p.chief ? 180 : 90, loot, rr: lootRarity(loot) });
     }
@@ -933,7 +945,8 @@ export class Room {
     this.broadcast({ t: 'pl', id: p.id });
     // (a delve's imps don't come back by themselves: the delve puts them back when it resets)
     if (zone && zone.delve) this.delve.impGone(p);
-    else this.later(chief ? 120 : 22, () => { if (this.mode.imps) this.addImp(zone, chief); });
+    // (nor does the Hat Bandit: he turns up when he feels like it)
+    else if (!zone.once) this.later(chief ? 120 : p.mob ? MOBS[p.mob].respawn : 22, () => { if (this.mode.imps) this.addImp(zone, chief, p.mob); });
   }
 
   later(sec, fn) { (this.timers || (this.timers = [])).push({ at: this.time + sec, fn }); }
@@ -1263,6 +1276,7 @@ export class Room {
       if (!step || step.type !== type) continue;
       if (type === 'collect' && (step.kind !== data.kind || (step.item && step.item !== data.item))) continue;
       if (type === 'delve' && step.id !== data.id) continue;
+      if (type === 'mob' && step.kind !== data.kind) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
       st.n = fixed !== null ? fixed : st.n + 1;

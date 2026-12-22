@@ -20,6 +20,8 @@ export function questGoals(game, only) {
     if (step.type === 'lightTree') add(0, T.heightAt(0, 0) + 7, 0, 'star', 'The Great Tree');
     if (step.type === 'hitTarget') for (const t of L.targets || []) add(t.x, (t.y ?? T.heightAt(t.x, t.z)) + 2, t.z, 'ball', 'Practice snowman');
     if (step.type === 'freezeImp') for (const zz of L.impZones || []) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', 'Snow imps', 'bolt');
+    // Cookie Knights and Snow Moles: where they live
+    if (step.type === 'mob') for (const zz of L.impZones || []) if (zz[step.kind + 's']) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', step.kind === 'knight' ? 'Cookie Knights' : 'Molehill Meadow', 'bolt');
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)
     if (step.type === 'home') { const b = L.props.find((q) => q.open === 'cabin'); if (b) add(b.x, b.y + 2.2, b.z, 'star', 'The Family Cabin', 'star', false, 'cabin'); }
     // a delve: its way in (the scrap is waiting down there too: the delve whose scrap it is)

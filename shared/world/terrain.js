@@ -52,6 +52,8 @@ export const FLATS = [
   { x: 0, z: 146.6, hx: 37, hz: 3.5, r: 0, r2: 3, y: 0.45 },
 ];
 
+// the open snowfield between the Keep and the lake, where the Snow Moles live (v0.29)
+export const MEADOW = { x: 64, z: 86, r: 20 };
 export const ZONES = [
   { id: 'village', name: 'Christmas Village', x: 0, z: 0, r: 44, music: 'village' },
   { id: 'workshop', name: "Santa's Toy Works", x: 0, z: -56, r: 20, music: 'village' },
@@ -63,6 +65,7 @@ export const ZONES = [
   { id: 'castle', name: 'Glacier Keep', x: 0, z: 95, r: 52, music: 'explore' },
   // a long, narrow terrace (a box, not a circle: hx, hz)
   { id: 'overlook', name: 'Frostwatch Overlook', x: 0, z: 146.5, r: 40, hx: 42, hz: 2.4, music: 'explore' },
+  { id: 'meadow', name: 'Molehill Meadow', x: 64, z: 86, r: 20, music: 'explore', sub: 'Mind the bumps' },
   { id: 'hamlet', name: 'Gingerbread Hamlet', x: -78, z: 84, r: 26, music: 'village' },
 ];
 

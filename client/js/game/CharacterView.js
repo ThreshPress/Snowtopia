@@ -3,6 +3,7 @@ import { Node, Material } from '../engine/scene.js';
 import { GB, EMIT, SURF, withQuality } from '../engine/geometry.js';
 import { ANIM, FLAG } from '../../../shared/constants.js';
 import { CHARACTERS } from '../../../shared/content/characters.js';
+import { MOBS } from '../../../shared/content/mobs.js';
 import { COSMETICS, LAUNCHERS } from '../../../shared/content/items.js';
 import { buildHat, buildScarf, buildPresent, cosmeticColor, buildPet } from '../assets/procedural/items.js';
 import { buildNpcRig } from '../assets/procedural/characters.js';
@@ -10,6 +11,7 @@ import { LID_STATES, MOUTH_SHAPES } from '../assets/procedural/sculpt.js';
 import { Spring, smooth, hump, envelope, wrapA, easeOut } from './anim.js';
 import { C } from '../assets/palette.js';
 import { clamp } from '../../../shared/math.js';
+import { MobRig } from './MobRig.js';
 import { ZIP_HANG } from '../../../shared/world/zipline.js';
 
 // Funny ice-block poses (the server picks one per freeze). Each sets the limbs and a small tip of the whole
@@ -36,7 +38,7 @@ const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(
 const shared = {};
 // give plain (non-glowing) vertices a surface type for the character shader: felt hats, knitted scarves, snow
 function surf(g, code) { const C = g.c; for (let i = 3; i < C.length; i += 4) if (C[i] < 0.05) C[i] = code; return g; }
-const HARD_HATS = new Set(['hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers']);
+const HARD_HATS = new Set(['hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower']);
 function sharedGeo(assets, key, fn) { return assets.cached('cv:' + key, fn); }
 
 // Characters get extra tessellation and almost no colour noise: smooth, rounded, toy-like.
@@ -71,7 +73,7 @@ export class CharacterView {
     this.root = new Node();
     const palIdx = (info.cos && info.cos.palette) | 0;
     // (the close-up build keeps its eyes, lids and mouth as their own pieces, so they can move: see buildFace)
-    const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rig(info.char, palIdx, { face: true });
+    const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rigOnce(info.char, palIdx, { face: true });
     this.rig = rig;
     // the character shader: soft film-like light, surface types from the model (glossy eyes, felt, skin...)
     this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, ...(rig.mat || {}), char: 1 });
@@ -96,7 +98,7 @@ export class CharacterView {
     for (const k of ['legL', 'legR', 'body', 'head', 'armL', 'armR']) { this[k].setPos(...P[k]); this.base[k] = [...P[k]]; }
     this.root.add(this.legL, this.legR, this.body);
     this.body.add(this.head, this.armL, this.armR);
-    const chibi = opts.npc ? 1.1 : info.char === 'imp' ? 1.05 : 1.16;
+    const chibi = opts.npc ? 1.1 : info.char === 'imp' || MOBS[info.char] ? 1.05 : 1.16;
     this.head.setScale(chibi);
     // The throwing hand. The rig's arms are named by screen side when seen from behind: armL is the
     // character's own RIGHT arm (it sits at -x, which is screen-right). Hand +1 = right (the usual: nearest
@@ -169,6 +171,7 @@ export class CharacterView {
     // the Imp Chief is a giant imp; Thunderpaw is as tall as a cottage (rig.scale)
     if (info.chief) { this.root.setScale(1.65); this.height *= 1.65; }
     else if (rig.scale) { this.root.setScale(rig.scale); this.height *= rig.scale; }
+    this.mob = !opts.npc && MOBS[info.char] ? new MobRig(this, info) : null; // (the creatures with tricks of their own)
   }
 
   // The face (v0.21): each eyeball is its own node (it turns to look around), the two upper lids share a node
@@ -185,7 +188,7 @@ export class CharacterView {
     const lids = {}; for (const k of LID_STATES) lids[k] = A.cached(key + ':lid:' + k, () => fin(F.lids[k]));
     const lidN = new Node(lids.open, this.mat); this.head.add(lidN);
     let mouths = null, mouthN = null;
-    if (F.mouths && F.mouths.smile) {
+    if (F.mouths && 'smile' in F.mouths) {
       mouths = {}; for (const k of MOUTH_SHAPES) mouths[k] = A.cached(key + ':mouth:' + k, () => fin(F.mouths[k]));
       mouthN = new Node(mouths.smile, this.mat); this.head.add(mouthN);
     }
@@ -377,6 +380,8 @@ export class CharacterView {
       this.iceMat.emissive = [1.0 * tk * pulse, 0.45 * tk * pulse, 0.04 * tk];
       this.iceMat.alpha = 0.55 - 0.2 * tk;
       this.cracks[0].visible = this.crackK > 0.35; this.cracks[1].visible = this.crackK > 0.7;
+    } else if (this.mob && this.mob.base(dt, s)) {
+      // (posed)
     } else if (this.emote !== null) {
       this.animEmote(this.emote, this.emoteT);
     } else if (s.anim === ANIM.zip) {
@@ -576,7 +581,7 @@ export class CharacterView {
     // aiming / throwing overlays on the throwing arm (T), mirrored for the left hand: k = +1 when the
     // thrower is armR (+x side), -1 for armL; outward arm swing (z) and body twist (y) flip with it
     const T = this.throwArm(), O = T === this.armR ? this.armL : this.armR, k = T === this.armR ? 1 : -1;
-    const blocking = !!s.block && !frozen;
+    const blocking = !!s.block && !frozen && !this.mob;
     this.sprayT += dt; this.sprayHitT = (this.sprayHitT || 0) - dt;
     const rc = this.recoil.step(0, dt);
     if (!frozen && !blocking && this.emote === null && s.anim !== ANIM.sled && s.anim !== ANIM.zip) {
@@ -648,6 +653,7 @@ export class CharacterView {
       this.body.setRot(this.body.rot[0] + 0.12 * b, this.body.rot[1] * (1 - b), this.body.rot[2]);
       this.head.setRot(this.head.rot[0] + 0.2 * b, this.head.rot[1] * (1 - b), this.head.rot[2]);
     }
+    if (this.mob) this.mob.over(dt, s, frozen);
     // leaning out round cover toward the throwing side: body tilts, and shifts a little that way
     // s.lean: 0..1 for you (eases in and out), 0 or 1 for other players (from their flags)
     this.leanK += (Math.min(1, Math.max(0, +s.lean || 0)) - this.leanK) * Math.min(1, dt * 9);
@@ -835,7 +841,7 @@ export class CharacterView {
     }
   }
 
-  dispose() { if (this.root.parent) this.root.parent.remove(this.root); }
+  dispose() { if (this.root.parent) this.root.parent.remove(this.root); if (this.mob) this.mob.dispose(); }
 }
 
 let petMat = null;

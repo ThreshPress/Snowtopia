@@ -116,7 +116,7 @@ test('the door only opens for those Tinsel sent (or who\'ve been before); it tak
   assert.ok(msgs('a', 'dv').some((m) => m.d === 'workshop' && m.a === 1), 'and how the delve stands');
   room.tick(0.05);
   assert.equal(delveImps(room).length, D.imps.reduce((n, z) => n + z.n, 0), 'its Frost Imps woke up');
-  assert.ok(delveImps(room).every((q) => q.name === 'Frost Imp' && delveAt(q.m.x, q.m.y, q.m.z)));
+  assert.ok(delveImps(room).every((q) => q.name === (q.mob ? 'Cookie Knight' : 'Frost Imp') && delveAt(q.m.x, q.m.y, q.m.z)));
   // climbing out: only from the foot of the stairs
   putL(a, 0, 20); room.message('a', { t: 'dlv', a: 'exit' });
   assert.ok(a.m.y > POCKET_MIN_Y, 'not from the middle of the belts');

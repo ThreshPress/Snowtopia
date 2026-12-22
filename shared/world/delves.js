@@ -51,8 +51,8 @@ export const DELVES = {
     // where the Frost Imps start (one zone per room; they stay near it)
     imps: [
       { room: 'belts', x: 0, z: 25, r: 8, n: 3, gate: 'g1' },
-      { room: 'wrap', x: 0, z: 47, r: 6, n: 2 },
-      { room: 'boiler', x: 0, z: 69.5, r: 6, n: 3 },
+      { room: 'wrap', x: 0, z: 47, r: 6, n: 2, knights: 1 },
+      { room: 'boiler', x: 0, z: 69.5, r: 6, n: 3, knights: 1 },
     ],
     // the frozen belts still run: the left one carries you on in, the right one back out (dir: +1 deeper, -1 back)
     conveyors: [{ x: -3.3, z0: 11, z1: 35, w: 2.1, h: 0.45, speed: 4.6, dir: 1 }, { x: 3.3, z0: 11, z1: 35, w: 2.1, h: 0.45, speed: 4.6, dir: -1 }],

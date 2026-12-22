@@ -81,6 +81,25 @@ export const CHARACTERS = {
     ability: null,
     palettes: [{ main: '#8fd8ff', trim: '#e6f7ff', skin: '#ffe066', accent: '#5a7dff' }],
   },
+  // Not selectable: the three creatures with tricks of their own (v0.29; see content/mobs.js for how they play)
+  knight: {
+    id: 'knight', name: 'Cookie Knight', kind: 'Crunchy Guard', hidden: true,
+    stats: { speed: 0.9, jump: 1.0, warmth: 62, throwRate: 0.7, ballSize: 0.95, damage: 0.75 },
+    ability: null,
+    palettes: [{ main: '#8d9ee8', trim: '#fff6ea', skin: '#ffd76a', accent: '#4a55b8' }],
+  },
+  mole: {
+    id: 'mole', name: 'Snow Mole', kind: 'Heap Hopper', hidden: true,
+    stats: { speed: 0.9, jump: 1.0, warmth: 50, throwRate: 0.7, ballSize: 0.8, damage: 0.5 },
+    ability: null,
+    palettes: [{ main: '#6b6f9c', trim: '#ffc93c', skin: '#ffb3c4', accent: '#e8703a' }],
+  },
+  bandit: {
+    id: 'bandit', name: 'Hat Bandit', kind: 'Borrower of Hats', hidden: true,
+    stats: { speed: 1.0, jump: 1.0, warmth: 54, throwRate: 0.7, ballSize: 0.8, damage: 0.5 },
+    ability: null,
+    palettes: [{ main: '#a39cb4', trim: '#f6f1ff', skin: '#7fd98a', accent: '#3d3550' }],
+  },
   // Not selectable: Jack Frost, the boss of the Icebound Workshop delve (moved by the Room: Delves.bossTick)
   jack: {
     id: 'jack', name: 'Jack Frost', kind: 'The Festival Crasher', hidden: true,

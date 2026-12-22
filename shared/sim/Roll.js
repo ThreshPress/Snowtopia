@@ -53,6 +53,7 @@ export class Roll {
       if (p.id === b.by && R.time - b.byT < 1.5) continue;
       if (R.time - (b.hit.get(p.id) ?? -9) < 2) continue;
       b.hit.set(p.id, R.time);
+      if (p.mob === 'mole' && p.under) { R.mobs.boop(p, R.players.get(b.by), 'roll'); continue; }
       if (p.imp) { if (!p.chief) { p.invuln = 0; R.damage(p, Math.ceil(p.warmth), b.by || p.id, null, { x: p.m.x, y: p.m.y + 0.7, z: p.m.z }); } }
       else if (sp > 4) R.knock(p, b.vx * 0.55, 5, b.vz * 0.55);
     }

@@ -38,6 +38,8 @@ export class Guide {
   pick(m) {
     const g = this.g;
     if (m.y > POCKET_MIN_Y) return this.inDelve(m);
+    // first things first: somebody's running off with your hat
+    const thief = g.mobs.myThief(); if (thief) return { ref: thief, dy: 2.3, icon: 'crown', label: 'Your hat!', x: thief.x, y: thief.y, z: thief.z };
     const track = g.profile.data.track, Q = track && g.quests && g.quests[track] && !g.quests[track].done ? track : null;
     let goals = questGoals(g, Q);
     if (!goals.length && Q) goals = questGoals(g);

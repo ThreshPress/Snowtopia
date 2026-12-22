@@ -12,18 +12,19 @@
 // shader reads: glossy eyes and candy, soft skin that glows warm at the edge of its shadow, velvety felt.
 import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
+import { MOB_BUILDERS } from './mobs.js';
 import { CHARACTERS } from '../../../../shared/content/characters.js';
 import { SURF, EMIT as SEMIT, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, maxZ, faceBegin, faceEnd } from './sculpt.js';
 
 const mix = (a, b, t) => hexOf(mixc(a, b, t));
 
-function newRig() {
+export function newRig() {
   return { parts: { body: new GB(), head: new GB(), armL: new GB(), armR: new GB(), legL: new GB(), legR: new GB() }, pivots: {}, hand: [0, -0.45, 0.06], hatY: 0.45, hatR: 0.25, style: {}, height: 1.5, scarfY: 0.5, scarfR: 0.22, extras: [], mat: {}, ao: { k: 0.55, max: 0.22, grad: 0.06 } };
 }
 
 // ---------- shared pieces ----------
 // a head in one even skin colour (no rosy cheeks since v0.21: they looked silly); returns the face surface for decals
-function head(g, c, r, skin, o = {}) {
+export function head(g, c, r, skin, o = {}) {
   const push = o.push;
   const col = (d) => (o.tint ? o.tint(d, rgb(skin)) : rgb(skin));
   const opts = { c, r, seg: o.seg || 34, rings: o.rings || 24, col, e: o.e ?? SURF.SKIN, push };
@@ -413,7 +414,7 @@ export function buildImp(pal) {
   return R;
 }
 
-export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
+export const RIG_BUILDERS = { ...MOB_BUILDERS, jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;

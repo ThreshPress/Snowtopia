@@ -66,13 +66,13 @@ const crit = await p.evaluate(async () => {
   const foe = [...room.players.values()].find((q) => q.bot && q.team !== me.team);
   // stand the foe right in front of me, then throw a fully charged snowball (Packed Tight perk = crit)
   const yaw = g.rig.yaw, fx = me.m.x + Math.sin(yaw) * 5, fz = me.m.z + Math.cos(yaw) * 5; foe.invuln = 0; foe.dodgeT = 0;
-  const pin = setInterval(() => { foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 1000);
+  const pin = setInterval(() => { for (const q of room.players.values()) if (q.bot && q !== foe) { q.m.x = me.m.x - Math.sin(yaw) * 9; q.m.z = me.m.z - Math.cos(yaw) * 9; q.brain.throwT = 2; q.brain.windup = 0; } /* (everyone else out of the way) */ foe.warmth = Math.max(foe.warmth, 60); foe.brain.throwT = 2; foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 2100);
   foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y;
   const got = [];
   const orig = g.on_hit.bind(g); g.on_hit = (m) => { got.push(m); orig(m); };
   g.aimPoint = [foe.m.x, foe.m.y + 0.8, foe.m.z];
   g.fire(1);
-  await new Promise((r) => setTimeout(r, 330));
+  for (let i = 0; i < 40 && !got.some((m) => m.id === foe.id && m.by === me.id); i++) await new Promise((r) => setTimeout(r, 50)); // (until it lands: a slow machine takes a while)
   g.on_hit = orig;
   return got.filter((m) => m.id === foe.id).map((m) => m.cr + ':' + m.d + ':' + (m.f || ''));
 });
@@ -100,25 +100,26 @@ const pd = await p.evaluate(async () => {
   const o = [foe.m.x, foe.m.y + 1.3, foe.m.z], v = [-27, 1.5, 0];
   const before = me.warmth;
   room.doThrow(foe, 'snowball', o, v, 0, 900);
-  await new Promise((r) => setTimeout(r, 500));
+  for (let i = 0; i < 40 && !(me.stats.pdodges && g.counterUntil > g.now); i++) await new Promise((r) => setTimeout(r, 50));
   return { pdodges: me.stats.pdodges, counter: room.time < me.counterT, ui: g.counterUntil > g.now, warmthUp: me.warmth >= before };
 });
 ok('perfect dodge: dodging a snowball mid-slide counts, warms you and readies a counter', pd.pdodges === 1 && pd.counter && pd.ui && pd.warmthUp, JSON.stringify(pd));
-await shot('pdodge');
-// the counter throw crits
+// the counter throw crits (straight away: a screenshot in between can take longer than the counter lasts)
 const ctr = await p.evaluate(async () => {
   const g = window.__snowtopia.game, room = g.transport.room, me = room.players.get(g.me.id);
   const foe = [...room.players.values()].find((q) => q.bot && q.team !== me.team && !q.frozen);
   const yaw = g.rig.yaw, fx = me.m.x + Math.sin(yaw) * 5, fz = me.m.z + Math.cos(yaw) * 5; foe.invuln = 0; foe.dodgeT = 0;
-  const pin = setInterval(() => { foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 1000);
+  const pin = setInterval(() => { for (const q of room.players.values()) if (q.bot && q !== foe) { q.m.x = me.m.x - Math.sin(yaw) * 9; q.m.z = me.m.z - Math.cos(yaw) * 9; q.brain.throwT = 2; q.brain.windup = 0; } /* (everyone else out of the way) */ foe.warmth = Math.max(foe.warmth, 60); foe.brain.throwT = 2; foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 2100);
   foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y;
   const got = []; const orig = g.on_hit.bind(g); g.on_hit = (m) => { got.push(m); orig(m); };
   g.aimPoint = [foe.m.x, foe.m.y + 0.7, foe.m.z]; me.lastThrow = -99; g.me.lastThrow = 0;
   g.fire(0);
-  await new Promise((r) => setTimeout(r, 900)); g.on_hit = orig;
+  for (let i = 0; i < 40 && !got.some((m) => m.id === foe.id && m.by === me.id); i++) await new Promise((r) => setTimeout(r, 50));
+  g.on_hit = orig;
   return got.filter((m) => m.id === foe.id).map((m) => m.cr + ':' + m.d + ':' + (m.f || ''));
 });
 ok('counter: the throw after a perfect dodge crits', ctr.some((c) => c.startsWith('counter')), ctr.join(','));
+await shot('pdodge');
 // item card
 await p.evaluate(() => window.__snowtopia.ui.lootReveal({ launcher: 'golden', star: 3, loot: true }));
 await p.waitForTimeout(500); await shot('card');
@@ -166,9 +167,8 @@ await p.waitForTimeout(400); await shot('beam');
 const bty = await p.evaluate(async () => {
   const g = window.__snowtopia.game, room = g.transport.room, me = room.players.get(g.me.id);
   const k = me.bounty.ids[0];
-  const goal = { imps: 8, presents: 5, chest: 2, chief: 1, bonks: 8, dodges: 4, builds: 10, crits: 15 }[k];
   const coins0 = me.coins;
-  for (let i = 0; i < goal; i++) room.bountyEvent(me, k);
+  for (let i = 0; i < 40 && !me.bounty.done.includes(k); i++) room.bountyEvent(me, k); // (whatever today's first one needs)
   await new Promise((r) => setTimeout(r, 300));
   return { k, done: g.profile.data.bounty.done, coins: me.coins - coins0 };
 });

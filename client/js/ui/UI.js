@@ -633,7 +633,7 @@ export class UI {
     for (const t of this.tags.values()) {
       const p = t.p;
       const d = Math.hypot(p.x - me.m.x, p.z - me.m.z);
-      const scr = d < (p.info.chief ? 46 : p.info.imp ? 26 : this.isTouch ? 30 : 42) && p.view.root.visible ? cam.project(p.x, p.y + p.view.height + 0.45, p.z, w, hgt, out) : null;
+      const scr = d < (p.info.chief ? 46 : p.info.imp ? 26 : this.isTouch ? 30 : 42) && p.view.root.visible && !game.mobs.sneaking(p) ? cam.project(p.x, p.y + p.view.height + 0.45, p.z, w, hgt, out) : null;
       if (scr) vis.push({ t, d, x: scr[0], y: scr[1] }); else if (t.vis !== false) { t.el.style.display = 'none'; t.vis = false; }
     }
     vis.sort((a, b) => a.d - b.d);
@@ -1407,7 +1407,7 @@ export class UI {
       if (game.explore) for (const mk of game.explore.markers()) dot(mk.x, mk.z, mk.col, 6);
     }
     for (const p of game.players.values()) {
-      if (p.isMe || (p.y > 900 && p.info.imp)) continue;
+      if (p.isMe || (p.y > 900 && p.info.imp) || game.mobs.sneaking(p)) continue;
       const friend = !game.isEnemy(p);
       if (!friend && (Math.hypot(p.x - me.m.x, p.z - me.m.z) > 45 || Math.abs(p.y - me.m.y) > 60)) continue;
       const [px, pz] = game.mapXZ(p.x, p.y, p.z);

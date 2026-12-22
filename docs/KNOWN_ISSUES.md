@@ -1,5 +1,8 @@
-# Known issues and limits (v0.23)
+# Known issues and limits (v0.29)
 
+- **The Hat Bandit** (v0.29) turns up on his own timer: one in the whole world at a time, first after about two minutes with somebody out in the wilds, then every three and a half to five and a half minutes. Never in the village, indoors, in a delve, on a sled, in a battle, or for a brand new player (until the Mayor's first quest is done, or four minutes in). He can't take anything you own: the hat is only ever hidden from your head for up to half a minute.
+- **A Cookie Knight's cookie only guards the front**, and splashes (a cannonball bursting beside him, a slam, a giant snowball) go round it. That's on purpose: launchers that never helped much against imps are the answer here.
+- **Snow Moles keep to Molehill Meadow** and eight metres round it. Walk away and they lose interest.
 - **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a cliff can be between you and it. For someone or something inside a walk-in building it points at the building's doorway until you're inside (v0.24). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
 - **A family's world is remembered by its devices, not the server** (v0.28): if every device that's been in it clears its browser data, it starts fresh. Each device keeps the last four worlds it's been in. Safari can clear a site's data after about a week without a visit unless the game is on the home screen, so install it on iPhones and iPads.
 - **A save link is a snapshot:** two devices don't stay in step afterwards. Coins and progress are per person; the cabin and builds are the family's.

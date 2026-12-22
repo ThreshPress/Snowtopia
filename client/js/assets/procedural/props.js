@@ -350,6 +350,20 @@ export function lump(L, p) {
     return h - 0.015;
   }, { hMax: H, cell: 0.3 });
 }
+// An old Snow Mole burrow (v0.29): a ring of dug-out snow round a dark hole, clods about it, and on some of them a
+// little twig signpost or a lost sock. Only the plain heaps move; these are just where the moles have been.
+export function burrow(L, p) {
+  const g = L.main, s = p.s || 1, v = p.v || 0, R0 = 0.62 * s, H = 0.34 * s;
+  mound(g, 1.35 * s, 1.35 * s, (x, z) => { const r = Math.hypot(x, z), n = 0.8 + 0.4 * vnoise(x * 2.2 + v, z * 2.2); return H * Math.exp(-(((r - R0) / (0.36 * s)) ** 2)) * n - 0.012; }, { hMax: H, cell: 0.17 });
+  g.cyl(0, -0.02, 0, 0.36 * s, 0.4 * s, 0.05, 14, '#3c4a6e', { jitter: 0, bevel: 0 });
+  g.cyl(0, 0.032, 0, 0.24 * s, 0.24 * s, 0.006, 12, '#1d2542', { jitter: 0, bevel: 0 });
+  for (let i = 0; i < 6; i++) { const a = i * 2.4 + v, r = (0.95 + (i % 3) * 0.14) * s; g.sphere(Math.sin(a) * r, 0.02, Math.cos(a) * r, (0.07 + (i % 2) * 0.03) * s, i % 2 ? C.snow : C.snowShade, { detail: 1, noise: 0.18, jitter: 0.02 }); }
+  if (v % 3 === 0) { // "HOME"
+    g.pushT(0.86 * s, 0, 0.2 * s, 0.5, 0, 0.1); g.cyl(0, 0, 0, 0.022, 0.026, 0.62, 6, '#7a5236'); g.box(0, 0.42, 0.03, 0.34, 0.17, 0.035, '#c98f58', { jitter: 0.05 });
+    g.sphere(0, 0.505, 0.052, 0.034, '#ff9db5', { detail: 1, jitter: 0 }); for (const q of [-1, 1]) g.sphere(q * 0.045, 0.545, 0.052, 0.013, '#3a2a22', { detail: 0, jitter: 0 });
+    g.pop();
+  } else if (v % 3 === 1) { g.pushT(-0.5 * s, 0.24 * s, 0.42 * s, 0.7, 0.5, 0.3); g.cyl(0, 0, 0, 0.05, 0.055, 0.2, 8, '#e8364f', { jitter: 0 }); g.cyl(0, 0.16, 0, 0.056, 0.056, 0.05, 8, '#ffffff', { jitter: 0 }); g.sphere(0, 0.0, 0.05, 0.06, '#e8364f', { detail: 1, sz: 1.5, jitter: 0 }); g.pop(); }
+}
 // Dry winter grass poking through the snow, with a little snow collar.
 export function tuft(L, p) {
   const g = L.main, s = p.s || 1, v = p.v || 0;
@@ -1280,7 +1294,7 @@ export const BUILDERS = {
   cottage, cabin: cottage, gingerHouse, workshop, pine, rock, crystal, lamp, fence, stand, board, bench, presentPile, campfire,
   snowman: snowmanDeco, target, sign, hut, tent, flagBase, telescope, liftTower, liftStation, conveyor, machine, balustrade, lookout, zipEnd, banner, teamCircle,
   wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
-  bank, drift, lump, tuft, pebbles,
+  bank, drift, lump, burrow, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, moose, yetiPrint, caveMouth,
 };
