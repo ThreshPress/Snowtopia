@@ -14,6 +14,7 @@ import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RAD
 import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
+import { buildChunk } from '../assets/procedural/hollow.js';
 import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
@@ -588,7 +589,14 @@ export class Game {
   on_quests(m) { this.quests = m.q || {}; this.profile.data.quests = JSON.parse(JSON.stringify(this.quests)); this.profile.save(); this.ui.quests(this); }
   on_qstart(m) { this.ui.toast('New quest: ' + QUESTS[m.q].name, 'quest'); this.audio.play('quest'); }
   on_qdone(m) { this.ui.toast('Quest complete: ' + QUESTS[m.q].name + '!', 'good'); this.audio.play('fanfare'); }
-  on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); }
+  on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); }
+  // Is a villager there for you? Some only turn up once you've done something: Thunderpaw comes down to the
+  // lumber camp after you've cheered him up; Bjorn waits by the Steamspring once it's flowing again (v0.24)
+  npcShown(n) {
+    if (!n.show) return true;
+    if (n.show === 'won') { const s = this.delve && this.delve.st[n.delve]; return !!(s && s.w); }
+    return (this.profile.data.collected || []).includes('delve_' + n.show);
+  }
   on_col(m) {
     this.profile.addCollected(m.id);
     this.world_view.setCollectibleVisible(m.id, false);
@@ -732,6 +740,11 @@ export class Game {
       const sc = new Node(scrapGeo(this), this.mats.flat); sc.setScale(1.6); node.add(sc); node.spin = sc; node.spinY = 0.2;
       lootBeam('legendary');
     }
+    if (e.k === 'chunk') {
+      // a heap of snowballs from one of Thunderpaw's boulders: walk over it for Giant Snowballs
+      node.add(new Node(this.assets.cached('chunk', () => buildChunk().smoothNormals(60)), this.mats.flat));
+      this.effects.puff(e.x, e.y + 0.3, e.z, 0.9, 14);
+    }
     if (e.k === 'trap') {
       node.add(new Node(this.assets.cached('trap', () => { const g = new GB(); g.cyl(0, 0, 0, 1.5, 1.6, 0.06, 14, '#ff9fd0', { jitter: 0.05 }); for (let i = 0; i < 9; i++) g.sphere(Math.cos(i * 2.4) * 1.0, 0.06, Math.sin(i * 2.4) * 1.0, 0.16, ['#ff5c8a', '#ffffff', '#5cc8ff'][i % 3], { detail: 0, sy: 0.5 }); return g; }), this.mats.flat));
     }
@@ -743,7 +756,8 @@ export class Game {
     this.scene.remove(r.node); this.ents.delete(id);
     if (r.col) this.world.removeDynamic(r.col.id);
     if (fx === 'crumble') { this.effects.puff(r.e.x, r.e.y + 0.6, r.e.z, 1.2, 30); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
-    if (fx === 'open') { this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [1, 0.85, 0.4], 26); this.audio.play('unwrap', { pos: [r.e.x, r.e.y, r.e.z] }); }
+    if (fx === 'open' && r.e.k === 'chunk') { this.effects.puff(r.e.x, r.e.y + 0.4, r.e.z, 0.9, 16); this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [0.85, 0.95, 1], 20); this.audio.play('scoop', { pos: [r.e.x, r.e.y, r.e.z] }); }
+    else if (fx === 'open') { this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [1, 0.85, 0.4], 26); this.audio.play('unwrap', { pos: [r.e.x, r.e.y, r.e.z] }); }
   }
 
   setObjectives(list) {
@@ -816,6 +830,8 @@ export class Game {
     { const cp = this.cam.pos; if (this.interiorAt(cp[0], cp[2], cp[1])) { this.env.snowDensity = 0; this.env.gusts = 0; } }
     // a telescope sees through the haze (that's what it's for)
     if (this.scope) { this.env.fogDensity *= 0.3; this.env.snowDensity *= 0.3; }
+    // down in a delve: no snow falling and only a little haze (the big caverns would look washed out in the day's fog)
+    if (this.delve && this.delve.pocket) { this.env.fogDensity *= 0.35; this.env.snowDensity = 0; this.env.gusts = 0; }
     pickLights(this.L, this.env, this.cam, this.now);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];
     const me = this.me;
@@ -1000,7 +1016,7 @@ export class Game {
   toggleBuild() {
     const me = this.me;
     if (me.building) { this.cancelBuild(); return; }
-    if (me.m.y > POCKET_MIN_Y) { this.ui.toast('No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
+    if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
     me.building = { piece: this.lastPiece || 'block', rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0 };
     this.audio.play('click');
@@ -1528,6 +1544,7 @@ export class Game {
       r.t += dt;
       if (r.e.k === 'gift') { const fall = Math.max(0, 1 - r.t / 1.2); r.node.setPos(r.e.x, r.e.y + fall * 12, r.e.z); r.node.setRot(Math.sin(r.t * 3) * fall * 0.3, r.t * 0.5, 0); }
       if (r.e.k === 'power') { const fall = Math.max(0, 1 - r.t / 1.4); r.node.setPos(r.e.x, r.e.y + fall * fall * 18, r.e.z); }
+      if (r.e.k === 'chunk' && Math.random() < dt * 4) this.effects.glow.add(r.e.x + (Math.random() - 0.5) * 0.8, r.e.y + 0.5 + Math.random() * 0.3, r.e.z + (Math.random() - 0.5) * 0.8, 0, 0.6, 0, 0.7, 0.06, [0.85, 0.95, 1], { grav: 0, drag: 1 });
       if (r.node.spin) { r.node.spin.setRot(0, r.t * 2, 0); r.node.spin.setPos(0, (r.node.spinY ?? 1.1) + Math.sin(r.t * 2.5) * 0.15, 0); }
       if (r.node.beamCol && Math.random() < 0.25 + r.node.beamRank * 0.1 && this.me && Math.hypot(r.e.x - this.me.m.x, r.e.z - this.me.m.z) < 60) this.effects.beam(r.e.x, r.e.y, r.e.z, r.node.beamCol);
       // a piece that just got hit wobbles (it doesn't move: its collider stays put)
@@ -1690,7 +1707,7 @@ export class Game {
     for (const rec of this.world_view.collectibles.values()) if (rec.vis && near(rec.c.x, rec.c.z, 2.2, rec.c.y - 1)) this.collect(rec.c.id);
     // button prompts
     const opts = [];
-    for (const n of this.L.npcs) if (near(n.x, n.z, 3.6) && Math.abs(m.y - n.y) < 6) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: 'Talk to ' + n.name, icon: 'talk', act: () => this.send({ t: 'talk', npc: n.id }) });
+    for (const n of this.L.npcs) if (near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: 'Talk to ' + n.name, icon: 'talk', act: () => this.send({ t: 'talk', npc: n.id }) });
     if (this.mode.loot === 'world') for (const c of this.L.chests) {
       if (this.world_view.chests.get(c.id).open) continue;
       // a hideout stash pops open by itself the moment you make it up there

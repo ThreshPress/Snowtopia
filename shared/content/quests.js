@@ -89,15 +89,36 @@ export const QUESTS = {
     ],
     steps: [
       { type: 'delve', id: 'workshop', count: 1, text: 'Thaw the Icebound Workshop and beat Jack Frost' },
-      { type: 'collect', kind: 'scrap', count: 1, text: 'Pick up the paper scrap Jack dropped' },
+      { type: 'collect', kind: 'scrap', item: 1, count: 1, text: 'Pick up the paper scrap Jack dropped' },
       { type: 'talk', npc: 'nutmeg', text: 'Show the scrap to Nutmeg at her workbench' },
     ],
     outro: [
       'Ooh, let me see. "...vited." Old paper. Very old. And it smells like cocoa!',
       'That swirly writing is Santa\'s. Why would Jack be carrying something Santa wrote? I\'ll pin it above my workbench till we find out.',
-      'Oh! Tinsel left you this. Her spare hat, all twelve bells. She counted them twice.',
+      'Oh! Tinsel left you this. His spare hat, all twelve bells. He counted them twice.',
+      'And Big Bjorn sent word from his lumber camp by the chairlift: something enormous is stomping about up on the mountain. He could use a hand!',
     ],
     reward: { xp: 500, coins: 120, cosmetic: 'hat_bells' },
+  },
+  // Chapter 2 (v0.24): Big Bjorn Bramblebeard and the yeti of the mountain
+  footprints: {
+    id: 'footprints', name: 'Footprints in the Snow', giver: 'bjorn', requires: 'icebound',
+    intro: [
+      'TIMBERRR-RIFIC! A visitor! Mind the snow. That\'s the third avalanche on my camp this week.',
+      'And look at THOSE. Footprints the size of sleds, all the way up to the old steam caves. Thirty years I\'ve chased the yeti of the mountain. He\'s real. And he\'s GRUMPY.',
+      'Follow the prints into the cave. I\'ll be right behind you with my axe, and if there\'s a gap, I\'ll chop you a bridge!',
+    ],
+    steps: [
+      { type: 'delve', id: 'hollow', count: 1, text: 'Follow the footprints into Thunderpaw\'s Hollow and cheer up the grumpy yeti' },
+      { type: 'collect', kind: 'scrap', item: 2, count: 1, text: 'Fish the paper scrap out of the Steamspring' },
+      { type: 'talk', npc: 'bjorn', text: 'Tell Big Bjorn about Thunderpaw, back at the lumber camp' },
+    ],
+    outro: [
+      'He\'s REAL? And he HUGGED you? TIMBERRR-RIFIC! (The chickadees in his beard pop out and cheer.)',
+      'Another scrap of that old letter, eh? "...the very first Snowball Fest..." A party invitation! Nutmeg will want to pin this one up next to the first.',
+      'Here, my spare trapper hat. Warm as a hug from a yeti. Well. Nearly.',
+    ],
+    reward: { xp: 600, coins: 150, cosmetic: 'hat_trapper' },
   },
 };
 
@@ -115,6 +136,11 @@ export const NPC_CHATTER = {
   fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
   sergeant: ['The keep has ramps up to the walls. High ground wins snowball fights!'],
   crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
+  // the mountain (v0.24)
+  bjorn: ['TIMBERRR-RIFIC!', 'I once out-snored a blizzard. True story. Ask Maple.', 'Yodel-ay-ee-HOOOO! (Snow slides off every tree in the camp.)', 'Maple pulls my log sled. Strongest moose in the North, and the gentlest. She knitted that scarf herself. Well. I knitted it. She chose the colour.', 'The chickadees in my beard? Family. They pay rent in songs.'],
+  bjorn_gorge: ['Freeze those pesky Frost Imps across the gap, and I\'ll fell this old pine for a bridge!', 'Stand back when I yell TIMBER. I mean it. TIMBERRR!', 'Thirty years I\'ve waited for this. Go on, I\'m right behind you!'],
+  bjorn_spring: ['He\'s REAL! I KNEW it! Thirty years, and he\'s real!', 'Look at him in that hot spring. Happy as a moose in a mud puddle.', 'Arm-wrestle? Me and HIM? ...Tonight. At the camp. You\'re all invited.'],
+  thunderpaw: ['Hrrrm. Warm spring, warm toes, warm heart.', 'Bjorn says he won the arm-wrestle last night. Hrrm. I let him.', 'Sorry about the stomping. Cold toes make a yeti very cranky.', 'My grandcub Flurry came down to the village to make friends. Have you met?'],
 };
 
 // Short preset lines bots say in battles (shown as speech bubbles). Friendly teasing only.

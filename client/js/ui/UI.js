@@ -19,7 +19,7 @@ import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml 
 import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
 import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
 import { CASTLE_SPOT, BATTLE_MODES, circleAt } from '../../../shared/world/castle.js';
-import { delveAt } from '../../../shared/world/delves.js';
+import { delveAt, POCKET_MIN_Y } from '../../../shared/world/delves.js';
 import { isTouchDevice } from '../engine/governor.js';
 import { fsActive, toggleFullscreen, fsHelp, onFsChange } from './fullscreen.js';
 import { LOGO_SVG } from './brand.js';
@@ -429,7 +429,8 @@ export class UI {
     } else h.score.classList.add('hidden');
     // inside a walk-in building, that building is the place you're in (and a discovery of its own)
     const indoor = game.interiorAt ? game.interiorAt(me.m.x, me.m.z, me.m.y) : null;
-    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : me.m.y > 900 ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
+    const dv = me.m.y > POCKET_MIN_Y ? delveAt(me.m.x, me.m.y, me.m.z) : null;
+    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
     h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + timeLabel(game.env.phase || 0.5) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
@@ -437,7 +438,7 @@ export class UI {
     if (zone && zone.id !== this.lastZone && !M.teams) {
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
-      if (!disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('quest'); }
+      if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('quest'); }
       if (zone.music) this.app.audio.music(zone.music);
     }
     // ammo + hotbar
@@ -664,7 +665,7 @@ export class UI {
     }
     for (const t of this.npcTags) {
       const n = t.n, d = Math.hypot(n.x - me.m.x, n.z - me.m.z);
-      const scr = d < 30 ? cam.project(n.x, n.y + 2.3, n.z, w, hgt, out) : null;
+      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
       if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
       t.e.style.display = '';
       t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
@@ -743,6 +744,8 @@ export class UI {
   }
 
   npcMarker(game, id) {
+    const npc = game.L.npcs.find((n) => n.id === id);
+    if (npc && game.npcShown && !game.npcShown(npc)) return '';
     for (const [qid, st] of Object.entries(game.quests)) {
       const Q = QUESTS[qid]; if (!Q || st.done) continue;
       const step = Q.steps[st.step];
@@ -835,7 +838,9 @@ export class UI {
     if (!on) return;
     const w = Math.round(info.k * 1000) / 10 + '%';
     if (h.bossFill.style.width !== w) h.bossFill.style.width = w;
-    if (h.bossName.textContent !== info.name) h.bossName.textContent = info.name;
+    const name = info.sub ? info.name + ' \u00b7 ' + info.sub : info.name;
+    if (h.bossName.textContent !== name) h.bossName.textContent = name;
+    if (h.boss.classList.contains('warm') !== !!info.warm) h.boss.classList.toggle('warm', !!info.warm);
   }
   bossLine(name, line) {
     const h = this.h; if (!h || !h.bossLine) return;
@@ -1208,7 +1213,7 @@ export class UI {
     const gear = `<div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}"><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>
       <p style="color:var(--muted);font-size:14px">Tap to equip. ${game.mode.loot === 'arena' ? 'In battles everyone starts equal: launchers found in the arena last for the match.' : 'Launchers you find are kept forever. Finding one you already have powers it up: +8% damage per star, up to 5 stars.'}</p>
       <h3 style="margin:14px 0 8px">Collection</h3>
-      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.length}/${Object.keys(LAUNCHERS).length}</span><span class="chip">Places ${p.discovered.length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>`;
+      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden).length}/${Object.values(LAUNCHERS).filter((W) => !W.hidden).length}</span><span class="chip">Places ${p.discovered.filter((id) => ZONES.some((zn) => zn.id === id)).length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>`;
     const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>${tabs}<div class="bagbody">${tab === 'look' ? this.outfitHtml(game) : gear}</div>
       <button class="btn ghost small" id="cl" style="margin-top:14px">Close</button>`);
     m.dataset.k = 'inv';

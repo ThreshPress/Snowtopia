@@ -16,9 +16,9 @@ import { C } from '../assets/palette.js';
 
 const TAU = Math.PI * 2;
 // crease angles: higher = rounder. Boxes (90 deg edges) stay crisp under 80.
-const SMOOTH = { bank: 85, drift: 85, lump: 85, tuft: 20, pebbles: 40, pine: 80, rock: 70, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 70, rockPillar: 70, mesa: 60, plateau: 60, plinth: 45, geyser: 50, belfry: 40 };
+const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, tuft: 20, pebbles: 40, pine: 80, rock: 70, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 70, rockPillar: 70, mesa: 60, plateau: 60, plinth: 45, geyser: 50, belfry: 40 };
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
-const DRAPE = new Set(['bank', 'drift', 'lump', 'teamCircle']);
+const DRAPE = new Set(['bank', 'drift', 'lump', 'teamCircle', 'yetiPrint']);
 
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {
@@ -82,6 +82,7 @@ export class WorldView {
         const cx = p.w * 0.22, cz = -p.d * 0.18, c = Math.cos(p.rot), s = Math.sin(p.rot);
         if (p.type === 'cottage') this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 0.6, p.z - cx * s + cz * c]);
       }
+      if (p.type === 'logCabin') { const cx = -p.w * 0.26, cz = -p.d * 0.15, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 1.1, p.z - cx * s + cz * c]); }
       if (p.type === 'workshop') { for (const sx of [-1, 1]) { const lx = sx * p.w * 0.3, lz = -p.d * 0.2, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + lx * c + lz * s, p.y + p.wallH + p.roofH * 1.3 + 1.5, p.z - lx * s + lz * c]); } }
       if (++done % 60 === 0) { progress(0.12 + 0.6 * (done / L.props.length), 'Building the village'); await yieldFrame(); }
     }

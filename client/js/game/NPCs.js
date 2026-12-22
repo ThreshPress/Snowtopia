@@ -7,6 +7,7 @@ import { buildPet } from '../assets/procedural/items.js';
 import { withQuality } from '../engine/geometry.js';
 import { CHAR_Q } from './CharacterView.js';
 import { ANIM } from '../../../shared/constants.js';
+import { circle } from '../../../shared/world/colliders.js';
 
 export class NPCs {
   constructor(game) {
@@ -37,6 +38,22 @@ export class NPCs {
     for (let i = 0; i < 2; i++) { const n = new Node(deerGeo, game.mats.flat); n.setScale(2.1); game.scene.add(n); this.deer.push({ n, a: i * 3, t: 0 }); }
   }
 
+  // (this.game is the app; the session is this.game.game)
+  shown(d) { const G = this.game.game; return !d.show || !!(G && G.npcShown(d)); }
+  // someone talked to a villager: Big Bjorn's chickadees pop out of his beard and chirp
+  talked(id) {
+    const e = this.list.find((q) => q.kind === 'npc' && q.def.id === id);
+    if (!e || e.def.model !== 'bjorn') return;
+    const d = e.def, E = this.game.effects, fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 0.25 : -0.3, x = d.x + fx * 0.45 + Math.cos(e.yaw) * sx, y = d.y + 1.95 - i * 0.18, z = d.z + fz * 0.45 - Math.sin(e.yaw) * sx;
+      for (let k = 0; k < 7; k++) E.glow.add(x, y, z, (Math.random() - 0.5) * 0.8 + fx * 0.6, 0.8 + Math.random() * 0.9, (Math.random() - 0.5) * 0.8 + fz * 0.6, 0.9, 0.05, k % 2 ? [1, 0.95, 0.7] : [1, 1, 1], { grav: 1.2, drag: 1.5 });
+      setTimeout(() => this.game.game && this.game.audio.play('tink', { pos: [x, y, z], vol: 0.45, pitch: 2.1 + i * 0.25 }), 120 + i * 180);
+      setTimeout(() => this.game.game && this.game.audio.play('tink', { pos: [x, y, z], vol: 0.35, pitch: 2.4 + i * 0.2 }), 260 + i * 180);
+    }
+  }
+  dispose() { for (const e of this.list) if (e.col) { this.game.world.removeDynamic(e.col.id); e.col = null; } }
+
   update(dt, player) {
     const T = this.game.world.T;
     const px = player ? player.x : 0, pz = player ? player.z : 0, py = player ? player.y : 0;
@@ -45,8 +62,14 @@ export class NPCs {
       const dx = px - d.x, dz = pz - d.z, dist = Math.hypot(dx, dz);
       // (villagers inside a building only show from close by: from further off the walls hide them anyway; and
       // nobody on the ground shows to someone up in a delve)
-      const vis = dist < (d.inside ? 24 : 90) && Math.abs(py - d.y) < 60;
+      const shown = e.kind !== 'npc' || this.shown(d);
+      const vis = shown && dist < (d.inside ? 24 : d.tagH > 4 ? 120 : 90) && Math.abs(py - d.y) < 60;
       e.v.root.visible = vis;
+      // a villager who only turns up later (d.noCol) is solid only once they're there for you
+      if (d.noCol && e.kind === 'npc' && !!e.col !== shown) {
+        if (shown) { e.col = circle(d.x, d.z, d.tagH > 4 ? 1.6 : 0.75, d.y - 1, d.y + (d.tagH || 2.3), { npc: d.id }); this.game.world.addDynamic(e.col); }
+        else { this.game.world.removeDynamic(e.col.id); e.col = null; }
+      }
       if (!vis) continue;
       let want = d.rot;
       if (dist < 7) want = Math.atan2(dx, dz);

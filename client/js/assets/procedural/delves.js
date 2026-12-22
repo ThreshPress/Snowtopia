@@ -8,6 +8,7 @@ import { GB, EMIT, GQ } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
 import { DOOR_H, tileGrid } from '../../../../shared/world/delves.js';
+import { buildCave } from './hollow.js';
 
 const TAU = Math.PI * 2, WALL = 0.5;
 const mixHex = (a, b, t) => { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.map((v, i) => Math.round((v + (B[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
@@ -431,6 +432,7 @@ function dress(L, D) {
 
 // ------------------------------------------------------------------ the static build of a delve
 export function buildDelve(D) {
+  if (D.style === 'cave') return buildCave(D); // Thunderpaw's Hollow (hollow.js)
   const L = { main: new GB(), ice: new GB(), glow: new GB() };
   shell(L, D); dress(L, D); icicles(L, D); lanterns(L, D);
   if (D.stair) stairs(L, D);

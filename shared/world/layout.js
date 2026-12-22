@@ -123,6 +123,19 @@ export const COLLIDE = {
     col.push(ramp(rx, rz, 1.6, 9.6, p.y - 1, p.y, p.y + 4.8, p.rot));
   },
   hut(p, col) { col.push(box(p.x, p.z, 2.8, 2.6, p.y - 1, p.y + 2.5, p.rot)); },
+  // Bramblebeard Lumber Camp (v0.24)
+  logCabin(p, col) { col.push(box(p.x, p.z, p.w, p.d, p.y - 1, p.y + p.wallH, p.rot)); roofRamps(p, p.w + 0.8, p.d + 0.9, p.y + p.wallH, p.roofH, col); },
+  logPile(p, col) { col.push(box(p.x, p.z, p.len, 1.5, p.y - 1, p.y + 1.15, p.rot)); },
+  sawhorse(p, col) { col.push(box(p.x, p.z, 2.2, 0.8, p.y - 1, p.y + 1.1, p.rot)); },
+  chopBlock(p, col) { col.push(circle(p.x, p.z, 0.5, p.y - 1, p.y + 0.75)); },
+  armStump(p, col) { col.push(circle(p.x, p.z, 0.62, p.y - 1, p.y + 0.85)); },
+  logSled(p, col) { col.push(box(p.x, p.z, 1.6, 3.4, p.y - 1, p.y + 1.2, p.rot)); },
+  moose(p, col) { col.push(box(p.x, p.z, 1.1, 2.6, p.y - 1, p.y + 2.4, p.rot)); },
+  // the rocks either side of the Hollow's cave mouth and the arch over it (the mouth itself is the way in)
+  caveMouth(p, col) {
+    for (const s of [-1, 1]) { const [x, z] = off(p, s * 2.35, -0.4); col.push(box(x, z, 1.5, 2.6, p.y - 2, p.y + 4.2, p.rot)); }
+    const [bx, bz] = off(p, 0, -1.4); col.push(box(bx, bz, 3.4, 1.0, p.y - 2, p.y + 4.6, p.rot));
+  },
   candyCane(p, col) { col.push(circle(p.x, p.z, 0.3 * p.s, p.y - 1, p.y + 4 * p.s)); },
   lollipop(p, col) { col.push(circle(p.x, p.z, 0.15, p.y - 1, p.y + 3)); },
   cave(p, col) {
@@ -731,6 +744,37 @@ function buildLayout() {
     parade: { x: 0, z: 0, r: 17, place: 'the village plaza' },
   };
 
+  // ===== Bramblebeard Lumber Camp (v0.24): Big Bjorn's camp beside the chairlift, half buried by avalanches,
+  // and the sled-sized footprints that lead up the mountain to the cave mouth of Thunderpaw's Hollow. (Placed
+  // after everything else and without the random stream, so nothing that was already here moves.)
+  const camp = { x: 46, z: -79 };
+  {
+    add('logCabin', 52.6, -83.8, { rot: faceTo(52.6, -83.8, 40, -74), w: 6.4, d: 5.0, wallH: 3.0, roofH: 2.1, id: 'bjornCabin' });
+    add('campfire', 43.2, -76.4, { station: true, id: 'bjornFire' });
+    add('logPile', 39.4, -83.8, { rot: 0.45, len: 3.6, id: 'logs1' });
+    add('logPile', 50.6, -73.4, { rot: -0.35, len: 3.0, id: 'logs2' });
+    add('sawhorse', 37.6, -78.2, { rot: 1.15 });
+    add('chopBlock', 47.6, -82.6, { rot: 0.6 });
+    add('armStump', 50.2, -78.6, { rot: faceTo(50.2, -78.6, 43.2, -76.4) });
+    add('logSled', 36.4, -88.2, { rot: faceTo(36.4, -88.2, 31, -79), id: 'mapleSled' });
+    add('moose', 35.3, -86.3, { rot: faceTo(36.4, -88.2, 31, -79), id: 'maple' });
+    add('sign', 37.6, -72.2, { text: 'Bramblebeard Lumber Camp', v: 10, rot: faceTo(37.6, -72.2, 27, -70) });
+    // the latest avalanche: snow heaped against the cabin, over a woodpile and across the yard
+    add('bank', 57.4, -83.4, { s: 2.0, v: 3, rot: 1.2 });
+    add('bank', 41.2, -88.6, { s: 1.7, v: 5, rot: 0.2 });
+    add('bank', 50.8, -90.6, { s: 1.5, v: 6, rot: -0.4 });
+    add('lump', 45.0, -86.4, { s: 1.4, v: 2 });
+    // the footprints: up from the camp to the cave (left, right, left...), each the size of a sled
+    const D2 = DELVES.hollow.door, from = [47.4, -85.6], to = [D2.x, D2.z + 2.8], n = 5;
+    const fr = faceTo(from[0], from[1], to[0], to[1]), sx = Math.cos(fr), sz = -Math.sin(fr);
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), side = i % 2 ? 1 : -1;
+      const x = from[0] + (to[0] - from[0]) * t + sx * side * 0.8, z = from[1] + (to[1] - from[1]) * t + sz * side * 0.8;
+      add('yetiPrint', x, z, { rot: fr + side * 0.06, side, v: i });
+    }
+    add('caveMouth', D2.x, D2.z - 0.6, { rot: D2.face, id: 'hollowMouth', y: groundY(D2.x, D2.z + 1.0) });
+  }
+
   // ===== NPCs =====
   const npcs = [
     { id: 'mayor', name: 'Mayor Marzipan', model: 'elf', look: 1, x: -4.5, z: 5.2 },
@@ -750,9 +794,20 @@ function buildLayout() {
       npcs.push({ id, name, model, look, x, z, y: fy, rot: 0, inside: 'workshop' });
     }
   }
-  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50] };
+  // the mountain (v0.24): Big Bjorn at his camp; after the Hollow, Thunderpaw comes down to sit by the fire
+  // (`show`: only for someone who has calmed him; `noCol`: nobody bumps into him before then). Bjorn is down in
+  // the Hollow too, by the gap he bridges, and in the Steamspring once it flows again.
+  {
+    const y = (x, z) => T.heightAt(x, z), H = DELVES.hollow, [ox, oy, oz] = H.origin;
+    npcs.push({ id: 'bjorn', name: 'Big Bjorn', model: 'bjorn', look: 0, x: 46.2, z: -80.2, y: y(46.2, -80.2), rot: 0, big: 1, tagH: 2.85 });
+    npcs.push({ id: 'thunderpaw', name: 'Thunderpaw', model: 'thunderpaw', look: 0, x: 55.6, z: -75.6, y: y(55.6, -75.6), rot: Math.atan2(50.2 - 55.6, -78.6 + 75.6), show: 'hollow', noCol: true, tagH: 7.1, talkR: 5.2 });
+    npcs.push({ id: 'bjorn_gorge', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 5.4, z: oz + 18.6, y: oy, rot: 0, delve: 'hollow', big: 1, tagH: 2.85 });
+    npcs.push({ id: 'bjorn_spring', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 7.0, z: oz + 87.4, y: oy + 15.4, rot: 0, delve: 'hollow', show: 'won', noCol: true, tagH: 2.85 });
+  }
+  const H0 = DELVES.hollow.origin;
+  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99] };
   for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
-  for (const n of npcs) colliders.push(circle(n.x, n.z, 0.55, n.y - 1, n.y + 1.8, { npc: n.id }));
+  for (const n of npcs) if (!n.noCol) colliders.push(circle(n.x, n.z, n.big ? 0.75 : 0.55, n.y - 1, n.y + (n.big ? 2.3 : 1.8), { npc: n.id }));
 
   const stations = props.filter((p) => p.type === 'campfire' && p.station).map((p) => ({ x: p.x, z: p.z, y: p.y, r: 5.5, team: p.team || null }));
   const spawns = { freeRoam: [], peppermint: [], frost: [] };
@@ -771,11 +826,18 @@ function buildLayout() {
   // ===== delves (v0.22): sets of rooms in pockets high above the world, reached through doors in the world =====
   const delves = {};
   for (const D of Object.values(DELVES)) {
-    const { col, tiles, gates } = delveColliders(D);
+    const { col, tiles, gates, extra, decks } = delveColliders(D);
     colliders.push(...col);
-    const b = props.find((q) => q.open === D.door.open), S = OPEN[D.door.open], y = b.y + S.floor;
-    const [x, z] = toWorld(b, D.door.lx, D.door.lz), [ox, oz] = toWorld(b, D.door.out[0], D.door.out[1]);
-    delves[D.id] = { D, tiles, gates, door: { x, y, z, rot: (b.rot || 0) + D.door.face, out: [ox, y, oz], outYaw: (b.rot || 0) + D.door.face } };
+    if (D.door.open) {
+      // a door in the wall of a building you can walk into (building-local spots)
+      const b = props.find((q) => q.open === D.door.open), S = OPEN[D.door.open], y = b.y + S.floor;
+      const [x, z] = toWorld(b, D.door.lx, D.door.lz), [ox, oz] = toWorld(b, D.door.out[0], D.door.out[1]);
+      delves[D.id] = { D, tiles, gates, extra, decks, door: { x, y, z, rot: (b.rot || 0) + D.door.face, out: [ox, y, oz], outYaw: (b.rot || 0) + D.door.face } };
+    } else {
+      // a cave mouth out in the world: you stand on the ground in front of it
+      const d = D.door, [ox, oz] = d.out, y = T.heightAt(ox, oz);
+      delves[D.id] = { D, tiles, gates, extra, decks, door: { x: d.x, y, z: d.z, rot: d.face, out: [ox, y, oz], outYaw: d.face, kind: d.kind } };
+    }
   }
 
   // gate seals exist only in battles
@@ -791,6 +853,7 @@ function buildLayout() {
     delves,
     props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
+    camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),
     targets: targets.map((t) => ({ id: t.id, x: t.x, z: t.z, y: t.y })),
     impZones: [{ x: 0, z: 95, r: 30, count: 4 }, { x: -112, z: 22, r: 14, count: 3 }],

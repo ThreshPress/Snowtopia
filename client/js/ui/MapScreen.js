@@ -125,7 +125,10 @@ function landmarks(L) {
   for (const p of byType('workshop')) out.push({ x: p.x, z: p.z, icon: 'gift', fill: '#d64545', name: "Santa's Toy Works" });
   for (const p of byType('stand')) out.push({ x: p.x, z: p.z, icon: 'mug', fill: '#9a5a2f', name: 'Cocoa stand (shop)' });
   for (const p of byType('board')) out.push({ x: p.x, z: p.z, icon: 'scroll', fill: '#6a5acd', name: 'Quest board' });
-  for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: 'Whisperfall Grotto' });
+  const CAVES = { grotto: 'Whisperfall Grotto', glimmer: 'Glimmer Cave', hollow: 'Crystal Hollow' };
+  for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: CAVES[p.id] || 'Cave', small: !!p.small });
+  if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
+  if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
   for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || 'Summit telescope' });
   if (L.zip) out.push({ x: L.zip.board[0], z: L.zip.board[2], icon: 'lift', fill: '#c0392b', name: 'Frostwatch Zipline' });
@@ -216,6 +219,9 @@ export function paintStatic(ctx, v, opts = {}) {
       case 'gingerHouse': house(ctx, x, y, (p.w || 5) * s, (p.d || 4.4) * s, -p.rot, '#b86b35', '#7a4220'); break;
       case 'workshop': house(ctx, x, y, (p.w || 22) * s, (p.d || 8) * s, -p.rot, p.color || '#b83a3a', '#6e2222'); break;
       case 'hut': house(ctx, x, y, 4.5 * s, 3.8 * s, -p.rot, p.color || '#8a5a3c', '#5a3a26'); break;
+      case 'logCabin': house(ctx, x, y, (p.w || 6.4) * s, (p.d || 5) * s, -p.rot, '#8a5a3c', '#5a3a26'); break;
+      case 'logPile': case 'logSled': if (s > 1.2) { ctx.fillStyle = '#9a6a42'; rotRect(ctx, x, y, 2.6 * s, 1.2 * s, -(p.rot || 0)); ctx.fill(); } break;
+      case 'caveMouth': { const r = Math.max(2.5, 2.2 * s); ctx.fillStyle = '#5d5869'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = '#26233a'; ctx.beginPath(); ctx.arc(x, y + r * 0.2, r * 0.55, 0, TAU); ctx.fill(); break; }
       case 'tent': ctx.fillStyle = p.color || '#7fb8e6'; ctx.beginPath(); ctx.moveTo(x, y - 1.8 * s); ctx.lineTo(x + 1.6 * s, y + 1.3 * s); ctx.lineTo(x - 1.6 * s, y + 1.3 * s); ctx.closePath(); ctx.fill(); break;
       case 'wall': { const hedge = p.style === 'hedge'; ctx.fillStyle = hedge ? '#3c8a6e' : '#8cc8f0'; rotRect(ctx, x, y, (p.len || 4) * s, Math.max(2, (p.thick || 1.2) * s), -p.rot); ctx.fill(); ctx.strokeStyle = hedge ? '#24604b' : '#4f8fc4'; ctx.lineWidth = 1; ctx.stroke(); break; }
       case 'gate': ctx.fillStyle = '#a6d6f5'; rotRect(ctx, x, y, (p.span || 7) * s, (p.thick || 2) * s, -p.rot); ctx.fill(); ctx.strokeStyle = '#4f8fc4'; ctx.lineWidth = 1; ctx.stroke(); break;

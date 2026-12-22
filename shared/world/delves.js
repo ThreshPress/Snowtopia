@@ -9,7 +9,11 @@
 //
 // Local coordinates: origin at the entry, +z deeper in, x across, y up from the floor. Rooms sit one after
 // another along z; the wall between two rooms has a doorway in its middle (the second room's `door` wide).
-import { box, circle } from './colliders.js';
+// A room's floor is at `y` (0 if not given) unless it lists `floors` (flat pieces and ramps: a climb, a pit);
+// `lo` is its lowest floor (walls reach down to it), and its doorway starts at its `y`. Ledges, launch pads
+// and ice walkways are colliders too (v0.24, Thunderpaw's Hollow).
+import { box, circle, ramp } from './colliders.js';
+import { GRAVITY } from '../constants.js';
 
 export const POCKET_Y = 1200;
 export const POCKET_MIN_Y = 900;   // anyone above this is inside a delve
@@ -21,6 +25,12 @@ export const DELVES = {
   workshop: {
     id: 'workshop', name: 'The Icebound Workshop', boss: 'jack', scrap: 1, quest: 'icebound',
     origin: [-104, POCKET_Y, -110],
+    // which gate the boss waits behind, which gates the cannon and the boilers open, and the words on the prompts
+    bossGate: 'g3', cannonGate: 'g2', boilerGate: 'g3',
+    text: {
+      enter: 'Go down to the machine floor', locked: 'Try the frosted door', shut: 'The door is frozen shut. Tinsel might know why...',
+      exit: 'Climb back up to the Toy Works', lift: 'Ride the lift up', escaped: ['Jack Frost escaped!', 'He dropped something... and the lift is working again'],
+    },
     // the way in: a frosted door in the east wall of Santa's Toy Works (building-local, the building's open key)
     door: { open: 'workshop', lx: 10.45, lz: 1.05, face: -Math.PI / 2, out: [9.3, 1.05] },
     spawn: [0, 5], spawnYaw: 0,
@@ -80,6 +90,71 @@ export const DELVES = {
       { x: -10.5, y: 1.2, z: 102.5, r: 6, c: [1.0, 0.55, 0.22], k: 1.8, fire: true }, { x: 10.5, y: 1.2, z: 102.5, r: 6, c: [1.0, 0.55, 0.22], k: 1.8, fire: true },
     ],
   },
+
+  // Chapter 2 (v0.24): Thunderpaw's Hollow. Jack froze the Steamspring, the hot spring that keeps the mountain's
+  // snow soft; Thunderpaw, the oldest yeti in the North, is cold, cranky and stomping, and his stomping sets off the
+  // avalanches on Big Bjorn's lumber camp. A climb through steam caves: a gorge Bjorn bridges with a pine once the
+  // Frost Imps are frozen, a slope where Cliff Kickers kick snowslides down, a shaft of springboards and an ice
+  // walkway, and the Steamspring itself.
+  hollow: {
+    id: 'hollow', name: "Thunderpaw's Hollow", boss: 'thunderpaw', scrap: 2, quest: 'footprints', style: 'cave',
+    origin: [60, POCKET_Y, -110],
+    bossGate: null,
+    // the way in: a cave mouth up the mountain from the lumber camp (world x, z; it faces +z, down the hill)
+    door: { kind: 'cave', x: 48.5, z: -100.6, face: 0, out: [48.5, -97.6] },
+    text: {
+      enter: 'Follow the footprints into the cave', locked: 'Peek into the cave', shut: 'Brrr. Something very big lives in there. Big Bjorn at the lumber camp might know what.',
+      exit: 'Climb back out of the cave', lift: 'Slide down the ice chute', escaped: ['The Steamspring is flowing again!', 'Thunderpaw is happy... and something floated up in the water'],
+    },
+    spawn: [0, 3.5], spawnYaw: 0,
+    rooms: [
+      { id: 'mouth', name: 'The Steam Caves', sub: 'Warm air from somewhere deep inside', x0: -6, x1: 6, z0: 0, z1: 14, h: 7, cp: [0, 4] },
+      { id: 'gorge', name: 'Timber Gorge', sub: 'Mind the gap!', x0: -8, x1: 8, z0: 14, z1: 38, h: 12, lo: -2.5, door: 3.4, cp: [2, 17],
+        // the near side, the pit (soft snow, with a snowy slope up out of it on the right), the far ledge
+        floors: [{ z0: 14, z1: 22, y: 0 }, { z0: 22, z1: 28.5, y: -2.5 }, { z0: 28.5, z1: 38, y: 1.4 }, { x0: 4.6, x1: 8, z0: 22, z1: 28.5, ramp: [0, -2.5] }] },
+      { id: 'slopes', name: 'Kicker Slopes', sub: 'Watch out for the Cliff Kickers', x0: -7, x1: 7, z0: 38, z1: 62, y: 1.4, h: 13, door: 3.4, cp: [0, 40],
+        floors: [{ z0: 38, z1: 41, y: 1.4 }, { z0: 41, z1: 58, ramp: [1.4, 7.4] }, { z0: 58, z1: 62, y: 7.4 }] },
+      { id: 'shaft', name: 'Springboard Shaft', sub: 'Boing your way up', x0: -8, x1: 8, z0: 62, z1: 82, y: 7.4, h: 17, door: 3.4, cp: [0, 64.5] },
+      { id: 'spring', name: 'The Steamspring', sub: "Thunderpaw's hot spring, frozen solid", x0: -15, x1: 15, z0: 82, z1: 112, y: 15.4, h: 18, door: 4, cp: [0, 84.5] },
+    ],
+    // the log bridge: until the gorge's Frost Imps are frozen, a frozen pine stands at the near edge (and the gap
+    // is closed off); then Bjorn fells it across the gap (a sloping log from near to far)
+    gates: {
+      g1: { kind: 'bridge', z: 28.5, y: 1.4, x0: -3.6, x1: -1.4, near: 21.6, nearY: 0, tree: [-2.5, 21.0] },
+    },
+    imps: [{ room: 'gorge', x: 0, z: 33.2, y: 1.4, r: 3.6, n: 3, gate: 'g1' }],
+    // rock shelves (tops at y): the goats' perches on the slope, the shaft's two ledges and its back ledge
+    ledges: [
+      { x0: -7, x1: -5.2, z0: 54, z1: 58, y: 10.4 }, { x0: 5.2, x1: 7, z0: 49, z1: 53, y: 9.0 },
+      { x0: 2.4, x1: 8, z0: 67.5, z1: 73.5, y: 11.4 }, { x0: -8, x1: -2.6, z0: 64.5, z1: 71.5, y: 15.4 }, { x0: -8, x1: 8, z0: 78, z1: 82, y: 15.4 },
+    ],
+    // a walkway of slippery ice from the high ledge to the back ledge
+    walks: [{ x0: -6.6, x1: -4.6, z0: 71.5, z1: 78, y: 15.4, ice: true }],
+    // Bjorn's springboards: land on one and it throws you up onto the next ledge (y: the board's base)
+    pads: [{ x: 5.0, z: 65.0, y: 7.4, to: [5.2, 70.6, 11.4], t: 0.95 }, { x: 3.6, z: 72.0, y: 11.4, to: [-5.4, 67.6, 15.4], t: 1.1 }],
+    // Cliff Kickers on their perches: each kicks a snowslide down its lane every few seconds
+    goats: [{ x: -5.65, z: 56, y: 10.4, lane: -3.2, every: 3.0, phase: 0 }, { x: 5.65, z: 51, y: 9.0, lane: 2.4, every: 3.0, phase: 1.5 }],
+    slides: { speed: 7, r: 0.9, z1: 38.6, scare: 12 },
+    // the boss: Thunderpaw at the back of the cavern, the frozen pool in the middle, three steam vents with ice plugs
+    arena: { room: 'spring', cx: 0, cz: 97, rx: 13, rz: 13 },
+    paw: [0, 107.5],
+    pool: { x: 0, z: 99, r: 4.6 },
+    plugs: [{ x: 0, z: 88.5 }, { x: -10.5, z: 99 }, { x: 10.5, z: 99 }],
+    ventR: 2.6,
+    lift: [12, 108.6],
+    exits: [{ x: 0, z: 1.3 }],
+    lights: [
+      { x: 0, y: 4.2, z: 6.5, r: 12, c: [1.0, 0.78, 0.5], k: 1.7 },
+      { x: -4, y: 7, z: 20, r: 14, c: [0.85, 0.92, 1.0], k: 1.6 }, { x: 2, y: 8, z: 33, r: 14, c: [1.0, 0.82, 0.58], k: 1.6 },
+      { x: 0, y: 8.5, z: 44, r: 14, c: [0.9, 0.95, 1.0], k: 1.6 }, { x: 0, y: 12, z: 56, r: 13, c: [1.0, 0.85, 0.62], k: 1.6 },
+      { x: 2, y: 13, z: 67, r: 15, c: [1.0, 0.8, 0.55], k: 1.7 }, { x: -3, y: 19.5, z: 76, r: 14, c: [0.8, 0.9, 1.0], k: 1.6 },
+      { x: 0, y: 25, z: 97, r: 26, c: [0.92, 0.94, 1.0], k: 2.2 },
+      { x: 0, y: 16.6, z: 99, r: 9, c: [0.55, 0.85, 1.0], k: 1.2, dyn: 'pool' },
+      { x: 0, y: 16.6, z: 88.5, r: 6, c: [1.0, 0.62, 0.3], k: 1.8, fire: true, dyn: 'plug0' },
+      { x: -10.5, y: 16.6, z: 99, r: 6, c: [1.0, 0.62, 0.3], k: 1.8, fire: true, dyn: 'plug1' },
+      { x: 10.5, y: 16.6, z: 99, r: 6, c: [1.0, 0.62, 0.3], k: 1.8, fire: true, dyn: 'plug2' },
+    ],
+  },
 };
 
 // local → world
@@ -87,13 +162,38 @@ export function dw(D, lx, ly, lz) { return [D.origin[0] + lx, D.origin[1] + ly, 
 export function inPocket(y) { return y > POCKET_MIN_Y; }
 export function roomOf(D, id) { return D.rooms.find((r) => r.id === id); }
 
+// a room's floor height (its main floor), and the lowest it goes (pits)
+export const roomY = (r) => r.y || 0;
+export const roomLo = (r) => (r.lo !== undefined ? r.lo : roomY(r));
+export const roomTop = (r) => roomY(r) + r.h;
+// the floor's height at a local spot of a room (its floors and ramps; the highest one there), for things placed
+// on it (imps, slides, the boss, effects)
+export function floorAt(r, lx, lz) {
+  if (!r.floors) return roomY(r);
+  let best = -Infinity;
+  for (const f of r.floors) {
+    const x0 = f.x0 ?? r.x0, x1 = f.x1 ?? r.x1;
+    if (lx < x0 - 1e-6 || lx > x1 + 1e-6 || lz < f.z0 - 1e-6 || lz > f.z1 + 1e-6) continue;
+    const y = f.ramp ? f.ramp[0] + (f.ramp[1] - f.ramp[0]) * Math.min(1, Math.max(0, (lz - f.z0) / (f.z1 - f.z0))) : f.y;
+    if (y > best) best = y;
+  }
+  return best === -Infinity ? roomY(r) : best;
+}
+// the launch speed for a springboard: up and across so the flight lands on its target spot in t seconds
+export function padLaunch(D, P) {
+  const [ox, oy, oz] = D.origin, dh = P.to[2] - (P.y + 0.25);
+  return { up: (dh + (GRAVITY * P.t * P.t) / 2) / P.t, tx: ox + P.to[0], tz: oz + P.to[1], t: P.t };
+}
+
 // The delve (and its room) at a world position, or null.
 export function delveAt(x, y, z) {
   if (!(y > POCKET_MIN_Y)) return null;
   for (const D of Object.values(DELVES)) {
     const lx = x - D.origin[0], ly = y - D.origin[1], lz = z - D.origin[2];
-    if (ly < -3 || ly > 20) continue;
-    for (const r of D.rooms) if (lx >= r.x0 - 0.3 && lx <= r.x1 + 0.3 && lz >= r.z0 - 0.3 && lz <= r.z1 + 0.3) return { D, room: r, lx, lz };
+    for (const r of D.rooms) {
+      if (ly < roomLo(r) - 3 || ly > roomTop(r) + 1) continue;
+      if (lx >= r.x0 - 0.3 && lx <= r.x1 + 0.3 && lz >= r.z0 - 0.3 && lz <= r.z1 + 0.3) return { D, room: r, lx, ly, lz };
+    }
   }
   return null;
 }
@@ -106,41 +206,65 @@ export function tileGrid(r) {
 }
 
 // Every collider of a delve, in world coordinates. Gates come back separately (they come and go), and the rink
-// tiles are listed too, so whoever owns the world can freeze and thaw them.
+// tiles are listed too, so whoever owns the world can freeze and thaw them. A bridge gate has its blockers (the
+// standing tree: `extra`) and its deck (the fallen log, only there once it's open: `decks`).
 export function delveColliders(D) {
-  const col = [], tiles = [], gates = {};
+  const col = [], tiles = [], gates = {}, extra = {}, decks = {};
   const [ox, oy, oz] = D.origin;
-  const bx = (x0, x1, z0, z1, y0, y1, extra) => { const c = box(ox + (x0 + x1) / 2, oz + (z0 + z1) / 2, x1 - x0, z1 - z0, oy + y0, oy + y1, 0, { delve: D.id, ...extra }); col.push(c); return c; };
+  const bx = (x0, x1, z0, z1, y0, y1, more) => { const c = box(ox + (x0 + x1) / 2, oz + (z0 + z1) / 2, x1 - x0, z1 - z0, oy + y0, oy + y1, 0, { delve: D.id, ...more }); col.push(c); return c; };
+  const rp = (x0, x1, z0, z1, ya, yb, more) => ramp(ox + (x0 + x1) / 2, oz + (z0 + z1) / 2, x1 - x0, z1 - z0, oy + Math.min(ya, yb) - 1.5, oy + ya, oy + yb, 0, { delve: D.id, ...more });
   const R = D.rooms;
   R.forEach((r, i) => {
-    // the floor (or the rink's tiles), the ceiling, the two side walls
-    if (r.tiles) for (const [x0, z0, x1, z1] of tileGrid(r)) { const c = bx(x0, x1, z0, z1, -1, 0, { tile: tiles.length }); tiles.push(c); }
-    else bx(r.x0, r.x1, r.z0, r.z1, -1, 0);
-    bx(r.x0, r.x1, r.z0, r.z1, r.h - 0.3, r.h + 0.3, { ceiling: 1 });
-    bx(r.x0 - WALL, r.x0, r.z0, r.z1, 0, r.h);
-    bx(r.x1, r.x1 + WALL, r.z0, r.z1, 0, r.h);
-    // the wall at its start: solid for the first room, a doorway into it otherwise
-    if (i === 0) bx(r.x0 - WALL, r.x1 + WALL, r.z0 - WALL, r.z0, 0, r.h);
-    else {
-      const p = R[i - 1], X0 = Math.min(p.x0, r.x0) - WALL, X1 = Math.max(p.x1, r.x1) + WALL, H = Math.max(p.h, r.h), hw = r.door / 2, z = r.z0;
-      bx(X0, -hw, z - WALL / 2, z + WALL / 2, 0, H); bx(hw, X1, z - WALL / 2, z + WALL / 2, 0, H);
-      bx(-hw, hw, z - WALL / 2, z + WALL / 2, DOOR_H, H);
+    const y = roomY(r), lo = roomLo(r), top = roomTop(r);
+    // the floor (or the rink's tiles, or its pieces and ramps), the ceiling, the two side walls
+    if (r.tiles) for (const [x0, z0, x1, z1] of tileGrid(r)) { const c = bx(x0, x1, z0, z1, y - 1, y, { tile: tiles.length }); tiles.push(c); }
+    else if (r.floors) for (const f of r.floors) {
+      const x0 = f.x0 ?? r.x0, x1 = f.x1 ?? r.x1;
+      if (f.ramp) col.push(rp(x0, x1, f.z0, f.z1, f.ramp[0], f.ramp[1]));
+      else bx(x0, x1, f.z0, f.z1, lo - 1, f.y);
     }
-    if (i === R.length - 1) bx(r.x0 - WALL, r.x1 + WALL, r.z1, r.z1 + WALL, 0, r.h);
+    else bx(r.x0, r.x1, r.z0, r.z1, y - 1, y);
+    bx(r.x0, r.x1, r.z0, r.z1, top - 0.3, top + 0.3, { ceiling: 1 });
+    bx(r.x0 - WALL, r.x0, r.z0, r.z1, lo, top);
+    bx(r.x1, r.x1 + WALL, r.z0, r.z1, lo, top);
+    // the wall at its start: solid for the first room, a doorway into it otherwise (starting at this room's floor)
+    if (i === 0) bx(r.x0 - WALL, r.x1 + WALL, r.z0 - WALL, r.z0, lo, top);
+    else {
+      const p = R[i - 1], X0 = Math.min(p.x0, r.x0) - WALL, X1 = Math.max(p.x1, r.x1) + WALL, H = Math.max(roomTop(p), top), L0 = Math.min(roomLo(p), lo), hw = r.door / 2, z = r.z0;
+      bx(X0, -hw, z - WALL / 2, z + WALL / 2, L0, H); bx(hw, X1, z - WALL / 2, z + WALL / 2, L0, H);
+      bx(-hw, hw, z - WALL / 2, z + WALL / 2, y + DOOR_H, H);
+      if (y > L0 + 0.01) bx(-hw, hw, z - WALL / 2, z + WALL / 2, L0, y);
+    }
+    if (i === R.length - 1) bx(r.x0 - WALL, r.x1 + WALL, r.z1, r.z1 + WALL, lo, top);
   });
   for (const c of D.conveyors || []) col.push(box(ox + c.x, oz + (c.z0 + c.z1) / 2, c.w, c.z1 - c.z0, oy - 1, oy + c.h, c.dir < 0 ? Math.PI : 0, { delve: D.id, conveyor: c.speed }));
   if (D.stair) { const s = D.stair; bx(s.x - s.w / 2, s.x + s.w / 2, R[0].z0, R[0].z0 + s.d, -1, R[0].h); }
   for (const p of D.props || []) bx(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2, -1, p.h);
-  for (const p of D.pillars || []) col.push(circle(ox + p.x, oz + p.z, p.r, oy - 1, oy + roomAt(D, p.z).h, { delve: D.id }));
+  for (const p of D.pillars || []) col.push(circle(ox + p.x, oz + p.z, p.r, oy - 1, oy + roomTop(roomAt(D, p.z)), { delve: D.id }));
+  for (const l of D.ledges || []) { const r = roomAt(D, (l.z0 + l.z1) / 2); bx(l.x0, l.x1, l.z0, l.z1, roomLo(r) - 1, l.y); }
+  for (const w of D.walks || []) bx(w.x0, w.x1, w.z0, w.z1, w.y - 0.4, w.y, w.ice ? { ice: true } : null);
+  for (const P of D.pads || []) col.push(circle(ox + P.x, oz + P.z, 0.95, oy + P.y - 1, oy + P.y + 0.25, { delve: D.id, pad: padLaunch(D, P), board: 1 }));
+  for (const [i, g] of (D.goats || []).entries()) col.push(circle(ox + g.x, oz + g.z, 0.75, oy + g.y, oy + g.y + 1.5, { delve: D.id, dtarget: 'goat', i }));
+  for (const [i, pl] of (D.plugs || []).entries()) { const y = roomY(roomOf(D, D.arena.room)); col.push(circle(ox + pl.x, oz + pl.z, 0.85, oy + y, oy + y + 1.1, { delve: D.id, dtarget: 'plug', i })); }
   if (D.cannon) { const c = D.cannon; col.push(circle(ox + c.x, oz + c.z, c.r, oy - 1, oy + c.h, { delve: D.id, dtarget: 'cannon' })); }
   for (const [i, b] of (D.boilers || []).entries()) col.push(circle(ox + b.x, oz + b.z, b.r, oy - 1, oy + b.h, { delve: D.id, boiler: i }));
   for (const [id, g] of Object.entries(D.gates || {})) {
-    const extra = { delve: D.id, gate: id };
-    if (g.kind === 'ice') gates[id] = box(ox, oz + g.z, g.w + 0.2, WALL + 0.3, oy - 0.5, oy + DOOR_H + 0.05, 0, extra);
-    else gates[id] = box(ox + (g.x0 + g.x1) / 2, oz + (g.z0 + g.z1) / 2, g.x1 - g.x0, g.z1 - g.z0, oy - 0.5, oy + g.h, 0, extra);
+    const more = { delve: D.id, gate: id }, gy = g.y || 0;
+    if (g.kind === 'ice') gates[id] = box(ox, oz + g.z, g.w + 0.2, WALL + 0.3, oy + gy - 0.5, oy + gy + DOOR_H + 0.05, 0, more);
+    else if (g.kind === 'bridge') {
+      // shut: a wall of air at the far lip (nobody gets across till the log is down) and the standing tree;
+      // open: the log, from the near edge up to the far ledge
+      const r = roomAt(D, g.z);
+      gates[id] = box(ox + (r.x0 + r.x1) / 2, oz + g.z + 0.3, r.x1 - r.x0, 0.6, oy + gy, oy + gy + 6, 0, more);
+      extra[id] = [circle(ox + g.tree[0], oz + g.tree[1], 0.45, oy + (g.nearY || 0) - 0.5, oy + (g.nearY || 0) + 7, { ...more, trunk: 1 })];
+      decks[id] = rp(g.x0, g.x1, g.near, g.z + 0.5, (g.nearY || 0) + 0.12, gy + 0.08, { deck: id });
+    }
+    else gates[id] = box(ox + (g.x0 + g.x1) / 2, oz + (g.z0 + g.z1) / 2, g.x1 - g.x0, g.z1 - g.z0, oy - 0.5, oy + g.h, 0, more);
     gates[id].id = 'dg_' + D.id + '_' + id; // a stable id: both the Room's world and yours add and remove it by name
+    (extra[id] || []).forEach((c, k) => { c.id = 'dg_' + D.id + '_' + id + '_x' + k; });
+    if (decks[id]) decks[id].id = 'dd_' + D.id + '_' + id;
   }
-  return { col, tiles, gates };
+  return { col, tiles, gates, extra, decks };
 }
 // The rink tiles belong to one world each (a Room's, or yours): the layout is shared by every Room on a server,
 // so each world swaps the layout's tile colliders for its own copies before freezing any. Returns world.delveTiles.
@@ -156,14 +280,14 @@ export function ownDelveTiles(world, L) {
 // How far into a delve someone may be, given which gates are open (the Room's movement check: no walking
 // through ice). Returns the deepest local z allowed.
 export function deepestZ(D, open) {
-  for (const [id, g] of Object.entries(D.gates || {})) if (!open[id]) return (g.kind === 'ice' ? g.z : g.z1 + 0.4) - 0.2;
+  for (const [id, g] of Object.entries(D.gates || {})) if (!open[id]) return (g.kind === 'ice' || g.kind === 'bridge' ? g.z : g.z1 + 0.4) - 0.2;
   return Infinity;
 }
 
-function roomAt(D, lz) { return D.rooms.find((r) => lz >= r.z0 && lz <= r.z1) || D.rooms[0]; }
+export function roomAt(D, lz) { return D.rooms.find((r) => lz >= r.z0 && lz <= r.z1) || D.rooms[0]; }
 
 // The rooms as interiors (Game.interiorAt, the "you found it" names, no snow, the camera's ceiling).
 export function delveInteriors(D) {
-  return D.rooms.map((r) => ({ id: 'dv_' + D.id + '_' + r.id, kind: 'delve', delve: D.id, room: r.id, name: r.name, sub: r.sub, x: D.origin[0] + (r.x0 + r.x1) / 2, z: D.origin[2] + (r.z0 + r.z1) / 2, y: D.origin[1], rot: 0, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2, h: r.h - 0.15 }));
-// (h: so the camera's ceiling, h - 0.15, is the underside of the ceiling slab, which hangs 0.3 below r.h)
+  return D.rooms.map((r) => ({ id: 'dv_' + D.id + '_' + r.id, kind: 'delve', delve: D.id, room: r.id, name: r.name, sub: r.sub, x: D.origin[0] + (r.x0 + r.x1) / 2, z: D.origin[2] + (r.z0 + r.z1) / 2, y: D.origin[1] + roomLo(r), rot: 0, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2, h: roomTop(r) - roomLo(r) - 0.15 }));
+// (h: so the camera's ceiling, h - 0.15, is the underside of the ceiling slab, which hangs 0.3 below the top)
 }

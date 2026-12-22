@@ -47,7 +47,7 @@ test('the Icebound Workshop: rooms in a pocket far above the world, a door in th
   assert.ok(POCKET_Y - 60 > 950, 'out past the camera\'s far plane from anywhere on the ground');
   for (const r of D.rooms) for (const [lx, lz] of [[r.x0, r.z0], [r.x1, r.z1]]) { const [x, , z] = dw(D, lx, 0, lz); assert.ok(Math.abs(x) < 148 && Math.abs(z) < 148, 'inside the world\'s bounds'); }
   // every room is an interior (no snow, a ceiling for the camera, a name), its colliders are tagged
-  const ins = L.interiors.filter((i) => i.kind === 'delve');
+  const ins = L.interiors.filter((i) => i.kind === 'delve' && i.delve === 'workshop');
   assert.equal(ins.length, D.rooms.length);
   for (const i of ins) assert.ok(i.name && i.y === POCKET_Y && i.h >= 5);
   assert.ok(L.colliders.filter((c) => c.delve === 'workshop').length > 100);

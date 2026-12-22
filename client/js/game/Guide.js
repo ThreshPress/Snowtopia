@@ -5,7 +5,8 @@
 // Your own map marker (hold a spot on the map) is a second, blue marker, cleared when you get there.
 // Settings → "Quest helper" turns the gold one off; Adventure only.
 import { questGoals, questGivers } from './goals.js';
-import { POCKET_MIN_Y, delveAt, dw } from '../../../shared/world/delves.js';
+import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf } from '../../../shared/world/delves.js';
+import { BOSS } from '../../../shared/sim/delve.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 
 const near = (m, g) => Math.hypot(g.x - m.x, (g.y - 1.5) - m.y, g.z - m.z);
@@ -55,10 +56,12 @@ export class Guide {
     const col = new Set(g.profile.data.collected || []);
     const P = (lx, ly, lz, icon, label, line) => { const [x, y, z] = dw(D, lx, ly, lz); this.line = line; return { x, y, z, icon, label, delve: true }; };
     if (s.w) {
-      const sc = [...g.ents.values()].find((r) => r.e.k === 'scrap');
-      if (sc && col.has('delve_' + D.id) && !col.has('scrap_' + sc.e.it)) { this.line = 'Pick up the paper scrap Jack dropped'; return { x: sc.e.x, y: sc.e.y + 0.9, z: sc.e.z, icon: 'star', label: 'Paper scrap', delve: true }; }
+      const sc = [...g.ents.values()].find((r) => r.e.k === 'scrap' && r.e.it === D.scrap);
+      if (sc && col.has('delve_' + D.id) && !col.has('scrap_' + sc.e.it)) { this.line = D.id === 'hollow' ? 'Pick up the paper scrap that floated up in the spring' : 'Pick up the paper scrap Jack dropped'; return { x: sc.e.x, y: sc.e.y + 0.9, z: sc.e.z, icon: 'star', label: 'Paper scrap', delve: true }; }
+      if (D.id === 'hollow') { const ay = roomY(roomOf(D, D.arena.room)); return P(D.lift[0], ay + 2.4, D.lift[1], 'lift', 'The ice chute', 'Slide down the ice chute back out to the camp'); }
       return P(D.lift[0], 2.4, D.lift[1], 'lift', 'The lift', 'Ride the lift back up to the Toy Works');
     }
+    if (D.id === 'hollow') return this.inHollow(D, s, open, at, P);
     if (s.bs) {
       const J = g.players.get(s.bs);
       if (s.ph === 2) return P(D.arena.cx, 1.6, D.arena.cz, 'snowflake', 'Jack Frost', 'Find the real Jack: only he leaves sparkly footprints!');
@@ -82,6 +85,45 @@ export class Guide {
       if (best) return P(best.x, best.h + 1.0, best.z, 'lantern', 'Boiler', `Light the three boilers (${lit}/3)`);
     }
     return P(0, 2.6, D.arena.cz - D.arena.rz + 3, 'snowflake', 'The Clockwork Hall', 'Into the Clockwork Hall... someone is waiting');
+  }
+
+  // Thunderpaw's Hollow: the gorge (imps, then Bjorn's log bridge), the goats' slope, the springboards up the shaft,
+  // the icy ledge, the Steamspring, and Thunderpaw himself
+  inHollow(D, s, open, at, P) {
+    const g = this.g, m = this.g.me.m, ay = roomY(roomOf(D, D.arena.room));
+    if (s.bs) {
+      const T = g.players.get(s.bs);
+      if (s.ph === 3) {
+        const need = BOSS.thunderpaw.plugHits;
+        let best = null, bd = Infinity, n = 0;
+        D.plugs.forEach((pl, i) => { if (((s.pl || [])[i] | 0) >= need) { n++; return; } const [x, , z] = dw(D, pl.x, 0, pl.z), d = Math.hypot(x - m.x, z - m.z); if (d < bd) { bd = d; best = pl; } });
+        if (best) return P(best.x, ay + 2.0, best.z, 'snowflake', 'Ice plug', `He's worn out! Hit the glowing ice plugs with packed snowballs (${n}/${D.plugs.length})`);
+      }
+      if (T) { this.line = s.ph === 2 ? 'Jump his snow waves, grab the snowball heaps and hit Thunderpaw!' : 'Dodge his boulders, grab the snowball heaps, and hit Thunderpaw!'; return { ref: T, dy: 7.4, icon: 'snowflake', label: 'Thunderpaw', delve: true }; }
+    }
+    const room = at.room.id, ly = at.ly, lz = at.lz;
+    if (!open.has('g1')) {
+      const imps = [];
+      for (const p of g.players.values()) {
+        if (!p.info.imp || p.info.boss || p.frozen || p.y < POCKET_MIN_Y) continue;
+        const a = delveAt(p.x, p.y, p.z);
+        if (a && a.D === D && a.room.id === 'gorge') imps.push(p);
+      }
+      if (imps.length) { let best = imps[0]; for (const p of imps) if (Math.hypot(p.x - m.x, p.z - m.z) < Math.hypot(best.x - m.x, best.z - m.z)) best = p; this.line = `Freeze the Frost Imps across the gap (${imps.length} left)`; return { ref: best, dy: 1.9, icon: 'ball', label: 'Frost Imp', delve: true }; }
+      return P(D.gates.g1.tree[0], 2.6, D.gates.g1.tree[1], 'star', 'Big Bjorn', 'Into the gorge: Big Bjorn needs a hand');
+    }
+    if (room === 'mouth' || (room === 'gorge' && lz < D.gates.g1.z + 0.6)) {
+      if (ly < -1) return P(6.3, 1.4, 21.4, 'star', 'The ramp', 'Climb back out of the pit up the ramp');
+      return P(-2.5, 2.8, D.gates.g1.z + 1.5, 'star', 'Log bridge', "Cross Bjorn's log bridge");
+    }
+    if (room === 'gorge' || (room === 'slopes' && lz < 57)) return P(0, 9.6, 59.5, 'star', 'Top of the slope', 'Climb the slope. Snowball the Cliff Kickers to shoo them!');
+    if (room === 'slopes' || room === 'shaft') {
+      if (ly < 10.8) return P(D.pads[0].x, 9.6, D.pads[0].z, 'star', 'Springboard', 'Bounce up the springboards');
+      if (ly < 14.8) return P(D.pads[1].x, 13.6, D.pads[1].z, 'star', 'Springboard', 'Bounce up the springboards');
+      if (lz < 77.6) return P(-5.6, 17.6, 78.6, 'star', 'Icy ledge', 'Careful along the icy ledge!');
+      return P(0, 17.6, 82.6, 'star', 'The Steamspring', 'On into the Steamspring');
+    }
+    return P(D.pool.x, ay + 3, D.pool.z - D.pool.r - 1, 'snowflake', 'The Steamspring', 'The frozen Steamspring... something very big lives here');
   }
 
   // ---------------------------------------------------------------- your map marker

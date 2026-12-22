@@ -1,6 +1,10 @@
 # Known issues and limits (v0.23)
 
-- **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a building's wall or a cliff can be between you and it (head for the door: the frosted door is inside Santa's Toy Works). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
+- **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a cliff can be between you and it. For someone or something inside a walk-in building it points at the building's doorway until you're inside (v0.24). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
+- **Thunderpaw's bar stops at "worn out"** (v0.24) on purpose: snowballs can't finish him, the three ice plugs do. Only packed snowballs (or Giant Snowballs) crack a plug, and only once he's worn out; a soft one says so.
+- **A heap of snowballs from a boulder lasts 14 s**, and there are at most six on the floor. Picking one up gives four Giant Snowballs and refills your current launcher.
+- **Snowslides never freeze anyone** (v0.24): a slide takes a little warmth (never below 10) and bowls you back down the slope. The goats only kick while someone is on the slope, and a shooed goat comes back after 12 s.
+- **Thunderpaw's Hollow is heavier to draw than the Workshop** (about 107,000 triangles for the caves at the soft quality, the Workshop about 77,000), but only one delve is drawn at a time and the world above is hidden down there. Each delve's rooms are built the first time they're wanted (near its door, a quiet moment standing still, or arriving in it), which can show as a short pause once on a slow phone; battles never build them. It was checked in a software renderer at phone sizes, not on a real iPad.
 - **Your map marker is for the world outside:** it hides while you're down in a delve, and only one marker at a time (holding another spot moves it). It's saved on the device with the rest of your profile.
 - **Changing outfits in the Backpack doesn't change your colours** (v0.23): colours are baked into the character's model when you join, so they stay in Characters on the title screen.
 

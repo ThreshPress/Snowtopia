@@ -61,6 +61,7 @@ export const LAUNCHERS = {
     desc: 'Nobody knows how it got out of the workshop. Rapid, bouncy, splashy, and its magic sparkles warm up your friends.' },
   // the six little snowballs a Snow Globe shatters into (never held, never found)
   // Jack Frost's own (the boss of the Icebound Workshop; never found or owned): frost-paint snowballs in a glittering ice shell
+  boulder: { id: 'boulder', name: 'Yeti Boulder', rarity: 'common', dmg: 16, speed: 21, grav: 14, cd: 0.1, clip: 999, reload: 1, r: 0.78, splash: 2.4, knock: 5, hidden: true, color: '#f4f8ff', desc: '' },
   icicle: { id: 'icicle', name: 'Frost Flick', rarity: 'common', dmg: 9, speed: 28, grav: 8, cd: 0.1, clip: 999, reload: 1, r: 0.17, hidden: true, color: '#bfe9ff', trail: '#8fd8ff', desc: '' },
   globebit: { id: 'globebit', name: 'Snow Globe Shard', rarity: 'common', dmg: 9, speed: 8, grav: 16, cd: 1, clip: 1, reload: 1, r: 0.11, bounce: 1, hop: true, hidden: true, color: '#e6f6ff', desc: '' },
 };
@@ -87,6 +88,7 @@ export const COSMETICS = {
   hat_antlers: { id: 'hat_antlers', slot: 'hat', name: 'Twinkle Antlers', unlock: 'Toy shop', price: 150 },
   hat_crown: { id: 'hat_crown', slot: 'hat', name: 'Icicle Crown', unlock: 'Level 6', level: 6 },
   hat_bells: { id: 'hat_bells', slot: 'hat', name: "Tinsel's Twelve-Bell Hat", unlock: 'Quest: The Icebound Workshop' },
+  hat_trapper: { id: 'hat_trapper', slot: 'hat', name: "Bjorn's Trapper Hat", unlock: 'Quest: Footprints in the Snow' },
   hat_star: { id: 'hat_star', slot: 'hat', name: 'Star of the Great Tree', unlock: 'Light the Great Tree' },
   scarf_red: { id: 'scarf_red', slot: 'scarf', name: 'Cranberry Scarf', color: '#e8364f', unlock: 'start' },
   scarf_green: { id: 'scarf_green', slot: 'scarf', name: 'Pine Scarf', color: '#2fa45a', unlock: 'start' },

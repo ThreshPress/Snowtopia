@@ -44,7 +44,7 @@ test('the new launchers are all findable, each has a perk, and the hidden globe 
   }
   const all = Object.values(POOLS).flat();
   assert.ok(!all.includes('globebit') && !all.includes('snowball') && !all.includes('icicle'));
-  assert.equal(all.length, Object.keys(LAUNCHERS).length - 3, 'every launcher but the snowball, the shard and Jack Frost\'s icicle brush can be found');
+  assert.equal(all.length, Object.keys(LAUNCHERS).length - 4, 'every launcher but the snowball, the shard, Jack Frost\'s icicle brush and Thunderpaw\'s boulders can be found');
   for (const k of ['skip', 'boom', 'goo', 'globe']) assert.ok(CRIT_WORDS[k]);
   // loot tables name a pool or a real launcher, never one that doesn't exist
   for (const [t, rows] of Object.entries(LOOT)) for (const [, r] of rows) { if (r.launcher) assert.ok(LAUNCHERS[r.launcher], t); if (r.pool) assert.ok(POOLS[r.pool], t); }

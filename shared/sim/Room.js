@@ -14,7 +14,7 @@ import { safeName, randomName } from '../names.js';
 import { ballStats, throwCooldown, expandThrow, numId, LAUNCHER_IDS, POWERS, powerBall, respawnDelay, reloadTime, ballInit, splitVel, BOOM } from './rules.js';
 import { Explore } from './Explore.js';
 import { Castle } from './castle.js';
-import { Delves } from './delve.js';
+import { Delves, BOSS } from './delve.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
@@ -370,6 +370,7 @@ export class Room {
       this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] }); p.lastStateT = this.time; return;
     }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
+    if (anim === ANIM.air) p.lastAirT = this.time; // (jumping clears a snow wave)
     p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying);
     // crouch only counts on your feet and at crouching speed (otherwise it would just be a smaller hitbox)
     const crouchMax = BASE_SPEED * ch.speed * CROUCH.speed * 1.4 * 1.3 + 1;
@@ -550,8 +551,8 @@ export class Room {
         if (Math.hypot(p.m.x - ex, p.m.z - ez) > 8 && Math.hypot(p.m.x - sx, p.m.z - sz) > 8) continue;
         // crouching players are a smaller target
         const cr = !p.imp && !p.frozen && (p.flags & FLAG.crouch);
-        const hh = p.boss ? 1.85 : p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
-        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (p.boss ? 0.6 : p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
+        const hh = p.boss ? BOSS[p.boss].hit[0] : p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
+        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (p.boss ? BOSS[p.boss].hit[1] : p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
         if (h) { victim = p; at = h; head = h.y - p.m.y >= hh * CRIT.headFrac; break; }
         // a snowball whooshing right past someone mid-dodge is a perfect dodge too
         if (p.dodgeT > 0 && !p.pdRoll && !p.frozen && this.state === 'playing' && this.canHurt(b.team, b.imp, p) &&
@@ -563,11 +564,13 @@ export class Room {
         if (b.pierce > 0) { b.pierce--; (b.hits ||= []).push(victim.id); b.dmg *= 1.25; keep.push(b); continue; }
         this.splash(b, at.x, at.y, at.z, victim);
         if (LAUNCHERS[b.w].split) this.splitBall(b, at.x, at.y, at.z);
+        if (b.w === 'boulder') this.delve.boulderLanded(b, at.x, victim.m.y, at.z);
         continue;
       }
       if (hit) {
         if (hit.kind === 'col') this.ballHitsCollider(b, hit.col);
         if (hit.kind !== 'gone') { this.splash(b, hit.x, hit.y, hit.z, null); if (LAUNCHERS[b.w].split) this.splitBall(b, hit.x, hit.y, hit.z); }
+        if (b.w === 'boulder' && hit.kind !== 'gone') this.delve.boulderLanded(b, hit.x, hit.y, hit.z);
         continue;
       }
       // a boomerang coming home: catch it and you get the throw back
@@ -702,13 +705,14 @@ export class Room {
       v.lastW = b.w;
     }
     dmg = Math.round(dmg);
+    if (v.boss) dmg = this.delve.bossCap(v, dmg); // (Thunderpaw's bar stops at "worn out": the ice plugs do the rest)
     v.warmth -= dmg; v.lastHit = this.time;
     if (by) {
       // (a stream counts one hit per person per burst)
       if (!stream || (by.streamHits ||= {})[v.id] !== b.bu) { by.stats.hits++; if (stream) by.streamHits[v.id] = b.bu; }
       by.stats.dmg += Math.min(dmg, Math.max(0, v.warmth + dmg)); if (v.hitters) v.hitters[by.id] = this.time;
     }
-    const hm = { ...base, d: dmg, wa: Math.max(0, Math.round(v.warmth)) };
+    const hm = { ...base, d: Math.round(dmg), wa: Math.max(0, Math.round(v.warmth)) }; // (rounded: a boss's cap can leave a fraction)
     if (cr) hm.cr = cr;
     if (blocked) { hm.f = blocked; hm.st = Math.round(v.stamina); }
     this.broadcast(hm);
@@ -1233,7 +1237,7 @@ export class Room {
 
   questProgressFor(p, step) {
     if (step.type === 'delve') return p.collected.has('delve_' + step.id) ? 1 : 0;
-    if (step.type === 'collect' && step.kind === 'scrap') { let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
+    if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
     if (step.type === 'rescue') return this.countKind(p, 'calf');
     return null;
@@ -1247,7 +1251,7 @@ export class Room {
       if (!Q || st.done) continue;
       const step = Q.steps[st.step];
       if (!step || step.type !== type) continue;
-      if (type === 'collect' && step.kind !== data.kind) continue;
+      if (type === 'collect' && (step.kind !== data.kind || (step.item && step.item !== data.item))) continue;
       if (type === 'delve' && step.id !== data.id) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
@@ -1277,7 +1281,7 @@ export class Room {
 
   onTalk(p, npcId) {
     const npc = this.L.npcs.find((n) => n.id === npcId);
-    if (!npc || !this.near(p, npc.x, npc.z, 4.5)) return;
+    if (!npc || !this.near(p, npc.x, npc.z, 4.5, npc.y > POCKET_MIN_Y ? npc.y : undefined)) return;
     const say = (lines, extra) => this.send(p.id, { t: 'dialog', npc: npc.id, lines, ...extra });
     if (this.mode.quests) {
       for (const [qid, st] of Object.entries(p.quests)) {
@@ -1308,6 +1312,8 @@ export class Room {
         if (Q && !st.done && Q.giver === npc.id) return say([Q.steps[st.step]?.text ? 'Still working on it? ' + Q.steps[st.step].text + '.' : 'Good luck out there!']);
       }
     }
+    // Flurry is Thunderpaw's grandcub
+    if (npc.id === 'thunderpaw' && p.char === 'flurry' && this.rand() < 0.6) return say(['Flurry! My grandcub! Come here, you little fluffball. Hrrrm. Making friends down in the village? Good. Good.']);
     const chatter = NPC_CHATTER[npc.id] || ['Happy snow day!'];
     say([chatter[Math.floor(this.rand() * chatter.length)]], { shop: npc.shop ? 'toys' : npc.id === 'auntie' ? 'cocoa' : null });
   }

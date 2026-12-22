@@ -65,6 +65,7 @@ export function throwFx(G, w, o, v, c, isMe) {
       break;
     case 'golden': A.play('throw', { pos, vol, pitch: 1.05 }); A.play('ding', { pos, vol: vol * 0.25, pitch: 1.3 }); E.sparkle(o[0], o[1], o[2], GOLD, 8, 0.5); break;
     case 'icicle': A.play('throw', { pos, vol, pitch: 1.25 }); A.play('tink', { pos, vol: vol * 0.4, pitch: 1.8 }); E.sparkle(o[0], o[1], o[2], ICE, 6, 0.4); break;
+    case 'boulder': A.play('heavy', { pos, vol: 1, pitch: 0.6 }); A.play('whoosh', { pos, vol: 0.8, pitch: 0.45 }); E.puff(o[0], o[1], o[2], 1.2, 18); break; // Thunderpaw heaves a boulder
     case 'precision': A.play('ping', { pos, vol }); E.flash(o[0] + fx * 0.3, o[1] + fy * 0.3, o[2] + fz * 0.3, 0.6, ICE); if (isMe) G.kick(0.35, 0, 1); break;
     case 'bauble': A.play('throw', { pos, vol, pitch: 1.15 }); A.play('tink', { pos, vol: vol * 0.4 }); break;
     // v0.19 launchers
@@ -144,6 +145,10 @@ export function trailFx(E, b, dt) {
     case 'golden':
       if (R() < 0.8) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 0.5, 0.2, (R() - 0.5) * 0.5, 0.4, 0.09, [1, 0.9, 0.55], { grav: 0, drag: 1 });
       if (R() < 0.3) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 1.5, R() * 1.5, (R() - 0.5) * 1.5, 0.5, 0.05, WHITE, { grav: 2, drag: 1.5 });
+      break;
+    case 'boulder':
+      // a great tumbling snowball shedding powder as it flies
+      if (R() < 0.9) E.soft.add(b.x + (R() - 0.5) * b.r, b.y + (R() - 0.5) * b.r, b.z + (R() - 0.5) * b.r, (R() - 0.5) * 0.8, 0.2, (R() - 0.5) * 0.8, 0.7 + R() * 0.4, b.r * 0.9, [0.96, 0.97, 1], { grav: 0.5, drag: 1.2, grow: 1.4, a: 0.5 });
       break;
     case 'icicle':
       // Jack's frost paint: a glittering pale-blue sparkle trail
@@ -271,6 +276,13 @@ export function impactFx(G, b, x, y, z, nrm, onPlayer) {
       E.snowImpact(x, y, z, { ...base, col: b && b.col ? b.col : PINK, col2: SNOW, stretch: 1.7, decal: [1, 0.78, 0.88], glint: PINK });
       A.play('tink', { pos, vol: 0.6, pitch: 1.4 }); A.play('impact', { pos, vol: 0.5, size: 0.8 });
       return 0.8;
+    case 'boulder':
+      // it shatters into a heap of snowballs (the Room drops them as a pickup)
+      E.snowImpact(x, y, z, { ...base, size: 2.6, heavy: true });
+      E.puff(x, y, z, 2.6, 46);
+      A.play('boomph', { pos, vol: 1, pitch: 0.75 }); A.play('crumble', { pos, vol: 0.7 });
+      if (G.me && G.me.m && Math.hypot(G.me.m.x - x, G.me.m.z - z) < 9) G.kick(0.45);
+      return 1.6;
     case 'icicle':
       E.snowImpact(x, y, z, { ...base, col: [0.66, 0.85, 1], col2: SNOW, stretch: 1.2, decal: [0.78, 0.9, 1], glint: ICE, flash: [0.7, 0.9, 1] });
       A.play('tink', { pos, vol: 0.5, pitch: 1.6 }); A.play('impact', { pos, vol: 0.6, size: 0.8, pitch: 1.15 });

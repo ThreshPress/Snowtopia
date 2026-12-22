@@ -413,7 +413,7 @@ export function buildImp(pal) {
   return R;
 }
 
-export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack };
+export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;
@@ -444,6 +444,9 @@ const NPC_LOOKS = {
   bear: [{ main: '#fff8ec', trim: '#e8364f', skin: '#2b2b33', accent: '#e8364f' }],
   snowman: [{ main: '#f7fbff', trim: '#3d9bff', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_beanie' }, { main: '#f7fbff', trim: '#e8364f', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_crown' }],
   ginger: [{ main: '#c98a4b', trim: '#ffffff', skin: '#ff5c8a', accent: '#3ec46d' }],
+  // the mountain (v0.24)
+  bjorn: [{ main: '#c8283c', trim: '#1d1a1f', skin: '#e9b48f', accent: '#3a5a8a', hair: '#b05a26' }],
+  thunderpaw: [CHARACTERS.thunderpaw.palettes[0]],
 };
 export function buildNpcRig(model, look = 0, opts = {}) {
   const pal = (NPC_LOOKS[model] || NPC_LOOKS.elf)[look] || NPC_LOOKS[model][0];
@@ -454,6 +457,8 @@ export function buildNpcRig(model, look = 0, opts = {}) {
   else if (model === 'mrsclaus') R = buildMrsClaus(pal);
   else if (model === 'snowman') R = buildFrosty(pal);
   else if (model === 'ginger') R = buildGingersnap(pal, { v: 2 });
+  else if (model === 'bjorn') R = buildBjorn(pal);
+  else if (model === 'thunderpaw') R = buildThunderpaw(pal);
   else R = buildJingle(pal, { hair: pal.hair });
   if (opts.face) R.face = faceEnd();
   R.npcHat = pal.hat || null;
@@ -673,6 +678,162 @@ export function buildJack(pal) {
   R.hand = [0, -0.62, 0.07]; R.hatY = 0.46; R.hatR = 0.21; R.height = 2.05; R.scarfY = 0.6; R.scarfR = 0.17;
   R.defaultHat = null;
   R.mat = { rim: 1.1, spec: 0.2 };
+  return R;
+}
+
+// ---------- Big Bjorn Bramblebeard (v0.24): seven and a half feet of plaid flannel and booming laugh ----------
+// Red-and-black buffalo check, braces, jeans and big boots, a red toque with a pompom, an enormous braided ginger
+// beard with a family of chickadees peeking out of it, and his axe across his back.
+export function buildBjorn(pal) {
+  const R = newRig(), P = R.parts, skin = pal.skin, hair = pal.hair || '#a0522d', jean = pal.accent, red = pal.main, blk = pal.trim;
+  const hairD = mix(hair, '#3a1a0a', 0.35), hairL = mix(hair, '#ffcf9a', 0.25), jeanD = mix(jean, '#0a1020', 0.35);
+  // buffalo check: red where neither band is, dark where one is, black where both cross
+  const plaid = (x, y) => { const a = ((Math.floor(x * 9 + 40) % 2) + 2) % 2, b = ((Math.floor(y * 9 + 40) % 2) + 2) % 2; return a && b ? rgb(blk) : a || b ? mixc(red, blk, 0.55) : rgb(red); };
+  R.pivots = { legL: [-0.2, 0.62, 0], legR: [0.2, 0.62, 0], body: [0, 0.62, 0], head: [0, 1.16, 0.05], armL: [-0.56, 0.96, 0], armR: [0.56, 0.96, 0] };
+  for (const k of ['legL', 'legR']) {
+    const g = P[k];
+    tube(g, [[0, 0.02, 0], [0, -0.22, 0.0], [0, -0.44, 0.01]], (t) => 0.135 - 0.015 * t, { seg: 16, sub: 3, col: (t) => mixc(jean, jeanD, t * 0.4), e: SURF.FABRIC, caps: 'start' });
+    // rolled-up cuffs and big lace-up boots with chunky soles
+    latheS(g, [[0.13, -0.42], [0.142, -0.44], [0.142, -0.48], [0.13, -0.49]], { seg: 16, col: mix(jean, '#ffffff', 0.18), e: SURF.FABRIC });
+    blob(g, { c: [0, -0.52, 0.04], r: [0.135, 0.09, 0.2], seg: 18, rings: 10, col: '#6b4228', e: SURF.BASE, cut: -0.585 });
+    blob(g, { c: [0, -0.585, 0.045], r: [0.145, 0.025, 0.215], seg: 16, rings: 6, col: '#2a2220', e: SURF.BASE });
+    for (let i = 0; i < 3; i++) tube(g, [[-0.06, -0.47 - i * 0.03, 0.16 + i * 0.02], [0.06, -0.47 - i * 0.03, 0.16 + i * 0.02]], 0.008, { seg: 4, col: '#e8d8b0', caps: 'none' });
+  }
+  const b = P.body;
+  // a barrel chest and a big belly in the flannel shirt, tucked into the jeans
+  const bo = { c: [0, 0.5, 0.03], r: [0.56, 0.6, 0.48], push: (d) => 1 + 0.06 * Math.max(0, -d[1]) - 0.08 * Math.max(0, d[1]) * Math.max(0, d[1]) };
+  blob(b, { ...bo, seg: 40, rings: 28, e: SURF.FABRIC, col: (d, q) => plaid(q[0] + q[2] * 0.4, q[1]) });
+  latheS(b, [[0.44, -0.04], [0.49, 0.02], [0.52, 0.12]], { c: [0, 0, 0.03], seg: 36, col: jean, e: SURF.FABRIC });
+  tube(b, ringPts(0.08, 0.5, 0.47, 34, 0, 0.03), 0.045, { seg: 8, raw: true, col: '#3a2418', e: SURF.GLOSS, caps: 'none' });
+  blob(b, { c: [0, 0.08, 0.51], r: [0.075, 0.06, 0.02], seg: 12, rings: 8, col: '#c9ced8', e: SURF.GLOSS });
+  // broad shoulders, and a pair of braces over them
+  blob(b, { c: [0, 0.98, -0.02], r: [0.5, 0.24, 0.36], seg: 32, rings: 20, e: SURF.FABRIC, col: (d, q) => plaid(q[0], q[1] + q[2] * 0.3) });
+  const zb = blobZ(bo);
+  for (const sx of [-1, 1]) {
+    const pts = []; for (let i = 0; i <= 6; i++) { const y = 0.12 + i * 0.15, x = sx * (0.2 + i * 0.012); pts.push([x, y, Math.max(zb(x, y), y > 0.9 ? 0.3 : -9) + 0.018]); }
+    pts.push([sx * 0.27, 1.17, 0.12], [sx * 0.27, 1.17, -0.18]);
+    tube(b, pts, 0.03, { seg: 6, col: '#b8263c', e: SURF.FABRIC, caps: 'none' });
+    blob(b, { c: [sx * 0.2, 0.15, zb(sx * 0.2, 0.15) + 0.02], r: [0.028, 0.028, 0.012], seg: 10, rings: 6, col: C.gold, e: SURF.GLOSS });
+  }
+  // the axe slung across his back
+  b.pushT(0, 0.7, -0.5, 0, 0, 0.7);
+  tube(b, [[0, -0.55, 0], [0, 0.55, 0]], 0.03, { seg: 8, col: '#b07c52', e: SURF.BASE, caps: 'both' });
+  b.box(0.08, 0.36, -0.02, 0.22, 0.24, 0.035, '#aab4c4', { jitter: 0 });
+  b.box(-0.03, 0.42, -0.02, 0.08, 0.12, 0.05, '#3a3f4f', { jitter: 0 });
+  b.pop();
+  const h = P.head, HY = 0.24;
+  const zf = head(h, [0, HY, 0], [0.24, 0.25, 0.235], skin);
+  for (const s of [-1, 1]) blob(h, { c: [s * 0.235, HY + 0.01, -0.01], r: [0.034, 0.056, 0.042], seg: 12, rings: 8, col: skin, e: SURF.SKIN });
+  // warm twinkly eyes under big bushy ginger brows, a big round nose
+  const ex = 0.088, ey = HY + 0.045, er = 0.05;
+  for (const s of [-1, 1]) eye(h, s * ex, ey, zf(s * ex, ey) - er * 0.5, er, { side: s, iris: '#3a7a5a', lidCol: skin, lash: '#5a3020', lid: 1.1, lower: 0.44 });
+  for (const s of [-1, 1]) brow(h, zf, s * 0.095, ey + 0.085, 0.1, 0.034, hairD, { tilt: -s * 0.1, arch: 0.02, e: SURF.FUR, off: 0.01 });
+  blob(h, { c: [0, HY - 0.02, zf(0, HY - 0.02) - 0.004], r: [0.05, 0.045, 0.045], seg: 14, rings: 10, col: mix(skin, '#d07a5e', 0.28), e: SURF.SKIN });
+  // the beard: huge and bushy, all the way down his chest, with a thick braid down the middle tied with ribbon
+  const bd = { c: [0, HY - 0.24, 0.09], r: [0.27, 0.25, 0.21], push: (d) => 1 + 0.4 * Math.pow(Math.max(0, -d[1]), 1.4) - 0.12 * Math.max(0, d[1]) };
+  blob(h, { ...bd, seg: 30, rings: 20, col: (d) => mixc(hair, hairD, 0.45 * sstep(0.2, -0.95, d[1]) + 0.15 * Math.abs(d[0])), e: SURF.FUR });
+  for (let i = -2; i <= 2; i++) clump(h, i * 0.085, HY - 0.42 + Math.abs(i) * 0.05, 0.19 - Math.abs(i) * 0.04, i * 0.12, -1, 0.3, 0.1, 0.05, i % 2 ? hairD : hair);
+  for (const s of [-1, 1]) blob(h, { c: [s * 0.215, HY - 0.05, 0.05], r: [0.065, 0.13, 0.09], seg: 14, rings: 10, col: hair, e: SURF.FUR });
+  const zm = maxZ(zf, blobZ(bd));
+  for (let i = 0; i < 6; i++) { const y = HY - 0.5 - i * 0.075, x = (i % 2 ? 0.012 : -0.012); blob(h, { c: [x, y, 0.27 + i * 0.01], r: [0.05 - i * 0.003, 0.045, 0.045], seg: 12, rings: 8, col: i % 2 ? hairL : hair, e: SURF.FUR }); }
+  tube(h, ringPts(HY - 0.93, 0.04, 0.04, 14, 0, 0.32), 0.012, { seg: 5, raw: true, col: '#2f8a4a', e: SURF.FABRIC, caps: 'none' });
+  blob(h, { c: [0, HY - 0.99, 0.33], r: [0.035, 0.05, 0.035], seg: 10, rings: 7, col: hair, e: SURF.FUR });
+  // the moustache over a big grin
+  for (const s of [-1, 1]) lock(h, [[s * 0.01, HY - 0.075, zm(s * 0.01, HY - 0.075) + 0.012], [s * 0.08, HY - 0.095, zm(s * 0.08, HY - 0.095) + 0.008], [s * 0.15, HY - 0.08, zm(s * 0.15, HY - 0.08) - 0.006]], 0.045, hair, { e: SURF.FUR });
+  mouth(h, zm, 0, HY - 0.125, 0.055, 0.036, { open: 0.75, inside: '#6a2430' });
+  // two chickadees peeking out of the beard: black caps and bibs, white cheeks, little beaks
+  for (const [cx, cy, sd] of [[-0.13, HY - 0.3, -1], [0.11, HY - 0.46, 1]]) {
+    const cz = zm(cx, cy) - 0.02;
+    blob(h, { c: [cx, cy, cz], r: [0.05, 0.045, 0.045], seg: 12, rings: 8, col: '#f4efe6', e: SURF.FUR });
+    blob(h, { c: [cx, cy + 0.025, cz - 0.005], r: [0.052, 0.03, 0.047], seg: 12, rings: 6, col: '#1d1d22', e: SURF.FUR });
+    blob(h, { c: [cx, cy - 0.03, cz + 0.02], r: [0.022, 0.018, 0.02], seg: 8, rings: 5, col: '#1d1d22', e: SURF.FUR });
+    for (const s of [-1, 1]) blob(h, { c: [cx + s * 0.024, cy + 0.008, cz + 0.038], r: 0.009, seg: 8, rings: 5, col: '#0d0d10', e: SURF.GLOSS });
+    tube(h, [[cx, cy - 0.004, cz + 0.042], [cx + sd * 0.004, cy - 0.006, cz + 0.068]], (t) => 0.008 * (1 - t), { seg: 5, col: '#3a3030', caps: 'end' });
+  }
+  // ginger hair at the back, under the toque
+  blob(h, { c: [0, HY + 0.02, -0.03], r: [0.25, 0.23, 0.24], seg: 28, rings: 18, col: hair, e: SURF.FUR, keep: (d) => d[2] < 0.2 });
+  for (const s of [-1, 1]) {
+    const a = P[s < 0 ? 'armL' : 'armR'];
+    // big arms in flannel sleeves rolled to the elbow, hairy forearms, leather work gloves
+    blob(a, { c: [s * 0.02, 0.0, -0.01], r: [0.15, 0.15, 0.15], seg: 16, rings: 10, e: SURF.FABRIC, col: (d, q) => plaid(q[0] + 0.3, q[1] + 0.2) });
+    tube(a, [[0, 0.02, -0.01], [s * 0.04, -0.3, 0.02]], (t) => 0.13 - 0.01 * t, { seg: 18, sub: 3, e: SURF.FABRIC, col: (t) => plaid(t * 0.2 + 0.31 * s, -t * 0.3), caps: 'start' });
+    latheS(a, [[0.12, -0.27], [0.135, -0.31], [0.13, -0.36]], { c: [s * 0.04, 0, 0.02], seg: 16, col: mixc(red, blk, 0.55), e: SURF.FABRIC });
+    tube(a, [[s * 0.04, -0.33, 0.02], [s * 0.06, -0.6, 0.09]], (t) => 0.1 - 0.012 * t, { seg: 16, sub: 3, col: skin, e: SURF.SKIN, caps: 'none' });
+    mitten(a, s * 0.065, -0.69, 0.11, '#8a5a32', s, '#6b4228', 1.4);
+  }
+  R.hand = [0.065, -0.72, 0.13]; R.hatY = 0.42; R.hatR = 0.25; R.height = 2.3; R.scarfY = 1.12; R.scarfR = 0.24;
+  R.mat = { rim: 1, spec: 0.1 };
+  // his red toque with a fat pompom that bounces when he laughs
+  R.defaultHat = (g) => {
+    latheS(g, [[0.255, -0.04], [0.262, 0.04], [0.25, 0.12], [0.2, 0.22], [0.1, 0.28], [0.0, 0.29]], { seg: 28, col: (t) => mixc('#c8283c', '#a01e30', t * 0.4), e: SURF.FABRIC });
+    latheS(g, [[0.268, -0.08], [0.275, -0.04], [0.272, 0.04], [0.262, 0.06]], { seg: 28, col: '#efe4d0', e: SURF.FABRIC });
+  };
+  R.hatExtra = { pivot: [0, 0.3, 0], amp: 0.35, axis: 'x', build: (g) => blob(g, { c: [0, 0.05, 0], r: 0.085, seg: 14, rings: 10, col: '#efe4d0', e: SURF.FUR }) };
+  return R;
+}
+
+// ---------- Thunderpaw (v0.24): the oldest yeti in the North, as tall as a cottage ----------
+// Flurry's grandpa: the same round family face, older and shaggier. Blue-grey fur, frost crystals on his shoulders
+// like snowcaps, eyebrows of icicles, a long shaggy chin beard, great long arms and enormous paws. Built at
+// Flurry's size; the view scales him up (R.scale).
+export function buildThunderpaw(pal) {
+  const R = newRig(), P = R.parts, fur = pal.main, furD = pal.trim, face = pal.skin, belly = mix(fur, '#ffffff', 0.4), ice = pal.accent, iceD = '#9fd8f5';
+  R.pivots = { legL: [-0.24, 0.5, 0], legR: [0.24, 0.5, 0], body: [0, 0.47, 0], head: [0, 0.98, 0.16], armL: [-0.58, 0.86, 0.04], armR: [0.58, 0.86, 0.04] };
+  for (const k of ['legL', 'legR']) {
+    const g = P[k];
+    blob(g, { c: [0, -0.2, 0], r: [0.19, 0.27, 0.19], seg: 18, rings: 12, col: fur, e: SURF.FUR });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; clump(g, Math.sin(a) * 0.17, -0.3, Math.cos(a) * 0.17, Math.sin(a) * 0.5, -1, Math.cos(a) * 0.5, 0.12, 0.05, i % 2 ? furD : fur); }
+    blob(g, { c: [0, -0.43, 0.07], r: [0.19, 0.08, 0.24], seg: 20, rings: 12, col: face, e: SURF.SKIN, cut: -0.5 });
+    for (let i = -1; i <= 1; i++) blob(g, { c: [i * 0.075, -0.43, 0.28], r: [0.055, 0.055, 0.05], seg: 10, rings: 6, col: face, e: SURF.SKIN });
+  }
+  const b = P.body;
+  // a huge round body, a pale shaggy chest, fur hanging in clumps at the hem
+  blob(b, { c: [0, 0.5, 0], r: [0.62, 0.6, 0.55], seg: 36, rings: 24, e: SURF.FUR, push: (d) => 1 + 0.08 * Math.max(0, -d[1]) - 0.03 * Math.max(0, d[1]),
+    col: (d) => mixc(fur, belly, sstep(0.35, 0.65, d[2] - Math.abs(d[0]) * 0.5 + Math.min(0, d[1] + 0.5) * 0.6)) });
+  clumpRing(b, 0.06, 0.55, 0.5, 14, 0.18, 0.07, fur, { shade: furD, out: 0.35 });
+  for (let i = 0; i < 5; i++) clump(b, (i - 2) * 0.09, 0.78 - (i % 2) * 0.05, 0.47 - Math.abs(i - 2) * 0.04, 0, -1, 0.25, 0.16, 0.05, belly);
+  // big humped shoulders, capped with frost crystals like the snowcaps on a peak
+  for (const s of [-1, 1]) {
+    blob(b, { c: [s * 0.42, 0.9, -0.04], r: [0.2, 0.16, 0.2], seg: 16, rings: 10, col: fur, e: SURF.FUR });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU, rr = 0.06 + (i % 3) * 0.03, x = s * 0.42 + Math.sin(a) * rr, z = -0.04 + Math.cos(a) * rr, len = 0.12 + ((i * 5) % 4) * 0.04;
+      tube(b, [[x, 1.02, z], [x + Math.sin(a) * 0.03 + s * 0.02, 1.02 + len * 0.6, z + Math.cos(a) * 0.03], [x + Math.sin(a) * 0.05 + s * 0.03, 1.02 + len, z + Math.cos(a) * 0.05]], (t) => 0.034 * (1 - t * 0.85), { seg: 6, col: (t) => mixc(ice, iceD, t * 0.6), e: SURF.GLOSS, caps: 'end' });
+    }
+  }
+  const h = P.head;
+  // a big shaggy head with the family face (the same as Flurry's, older), amber eyes deep under icicle brows
+  blob(h, { c: [0, 0.26, 0], r: [0.4, 0.37, 0.37], seg: 34, rings: 22, col: fur, e: SURF.FUR });
+  const fo = { c: [0, 0.2, 0.17], r: [0.29, 0.25, 0.22], push: (d) => 1 + 0.06 * sstep(0.1, 0.6, Math.abs(d[0])) * sstep(0.1, -0.5, d[1]) - 0.1 * sstep(0.5, 0.95, d[1]) };
+  blob(h, { ...fo, seg: 30, rings: 20, e: SURF.SKIN, col: face });
+  const zf = blobZ(fo);
+  for (const s of [-1, 1]) eye(h, s * 0.105, 0.255, zf(s * 0.105, 0.255) - 0.032, 0.058, { side: s, iris: pal.iris || '#ffb347', lidCol: face, lash: mix(face, '#1d1a3a', 0.65), lid: 1.12, lower: 0.46, lidTilt: -0.12 });
+  // heavy fur brows with icicles growing off them
+  for (const s of [-1, 1]) {
+    brow(h, zf, s * 0.11, 0.345, 0.11, 0.05, furD, { tilt: s * 0.18, arch: 0.01, e: SURF.FUR, off: 0.01 });
+    for (let i = 0; i < 4; i++) { const x = s * (0.05 + i * 0.045), y = 0.335 + i * 0.012, z = zf(x, y) + 0.02; tube(h, [[x, y, z], [x + s * 0.03, y + 0.01, z + 0.03], [x + s * 0.06, y - 0.005 - i * 0.01, z + 0.05]], (t) => 0.018 * (1 - t * 0.9), { seg: 6, col: (t) => mixc(ice, iceD, t * 0.5), e: SURF.GLOSS, caps: 'end' }); }
+  }
+  // a big dark nose and a wide mouth (grumpy or grinning: the face animates it)
+  blob(h, { c: [0, 0.19, zf(0, 0.19) - 0.002], r: [0.065, 0.045, 0.045], seg: 18, rings: 12, col: mix(furD, '#1d1a3a', 0.45), e: SURF.GLOSS, push: (d) => 1 + 0.15 * Math.max(0, d[1]) * Math.abs(d[0]) * 1.6 });
+  mouth(h, zf, 0, 0.125, 0.11, 0.06, { open: 0.7, inside: '#3a1f4a', tongueCol: '#ff7fa0' });
+  // a long shaggy chin beard and side whiskers, a tuft on top, little round ears
+  for (let i = -2; i <= 2; i++) clump(h, i * 0.075, 0.04 + Math.abs(i) * 0.02, 0.24 - Math.abs(i) * 0.03, i * 0.15, -1, 0.35, 0.2 - Math.abs(i) * 0.03, 0.055, i % 2 ? furD : belly);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) clump(h, s * 0.34, 0.24 - i * 0.08, 0.06 - i * 0.03, s * 0.6, -0.8, 0.2, 0.13, 0.05, i % 2 ? furD : fur);
+  for (const s of [-1, 1]) { blob(h, { c: [s * 0.3, 0.52, -0.04], r: [0.09, 0.085, 0.05], seg: 14, rings: 10, col: fur, e: SURF.FUR }); blob(h, { c: [s * 0.3, 0.515, -0.01], r: [0.05, 0.045, 0.025], seg: 12, rings: 8, col: mix(face, '#ffb3c0', 0.25), e: SURF.SKIN }); }
+  tube(h, [[-0.06, 0.6, 0.0], [0.0, 0.68, 0.02], [0.07, 0.67, -0.01], [0.06, 0.61, -0.03]], (t) => 0.06 * (1 - t * 0.6), { seg: 12, col: furD, e: SURF.FUR });
+  for (const s of [-1, 1]) {
+    const a = P[s < 0 ? 'armL' : 'armR'];
+    // long, thick, shaggy arms that reach past his knees, and enormous paws
+    tube(a, [[0, 0.06, -0.01], [s * 0.04, -0.3, 0.02], [s * 0.02, -0.66, 0.08]], (t) => 0.165 - 0.03 * t, { seg: 18, sub: 4, col: fur, e: SURF.FUR, caps: 'start' });
+    for (let i = 0; i < 5; i++) clump(a, s * 0.14, -0.1 - i * 0.12, 0.0, s * 0.8, -0.6, 0, 0.12, 0.045, i % 2 ? furD : fur);
+    blob(a, { c: [s * 0.02, -0.8, 0.09], r: [0.15, 0.15, 0.13], seg: 18, rings: 12, col: face, e: SURF.SKIN });
+    for (let i = -1; i <= 1; i++) blob(a, { c: [s * 0.02 + i * 0.065, -0.93, 0.14], r: [0.045, 0.06, 0.045], seg: 10, rings: 6, col: face, e: SURF.SKIN });
+    blob(a, { c: [-s * 0.1, -0.78, 0.17], r: [0.05, 0.055, 0.05], seg: 10, rings: 6, col: face, e: SURF.SKIN });
+  }
+  R.hand = [0, -0.85, 0.12]; R.hatY = 0.62; R.hatR = 0.38; R.height = 2.0; R.scarfY = 1.0; R.scarfR = 0.38;
+  R.defaultHat = null;
+  R.scale = 3.3; // (about 7 m: as tall as a cottage)
+  R.mat = { rim: 1.1, spec: 0.05 };
+  R.ao = { k: 0.55, max: 0.22, r: 0.08, grad: 0.08 };
   return R;
 }
 

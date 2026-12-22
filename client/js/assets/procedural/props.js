@@ -1115,10 +1115,166 @@ export function lakeLantern(L, p) {
   g.torus(0, 2.5, 0, 0.06, 0.02, 8, 4, C.iron, { jitter: 0 });
 }
 
+// ---------- Bramblebeard Lumber Camp (v0.24) ----------
+// A log: a cylinder lying along local x, with pale cut ends.
+function log(g, x, y, z, len, r, rot = 0, col = C.bark) {
+  g.pushT(x, y, z, rot, 0, Math.PI / 2);
+  g.cyl(0, -len / 2, 0, r, r, len, 9, col, { jitter: 0.06, top: '#d8b07a' });
+  g.pop();
+}
+// Big Bjorn's cabin: walls of stacked logs (their ends poking out at the corners), a red door, warm windows,
+// a stone chimney (WorldView adds its smoke) and a deep snowy roof, with snow drifted up one side.
+export function logCabin(L, p) {
+  const g = L.main, w = p.w, d = p.d, H = p.wallH, R = p.roofH, lr = 0.17;
+  g.box(0, -0.6, 0, w + 0.3, 0.75, d + 0.3, C.stone, { top: C.snowShade });
+  for (let k = 0, y = 0.15 + lr; y < H; k++, y += lr * 1.85) {
+    const c = k % 2 ? '#7a5234' : '#6b4630';
+    for (const sz of [-1, 1]) log(g, 0, y, sz * (d / 2 - lr), w + 0.55, lr, 0, c);
+    for (const sx of [-1, 1]) { g.pushT(sx * (w / 2 - lr), y + lr * 0.9, 0, Math.PI / 2); log(g, 0, 0, 0, d + 0.55, lr, 0, k % 2 ? '#6b4630' : '#7a5234'); g.pop(); }
+  }
+  g.box(0, 0.3, 0, w - 0.5, H - 0.3, d - 0.5, '#5a3a24', { jitter: 0, bevel: 0 }); // (the inside: no gaps between logs)
+  const fz = d / 2;
+  g.box(0, 0.3, fz + 0.02, 1.2, 2.15, 0.12, '#3d2a1c', { jitter: 0 });
+  g.box(0, 0.3, fz + 0.08, 1.0, 2.0, 0.1, C.red, { jitter: 0.02 });
+  for (const y of [0.75, 1.6]) g.box(0, y, fz + 0.14, 0.95, 0.08, 0.04, '#3a3f4f', { jitter: 0 });
+  g.sphere(0.34, 1.25, fz + 0.18, 0.06, C.gold, { detail: 0 });
+  // an axe hung over the door, and antlers
+  g.pushT(0, 2.6, fz + 0.24, 0, 0, Math.PI / 2 - 0.15); g.cyl(0, -0.55, 0, 0.04, 0.04, 1.1, 6, C.woodLight, { jitter: 0 }); g.pop();
+  g.pushT(0.5, 2.66, fz + 0.24, 0, 0, -0.15); g.box(0, -0.12, 0, 0.32, 0.24, 0.05, '#aab4c4', { jitter: 0 }); g.pop();
+  for (const sx of [-1, 1]) { const x = sx * (w * 0.3); g.box(x, 1.05, fz + 0.03, 1.0, 0.95, 0.1, '#3d2a1c', { jitter: 0 }); glassPane(g, x, 1.1, fz + 0.09, 0.82, 0.8, 1); g.box(x, 1.5, fz + 0.12, 0.84, 0.05, 0.04, '#3d2a1c', { jitter: 0, bevel: 0 }); g.box(x, 1.08, fz + 0.12, 0.05, 0.82, 0.04, '#3d2a1c', { jitter: 0, bevel: 0 }); }
+  // roof: dark shingles under a fat layer of snow, icicles along the eaves
+  g.roof(0, H, 0, w + 0.8, d + 0.9, R, '#4a3328', { side: '#6b4630' });
+  g.roof(0, H + 0.18, 0, w + 0.62, d + 1.08, R + 0.12, C.snow, { side: C.snowShade });
+  icicles(g, -w / 2, w / 2, H + 0.02, fz + 0.5, 3);
+  icicles(g, -w / 2, w / 2, H + 0.02, -fz - 0.5, 7);
+  const cx = -w * 0.26, cz = -d * 0.15;
+  for (let i = 0; i < 6; i++) g.box(cx, H + R * 0.3 + i * (R * 0.85 + 0.5) / 6, cz, 0.85 - (i % 2) * 0.06, (R * 0.85 + 0.5) / 6 + 0.02, 0.85 - ((i + 1) % 2) * 0.06, i % 2 ? C.stone : '#8a93a8', { jitter: 0.06 });
+  snowCap(g, cx, H + R * 1.15 + 0.5, cz, 0.95, 0.95, 0.16);
+  // a lantern by the door and a stack of firewood on the porch
+  g.cyl(w * 0.42, 0.35, fz + 0.3, 0.03, 0.03, 1.9, 5, C.iron, { jitter: 0 });
+  g.sphere(w * 0.42, 2.3, fz + 0.3, 0.13, '#ffd68a', { detail: 1, e: EMIT.GLOW });
+  for (let i = 0; i < 6; i++) log(g, -w * 0.38, 0.4 + Math.floor(i / 3) * 0.24, fz + 0.45 + (i % 3) * 0.0, 0.7, 0.12, 0, i % 2 ? C.bark : '#7a5234');
+}
+// a stack of logs with snow on top
+export function logPile(L, p) {
+  const g = L.main, len = p.len || 3;
+  const rows = [[-0.42, 0.2], [0, 0.2], [0.42, 0.2], [-0.21, 0.55], [0.21, 0.55], [0, 0.9]];
+  rows.forEach(([z, y], i) => log(g, 0, y, z, len - (i % 2) * 0.2, 0.2, 0, i % 3 ? C.bark : '#7a5234'));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * (len / 2 - 0.3), 0, sz * 0.72, 0.06, 0.06, 0.9, 5, C.woodDark, { jitter: 0 });
+  g.sphere(0, 1.08, 0, 0.5, C.snow, { detail: 1, sx: len * 0.9, sy: 0.24, sz: 0.55, jitter: 0.02 });
+}
+// a sawhorse with a log on it and a big two-handled saw leaning against it
+export function sawhorse(L, p) {
+  const g = L.main;
+  for (const sx of [-0.8, 0.8]) for (const sz of [-1, 1]) g.pushT(sx, 0, sz * 0.22, 0, sz * 0.32).box(0, 0, 0, 0.1, 1.0, 0.1, C.woodLight, { jitter: 0.04 }).pop();
+  g.box(0, 0.9, 0, 2.0, 0.1, 0.14, C.wood, { jitter: 0.03 });
+  log(g, 0, 1.18, 0, 2.2, 0.2, 0, C.bark);
+  g.sphere(0, 1.4, 0, 0.24, C.snow, { detail: 1, sx: 4, sy: 0.3, sz: 0.8, jitter: 0.02 });
+  g.pushT(0.3, 0.05, 0.42, 0, -0.25); g.box(0, 0, 0, 1.4, 0.32, 0.02, '#b8c0cc', { jitter: 0 }); for (const sx of [-0.75, 0.75]) g.box(sx, 0.05, 0, 0.12, 0.3, 0.06, C.wood, { jitter: 0 }); g.pop();
+}
+// the chopping block: a big round stump, an axe stuck in the top, chips of wood in the snow
+export function chopBlock(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.44, 0.5, 0.7, 12, C.bark, { top: '#d8b07a', jitter: 0.05 });
+  for (let i = 0; i < 4; i++) { const a = i * 1.6; g.cyl(Math.cos(a) * 0.46, 0, Math.sin(a) * 0.46, 0.09, 0.14, 0.18, 5, C.bark, { jitter: 0 }); }
+  g.pushT(0.05, 0.72, 0, 0, 0, 0.5); g.cyl(0, 0, 0, 0.04, 0.045, 0.85, 6, C.woodLight, { jitter: 0 }); g.pop();
+  g.pushT(0.02, 0.7, 0, 0, 0, 0.5); g.box(-0.02, -0.02, 0, 0.16, 0.2, 0.32, '#aab4c4', { jitter: 0 }); g.box(-0.02, 0.06, 0, 0.12, 0.1, 0.12, C.iron, { jitter: 0 }); g.pop();
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.7 + (i % 3) * 0.2; g.box(Math.cos(a) * r, 0.01, Math.sin(a) * r, 0.16, 0.03, 0.08, '#c8925f', { jitter: 0.05, bevel: 0 }); }
+}
+// where Bjorn and Thunderpaw arm-wrestle every evening: a wide stump table, two log stools (one much bigger)
+export function armStump(L, p) {
+  const g = L.main;
+  g.cyl(0, 0, 0, 0.58, 0.66, 0.82, 14, C.bark, { top: '#d8b07a', jitter: 0.05 });
+  g.cyl(0, 0.82, 0, 0.5, 0.5, 0.01, 14, '#c49058', { jitter: 0, bevel: 0 });
+  g.cyl(0, 0.0, -1.1, 0.26, 0.28, 0.48, 9, C.bark, { top: '#d8b07a' });
+  g.cyl(0, 0.0, 1.45, 0.6, 0.66, 0.62, 12, C.bark, { top: '#d8b07a' });
+  g.sphere(0, 0.84, 0, 0.18, C.snow, { detail: 1, sx: 1.8, sy: 0.25, sz: 1.2, jitter: 0.02 });
+}
+// Maple's log sled: two long runners curling up at the front, a deck heaped with logs, a harness rope
+export function logSled(L, p) {
+  const g = L.main;
+  for (const sx of [-0.62, 0.62]) {
+    g.box(sx, 0.08, 0, 0.1, 0.1, 3.2, '#8a96a8', { jitter: 0 });
+    g.pushT(sx, 0.08, 1.6, 0, -0.9); g.box(0, 0.25, 0, 0.1, 0.5, 0.1, '#8a96a8', { jitter: 0 }); g.pop();
+    for (const z of [-1.1, 0, 1.1]) g.box(sx, 0.18, z, 0.12, 0.28, 0.12, C.woodDark, { jitter: 0 });
+  }
+  g.box(0, 0.32, 0, 1.5, 0.1, 3.1, C.wood, { jitter: 0.03 });
+  [[-0.38, 0.62], [0.38, 0.62], [0, 0.98], [-0.2, 1.3], [0.22, 1.3]].forEach(([x, y], i) => { g.pushT(x, y - 0.18, 0, Math.PI / 2); log(g, 0, 0, 0, 2.8 - (i % 2) * 0.3, 0.2, 0, i % 2 ? '#7a5234' : C.bark); g.pop(); });
+  g.sphere(0, 1.5, 0, 0.3, C.snow, { detail: 1, sx: 1.6, sy: 0.4, sz: 4.2, jitter: 0.02 });
+  for (const sx of [-0.55, 0.55]) g.pushT(sx, 0.55, 1.7, 0, -0.08).cyl(0, 0, 0, 0.025, 0.025, 1.4, 4, '#c8a060', { jitter: 0 }).pop();
+}
+// Maple, Bjorn's moose: a gentle giant in a knitted scarf, harnessed to the log sled (faces local +z)
+export function moose(L, p) {
+  const g = L.main, fur = '#6b4a35', furD = '#4e3424', light = '#a07a5a', scarf = '#d8453a', scarf2 = '#f2e6d0';
+  // legs: long and knobbly, darker at the hooves
+  for (const [x, z] of [[-0.3, 0.75], [0.3, 0.75], [-0.3, -0.75], [0.3, -0.75]]) { g.cyl(x, 0.18, z, 0.09, 0.11, 1.05, 8, fur, { jitter: 0.03 }); g.cyl(x, 0, z, 0.1, 0.1, 0.2, 8, '#2a2220', { jitter: 0 }); }
+  // a big deep body with a hump at the shoulders, a pale belly
+  g.sphere(0, 1.55, 0, 0.62, fur, { detail: 2, sx: 0.85, sy: 0.75, sz: 1.55, jitter: 0.02 });
+  g.sphere(0, 1.88, 0.55, 0.45, furD, { detail: 2, sx: 0.95, sy: 0.85, sz: 1.0, jitter: 0.02 });
+  g.sphere(0, 1.3, 0, 0.45, light, { detail: 1, sx: 0.9, sy: 0.4, sz: 1.6, jitter: 0.02 });
+  g.sphere(0, 1.65, -0.95, 0.12, furD, { detail: 1, jitter: 0 }); // (a stubby tail)
+  // neck and the long moose head with its big soft nose, a dewlap, ears
+  g.pushT(0, 2.0, 0.95, 0, 0.55); g.cyl(0, 0, 0, 0.24, 0.3, 0.6, 10, fur, { jitter: 0.02 }); g.pop();
+  g.sphere(0, 2.25, 1.35, 0.3, fur, { detail: 2, sx: 0.85, sy: 0.85, sz: 1.0, jitter: 0.02 });
+  g.sphere(0, 2.05, 1.75, 0.27, light, { detail: 2, sx: 0.8, sy: 0.85, sz: 1.25, jitter: 0.02 });
+  for (const sx of [-0.1, 0.1]) g.sphere(sx, 2.05, 2.05, 0.05, '#2a2220', { detail: 0, jitter: 0 });
+  g.sphere(0, 1.8, 1.45, 0.12, fur, { detail: 1, sy: 1.6, jitter: 0 });
+  for (const sx of [-1, 1]) { g.sphere(sx * 0.2, 2.38, 1.55, 0.05, '#1d2433', { detail: 1, jitter: 0 }); g.sphere(sx * 0.2 + sx * 0.01, 2.4, 1.59, 0.018, '#ffffff', { detail: 0, e: EMIT.GLOW, jitter: 0 }); }
+  for (const sx of [-1, 1]) { g.pushT(sx * 0.27, 2.48, 1.25, 0, -0.3, sx * 1.0); g.sphere(0, 0.12, 0, 0.1, fur, { detail: 1, sx: 0.6, sy: 1.5, sz: 0.4, jitter: 0 }); g.pop(); }
+  // the antlers: wide, flat paddles with points
+  for (const sx of [-1, 1]) {
+    g.pushT(sx * 0.18, 2.52, 1.25, 0, 0, sx * -0.35);
+    g.cyl(0, 0, 0, 0.05, 0.06, 0.28, 6, '#d9c7a4', { jitter: 0 });
+    g.pushT(sx * 0.32, 0.32, -0.05, 0, 0.1, sx * -0.9); g.sphere(0, 0, 0, 0.32, '#d9c7a4', { detail: 1, sx: 1.2, sy: 0.18, sz: 0.8, jitter: 0.02 }); g.pop();
+    for (let k = 0; k < 4; k++) { const a = -0.6 + k * 0.4; g.pushT(sx * (0.32 + Math.cos(a) * 0.34), 0.4 + Math.sin(a) * 0.12 + 0.1, -0.05 + Math.sin(a) * 0.2, 0, 0, sx * -0.4); g.cone(0, 0, 0, 0.05, 0.22, 5, '#d9c7a4', { jitter: 0 }); g.pop(); }
+    g.pop();
+  }
+  // her knitted scarf (stripes), tied with the ends hanging down
+  for (let i = 0; i < 5; i++) { g.pushT(0, 1.95 + i * 0.03, 0.98 + i * 0.05, 0, 0.55); g.torus(0, 0, 0, 0.32, 0.075, 12, 6, i % 2 ? scarf2 : scarf, { jitter: 0 }); g.pop(); }
+  for (const [x, i] of [[-0.18, 0], [0.02, 1]]) { g.pushT(x, 1.6, 1.25, 0, 0.15, 0.1 + i * 0.1); g.box(0, 0, 0, 0.18, 0.5, 0.05, i ? scarf2 : scarf, { jitter: 0.02 }); g.pop(); }
+  // the harness back to the sled
+  g.box(0, 2.0, 0.1, 1.28, 0.1, 0.1, '#7a4a2c', { jitter: 0 });
+  g.sphere(0, 2.4, 0.0, 0.26, C.snow, { detail: 1, sx: 1.6, sy: 0.3, sz: 2.4, jitter: 0.02 }); // (snow on her back)
+}
+// a yeti footprint the size of a sled, pressed into the snow: a deep heel-and-ball oval and four toes
+export function yetiPrint(L, p) {
+  const g = L.main, sh = '#c4d3ea', sh2 = '#b3c5e2', s = p.side || 1;
+  g.pushT(0, 0.025, 0, 0, 0, 0);
+  g.cyl(0, 0, -0.1, 0.55, 0.55, 0.012, 14, sh, { jitter: 0, bevel: 0, caps: true, top: sh });
+  g.cyl(0, 0.004, 0.45, 0.5, 0.5, 0.012, 14, sh, { jitter: 0, bevel: 0, top: sh });
+  g.cyl(0, 0.008, 0.2, 0.42, 0.42, 0.012, 12, sh2, { jitter: 0, bevel: 0, top: sh2 });
+  for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.24 * s, z = 1.0 + Math.cos((k - 1.5) * 0.7) * 0.12; g.cyl(x, 0.006, z, 0.13, 0.13, 0.012, 8, sh2, { jitter: 0, bevel: 0, top: sh2 }); }
+  // a ridge of pushed-up snow round the edge
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; g.sphere(Math.cos(a) * 0.62, 0.02, 0.2 + Math.sin(a) * 1.05, 0.12, C.snow, { detail: 0, sy: 0.45, jitter: 0.02 }); }
+  g.pop();
+}
+// The mouth of Thunderpaw's Hollow: a great arch of rock set into the hillside, icicles along its brow, steam
+// curling out (ExploreView-style puffs come from DelveView), and a dark, warm-looking way in. Faces local +z;
+// y is the threshold you step in from.
+export function caveMouth(L, p) {
+  const g = L.main, cv = L.cave, rock = C.rock, rockD = C.rockDark, rockL = C.rockLight;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 4; k++) g.sphere(s * (2.2 + k * 0.15), -0.4 + k * 1.2, -0.4 - k * 0.15, 1.1 - k * 0.12, k % 2 ? rockD : rock, { detail: 1, sx: 0.85, sy: 0.9, sz: 1.2, noise: 0.18, jitter: 0.06 });
+    g.sphere(s * 3.2, -0.6, -1.4, 1.3, rockD, { detail: 1, sy: 1.4, noise: 0.2, jitter: 0.06 });
+  }
+  // the brow of the arch, snowy on top
+  g.sphere(0, 4.3, -0.7, 1.4, rock, { detail: 2, sx: 2.3, sy: 0.75, sz: 1.2, noise: 0.15, jitter: 0.05 });
+  g.sphere(0, 4.85, -0.8, 1.2, C.snow, { detail: 1, sx: 2.4, sy: 0.4, sz: 1.2, jitter: 0.02 });
+  for (const s of [-1, 1]) g.sphere(s * 1.6, 3.7, -0.5, 0.9, rockL, { detail: 1, noise: 0.18, jitter: 0.05 });
+  for (let k = 0; k < 9; k++) { const x = -1.6 + k * 0.4, h = 0.35 + ((k * 7) % 5) * 0.12; g.cyl(x, 3.55 - h, 0.15 + (k % 2) * 0.1, 0.07, 0, h, 5, C.iceLight, { jitter: 0.02 }); }
+  // the way in: a dark tunnel going back into the hill, a soft warm glow deep inside
+  cv.sphere(0, 1.2, -2.2, 1.9, '#2a2f44', { detail: 2, sx: 1.05, sy: 1.25, sz: 1.6, jitter: 0.04 });
+  g.box(0, 0.3, -2.6, 2.4, 2.6, 0.2, '#3a2418', { jitter: 0, bevel: 0 });
+  g.sphere(0, 1.0, -2.45, 0.6, '#ffb070', { detail: 1, sx: 1.4, sy: 1.1, sz: 0.3, e: EMIT.SOFT, jitter: 0 });
+  // a trodden path of snow up to the threshold, and a big print right at it
+  g.sphere(0, -0.15, 1.2, 1.3, C.snowShade, { detail: 1, sx: 1.1, sy: 0.18, sz: 1.6, jitter: 0.02 });
+}
+
 export const BUILDERS = {
   cottage, cabin: cottage, gingerHouse, workshop, pine, rock, crystal, lamp, fence, stand, board, bench, presentPile, campfire,
   snowman: snowmanDeco, target, sign, hut, tent, flagBase, telescope, liftTower, liftStation, conveyor, machine, balustrade, lookout, zipEnd, banner, teamCircle,
   wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
   bank, drift, lump, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
+  logCabin, logPile, sawhorse, chopBlock, armStump, logSled, moose, yetiPrint, caveMouth,
 };

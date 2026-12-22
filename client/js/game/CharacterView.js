@@ -166,8 +166,9 @@ export class CharacterView {
     this.throwT = 9; this.charge = 0; this.hitT = 0; this.emote = null; this.emoteT = 0; this.landT = 0;
     this.lastStep = 0;
     this.height = rig.height + 0.1;
-    // the Imp Chief is a giant imp
+    // the Imp Chief is a giant imp; Thunderpaw is as tall as a cottage (rig.scale)
     if (info.chief) { this.root.setScale(1.65); this.height *= 1.65; }
+    else if (rig.scale) { this.root.setScale(rig.scale); this.height *= rig.scale; }
   }
 
   // The face (v0.21): each eyeball is its own node (it turns to look around), the two upper lids share a node

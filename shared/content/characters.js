@@ -88,6 +88,13 @@ export const CHARACTERS = {
     ability: null,
     palettes: [{ main: '#f2faff', trim: '#8fd4ff', skin: '#cfe6fb', accent: '#2a55c0' }],
   },
+  // the boss of Thunderpaw's Hollow (v0.24): the oldest yeti in the North, as tall as a cottage
+  thunderpaw: {
+    id: 'thunderpaw', name: 'Thunderpaw', kind: 'The Yeti of the Mountain', hidden: true,
+    stats: { speed: 0.5, jump: 1.0, warmth: 420, throwRate: 1, ballSize: 1, damage: 1 },
+    ability: null,
+    palettes: [{ main: '#ccd6e6', trim: '#7b8ba8', skin: '#a3b3d2', accent: '#e6f5ff', iris: '#ffb347' }],
+  },
 };
 
 export const PLAYABLE = Object.values(CHARACTERS).filter((c) => !c.hidden).map((c) => c.id);

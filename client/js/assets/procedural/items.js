@@ -101,6 +101,17 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       }
       g.sphere(0, 0.2, 0, 0.075, '#ffd23f', { detail: 1, noise: 0.25 });
       break;
+    case 'hat_trapper': { // Bjorn's spare trapper hat: red-and-black buffalo check, a fleecy brim and ear flaps tied up on top
+      const chk = (x, y, z) => (((Math.floor((x + 1) * 9) + Math.floor((y + 1) * 9)) % 2) ? '#c8283c' : '#7a1622');
+      g.sphere(0, -0.06, 0, 0.275, chk, { detail: 2, sy: 0.85, cut: 0, smooth: true });
+      g.cyl(0, -0.11, 0, 0.29, 0.3, 0.1, 18, '#efe4d0', { jitter: 0.04 });
+      for (const sgn of [-1, 1]) {
+        g.pushT(sgn * 0.24, 0.05, 0, 0, 0, sgn * -2.3); g.sphere(0, 0.06, 0, 0.1, '#efe4d0', { detail: 1, sx: 0.5, sy: 1.25, sz: 0.95, noise: 0.15 }); g.pop();
+      }
+      g.cyl(0, 0.17, 0, 0.02, 0.02, 0.06, 5, '#5a3a24', { jitter: 0 });
+      g.box(0, 0.0, 0.25, 0.5, 0.06, 0.06, '#efe4d0', { jitter: 0.03 }); // (the brim's front fold)
+      break;
+    }
     case 'hat_bobble':
       g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 1, sy: 1.05, cut: 0, smooth: true });
       for (let i = 0; i < 3; i++) g.cyl(0, 0.02 + i * 0.07, 0, 0.275 - i * 0.03, 0.28 - i * 0.03, 0.03, 14, C.white, { jitter: 0, caps: false });
@@ -140,6 +151,7 @@ export function buildLauncher(id) {
   const W = LAUNCHERS[id] || LAUNCHERS.snowball;
   switch (id) {
     case 'snowball': g.sphere(0, 0.02, 0.05, 0.12, C.snow, { detail: 1 }); break;
+    case 'boulder': g.sphere(0, 0.05, 0.1, 0.3, C.snow, { detail: 2, noise: 0.12 }); break; // (in Thunderpaw's paw, scaled up with him)
     case 'slingshot':
       g.cyl(0, -0.12, 0, 0.03, 0.035, 0.18, 5, C.wood);
       for (const s of [-1, 1]) g.pushT(0, 0.05, 0, 0, 0, s * 0.45).cyl(0, 0, 0, 0.025, 0.03, 0.16, 5, C.wood).pop();
