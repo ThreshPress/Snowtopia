@@ -14,6 +14,7 @@ import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RAD
 import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
+import { RollView } from './RollView.js';
 import { buildChunk } from '../assets/procedural/hollow.js';
 import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
@@ -57,6 +58,7 @@ export class Game {
     this.explore = new ExploreView(this);
     this.delve = new DelveView(this);
     this.guide = new Guide(this);
+    this.roll = new RollView(this);
   }
 
   start(transport, info) {
@@ -109,6 +111,7 @@ export class Game {
     this.setObjectives(m.obj || []);
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
+    this.roll.welcome(m.ro);
     this.ui.onWelcome(this, m);
     if (m.token) this.app.sessionToken = { code: m.code, token: m.token, id: m.you };
     this.audio.music(this.mode.teams ? 'battle' : 'village');
@@ -634,6 +637,12 @@ export class Game {
   // delves (v0.22)
   on_dv(m) { this.delve.on_dv(m); }
   on_dfx(m) { this.delve.on_dfx(m); }
+  on_rb(m) { this.roll.on_rb(m); }
+  on_rbx(m) { this.roll.on_rbx(m); }
+  on_rh(m) { this.roll.on_rh(m); }
+  on_pg(m) { this.roll.on_pg(m); }
+  on_pgr(m) { this.roll.on_pgr(m); }
+  on_bowl(m) { this.roll.on_bowl(m); }
   on_bsay(m) { this.delve.on_bsay(m); }
   // where something is on the map: someone up in a delve shows at its door
   mapXZ(x, y, z) {
@@ -805,6 +814,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt);
+    this.roll.update(dt);
     this.guide.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
@@ -1744,7 +1754,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose();
+    this.explore.dispose(); this.roll.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

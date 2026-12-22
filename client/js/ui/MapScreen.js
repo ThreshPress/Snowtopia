@@ -1,6 +1,7 @@
 // The overhead map: a painted, shaded relief of the world with drawn trees, buildings and landmarks,
 // live markers (you, friends, quest targets, battle objectives) and touch/mouse pan & zoom.
 // North (up) is -z, matching the minimap. Everything is drawn procedurally; nothing is downloaded.
+import { BOWL } from '../../../shared/world/roll.js';
 import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { CASTLE_SPOT } from '../../../shared/world/castle.js';
@@ -127,6 +128,7 @@ function landmarks(L) {
   for (const p of byType('board')) out.push({ x: p.x, z: p.z, icon: 'scroll', fill: '#6a5acd', name: 'Quest board' });
   const CAVES = { grotto: 'Whisperfall Grotto', glimmer: 'Glimmer Cave', hollow: 'Crystal Hollow' };
   for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: CAVES[p.id] || 'Cave', small: !!p.small });
+  out.push({ x: BOWL.x, z: BOWL.z, icon: 'skate', fill: '#2b3350', name: 'Penguin Bowling' });
   if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });

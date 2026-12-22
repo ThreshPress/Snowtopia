@@ -13,6 +13,7 @@ import { box, ramp, circle, topAt } from '../world/colliders.js';
 import { safeName, randomName } from '../names.js';
 import { ballStats, throwCooldown, expandThrow, numId, LAUNCHER_IDS, POWERS, powerBall, respawnDelay, reloadTime, ballInit, splitVel, BOOM } from './rules.js';
 import { Explore } from './Explore.js';
+import { Roll } from './Roll.js';
 import { Castle } from './castle.js';
 import { Delves, BOSS } from './delve.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
@@ -78,6 +79,7 @@ export class Room {
     this.targetsHit = new Map();
     this.emptyT = 0;
     this.explore = new Explore(this, opts);
+    this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
     this.delve = new Delves(this);
     this.setupMode();
@@ -292,7 +294,7 @@ export class Room {
       presents: [...this.presents].filter(([, c]) => !c.alive).map(([id]) => id),
       shards: [...this.shards], treeLit: this.treeLit, scores: this.scores, timeLeft: Math.ceil(this.timeLeft), state: this.state, ot: this.overtime,
       obj: Object.values(this.objectives), inv: this.inv(p), pos: [r2(p.m.x), r2(p.m.y), r2(p.m.z)], yaw: p.yaw, round: this.round,
-      ex: this.explore.pub(), dv: this.delve.pubAll(),
+      ex: this.explore.pub(), dv: this.delve.pubAll(), ro: this.roll.pub(),
     };
   }
 
@@ -466,6 +468,7 @@ export class Room {
     this.castle.tick(dt);
     this.delve.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
+    this.roll.tick(dt);
     this.tickBalls(dt);
     this.tickEnts(dt);
     this.tickDrops(dt);
@@ -544,6 +547,7 @@ export class Room {
       const hit = stepBall(b, dt, this.world);
       const ex = hit ? hit.x : b.x, ey = hit ? hit.y : b.y, ez = hit ? hit.z : b.z;
       if (this.explore.ev && this.explore.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
+      if (this.roll.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       let victim = null, at = null;
       let head = false;
       for (const p of this.players.values()) {

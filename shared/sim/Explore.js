@@ -263,7 +263,7 @@ export class Explore {
 }
 
 // distance from point P to segment AB
-function segPointDist(ax, ay, az, bx, by, bz, px, py, pz) {
+export function segPointDist(ax, ay, az, bx, by, bz, px, py, pz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, l2 = dx * dx + dy * dy + dz * dz;
   let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy + (pz - az) * dz) / l2 : 0;
   t = Math.max(0, Math.min(1, t));

@@ -1,6 +1,7 @@
 # Known issues and limits (v0.23)
 
 - **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a cliff can be between you and it. For someone or something inside a walk-in building it points at the building's doorway until you're inside (v0.24). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
+- **Giant snowballs roll on the ground, not on decks or roofs** (v0.25): anything taller than a kerb stops them. With a slow connection a ball someone else is pushing can glide a little behind them.
 - **Thunderpaw's bar stops at "worn out"** (v0.24) on purpose: snowballs can't finish him, the three ice plugs do. Only packed snowballs (or Giant Snowballs) crack a plug, and only once he's worn out; a soft one says so.
 - **A heap of snowballs from a boulder lasts 14 s**, and there are at most six on the floor. Picking one up gives four Giant Snowballs and refills your current launcher.
 - **Snowslides never freeze anyone** (v0.24): a slide takes a little warmth (never below 10) and bowls you back down the slope. The goats only kick while someone is on the slope, and a shooed goat comes back after 12 s.

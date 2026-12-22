@@ -12,6 +12,12 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.25: "Roll it!"
+- **Giant snowballs you can roll.** Run into one and it rolls where you're heading (both hands on it, no new button). It grows on snow up to 4.6 m across, leaves a groove, picks up speed downhill, flattens Frost Imps, tumbles anyone in the way (never freezes them, never whoever's pushing) and bursts if it slams into something. Snowballs thrown at one stick to it. Three to find: by Aurora Lake, on the village green, at the top of the sled run. Left lying about, it crumbles and a fresh one turns up where it started.
+- **Penguin Bowling** on Aurora Lake: ten penguins in scarves queue up in a triangle, flap when they see it coming, toboggan off on their tummies, knock each other over, and waddle back for more. A score each go, "STRIKE!" with fireworks for all ten, a little XP and coins (more for your first strike). On the map, with a sign by the shore.
+- The Room decides all of it, so everyone in a family world pushes the same ball and sees the same strike; your own push is predicted with the same physics so it answers at once.
+- Built light: three ball meshes, and the penguins and grooves in three instanced draws that switch off away from them (at most 6 more draw calls of about 250 on the lake shore, 0.03 ms of script a frame). None of it in battles.
+
 ## Done in v0.24: "The Melted Invitation, chapter 2"
 - **Big Bjorn Bramblebeard's lumber camp**, up the mountain beside the chairlift: a log cabin with a smoking chimney, a campfire to warm up at, log piles, a sawhorse and chopping block, Maple the moose (knitted scarf) with Bjorn's log sled, an arm-wrestling stump, a sign, snowbanks from the avalanches, and yeti footprints the size of sleds leading up the slope to a cave mouth breathing steam. Bjorn himself: seven and a half feet of plaid flannel, a braided beard with chickadees in it (they pop out and chirp when you talk to him), tall tales and "TIMBERRR-RIFIC!". The camp is a new place to discover and is on the map, with the cave.
 - **Footprints in the Snow** (Bjorn's quest, after the Workshop). The cave only lets in people Bjorn has sent (or who've been). The quest box and the gold marker point at the cave; a marker for someone inside a walk-in building now points at its doorway first (Tinsel, the frosted door).

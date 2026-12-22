@@ -351,6 +351,7 @@ function buildLayout() {
   add('campfire', -10, -125, { station: true });
   add('telescope', -1, -134, { rot: Math.PI, look: 0, pitch: -0.22 }); // points down at the village
   add('flagBase', -6, -136, { flag: '#e8364f' });
+  add('sign', 33.5, 11.4, { text: 'Penguin Bowling →', v: 11, rot: -Math.PI / 2 });
   add('sign', 0, -124, { text: 'Sled Run ↓', v: 6, rot: Math.PI });
   for (let i = 1; i < SLED_RUN.length - 1; i += 1) {
     if (i === 3) continue;
