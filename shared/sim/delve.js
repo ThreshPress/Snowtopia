@@ -18,7 +18,9 @@ const EMPTY_RESET = 40;          // seconds a delve waits, empty, before it puts
 export const BOSS = {
   jack: {
     name: 'Jack Frost', warmth: 320, perExtra: 220, // more warmth for each extra person in the delve (up to 4)
-    speed: [0, 1.18, 1.28, 1.45], throwT: [0, 1.15, 1.05, 0.8], volleyEvery: [0, 7.5, 7, 6],
+    // (skating a touch slower than you walk at first, quicker later; and stopping to pose and throw every few
+    // seconds, which is the moment to hit him)
+    speed: [0, 0.85, 0.95, 1.08], throwT: [0, 1.15, 1.05, 0.8], volleyEvery: [0, 5, 4.5, 4], pose: 1.4,
     split: 0.66, rink: 0.33, decoys: 2, shuffle: 10, regrow: 6,
   },
 };
@@ -333,7 +335,7 @@ export class Delves {
     if (!tgt || p.invuln > 1.5) return;
     // throwing: icicles one at a time, a fan of three from a pose every few seconds
     Bb.throwT -= dt; Bb.volleyT -= dt;
-    if (!Bb.decoy && Bb.volleyT <= 0) { Bb.volleyT = B.volleyEvery[s.phase || 1] + R.rand() * 2; Bb.poseT = 1.1; Bb.throwT = 0.55; Bb.volley = 3; }
+    if (!Bb.decoy && Bb.volleyT <= 0) { Bb.volleyT = B.volleyEvery[s.phase || 1] + R.rand() * 1.5; Bb.poseT = B.pose; Bb.throwT = 0.55; Bb.volley = 3; }
     if (Bb.throwT > 0) return;
     const many = Bb.volley > 0;
     Bb.throwT = many ? 0.08 : (Bb.decoy ? 2.4 : B.throwT[s.phase || 1]) + R.rand() * 0.35;

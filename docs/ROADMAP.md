@@ -12,6 +12,11 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.22.1: snowballs in the delve
+- Fixed: no snowball could fly in the Icebound Workshop. Ball flight dropped anything over 160 m up, and the delve sits at 1200 m, so every throw (yours, the Frost Imps', Jack's) vanished as it left the hand. Down there a snowball's ground is now the delve's floor, so throws fly, splat, bounce and roll as they do outside.
+- Jack Frost is fairer to kids: he skates a little slower (slower than you walk at first) and stops to pose and throw every 4 to 5 seconds, the moment to hit him. Lock-on aim leads him as he skates.
+- Tests now throw real snowballs down there (at a Frost Imp, at the ribbon cannon, Jack's at you), on the server and through the game's own aiming in the browser.
+
 ## Done in v0.22: "The Melted Invitation, chapter 1"
 - The story begins. Long ago Jack Frost's invitation to the very first festival rode north in a sleigh driver's mitten, right beside the cocoa urn, and arrived as a soggy blob. Nobody ever knew. He tore it into five pieces, flung them into a blizzard, and has crashed the festival every year since. This year he froze the toy machines under Santa's Toy Works.
 - Santa's Workshop moves in: Santa, Mrs. Claus, Tinsel the workshop foreman (twelve-bell hat, clipboard, whistle) and Nutmeg the toymaker (goggles, leather apron) stand inside the Toy Works, each with their own lines. Pepper (the toy shop) has some lore lines too.

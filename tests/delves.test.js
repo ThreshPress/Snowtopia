@@ -332,3 +332,38 @@ test('"Go to" a family member down in a delve takes you to them, never past a ga
   assert.ok(at && at.room.id === 'belts' && at.lz < D.gates.g1.z - 0.3, 'beside her, on this side of the ice (lz ' + (at && at.lz.toFixed(2)) + ')');
   assert.ok(room.delve.allowed(b.m.x, b.m.y, b.m.z));
 });
+
+test('snowballs fly down here: yours freeze a Frost Imp and thaw the ribbon cannon, Jack\'s hit you, and they splat on the floor', () => {
+  const { room } = mkRoom();
+  const a = questReady(room); enter(room, a); room.tick(0.05);
+  a.invuln = 0;
+  const throwAt = (s, tx, ty, tz) => {
+    const o = [a.m.x, a.m.y + 1.3, a.m.z], d = Math.hypot(tx - o[0], tz - o[2]), sp = 26, t = d / sp;
+    room.time += 0.6; a.ammo.snowball = 10; a.reloadT = 0; // (the test throws faster than a clip lasts)
+    room.message('a', { t: 'throw', s, w: 'snowball', c: 0, o, v: [(tx - o[0]) / t, (ty - o[1]) / t + 0.5 * 18 * t, (tz - o[2]) / t] });
+  };
+  const ticks = (n) => { for (let i = 0; i < n; i++) room.tick(1 / 30); };
+  // a snowball thrown along the belt room flies (it isn't lost for being so high up) and lands on the floor
+  const before = room.balls.length;
+  throwAt(1, a.m.x, POCKET_Y, a.m.z + 12);
+  assert.equal(room.balls.length, before + 1, 'in the air');
+  ticks(3); assert.ok(room.balls.length > before, 'still flying a moment later');
+  ticks(40); assert.equal(room.balls.length, before, 'and down');
+  // at a Frost Imp: it loses warmth, and enough snowballs freeze it
+  const imp = delveImps(room).find((q) => q.home.dz === 0); imp.invuln = 0;
+  const w0 = imp.warmth; let k = 2;
+  for (let i = 0; i < 40 && !imp.frozen; i++) { imp.brain.goal = null; imp.m.vx = imp.m.vz = 0; putL(a, delveAt(imp.m.x, imp.m.y, imp.m.z).lx, delveAt(imp.m.x, imp.m.y, imp.m.z).lz - 6); a.m.y = imp.m.y; throwAt(k++, imp.m.x, imp.m.y + 0.6, imp.m.z); ticks(12); }
+  assert.ok(imp.warmth < w0 || imp.frozen, 'hit');
+  assert.ok(imp.frozen, 'frozen by snowballs (warmth ' + w0 + ' -> ' + imp.warmth.toFixed(1) + ' after ' + (k - 2) + ' throws, hits ' + a.stats.hits + ')');
+  // at the ribbon cannon (once the ice is gone): real hits thaw it
+  freezeAll(room, delveImps(room));
+  putL(a, 6.6, 43); a.m.y = POCKET_Y;
+  for (let i = 0; i < 4; i++) { throwAt(k++, D.origin[0] + D.cannon.x, POCKET_Y + 1.0, D.origin[2] + D.cannon.z); ticks(20); }
+  assert.ok(st(room).cannon >= 30, 'thawing: ' + st(room).cannon);
+  // Jack's frost flicks reach you
+  openAll(room); putL(a, 0, 86); room.tick(0.05);
+  const J = room.players.get(st(room).boss);
+  a.warmth = a.maxWarmth; a.invuln = 0; const aw = a.warmth;
+  for (let i = 0; i < 30 * 20 && a.warmth === aw; i++) { a.invuln = 0; a.m.vx = a.m.vz = 0; room.tick(1 / 30); }
+  assert.ok(a.warmth < aw, 'hit by Jack (' + J.stats.throws + ' throws)');
+});

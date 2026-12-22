@@ -160,7 +160,7 @@ export class Snowballs {
       if (hit || b.age > 6) {
         this.balls.delete(b.key); this.recent.set(b.key, b);
         if (hit && hit.kind !== 'gone') {
-          let nrm = hit.kind === 'ground' ? world.T.normalAt(hit.x, hit.z) : [0, 1, 0];
+          let nrm = hit.kind === 'ground' && hit.y < 900 ? world.T.normalAt(hit.x, hit.z) : [0, 1, 0];
           if (hit.kind === 'col' && hit.col) { try { nrm = surfaceNormal(hit.col, hit.x, hit.y, hit.z); } catch (e) { /* keep up */ } }
           const sz = impactFx(this.game, b, hit.x, hit.y + (hit.kind === 'ground' ? 0.05 : 0), hit.z, nrm, false);
           if (b.splash && b.w !== 'santa' && b.w !== 'candycane') E.ring(hit.x, hit.y, hit.z, b.splash, b.col);

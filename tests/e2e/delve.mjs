@@ -1,6 +1,6 @@
 // Browser checks for the Icebound Workshop (v0.22), phone landscape, clock held and stepped: Tinsel gives the
 // quest; the frosted door in the Toy Works takes you down (the world hides, the rooms show, no snow, the delve's
-// own lamps); the move pad walks you between rooms and each one is named; the ice wall stops you until the imps
+// own lamps); the move pad walks you between rooms and each one is named; real throws fly and hit; the ice wall stops you until the imps
 // are frozen; the ribbon cannon thaws and the rolls go; the boiler prompts light the boilers; Jack Frost arrives
 // with a boss bar and his lines, splits into copies, freezes the rink (your own physics slides too), and escapes;
 // the scrap's prompt picks it up; the lift brings you back up. Then the boss bar on a phone held upright.
@@ -90,6 +90,25 @@ ok('walking on through the doorway: The Conveyor Freeze, a new place found', /Co
 await place(-5.2, 34, 0); await walk(90);
 w = await where();
 ok('the ice wall in the far doorway stops you', w.lz < 38 && w.lz > 34, JSON.stringify(w));
+// real throws, through the game's own fire(): the snowball flies and lands, and it hits a Frost Imp
+const fireAt = (sel) => p.evaluate((sel) => {
+  const a = window.__snowtopia, g = a.game, room = g.transport.room, me = g.me, rp = window.__me;
+  const t = sel === 'jack' ? room.players.get(room.delve.st.workshop.boss) : [...room.players.values()].filter((q) => q.imp && q.home && q.home.delve && !q.boss && !q.frozen).sort((x, y) => Math.hypot(x.m.x - me.m.x, x.m.z - me.m.z) - Math.hypot(y.m.x - me.m.x, y.m.z - me.m.z))[0];
+  if (!t) return null;
+  t.invuln = 0; me.lastThrow = -9; rp.lastThrow = -99; room.time += 1; me.ammo.snowball = 9; rp.ammo.snowball = 9; rp.reloadT = 0; me.reloadT = 0;
+  g.aimPoint = [t.m.x, t.m.y + 0.8, t.m.z]; g.fire(0.4);
+  return { id: t.id, w: t.warmth, flying: g.snowballs.balls.size };
+}, sel);
+await place(0, 30, 0); await step(10);
+let shots = [], flewFor = 0, impHit = false;
+for (let i = 0; i < 12 && !impHit; i++) {
+  const s0 = await fireAt('imp'); if (!s0) break;
+  await step(3); const mid = await p.evaluate(() => window.__snowtopia.game.snowballs.balls.size); if (mid > 0) flewFor++;
+  await step(25);
+  const w1 = await p.evaluate((id) => { const q = window.__snowtopia.game.transport.room.players.get(id); return q ? q.warmth : -1; }, s0.id);
+  shots.push([s0.w, w1]); if (w1 < s0.w) impHit = true;
+}
+ok('down here your snowballs fly (they used to vanish the moment they left your hand) and hit a Frost Imp', flewFor > 0 && impHit, JSON.stringify({ flewFor, shots }));
 await p.evaluate(() => { const g = window.__snowtopia.game, room = g.transport.room; for (const q of [...room.players.values()].filter((q) => q.imp && q.home && q.home.delve && q.home.dz === 0)) { q.invuln = 0; room.damage(q, 999, g.me.id, null, { x: q.m.x, y: q.m.y + 1, z: q.m.z }); } room.time += 2; });
 await step(40);
 await place(0, 35.5, 0);
@@ -124,6 +143,28 @@ const boss = await p.evaluate(() => { const g = window.__snowtopia.game, bar = d
 ok('into the hall: Jack Frost drops in, with a boss bar and his line', boss.jack && boss.shown && boss.name === 'Jack Frost' && /Brrr-illiant/.test(boss.line), JSON.stringify(boss));
 await step(60);
 await p.screenshot({ path: path.join(OUT, 'delve-jack.png') });
+// Jack's frost flicks fly at you, and your snowballs hit him
+let jackBalls = 0;
+for (let i = 0; i < 40 && !jackBalls; i++) { await step(3); jackBalls = await p.evaluate(() => { const g = window.__snowtopia.game, J = g.transport.room.delve.st.workshop.boss; return [...g.snowballs.balls.values()].filter((b) => b.owner === J).length; }); }
+// (aimed the way you aim on a phone: camera on him, the lock-on picks him and leads him, throw)
+let jackHit = false, jw = [], locked = 0;
+for (let i = 0; i < 12 && !jackHit; i++) {
+  const s0 = await p.evaluate(() => {
+    const a = window.__snowtopia, g = a.game, room = g.transport.room, me = g.me, rp = window.__me, J = room.players.get(room.delve.st.workshop.boss);
+    if (!J) return null;
+    window.__putL(0, 86); g.rig.yaw = Math.atan2(J.m.x - me.m.x, J.m.z - me.m.z); g.rig.pitch = -0.05;
+    a.stepFrames(2, 1 / 30);
+    J.invuln = 0; me.lastThrow = -9; rp.lastThrow = -99; room.time += 1; me.ammo.snowball = 9; rp.ammo.snowball = 9; rp.reloadT = 0; me.reloadT = 0;
+    g.computeAim(); const lk = !!(g.lockTarget && g.lockTarget.info.boss); g.fire(0.4);
+    return { id: J.id, w: J.warmth, lk };
+  });
+  if (!s0) break;
+  if (s0.lk) locked++;
+  await step(25);
+  const w1 = await p.evaluate((id) => { const q = window.__snowtopia.game.transport.room.players.get(id); return q ? q.warmth : -1; }, s0.id);
+  jw.push([Math.round(s0.w), Math.round(w1)]); if (w1 < s0.w) jackHit = true;
+}
+ok('Jack\'s frost flicks fly at you, and your snowballs (with the lock-on) hit him', jackBalls > 0 && jackHit && locked > 0, JSON.stringify({ jackBalls, locked, jw }));
 await p.evaluate(() => { const g = window.__snowtopia.game, room = g.transport.room, J = room.players.get(room.delve.st.workshop.boss); J.invuln = 0; room.damage(J, J.maxWarmth * 0.4, g.me.id, null, { x: J.m.x, y: J.m.y + 1, z: J.m.z }); });
 await step(40);
 const split = await p.evaluate(() => { const g = window.__snowtopia.game; return { jacks: [...g.players.values()].filter((q) => q.info.boss).length, copies: [...g.players.values()].filter((q) => q.info.dc).length, bar: parseFloat(document.querySelector('#bossbar .bb i').style.width) }; });

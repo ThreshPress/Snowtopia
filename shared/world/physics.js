@@ -3,7 +3,7 @@
 import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
 import { topAt, pushCircle, sphereOverlaps, surfaceNormal } from './colliders.js';
 import { clamp } from '../math.js';
-import { POCKET_MIN_Y } from './delves.js';
+import { POCKET_Y, POCKET_MIN_Y } from './delves.js';
 
 const CELL = 8;
 
@@ -325,12 +325,30 @@ export function confine(s, cx, cz, r) {
 // b.boom (boomerang: flies a loop out to the aim point and home), b.roll (Avalanche Roller: lands, then rolls
 // along the snow, pulled downhill and growing), b.life (Flurry Fan puffs melt away after that long). All plain
 // arithmetic on the ball and the terrain, so the server and every client fly the same path.
+// The ground under a snowball up in a delve: the top of the floor (or belt, crate, shelf) below it, not the terrain
+// far beneath. (Nothing a ball is meant to hit side-on counts: the ribbon cannon, the boilers.) -Infinity if none.
+function pocketFloor(world, x, z, y) {
+  let best = -Infinity;
+  for (const c of world.query(x, z, 0.05, pocketFloor.q || (pocketFloor.q = []))) {
+    if (!c.delve || c.ceiling || c.dtarget || c.boiler !== undefined) continue;
+    const t = topAt(c, x, z, 0);
+    if (t > best && t <= y + 0.05) best = t;
+  }
+  return best;
+}
+const UP = [0, 1, 0];
+
 export function stepBall(b, dt, world, onCollider) {
   const sp = Math.hypot(b.vx, b.vy, b.vz);
   const n = Math.max(1, Math.ceil((sp * dt) / 0.4));
   const sdt = dt / n;
   const q = stepBall.q || (stepBall.q = []);
   const T = world.T;
+  // (in a delve, high above the world, the floor is the ground and its rooms are the sky)
+  const pocket = b.y > POCKET_MIN_Y;
+  const groundY = pocket ? (x, z, y) => pocketFloor(world, x, z, y) : (x, z) => T.heightAt(x, z);
+  const groundN = pocket ? () => UP : (x, z) => T.normalAt(x, z);
+  const top = pocket ? POCKET_Y + 80 : 160;
   for (let i = 0; i < n; i++) {
     if (b.life && (b.lt = (b.lt || 0) + sdt) > b.life) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
     let g = b.g;
@@ -342,13 +360,13 @@ export function stepBall(b, dt, world, onCollider) {
         const vF = ((Math.PI * B[4]) / B[6]) * Math.cos(Math.PI * u), vS = ((2 * Math.PI * B[5]) / B[6]) * Math.cos(2 * Math.PI * u);
         b.vx = B[0] * vF + B[2] * vS; b.vz = B[1] * vF + B[3] * vS; b.vy *= Math.exp(-4 * sdt); g = 0;
         // it glides at about chest height, lifting over bumps in the snow rather than ploughing into them
-        const lift = 1.1 - (b.y - T.heightAt(b.x, b.z));
+        const lift = 1.1 - (b.y - groundY(b.x, b.z, b.y));
         if (lift > 0) b.vy += lift * 10 * sdt;
       }
     }
     if (b.rolling) {
       // rolling on the snow: pulled downhill, slowed a little by the snow, never quite stopping
-      const nr = T.normalAt(b.x, b.z);
+      const nr = groundN(b.x, b.z);
       b.vx += nr[0] * ROLL.pull * sdt; b.vz += nr[2] * ROLL.pull * sdt;
       const k = Math.max(0, 1 - ROLL.drag * sdt); b.vx *= k; b.vz *= k;
       let hs = Math.hypot(b.vx, b.vz) || 0.001;
@@ -357,7 +375,7 @@ export function stepBall(b, dt, world, onCollider) {
       b.rt = (b.rt || 0) + sdt;
       b.r = Math.min(b.r0 * ROLL.grow, b.r + b.r0 * 0.12 * hs * sdt);
       const s = b.r / b.r0; b.dmg = b.dmg0 * Math.pow(s, 0.75); b.splash = b.spl0 * s; b.knock = (b.kn0 || 0) * Math.sqrt(s);
-      if (b.rt > ROLL.time) return { kind: 'ground', x: b.x, y: T.heightAt(b.x, b.z), z: b.z };
+      if (b.rt > ROLL.time) return { kind: 'ground', x: b.x, y: groundY(b.x, b.z, b.y), z: b.z };
       b.vy = 0;
     } else b.vy -= g * sdt;
     if (b.wob) {
@@ -367,7 +385,7 @@ export function stepBall(b, dt, world, onCollider) {
     }
     b.px = b.x; b.py = b.y; b.pz = b.z;
     b.x += b.vx * sdt; b.y += b.vy * sdt; b.z += b.vz * sdt;
-    const h = T.heightAt(b.x, b.z);
+    const h = groundY(b.x, b.z, b.py);
     if (b.rolling) {
       // stays on the snow; rolls off a ledge (a drop of more than half a metre) and falls
       if (h < b.y - b.r - 0.5) { b.rolling = false; b.vy = 0; } else b.y = h + b.r;
@@ -388,13 +406,13 @@ export function stepBall(b, dt, world, onCollider) {
         b.y = h + b.r + 0.01; b.bounce--; b.bounced = true; continue;
       }
       if (b.bounce > 0) {
-        const nrm = T.normalAt(b.x, b.z);
+        const nrm = groundN(b.x, b.z);
         reflect(b, nrm, 0.6); b.y = h + b.r + 0.01; b.bounce--; b.bounced = true; continue;
       }
       b.y = h + b.r * 0.5;
       return { kind: 'ground', x: b.x, y: h, z: b.z };
     }
-    if (Math.abs(b.x) > WORLD_HALF + 70 || Math.abs(b.z) > WORLD_HALF + 70 || b.y > 160) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
+    if (Math.abs(b.x) > WORLD_HALF + 70 || Math.abs(b.z) > WORLD_HALF + 70 || b.y > top || (pocket && b.y < POCKET_MIN_Y)) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
     for (const c of world.query(b.x, b.z, b.r, q)) {
       if (!sphereOverlaps(c, b.x, b.y, b.z, b.r)) continue;
       if (onCollider && onCollider(c, b) === false) continue;
