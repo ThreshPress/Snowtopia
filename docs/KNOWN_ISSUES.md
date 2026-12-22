@@ -1,4 +1,8 @@
-# Known issues and limits (v0.22)
+# Known issues and limits (v0.23)
+
+- **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a building's wall or a cliff can be between you and it (head for the door: the frosted door is inside Santa's Toy Works). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
+- **Your map marker is for the world outside:** it hides while you're down in a delve, and only one marker at a time (holding another spot moves it). It's saved on the device with the rest of your profile.
+- **Changing outfits in the Backpack doesn't change your colours** (v0.23): colours are baked into the character's model when you join, so they stay in Characters on the title screen.
 
 - **Delves trust your movement like the rest of the game** (v0.22): the Room checks you can't jump between the ground and a delve or past a gate that's still shut, but not every wall inside. Rewards only come from beating the boss, which the Room decides.
 - **Entry to a delve is remembered on the device** (v0.22): like the rest of your progress, the quest and "been before" live in the device's saved profile, not on the server.

@@ -19,6 +19,7 @@ import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml 
 import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
 import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
 import { CASTLE_SPOT, BATTLE_MODES, circleAt } from '../../../shared/world/castle.js';
+import { delveAt } from '../../../shared/world/delves.js';
 import { isTouchDevice } from '../engine/governor.js';
 import { fsActive, toggleFullscreen, fsHelp, onFsChange } from './fullscreen.js';
 import { LOGO_SVG } from './brand.js';
@@ -220,6 +221,7 @@ export class UI {
           ${this.toggle('autoThrow', 'Auto-throw when aiming at someone')}
           ${this.toggle('invertY', 'Invert look up/down')}
           ${this.toggle('leftHanded', 'Swap thumbs (walk with the right thumb)')}
+          ${this.toggle('guide', 'Quest helper: a gold marker shows where to go next')}
         </div>
         <div>
           ${this.slider('volMaster', 'Main volume', 0, 1, 0.05)}
@@ -540,11 +542,19 @@ export class UI {
     const rows = act.map(([id, st]) => {
       const Q = QUESTS[id], step = Q.steps[st.step];
       const prog = step && step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step && step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '';
-      return `<div class="qrow"><b>${esc(Q.name)}</b><span>${esc(step ? step.text : '')}${prog}</span></div>`;
+      const on = this.app.profile.data.track === id;
+      return `<div class="qrow qfol"><div><b>${esc(Q.name)}</b><span>${esc(step ? step.text : '')}${prog}</span></div><button class="btn small ${on ? 'gold' : 'ghost'}" data-tr="${id}" aria-pressed="${on}">${icon(on ? 'check' : 'compass')}${on ? 'Following' : 'Follow'}</button></div>`;
     }).join('');
     const b = this.app.profile.data.bounty;
     const brows = b && b.ids ? b.ids.map((k) => { const B = BOUNTIES[k], n = Math.min(B.goal, (b.prog || {})[k] | 0), ok = (b.done || []).includes(k); return `<div class="qrow"><b>${esc(B.name)}${ok ? ' ✓' : ''}</b><span>${esc(B.desc)} (${n}/${B.goal}) · +${B.coins} coins</span></div>`; }).join('') : '';
-    this.modal(`<h2>Quests</h2>${rows || '<p style="color:var(--muted)">No quests right now. Look for villagers with a <b style="color:var(--gold)">!</b> above their heads.</p>'}${done ? `<p style="color:var(--muted);font-size:13px">${done} finished</p>` : ''}${brows ? `<h3 style="margin:12px 0 6px">Today's bounties</h3>${brows}` : ''}<button class="btn blue" id="ok" style="margin-top:10px">OK</button>`).querySelector('#ok').onclick = () => this.closeModal();
+    const m = this.modal(`<h2>Quests</h2>${rows || '<p style="color:var(--muted)">No quests right now. Look for villagers with a <b style="color:var(--gold)">!</b> above their heads.</p>'}${done ? `<p style="color:var(--muted);font-size:13px">${done} finished</p>` : ''}${brows ? `<h3 style="margin:12px 0 6px">Today's bounties</h3>${brows}` : ''}${act.length && game.settings.get('guide') === false ? '<p style="color:var(--muted);font-size:13px">The quest helper is off (Settings).</p>' : ''}<button class="btn blue" id="ok" style="margin-top:10px">OK</button>`);
+    m.querySelector('#ok').onclick = () => this.closeModal();
+    // Follow: the gold marker on screen points to that quest's next step (tap again for "whichever is nearest")
+    m.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.tr, on = this.app.profile.data.track === id;
+      if (game.guide) game.guide.track(on ? null : id);
+      this.app.audio.play('click'); this.quests(game); this.questSheet(game);
+    }));
   }
 
   // Snowball School (client/js/ui/tutorial.js): Adventure only, so nobody is pelting you while you learn
@@ -678,6 +688,58 @@ export class UI {
       if (scr) { f.el.style.left = scr[0].toFixed(0) + 'px'; f.el.style.top = scr[1].toFixed(0) + 'px'; }
       return true;
     });
+    this.waypoints(game, w, hgt);
+  }
+
+  // The quest helper and your map marker (game.guide): a badge over the place, with how far it is. When the place
+  // is off to the side or behind you, the badge waits at the edge of the screen with an arrow pointing the way
+  // (behind you and dead ahead of the camera's back: at the bottom, "turn round").
+  waypoints(game, w, hgt) {
+    const G = game.guide, list = G && !game.coach && !game.scope && !this.modalEl ? G.goals() : [];
+    if (!this.wps) this.wps = [];
+    const m = game.me.m, M = game.cam.vp, cxs = w / 2, cys = hgt / 2;
+    // the edge they wait at: an oval a little above the middle, clear of the corners (warmth, minimap), the
+    // thumb pads and the hotbar
+    const ecy = hgt * 0.44, rx = Math.max(60, w / 2 - 62), ry = Math.max(50, Math.min(ecy - 50, hgt - 92 - ecy));
+    const hide = (e) => { if (e && e.on) { e.el.style.display = 'none'; e.on = false; } };
+    for (let i = 0; i < Math.max(list.length, this.wps.length); i++) {
+      const v = list[i];
+      let e = this.wps[i];
+      if (!v) { hide(e); continue; }
+      if (!e) {
+        const el2 = el(`<div class="wp"><div class="wp-b"><i class="wp-ar"></i><span class="wp-ic"></span></div><b class="wp-d"></b><small class="wp-l"></small></div>`);
+        this.tagsEl.appendChild(el2);
+        e = this.wps[i] = { el: el2, ic: el2.querySelector('.wp-ic'), d: el2.querySelector('.wp-d'), l: el2.querySelector('.wp-l'), ar: el2.querySelector('.wp-ar') };
+      }
+      const src = v.ref || v, x = src.x, y = v.ref ? v.ref.y + (v.dy || 2) : v.y, z = src.z;
+      const dist = Math.hypot(x - m.x, y - 1.5 - m.y, z - m.z);
+      if (dist < (v.pin ? 0 : v.npc ? 6 : 3.2)) { hide(e); continue; }
+      // clip space: x and y say which way it is even when it's behind the camera
+      const qx = M[0] * x + M[4] * y + M[8] * z + M[12], qy = M[1] * x + M[5] * y + M[9] * z + M[13], qw = M[3] * x + M[7] * y + M[11] * z + M[15];
+      let sx = 0, sy = 0, edge = false;
+      if (qw > 0.05) { sx = (qx / qw * 0.5 + 0.5) * w; sy = (1 - (qy / qw * 0.5 + 0.5)) * hgt; }
+      if (qw <= 0.05 || sx < 34 || sx > w - 34 || sy < 46 || sy > hgt - 40) {
+        let dx = qx * cxs, dy = -qy * cys;
+        if (qw <= 0.05) { if (Math.abs(qx) < 0.25 * Math.abs(qw) + 0.3) { dx = 0; dy = 1; } else dy = 0; } // behind: to the side you'd turn, or straight back
+        const k = 1 / Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) || 1);
+        sx = cxs + dx * k; sy = ecy + dy * k; edge = true;
+        const a = Math.atan2(dy, dx).toFixed(2);
+        if (e.a !== a) { e.a = a; e.ar.style.transform = `rotate(${a}rad) translateX(23px)`; }
+      }
+      // close by and in view, the villager's own tag (with its ! or ?) and an imp's name are enough: the badge
+      // sits above a villager's tag without the name, and leaves a nearby Frost Imp or Jack to his own tag
+      if (!edge && v.ref && dist < 14) { hide(e); continue; }
+      const overTag = !edge && v.npc && dist < 30;
+      if (overTag) sy -= 80;
+      if (!e.on) { e.el.style.display = ''; e.on = true; }
+      const key = (v.pin ? 'p' : 'g') + v.icon + '|' + v.label;
+      if (e.key !== key) { e.key = key; e.el.classList.toggle('pin', !!v.pin); e.ic.innerHTML = icon(v.pin ? 'pin' : v.icon); e.l.textContent = v.label || ''; }
+      const dt = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km';
+      if (e.dt !== dt) { e.dt = dt; e.d.textContent = dt; }
+      const cls = (edge ? 'edge ' : '') + (overTag || v.ref ? 'nolabel ' : '') + (!edge && Math.hypot(sx - cxs, sy - cys) < 80 ? 'faint' : '');
+      if (e.cls !== cls) { e.cls = cls; e.el.classList.toggle('edge', edge); e.el.classList.toggle('nolabel', cls.includes('nolabel')); e.el.classList.toggle('faint', cls.includes('faint')); }
+      e.el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`;
+    }
   }
 
   npcMarker(game, id) {
@@ -697,7 +759,18 @@ export class UI {
   quests(game) {
     if (!this.h) return;
     const q = this.h.quest;
-    const act = Object.entries(game.quests).filter(([id, st]) => QUESTS[id] && !st.done);
+    let act = Object.entries(game.quests).filter(([id, st]) => QUESTS[id] && !st.done);
+    // down in a delve: what to do next in there
+    const dl = game.guide && game.guide.line, inD = game.delve && game.delve.pocket;
+    if (inD && dl && game.mode.id === 'freeRoam') {
+      const at = game.me && game.me.m && delveAt(game.me.m.x, game.me.m.y, game.me.m.z);
+      q.classList.remove('hidden');
+      q.innerHTML = `<b>${esc(at ? at.D.name : 'Delve').toUpperCase()}</b><span class="qnext">${esc(dl)}</span>`;
+      return;
+    }
+    // the quest the helper is following comes first
+    const tr = this.app.profile.data.track;
+    if (tr) act = act.sort((a, b) => (b[0] === tr) - (a[0] === tr));
     if (!act.length || game.mode.id !== 'freeRoam') {
       q.classList.toggle('hidden', game.mode.id !== 'freeRoam');
       q.innerHTML = '<b>QUEST</b>Talk to villagers with a <span style="color:var(--gold)">!</span> above their head' + this.bountyLine();
@@ -707,7 +780,7 @@ export class UI {
     q.innerHTML = act.slice(0, 2).map(([id, st]) => {
       const Q = QUESTS[id], step = Q.steps[st.step];
       const prog = step && step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step && step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '';
-      return `<div><b>${esc(Q.name).toUpperCase()}</b>${esc(step ? step.text : '')}${prog}</div>`;
+      return `<div><b>${id === tr ? '<span class="qtr">◆</span> ' : ''}${esc(Q.name).toUpperCase()}</b>${esc(step ? step.text : '')}${prog}</div>`;
     }).join('<div style="height:6px"></div>') + this.bountyLine();
   }
   // the room event card under the top bar: what to do together, how far along, time left (null hides it)
@@ -900,7 +973,7 @@ export class UI {
     }
     let name = '', rar = 'common', desc = '', ic = 'star';
     if (it.launcher) { const W = LAUNCHERS[it.launcher]; name = W.name; rar = W.rarity; desc = temp ? 'Yours for this match!' : W.desc; ic = it.launcher; }
-    else if (it.cosmetic) { name = COSMETICS[it.cosmetic].name; rar = 'epic'; desc = 'New look unlocked! Equip it in Characters.'; ic = 'star'; }
+    else if (it.cosmetic) { name = COSMETICS[it.cosmetic].name; rar = 'epic'; desc = 'New look unlocked! Wear it from your Backpack.'; ic = 'star'; }
     else if (it.pet) { name = PETS[it.pet].name; rar = 'legendary'; desc = 'A new friend will follow you around!'; ic = 'snowflake'; }
     else if (it.consumable && !quiet) { this.reward('Found', (it.qty || 1) + ' x ' + CONSUMABLES[it.consumable].name); return; }
     else return;
@@ -1124,25 +1197,59 @@ export class UI {
     m.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => { game.emote(+b.dataset.e); this.closeModal(); }));
     m.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { game.say(+b.dataset.s); this.closeModal(); }));
   }
-  toggleInventory(game) {
-    if (this.modalEl && this.modalEl.dataset.k === 'inv') { this.closeModal(); return; }
+  toggleInventory(game, tab) {
+    if (!tab && this.modalEl && this.modalEl.dataset.k === 'inv') { this.closeModal(); return; }
+    tab = tab || this.bagTab || 'gear';
+    this.bagTab = tab;
     const me = game.me, p = this.app.profile.data;
     const st = (W) => { const b = (l, v, max) => `<div>${l}<i><b style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></b></i></div>`; return `<div class="mini-stats">${b('Power', W.stream ? (W.dmg / W.cd) * 0.5 : W.dmg * (W.count || 1), 60)}${b('Speed', W.speed, 62)}${b('Rate', 1 / W.cd, 9)}${b('Splash', W.splash || 0, 3.6)}</div>`; };
     const flakes = p.collected.filter((c) => c.startsWith('f')).length;
-    const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>
-      <div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}"><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>
+    const tabs = `<div class="tabs bagtabs" role="tablist">${[['gear', 'Launchers', 'ball'], ['look', 'Outfit', 'shirt']].map(([k, n, ic]) => `<button role="tab" data-bt="${k}" aria-selected="${tab === k}">${icon(ic)}${n}</button>`).join('')}</div>`;
+    const gear = `<div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}"><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>
       <p style="color:var(--muted);font-size:14px">Tap to equip. ${game.mode.loot === 'arena' ? 'In battles everyone starts equal: launchers found in the arena last for the match.' : 'Launchers you find are kept forever. Finding one you already have powers it up: +8% damage per star, up to 5 stars.'}</p>
       <h3 style="margin:14px 0 8px">Collection</h3>
-      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.length}/${Object.keys(LAUNCHERS).length}</span><span class="chip">Places ${p.discovered.length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>
+      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.length}/${Object.keys(LAUNCHERS).length}</span><span class="chip">Places ${p.discovered.length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>`;
+    const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>${tabs}<div class="bagbody">${tab === 'look' ? this.outfitHtml(game) : gear}</div>
       <button class="btn ghost small" id="cl" style="margin-top:14px">Close</button>`);
     m.dataset.k = 'inv';
+    m.querySelector('.panel').classList.add('bag');
+    m.querySelectorAll('[data-bt]').forEach((b) => (b.onclick = () => { if (b.dataset.bt !== tab) { this.app.audio.play('click'); this.toggleInventory(game, b.dataset.bt); } }));
     m.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { game.equip(b.dataset.w); if (game.mode.loot === 'world') { this.app.profile.data.weapon = b.dataset.w; this.app.profile.save(); } this.closeModal(); }));
+    if (tab === 'look') this.bindOutfit(game, m);
     m.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  // The Backpack's Outfit tab (v0.23): everything you've found to wear, put on right here mid-game.
+  // Looks only: no hat or scarf changes how you play (a kid with the starter beanie is never behind).
+  outfitHtml(game) {
+    const d = this.app.profile.data, owned = new Set(d.cosmetics), cos = d.cos || {};
+    const SLOTS = [['hat', 'Hats', null], ['scarf', 'Scarves', null], ['trail', 'Snowball trails', 'No trail'], ['fin', 'Freeze finishers', 'Classic sparkle'], ['title', 'Titles', 'No title']];
+    const sec = (label, have, total, tiles) => `<div class="field outfit"><label>${label}<small>${have}/${total} found</small></label><div class="cosgrid">${tiles}</div></div>`;
+    const more = (n) => (n > 0 ? `<button class="cos more" data-more="1">+${n}<small>still to find</small></button>` : '');
+    let html = `<p class="outfit-note">${icon('star', 'style="width:15px;height:15px;vertical-align:-2px"')} Looks only: outfits never change how strong you are.${game.mode.teams ? ' (In battles your scarf shows your team colour.)' : ''}</p>`;
+    for (const [slot, label, none] of SLOTS) {
+      const all = Object.values(COSMETICS).filter((c) => c.slot === slot), mine = all.filter((c) => owned.has(c.id));
+      const cur = slot === 'hat' ? cos.hat || 'hat_default' : cos[slot] || '';
+      const tiles = (none ? `<button class="cos" data-slot="${slot}" data-id="" aria-pressed="${!cur}">${none}</button>` : '')
+        + mine.map((c) => `<button class="cos" data-slot="${slot}" data-id="${c.id}" aria-pressed="${cur === c.id}">${slot === 'scarf' ? `<i class="cdot" style="background:${c.color}"></i>` : ''}${esc(c.name)}</button>`).join('')
+        + more(all.length - mine.length);
+      html += sec(label, mine.length, all.length, tiles);
+    }
+    const pets = Object.values(PETS), myPets = pets.filter((pt) => d.pets.includes(pt.id));
+    html += sec('Pet companion', myPets.length, pets.length, `<button class="cos" data-pet="" aria-pressed="${!d.pet}">No pet</button>${myPets.map((pt) => `<button class="cos" data-pet="${pt.id}" aria-pressed="${d.pet === pt.id}">${esc(pt.name.split(' the ')[0])}</button>`).join('')}${more(pets.length - myPets.length)}`);
+    html += `<p style="color:var(--muted);font-size:13px;margin:4px 0 0">Colours are picked in Characters, on the title screen.</p>`;
+    return html;
+  }
+  bindOutfit(game, m) {
+    const p = this.app.profile, d = p.data;
+    const wear = () => { p.save(); const c = d.cos || {}; game.setOutfit({ hat: c.hat, scarf: c.scarf, trail: c.trail, fin: c.fin, title: c.title }, d.pet || null); this.app.audio.play('click'); const sc = m.querySelector('.panel').scrollTop; this.toggleInventory(game, 'look'); if (this.modalEl) this.modalEl.querySelector('.panel').scrollTop = sc; };
+    m.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => { d.cos[b.dataset.slot] = b.dataset.id || null; wear(); }));
+    m.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { d.pet = b.dataset.pet || null; wear(); }));
+    m.querySelectorAll('[data-more]').forEach((b) => (b.onclick = () => this.toast('Find more on quests, in treasure chests, by levelling up and from trophies!', 'tip')));
   }
   toggleMap(game) {
     if (this.modalEl && this.modalEl.dataset.k === 'map') { this.closeModal(); return; }
     this.closeModal();
-    const ms = new MapScreen(this, game);
+    const ms = this.lastMap = new MapScreen(this, game);
     ms.el.dataset.k = 'map';
     this.modalEl = ms.el; this.modalClose = () => ms.destroy();
     this.app.input.uiOpen = true; this.app.input.unlock();
@@ -1221,6 +1328,19 @@ export class UI {
       dot(px, pz, p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d', 4);
     }
     x.restore();
+    // the quest helper's place and your own marker: held at the rim when they're further than the minimap shows
+    if (game.guide && game.mode.id === 'freeRoam' && me.m.y < 900) {
+      const a = Math.PI + game.rig.yaw, ca = Math.cos(a), sa = Math.sin(a);
+      const rim = (wx, wz, col, r) => {
+        const dx = (wx - meX) * scale, dz = (wz - meZ) * scale;
+        let px = dx * ca - dz * sa, py = dx * sa + dz * ca;
+        const R = S / 2 - r - 4, L = Math.hypot(px, py); if (L > R) { px *= R / L; py *= R / L; }
+        x.fillStyle = col; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.arc(S / 2 + px, S / 2 + py, r, 0, Math.PI * 2); x.fill(); x.stroke();
+      };
+      const o = game.guide.obj, pin = game.guide.pin();
+      if (o && !o.delve) rim(o.x, o.z, '#f0a500', 7);
+      if (pin) rim(pin.x, pin.z, '#2f7de1', 7);
+    }
     x.fillStyle = '#ff4d6d'; x.beginPath(); x.moveTo(S / 2, S / 2 - 9); x.lineTo(S / 2 - 6, S / 2 + 6); x.lineTo(S / 2 + 6, S / 2 + 6); x.closePath(); x.fill();
     x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
   }

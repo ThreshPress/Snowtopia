@@ -4,7 +4,7 @@
 // brass under a crust of frost; frozen belts, a ribbon cannon stuck in ice, three cold boilers, and a clockwork hall.
 //   main: the indoor material (walls, floors, furniture)   ice: packed ice (gates, icicles, frost crusts)
 //   glow: unlit (lamp glass, embers, vent grates)
-import { GB, EMIT } from '../../engine/geometry.js';
+import { GB, EMIT, GQ } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
 import { DOOR_H, tileGrid } from '../../../../shared/world/delves.js';
@@ -18,10 +18,14 @@ const TOY = ['#e8364f', '#2fa45a', '#3d9bff', '#ffc93c', '#b56bff', '#ff8c2b', '
 const hsh = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ the shell: floors, walls, ceilings, doorways
+// each room has its own wall colour: warm cream at the top of the stairs, rosy in the Wrapping Room, sooty by the
+// boilers, and frost-white in Jack's Clockwork Hall
+const ROOM_WALL = { stairs: '#ead8b8', belts: '#e6d3b0', wrap: '#f2dad2', boiler: '#d8be98', hall: '#d3e2f0' };
+const wallOf = (r) => ROOM_WALL[r.id] || PLASTER;
 function shell(L, D) {
   const g = L.main, R = D.rooms;
   R.forEach((r, i) => {
-    const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, PLASTER = wallOf(r);
     // floor: planks running deeper in, frostier toward the walls (the hall's floor is drawn tile by tile below)
     if (!r.tiles) {
       const n = Math.max(6, Math.round(w / 0.5)), pw = w / n;
@@ -43,8 +47,7 @@ function shell(L, D) {
       g.box(fx - s * 0.04, 0, cz, 0.08, 1.25, d, WOOD, { jitter: 0.03, bevel: 0 });
       g.box(fx - s * 0.09, 1.2, cz, 0.12, 0.1, d, WOODD, { jitter: 0, bevel: 0 });
       g.box(fx - s * 0.1, 0, cz, 0.04, 0.28, d, FROST, { jitter: 0.02, bevel: 0 });
-      // patches of bare brick where the plaster's fallen away, and frost creeping down from the ceiling
-      for (let z = r.z0 + 2.6; z < r.z1 - 1.6; z += 6 + hsh(z, s) * 3) brickPatch(g, fx - s * 0.015, 1.9 + hsh(s, z) * (r.h - 4), z, 1.1 + hsh(z, i) * 0.9, 0.9 + hsh(i, z) * 0.6, s);
+      // frost creeping down from the ceiling (the bays between the posts are dressed in dress() below)
       g.box(fx - s * 0.012, r.h - 1.3, cz, 0.024, 1.0, d, '#eef6fc', { jitter: 0.03, bevel: 0 });
       for (let z = r.z0 + 1.5; z < r.z1 - 0.5; z += 3) g.box(fx - s * 0.06, 0, z, 0.12, r.h - 0.3, 0.3, WOODD, { jitter: 0.03 });
     }
@@ -213,15 +216,15 @@ function hall(L, D) {
   const g = L.main, gl = L.glow, r = D.rooms.find((q) => q.id === 'hall');
   tileGrid(r).forEach(([x0, z0, x1, z1], k) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, chk = (Math.round(x0 / r.tiles) + Math.round(z0 / r.tiles)) % 2;
-    g.box(cx, -0.06, cz, x1 - x0 - 0.04, 0.06, z1 - z0 - 0.04, chk ? '#8f7a62' : '#6f5c48', { jitter: 0.03, bevel: 0 });
+    g.box(cx, -0.06, cz, x1 - x0 - 0.04, 0.06, z1 - z0 - 0.04, chk ? '#e2d2b0' : '#8a5a3c', { jitter: 0.03, bevel: 0 });
     void k;
   });
   // the grout between tiles (one dark slab under them)
   g.box((r.x0 + r.x1) / 2, -0.1, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.05, r.z1 - r.z0, '#3a2e26', { jitter: 0, bevel: 0 });
   for (const p of D.pillars) {
-    g.cyl(p.x, 0, p.z, p.r - 0.04, p.r + 0.02, 0.5, 16, '#8a8f9c', { jitter: 0.02 });
-    g.cyl(p.x, 0.5, p.z, p.r - 0.1, p.r - 0.06, r.h - 1.6, 16, '#9aa3b8', { jitter: 0.02 });
-    g.cyl(p.x, r.h - 1.1, p.z, p.r + 0.15, p.r - 0.1, 0.8, 16, '#8a8f9c', { jitter: 0.02 });
+    g.cyl(p.x, 0, p.z, p.r + 0.06, p.r + 0.12, 0.5, 16, BRASS, { jitter: 0.02 });
+    g.cyl(p.x, 0.5, p.z, p.r - 0.1, p.r - 0.06, r.h - 1.6, 16, '#b3303e', { jitter: 0.02 });
+    g.cyl(p.x, r.h - 1.1, p.z, p.r + 0.15, p.r - 0.1, 0.8, 16, BRASS, { jitter: 0.02 });
     for (const y of [3.2, 6.4]) gear(g, p.x, y, p.z, p.r + 0.05, 0.16, BRASS, 'y');
   }
   // big cogs on the side walls, a clock face on the far wall
@@ -254,10 +257,182 @@ function gear(g, x, y, z, R, t, col, axis) {
   g.pop();
 }
 
+// ------------------------------------------------------------------ dressing (v0.23): what makes it Santa's workshop
+// A little light bulb: two cones (cheap, and the glow hides the shape). It twinkles (EMIT.TWINKLE).
+function bulb(g, x, y, z, r, col) {
+  g.cone(x, y, z, r, r * 1.1, 5, col, { e: EMIT.TWINKLE, jitter: 0, caps: false });
+  g.pushT(x, y, z, 0, Math.PI).cone(0, 0, 0, r, r * 0.9, 5, col, { e: EMIT.TWINKLE, jitter: 0, caps: false }).pop();
+}
+// a rope from a to b (points), as a thin cylinder
+function rope(g, a, b, r, col, seg = 6) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+  if (len < 1e-3) return;
+  const ry = Math.atan2(dx, dz), rx = Math.atan2(Math.hypot(dx, dz), dy);
+  g.pushT(a[0], a[1], a[2], ry, rx).cyl(0, 0, 0, r, r, len, seg, col, { jitter: 0.06, bevel: 0, caps: false }).pop();
+}
+// a garland swag of pine with fairy lights on it, sagging between two points
+function swag(L, a, b, sag, k0) {
+  const n = GQ.bevel ? 8 : 4, pts = []; // (Graphics: Low gets a plainer garland)
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); }
+  for (let i = 0; i < n; i++) rope(L.main, pts[i], pts[i + 1], 0.085, i % 2 ? '#2f7a4a' : '#2a6e43', GQ.bevel ? 6 : 4);
+  const len = Math.hypot(b[0] - a[0], b[2] - a[2]), m = Math.max(2, Math.round(len / 0.42));
+  for (let i = 1; i < m; i++) {
+    const t = i / m, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t) - 0.1;
+    bulb(L.main, x, y, z, 0.06, C.lights[(i + k0) % C.lights.length]);
+  }
+}
+// pictures for the walls: a toy blueprint, a framed painting of a toy, a notice board. On a side wall at fx (its
+// surface), facing s (-1: the room is +x of it), centred at (y, z).
+function blueprint(g, fx, s, y, z, w, h, k) {
+  const x = (o) => fx - s * o;
+  g.box(x(0.05), y - h / 2, z, 0.06, h, w, WOODD, { jitter: 0.02, bevel: 0 });
+  g.box(x(0.085), y - h / 2 + 0.07, z, 0.01, h - 0.14, w - 0.14, '#2d63ad', { jitter: 0, bevel: 0 });
+  const L = (y0, z0, hh, ww) => g.box(x(0.095), y0, z0, 0.006, hh, ww, '#dff0ff', { jitter: 0, bevel: 0 });
+  // a grid, then a toy drawn in white lines: a train (k 0), a rocking horse (1) or a robot (2)
+  for (let q = 1; q < 4; q++) L(y - h / 2 + 0.07 + (h - 0.14) * q / 4, z, 0.008, w - 0.14);
+  if (k === 0) { L(y - 0.12, z - 0.15, 0.03, 0.7); L(y + 0.15, z - 0.15, 0.03, 0.7); L(y - 0.12, z - 0.5, 0.3, 0.03); L(y - 0.12, z + 0.2, 0.3, 0.03); L(y + 0.15, z + 0.05, 0.25, 0.03); L(y + 0.4, z + 0.05, 0.03, 0.32); g.cyl(x(0.1), y - 0.26, z - 0.32, 0.1, 0.1, 0.006, 10, '#dff0ff', { jitter: 0 }); }
+  else if (k === 1) { L(y + 0.02, z - 0.32, 0.03, 0.64); L(y + 0.02, z + 0.3, 0.32, 0.03); L(y + 0.32, z + 0.3, 0.03, 0.2); L(y - 0.2, z - 0.25, 0.22, 0.03); L(y - 0.2, z + 0.2, 0.22, 0.03); L(y - 0.24, z - 0.42, 0.03, 0.84); }
+  else { L(y - 0.25, z - 0.18, 0.42, 0.03); L(y - 0.25, z + 0.18, 0.42, 0.03); L(y + 0.17, z - 0.18, 0.03, 0.39); L(y - 0.25, z - 0.18, 0.03, 0.39); L(y + 0.2, z - 0.1, 0.18, 0.03); L(y + 0.2, z + 0.1, 0.18, 0.03); L(y + 0.38, z - 0.1, 0.03, 0.23); }
+}
+function painting(g, fx, s, y, z, w, h, k) {
+  const x = (o) => fx - s * o, col = TOY[k % TOY.length];
+  g.box(x(0.05), y - h / 2, z, 0.06, h, w, BRASS, { jitter: 0.02, bevel: 0 });
+  g.box(x(0.085), y - h / 2 + 0.08, z, 0.01, h - 0.16, w - 0.16, k % 2 ? '#fbf3e0' : '#e4f1fb', { jitter: 0, bevel: 0 });
+  const fl = { detail: 0, sx: 0.12, jitter: 0 };
+  if (k % 3 === 0) { // a teddy
+    g.sphere(x(0.1), y - 0.08, z, 0.2, '#a8693f', fl); g.sphere(x(0.1), y + 0.2, z, 0.14, '#a8693f', fl);
+    for (const q of [-1, 1]) g.sphere(x(0.1), y + 0.31, z + q * 0.11, 0.05, '#a8693f', fl);
+    g.sphere(x(0.12), y + 0.07, z, 0.05, col, fl);
+  } else if (k % 3 === 1) { // a present
+    g.box(x(0.1), y - 0.25, z, 0.03, 0.4, 0.46, col, { jitter: 0, bevel: 0 });
+    g.box(x(0.115), y - 0.25, z, 0.01, 0.41, 0.08, C.gold, { jitter: 0, bevel: 0 });
+    for (const q of [-1, 1]) g.sphere(x(0.12), y + 0.2, z + q * 0.09, 0.08, C.gold, fl);
+  } else { // a Christmas tree with a star
+    for (let t = 0; t < 3; t++) g.pushT(x(0.1), y - 0.28 + t * 0.16, z, 0, 0, s * Math.PI / 2).cone(0, -0.01, 0, 0.3 - t * 0.07, 0.03, 3, '#2fa45a', { jitter: 0, a0: Math.PI / 2 }).pop();
+    g.sphere(x(0.12), y + 0.3, z, 0.06, C.gold, { ...fl, e: EMIT.GLOW });
+  }
+}
+function noticeBoard(g, fx, s, y, z, w, h, k) {
+  const x = (o) => fx - s * o;
+  g.box(x(0.05), y - h / 2, z, 0.06, h, w, WOODD, { jitter: 0.02, bevel: 0 });
+  g.box(x(0.085), y - h / 2 + 0.06, z, 0.01, h - 0.12, w - 0.12, '#c08a5a', { jitter: 0.04, bevel: 0 });
+  // little notes and lists pinned up at slight angles (the Nice List, wrapping orders, a drawing of Jack...)
+  for (let q = 0; q < 5; q++) {
+    const zz = z + (hsh(q, k) - 0.5) * (w - 0.45), yy = y + (hsh(k, q) - 0.5) * (h - 0.4);
+    g.pushT(x(0.098), yy, zz, 0, (hsh(q + k, 3) - 0.5) * 0.5).box(0, -0.13, 0, 0.006, 0.26, 0.2, ['#fff8e6', '#ffe08a', '#bfe6ff', '#ffd0dc'][(q + k) % 4], { jitter: 0, bevel: 0 }).pop();
+    g.sphere(x(0.105), yy + 0.1, zz, 0.025, TOY[(q * 2 + k) % TOY.length], { detail: 0, jitter: 0 });
+  }
+}
+// a wooden sign over a doorway with a picture of what's through it
+function doorSign(L, z, f, kind) {
+  const g = L.main, y = DOOR_H + 0.32, zz = z + f * (WALL / 2 + 0.1);
+  g.box(0, y, zz, 1.5, 0.78, 0.08, WOODD, { jitter: 0.03 });
+  g.box(0, y + 0.07, zz + f * 0.045, 1.32, 0.64, 0.02, '#f4e6c8', { jitter: 0.02, bevel: 0 });
+  const zf = zz + f * 0.07, cy = y + 0.39;
+  if (kind === 'belts') for (const dx of [-0.3, 0.05]) for (const q of [-1, 1]) g.pushT(dx, cy, zf, 0, 0, q * 0.8).box(0, -0.15, 0, 0.09, 0.3, 0.03, '#3d9bff', { jitter: 0, bevel: 0 }).pop();
+  else if (kind === 'wrap') { g.box(-0.22, cy - 0.22, zf, 0.44, 0.38, 0.04, '#e8364f', { jitter: 0 }); g.box(-0.22, cy - 0.22, zf + f * 0.02, 0.08, 0.39, 0.04, C.gold, { jitter: 0, bevel: 0 }); for (const q of [-1, 1]) g.sphere(q * 0.1 - 0.22, cy + 0.2, zf, 0.09, C.gold, { detail: 1, sz: 0.4, jitter: 0 }); g.sphere(0.3, cy, zf, 0.13, '#3ddc84', { detail: 1, sz: 0.4, jitter: 0 }); }
+  else if (kind === 'boiler') { g.cone(0, cy - 0.25, zf, 0.2, 0.5, 7, '#ff8a2a', { e: EMIT.GLOW, jitter: 0 }); g.cone(0, cy - 0.25, zf + f * 0.04, 0.11, 0.32, 7, '#ffe07a', { e: EMIT.GLOW, jitter: 0 }); }
+  else if (kind === 'hall') { g.pushT(0, cy, zf); gear(g, 0, 0, 0, 0.22, 0.05, BRASS, 'z'); g.pop(); for (const q of [-1, 1]) g.sphere(q * 0.45, cy, zf, 0.07, '#bfe6ff', { detail: 1, jitter: 0, e: EMIT.GLOW }); }
+}
+// a stretch of carpet runner: red with a gold edge, lying flat on the floor
+function runner(g, x, z0, z1, w) {
+  const cz = (z0 + z1) / 2, d = z1 - z0;
+  g.box(x, 0, cz, w - 0.24, 0.022, d - 0.24, '#b02a3a', { jitter: 0.03, bevel: 0 });
+  for (const q of [-1, 1]) { g.box(x + q * (w / 2 - 0.06), 0, cz, 0.12, 0.022, d, '#e0b04a', { jitter: 0.02, bevel: 0 }); g.box(x, 0, cz + q * (d / 2 - 0.06), w - 0.24, 0.022, 0.12, '#e0b04a', { jitter: 0.02, bevel: 0 }); }
+  // a row of white snowflake dots down the middle
+  for (let z = z0 + 0.7; z < z1 - 0.5; z += 1.1) g.cyl(x, 0.02, z, 0.13, 0.13, 0.008, 8, '#f6e9d0', { jitter: 0, bevel: 0 });
+}
+function dress(L, D) {
+  const g = L.main, R = D.rooms;
+  R.forEach((r, i) => {
+    for (const s of [-1, 1]) {
+      const fx = s < 0 ? r.x0 : r.x1;
+      // the wrapping room's walls are papered in candy stripes
+      if (r.id === 'wrap') for (let z = r.z0 + 0.2; z < r.z1 - 0.2; z += 0.6) g.box(fx - s * 0.01, 1.32, z + 0.15, 0.02, r.h - 2.65, 0.3, '#f5c2cc', { jitter: 0.02, bevel: 0 });
+      if (r.id === 'hall') for (let z = r.z0 + 0.5; z < r.z1 - 0.4; z += 1.0) g.box(fx - s * 0.01, 1.32, z, 0.02, r.h - 2.65, 0.14, '#eaf3fb', { jitter: 0.02, bevel: 0 });
+      // the bays between the posts: a picture, a notice board or a patch of bare brick
+      const posts = []; for (let z = r.z0 + 1.5; z < r.z1 - 0.5; z += 3) posts.push(z);
+      for (let k = 0; k + 1 < posts.length; k++) {
+        const z = (posts[k] + posts[k + 1]) / 2, hh = hsh(z * 1.7, s + i * 3);
+        if (r.id === 'hall') continue; // (the hall has its cogs and banners)
+        const y = Math.min(2.6, r.h - 2.6);
+        if (hh < 0.34) blueprint(g, fx, s, y + 0.05, z, 1.3, 0.95, (k + i) % 3);
+        else if (hh < 0.6) painting(g, fx, s, y + 0.1, z, 0.95, 1.05, k * 2 + i + (s > 0 ? 1 : 0));
+        else if (hh < 0.8) noticeBoard(g, fx, s, y, z, 1.4, 0.9, k + i * 5);
+        else brickPatch(g, fx - s * 0.015, 1.9, z, 1.6, Math.min(1.6, r.h - 4.2), s);
+      }
+      // garlands with fairy lights swagging from post to post, just under the frost
+      const gy = r.h - 1.45;
+      for (let k = 0; k + 1 < posts.length; k++) swag(L, [fx - s * 0.17, gy, posts[k]], [fx - s * 0.17, gy, posts[k + 1]], 0.38, k * 2 + i);
+      // a red bow on each post where two swags meet
+      for (const z of posts) { const x = fx - s * 0.2; g.sphere(x, gy - 0.02, z - 0.09, 0.09, '#d62f45', { detail: 0, sx: 0.5, jitter: 0 }); g.sphere(x, gy - 0.02, z + 0.09, 0.09, '#d62f45', { detail: 0, sx: 0.5, jitter: 0 }); g.sphere(x - s * 0.02, gy - 0.02, z, 0.05, '#a81f33', { detail: 0, jitter: 0 }); }
+    }
+    // garlands along the end walls too, either side of the doorways
+    const ends = [{ z: i === 0 ? r.z0 + 0.17 : r.z0 + WALL / 2 + 0.17, hw: i === 0 ? -1 : r.door / 2 }, { z: i === R.length - 1 ? r.z1 - 0.17 : r.z1 - WALL / 2 - 0.17, hw: i === R.length - 1 ? -1 : R[i + 1].door / 2 }];
+    for (const e of ends) {
+      const gy = r.h - 1.45, spans = e.hw < 0 ? [[r.x0 + 0.3, r.x1 - 0.3]] : [[r.x0 + 0.3, -e.hw - 0.95], [e.hw + 0.95, r.x1 - 0.3]];
+      for (const [a, b] of spans) { const n = Math.ceil((b - a) / 3); if (b - a < 0.8) continue; for (let k = 0; k < n; k++) swag(L, [a + (b - a) * k / n, gy, e.z], [a + (b - a) * (k + 1) / n, gy, e.z], 0.34, k + i * 2); }
+    }
+    // each doorway: lights over the frame on both sides, and a sign saying what's through it
+    if (i > 0) {
+      const hw = r.door / 2;
+      for (const f of [-1, 1]) swag(L, [-hw - 0.2, DOOR_H + 0.28, r.z0 + f * (WALL / 2 + 0.16)], [hw + 0.2, DOOR_H + 0.28, r.z0 + f * (WALL / 2 + 0.16)], 0.16, i * 3 + f);
+      doorSign(L, r.z0, -1, r.id);
+    }
+  });
+  // carpet runners down the rooms you walk through
+  const rm = (id) => R.find((q) => q.id === id);
+  if (rm('stairs')) runner(g, 0, 3.0, rm('stairs').z1 - 0.3, 2.0);
+  if (rm('wrap')) runner(g, 0, rm('wrap').z0 + 0.6, 56.0, 1.9);
+  if (rm('boiler')) runner(g, 0, rm('boiler').z0 + 0.6, 73.4, 1.9);
+  // the hall: banners, organ pipes round the clock, ice growing in the corners, baubles, lights round the pillars
+  const H = rm('hall');
+  if (H) {
+    for (const s of [-1, 1]) for (const z of [88.5, 97.5]) {
+      const x = s < 0 ? H.x0 + 0.06 : H.x1 - 0.06, xf = (o) => x - s * o;
+      g.box(x, 4.4, z, 0.05, 5.0, 1.7, '#b3283a', { jitter: 0.02, bevel: 0 });
+      for (const q of [-1, 1]) g.box(xf(0.035), 4.4, z + q * 0.78, 0.03, 5.0, 0.14, '#e0b04a', { jitter: 0, bevel: 0 });
+      g.box(xf(0.035), 9.25, z, 0.03, 0.16, 1.7, '#e0b04a', { jitter: 0, bevel: 0 });
+      g.cyl(xf(0.04), 9.38, z - 1.05, 0.05, 0.05, 0.1, 6, BRASS, { jitter: 0 });
+      rope(g, [xf(0.05), 9.42, z - 1.0], [xf(0.05), 9.42, z + 1.0], 0.045, BRASS);
+      // a snowflake on it, and a gold tassel
+      for (let q = 0; q < 3; q++) g.pushT(xf(0.04), 7.3, z, 0, q * Math.PI / 3).box(0, -0.55, 0, 0.02, 1.1, 0.1, '#ffffff', { jitter: 0, bevel: 0 }).pop();
+      g.sphere(xf(0.06), 7.3, z, 0.1, '#ffffff', { detail: 1, sx: 0.3, jitter: 0 });
+      g.cone(xf(0.03), 4.0, z, 0.12, 0.42, 8, '#e0b04a', { jitter: 0 });
+    }
+    // organ pipes on the far wall either side of the clock
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const x = s * (3.4 + k * 0.62), top = 10.6 - Math.abs(k - 1.5) * 0.9 - k * 0.25, z = H.z1 - 0.38;
+      g.cyl(x, 2.6, z, 0.24, 0.24, top - 2.6, 12, k % 2 ? BRASS : '#c4903c', { jitter: 0.02 });
+      g.cyl(x, top, z, 0.27, 0.24, 0.12, 12, '#a87a2e', { jitter: 0 });
+      g.box(x, 3.4 + (k % 3) * 0.3, z + 0.18, 0.18, 0.12, 0.08, '#3a2e26', { jitter: 0, bevel: 0 });
+      g.box(x, 2.4, z + 0.1, 0.3, 0.2, 0.3, WOODD, { jitter: 0.02 });
+    }
+    // Jack's ice creeping in from the corners
+    for (const [cx, cz] of [[H.x0 + 0.7, H.z0 + 0.8], [H.x1 - 0.7, H.z0 + 0.8], [H.x0 + 0.7, H.z1 - 0.8], [H.x1 - 0.7, H.z1 - 0.8]]) {
+      for (let k = 0; k < 7; k++) {
+        const a = hsh(k, cx) * TAU, rr = 0.15 + hsh(cz, k) * 0.55, h = 0.9 + hsh(k, cz) * 2.0;
+        L.ice.pushT(cx + Math.cos(a) * rr, 0, cz + Math.sin(a) * rr, a, (hsh(k + 7, cx) - 0.3) * 0.5).cyl(0, 0, 0, 0, 0.18 + hsh(cx, k) * 0.22, h, 6, k % 3 ? C.iceLight : '#e8f6ff', { jitter: 0.03 }).pop();
+      }
+    }
+    // giant baubles hanging from the beams
+    [[-4.2, 86, 9.6, '#d62f45'], [4.2, 86, 9.9, '#e0b04a'], [-9.5, 90, 9.2, '#2fa45a'], [9.5, 90, 9.4, '#d62f45'], [-4.5, 100, 9.7, '#e0b04a'], [4.5, 100, 9.3, '#2fa45a'], [-9.5, 97, 9.8, '#3d9bff'], [9.5, 97, 9.1, '#e0b04a']].forEach(([x, z, y, c], k) => {
+      g.cyl(x, y + 0.4, z, 0.012, 0.012, H.h - 0.3 - (y + 0.4), 4, C.iron, { jitter: 0 });
+      g.sphere(x, y, z, 0.42 + (k % 3) * 0.06, c, { detail: 2, jitter: 0 });
+      g.cyl(x, y + 0.36, z, 0.1, 0.1, 0.12, 8, BRASS, { jitter: 0 });
+    });
+    // fairy lights spiralling up the pillars
+    for (const p of D.pillars) {
+      const rr = p.r - 0.02, n = 70;
+      for (let k = 0; k < n; k++) { const t = k / n, a = t * TAU * 3.2, y = 0.9 + t * (H.h - 2.8); bulb(g, p.x + Math.cos(a) * rr, y, p.z + Math.sin(a) * rr, 0.05, C.lights[k % C.lights.length]); }
+    }
+  }
+}
+
 // ------------------------------------------------------------------ the static build of a delve
 export function buildDelve(D) {
   const L = { main: new GB(), ice: new GB(), glow: new GB() };
-  shell(L, D); icicles(L, D); lanterns(L, D);
+  shell(L, D); dress(L, D); icicles(L, D); lanterns(L, D);
   if (D.stair) stairs(L, D);
   if (D.conveyors) belts(L, D);
   (D.props || []).forEach((p, i) => { if (p.k === 'shelf') shelfUnit(L.main, p, i); else if (p.k === 'crate') crate(L.main, p); else if (p.k === 'table') wrapTable(L.main, p); else if (p.k === 'gifts') giftTower(L.main, p, i); else if (p.k === 'coal') coalCrate(L.main, p); });

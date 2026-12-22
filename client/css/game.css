@@ -782,3 +782,32 @@ body.touch .frozenmsg{backdrop-filter:none;-webkit-backdrop-filter:none;backgrou
 body.touch .bossbar{width:min(300px,56vw);padding:4px 10px 5px}
 body.touch .bossbar b{font-size:12.5px}
 #hud.delve .t-buildbtn{display:none}
+/* v0.23 quest helper: the gold marker (and your own blue map marker) floating over where to go */
+.wp{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;margin:-17px 0 0 -17px;width:34px;will-change:transform;transition:opacity .25s}
+.wp-b{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#ffe27a,#f0a500 70%);border:2.5px solid #fff;box-shadow:0 3px 10px rgba(20,32,74,.45),0 0 0 4px rgba(255,201,60,.28);color:#5a3300;animation:wpPulse 1.8s ease-in-out infinite}
+.wp-ic svg{width:19px;height:19px;display:block;stroke-width:2.5}
+.wp-d{margin-top:3px;font-size:12.5px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap}
+.wp-l{font-size:11px;font-weight:700;color:#ffe9a8;text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.wp-ar{position:absolute;left:50%;top:50%;width:0;height:0;margin:-7px 0 0 -5px;border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent #fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));display:none;transform-origin:5px 7px}
+.wp.edge .wp-ar{display:block}
+.wp.edge .wp-l,.wp.nolabel .wp-l{display:none}
+.wp.faint{opacity:.45}
+.wp.pin .wp-b{background:radial-gradient(circle at 35% 30%,#9fd0ff,#2f7de1 70%);box-shadow:0 3px 10px rgba(20,32,74,.45),0 0 0 4px rgba(90,170,255,.3);color:#fff}
+.wp.pin .wp-l{color:#cfe6ff}
+@keyframes wpPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+body.noanim .wp-b{animation:none}
+.qrow.qfol{display:flex;align-items:center;gap:10px}.qrow.qfol>div{flex:1;min-width:0}.qrow.qfol .btn{flex:none;white-space:nowrap}
+.quest .qtr{color:#ffe27a}.quest .qnext{display:block}
+.map-hint{position:absolute;left:50%;bottom:calc(14px + var(--safe-b));transform:translateX(-50%);padding:7px 14px;border-radius:99px;background:rgba(14,24,60,.62);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:calc(100% - 260px);overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.map-hint{bottom:calc(60px + var(--safe-b));max-width:calc(100% - 30px)}}
+/* v0.23 backpack: Launchers / Outfit tabs */
+.bagtabs{display:flex;gap:8px;margin:-2px 0 12px;flex-wrap:wrap}
+.bagtabs button{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:700;color:#fff}
+.bagtabs button svg{width:17px;height:17px}
+.bagtabs button[aria-selected=true]{background:var(--gold);color:#14204a}
+.outfit label{display:flex;align-items:baseline;gap:8px}.outfit label small{color:var(--muted);font-weight:600;font-size:12px}
+.outfit{margin-top:10px}
+.outfit .cos{min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.outfit .cos.more{opacity:.55;border:2px dashed rgba(255,255,255,.25);background:transparent}
+.cdot{display:block;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.outfit-note{margin:0 0 4px;font-size:13.5px;color:#ffe9a8}

@@ -96,10 +96,12 @@ const fireAt = (sel) => p.evaluate((sel) => {
   const t = sel === 'jack' ? room.players.get(room.delve.st.workshop.boss) : [...room.players.values()].filter((q) => q.imp && q.home && q.home.delve && !q.boss && !q.frozen).sort((x, y) => Math.hypot(x.m.x - me.m.x, x.m.z - me.m.z) - Math.hypot(y.m.x - me.m.x, y.m.z - me.m.z))[0];
   if (!t) return null;
   t.invuln = 0; me.lastThrow = -9; rp.lastThrow = -99; room.time += 1; me.ammo.snowball = 9; rp.ammo.snowball = 9; rp.reloadT = 0; me.reloadT = 0;
-  g.aimPoint = [t.m.x, t.m.y + 0.8, t.m.z]; g.fire(0.4);
+  // lead a moving target a little (flight time from the distance), as the lock-on would
+  const d = Math.hypot(t.m.x - me.m.x, t.m.z - me.m.z), ft = d / 26;
+  g.aimPoint = [t.m.x + (t.m.vx || 0) * ft, t.m.y + 0.8, t.m.z + (t.m.vz || 0) * ft]; g.fire(0.4);
   return { id: t.id, w: t.warmth, flying: g.snowballs.balls.size };
 }, sel);
-await place(0, 30, 0); await step(10);
+await place(0, 27.2, 0); await step(10); // (clear of the crates between the belts)
 let shots = [], flewFor = 0, impHit = false;
 for (let i = 0; i < 12 && !impHit; i++) {
   const s0 = await fireAt('imp'); if (!s0) break;
@@ -178,6 +180,9 @@ await p.evaluate(() => { const g = window.__snowtopia.game, room = g.transport.r
 await step(100);
 const won = await p.evaluate(() => { const g = window.__snowtopia.game; return { bar: !document.getElementById('bossbar').classList.contains('hidden'), jack: [...g.players.values()].some((q) => q.info.boss), scrap: [...g.ents.values()].some((r) => r.e.k === 'scrap'), lift: g.delve.v.workshop.lift.visible, rink: g.delve.tiles.workshop.some((t) => t.ice), banner: window.__banners.join(' || ') }; });
 ok('out-snowballed, he escapes through the skylight: bar gone, the floor thaws, a scrap of paper and the lift appear', !won.bar && !won.jack && won.scrap && won.lift && !won.rink && /escaped/.test(won.banner), JSON.stringify(won));
+// (one of Jack's last icicles may have frozen you as he went: thaw out first)
+await p.evaluate(() => { const room = window.__snowtopia.game.transport.room; if (window.__me.frozen) room.thaw(window.__me); });
+await step(10);
 await p.evaluate(() => { const g = window.__snowtopia.game, s = [...g.ents.values()].find((r) => r.e.k === 'scrap'); window.__put(s.e.x + 1, s.e.y - 1.08, s.e.z, -Math.PI / 2); });
 await step(10);
 const sp = await prompt(); await act(); await step(20);

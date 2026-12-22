@@ -8,6 +8,7 @@ import { TEAMS } from '../../../shared/constants.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 import { POWERS } from '../../../shared/sim/rules.js';
 import { timeLabel } from '../world/Sky.js';
+import { questGoals } from '../game/goals.js';
 
 const HALF = 150, SPAN = 300;
 const TAU = Math.PI * 2;
@@ -269,7 +270,8 @@ export class MapScreen {
       <button class="map-keybtn" aria-label="Map key">Key</button>
       <div class="map-key hidden"></div>
       <div class="map-quests"></div>
-      <div class="map-tip"></div>`;
+      <div class="map-tip"></div>
+      <div class="map-hint"></div>`;
     document.body.appendChild(el);
     this.el = el; this.cv = el.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
     this.layer = document.createElement('canvas'); this.lctx = this.layer.getContext('2d');
@@ -289,6 +291,7 @@ export class MapScreen {
     if (g.mode.teams) { this.follow = false; this.cx = A.x; this.cz = A.z; this.s = Math.min(this.w / (A.hx * 2.4), this.h / (A.hz * 2.4)); }
     else { this.s = Math.max(this.fitScale(), Math.min(this.w, this.h) / 130); this.center(); }
     this.clampView();
+    this.hint();
     this.raf = requestAnimationFrame(this.loop);
     this.onKey = (e) => { if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); ui.closeModal(); } };
     addEventListener('keydown', this.onKey);
@@ -313,6 +316,7 @@ export class MapScreen {
       [sw('#ffc93c', '!'), 'Someone has a quest for you'],
       [sw('#ffc93c', '?'), 'Quest step: talk to them'],
       [sw('#f0a500', '★'), 'Quest goal'],
+      [sw('#2f7de1', '●'), 'Your marker (hold a spot to place it)'],
       [sw('#f08a24'), 'Campfire: warm up'],
       [sw('#d64545'), "Santa's Toy Works"],
       [sw('#9a5a2f'), 'Cocoa stand (shop)'],
@@ -350,14 +354,21 @@ export class MapScreen {
 
   bind() {
     const cv = this.cv;
+    const noHold = () => { if (this.holdT) { clearTimeout(this.holdT); this.holdT = 0; } };
     cv.addEventListener('pointerdown', (e) => {
       cv.setPointerCapture(e.pointerId);
-      this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+      const p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+      this.ptrs.set(e.pointerId, p);
+      noHold();
+      // hold a spot (without moving) to put your marker there
+      if (this.ptrs.size === 1 && this.canPin() && e.button !== 2) this.holdT = setTimeout(() => { this.holdT = 0; if (this.ptrs.get(e.pointerId) === p) { p.held = true; this.dropPin(p.x, p.y); } }, 480);
       if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: this.s }; }
     });
+    cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (this.canPin()) this.dropPin(e.clientX, e.clientY); });
     cv.addEventListener('pointermove', (e) => {
       const p = this.ptrs.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (Math.hypot(p.x - p.x0, p.y - p.y0) > 9) noHold();
       if (this.ptrs.size === 1) { this.cx -= dx / this.s; this.cz -= dy / this.s; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) this.follow = false; this.clampView(); this.dirty = true; }
       else if (this.ptrs.size === 2 && this.pinch) {
         const [a, b] = [...this.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -367,7 +378,8 @@ export class MapScreen {
     });
     const up = (e) => {
       const p = this.ptrs.get(e.pointerId); if (!p) return;
-      this.ptrs.delete(e.pointerId); this.pinch = null;
+      this.ptrs.delete(e.pointerId); this.pinch = null; noHold();
+      if (p.held) return;
       if (performance.now() - p.t0 < 280 && Math.hypot(p.x - p.x0, p.y - p.y0) < 8) {
         const now = performance.now();
         if (now - (this.lastTap || 0) < 300) { this.zoomAt(1.8, p.x, p.y); this.follow = false; this.lastTap = 0; }
@@ -378,9 +390,35 @@ export class MapScreen {
     cv.addEventListener('wheel', (e) => { e.preventDefault(); this.follow = false; this.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
   }
 
-  // tapping a marker or landmark names it
+  // your marker (v0.23): hold a spot on the map, then follow the blue marker in the world (Guide.js)
+  canPin() { const g = this.game; return !!(g.guide && g.mode && g.mode.id === 'freeRoam'); }
+  dropPin(px, py) {
+    const v = this.view(), x = clamp((px - v.ox) / v.s, -HALF + 2, HALF - 2), z = clamp((py - v.oy) / v.s, -HALF + 2, HALF - 2);
+    const m = this.game.me.m, [mx, mz] = this.game.mapXZ(m.x, m.y, m.z);
+    if (Math.hypot(x - mx, z - mz) < 7) { this.tip('That\'s where you are already!', px, py); return; }
+    this.game.guide.setPin(x, z);
+    this.game.audio.play('click');
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) { /* (not on every phone) */ }
+    this.tip('Marker placed! Follow the blue marker', px, py);
+    this.dirty = true; this.hint();
+  }
+  tip(text, x, y) {
+    const tip = this.el.querySelector('.map-tip');
+    tip.textContent = text; tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    tip.classList.remove('on'); void tip.offsetWidth; tip.classList.add('on');
+  }
+  hint() {
+    const h = this.el.querySelector('.map-hint'), on = this.canPin();
+    h.classList.toggle('hidden', !on);
+    if (on) h.textContent = this.game.guide.pin() ? 'Tap your blue marker to remove it · hold somewhere else to move it' : (this.app_touch() ? 'Hold a spot to put a marker there' : 'Hold (or right-click) a spot to put a marker there');
+  }
+  app_touch() { return !!this.ui.isTouch; }
+
+  // tapping a marker or landmark names it (and tapping your own marker takes it away)
   tapInfo(px, py) {
     const v = this.view(), X = (x) => v.ox + x * v.s, Y = (z) => v.oy + z * v.s;
+    const pin = this.canPin() && this.game.guide.pin();
+    if (pin && Math.hypot(X(pin.x) - px, Y(pin.z) - py) < 24) { this.game.guide.clearPin(); this.tip('Marker removed', px, py); this.dirty = true; this.hint(); return; }
     let best = null, bd = 26;
     const consider = (x, z, name) => { const d = Math.hypot(X(x) - px, Y(z) - py); if (d < bd) { bd = d; best = { x, z, name }; } };
     for (const m of landmarks(this.game.L)) consider(m.x, m.z, m.name);
@@ -398,27 +436,8 @@ export class MapScreen {
     return Math.hypot(p.x - me.x, p.z - me.z) < 45 && Math.abs(p.y - me.y) < 60;
   }
 
-  // quest steps with a place you can mark
-  questTargets() {
-    const g = this.game, out = [], L = g.L;
-    const col = new Set(g.profile.data.collected || []);
-    for (const [qid, st] of Object.entries(g.quests || {})) {
-      const Q = QUESTS[qid]; if (!Q || st.done) continue;
-      const step = Q.steps[st.step]; if (!step) continue;
-      const add = (x, z, icon, label) => out.push({ x, z, icon, label, q: Q.name });
-      if (step.type === 'talk') { const n = L.npcs.find((q) => q.id === step.npc); if (n) add(n.x, n.z, 'star', n.name); }
-      if (step.type === 'deliver') for (const id of step.npcs) if (!(st.got || []).includes(id)) { const n = L.npcs.find((q) => q.id === id); if (n) add(n.x, n.z, 'mug', n.name); }
-      if (step.type === 'rescue') for (const c of L.collectibles) if (c.kind === 'calf' && !col.has(c.id)) add(c.x, c.z, 'calf', 'Lost calf');
-      if (step.type === 'collect' && step.kind === 'shard') for (const c of L.collectibles) if (c.kind === 'shard' && !(g.shards && g.shards.has(c.id))) add(c.x, c.z, 'gem', 'Star shard');
-      if (step.type === 'collect' && step.kind === 'snowflake') for (const c of L.collectibles) if (c.kind === 'snowflake' && !col.has(c.id)) add(c.x, c.z, 'flake', 'Golden snowflake');
-      if (step.type === 'lightTree') add(0, 0, 'star', 'The Great Tree');
-      if (step.type === 'hitTarget') for (const t of L.targets || []) add(t.x, t.z, 'star', 'Practice snowman');
-      if (step.type === 'freezeImp') for (const zz of L.impZones || []) add(zz.x, zz.z, 'bolt', 'Snow imps');
-      // a delve: its door (and the scrap that's waiting down there)
-      if (step.type === 'delve' || (step.type === 'collect' && step.kind === 'scrap')) { const d = L.delves && L.delves[step.id || 'workshop']; if (d) add(d.door.x, d.door.z, 'star', 'The frosted door'); }
-    }
-    return out;
-  }
+  // quest steps with a place you can mark (the same places the quest helper points at: game/goals.js)
+  questTargets() { return questGoals(this.game).map((v) => ({ x: v.x, z: v.z, icon: v.mi, label: v.label, q: v.qn, id: v.q })); }
 
   loop = (t) => {
     this.raf = requestAnimationFrame(this.loop);
@@ -502,6 +521,18 @@ export class MapScreen {
         if (s > 2.4 || mk) label(n.name, x, y - 15, clamp(9 + s * 1.5, 11, 14), mk ? 'quest' : 'name');
       }
       if (g.shards && g.shards.size >= 5 && !g.treeLit) badge(ctx, X(0), Y(0), 12 + pulse * 2, '#f0a500', ICON.star);
+      // your own marker: a blue pin
+      const pin = this.canPin() && g.guide.pin();
+      if (pin) {
+        const px = X(pin.x), py = Y(pin.z);
+        ctx.strokeStyle = 'rgba(47,125,225,' + (0.7 - pulse * 0.5) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, 10 + pulse * 9, 0, TAU); ctx.stroke();
+        ctx.fillStyle = 'rgba(20,32,74,.3)'; ctx.beginPath(); ctx.ellipse(px + 1, py + 1, 6, 3, 0, 0, TAU); ctx.fill();
+        ctx.save(); ctx.translate(px, py);
+        ctx.fillStyle = '#2f7de1'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-4, -8, -10, -12, -10, -20); ctx.arc(0, -20, 10, Math.PI, 0); ctx.bezierCurveTo(10, -12, 4, -8, 0, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -20, 3.6, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
       // room events, the moonlight gift and Santa's golden bell
       if (g.explore) for (const mk of g.explore.markers()) {
         ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + pulse * 0.3) + ')'; ctx.beginPath(); ctx.arc(X(mk.x), Y(mk.z), 13 + pulse * 5, 0, TAU); ctx.fill();

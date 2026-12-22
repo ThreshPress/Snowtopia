@@ -14,6 +14,7 @@ import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RAD
 import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
+import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
 const aimY = (p, k = 0.95) => p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
@@ -54,6 +55,7 @@ export class Game {
     this.ghostMat = new Material({ transparent: true, alpha: 0.55, castShadow: false, depthWrite: false, toon: 0, rim: 1 });
     this.explore = new ExploreView(this);
     this.delve = new DelveView(this);
+    this.guide = new Guide(this);
   }
 
   start(transport, info) {
@@ -129,6 +131,20 @@ export class Game {
     p.view.dispose(); if (p.pet) this.scene.remove(p.pet);
     this.players.delete(id); this.ui.playerRemoved(p);
   }
+  // someone changed their outfit (the Backpack): new hat, scarf, trail, finisher, title or pet
+  on_cos(m) {
+    const p = this.players.get(m.id); if (!p) return;
+    p.info.cos = m.cos || {};
+    if (!p.info.chief) p.view.setCosmetics(p.info.cos, p.team);
+    if ((p.info.pet || null) !== (m.pet || null)) {
+      if (p.pet) { this.scene.remove(p.pet); p.pet = null; }
+      p.info.pet = m.pet || null;
+      if (m.pet) { p.pet = makePetNode(this, m.pet); this.scene.add(p.pet); p.petPos = [p.x, p.y, p.z]; }
+    }
+    if (!p.isMe) { this.ui.playerRemoved(p); this.ui.playerAdded(p); }
+  }
+  // ask the server to wear something else (it checks you own it)
+  setOutfit(cos, pet) { this.send({ t: 'cos', cos, pet }); }
   on_pj(m) { this.addPlayer(m.p, false); if (!m.p.bot && !m.p.imp) this.ui.feed(m.p.name + ' joined'); }
   on_pl(m) { const p = this.players.get(m.id); if (p && !p.info.bot && !p.info.imp) this.ui.feed(p.info.name + ' left'); this.removePlayer(m.id); }
 
@@ -775,6 +791,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt);
+    this.guide.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
     this.app.santa.update(dt);

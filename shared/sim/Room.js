@@ -2,7 +2,7 @@
 // it runs on the Node server, inside the browser for solo play, and on the host
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
 import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES } from '../constants.js';
-import { CHARACTERS, ABILITIES, PLAYABLE } from '../content/characters.js';
+import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, NPC_CHATTER, BOT_LINE_GROUPS } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
@@ -327,6 +327,7 @@ export class Room {
       case 'talk': return this.onTalk(p, m.npc);
       case 'accept': return this.onAccept(p, m.q);
       case 'buy': return this.onBuy(p, m.item);
+      case 'cos': return this.onCos(p, m);
       case 'build': return this.onBuild(p, m);
       case 'scoop': return this.onScoop(p);
       case 'light': return this.onLight(p);
@@ -1322,6 +1323,18 @@ export class Room {
     if (fixed !== null) { p.quests[qid].n = fixed; if (first.count && fixed >= first.count) this.advanceQuest(p, qid); }
     this.syncQuests(p);
     this.send(p.id, { t: 'qstart', q: qid });
+  }
+
+  // changing your look in the middle of a game (the Backpack's Outfit tab, v0.23): looks only, never stats.
+  // Only things you own (p.cosOwned); colours stay as you joined (they're baked into the character's model).
+  onCos(p, m) {
+    if (p.bot || !m || typeof m !== 'object') return;
+    if (this.time - (p.cosT ?? -9) < 0.25) return;
+    p.cosT = this.time;
+    const want = m.cos && typeof m.cos === 'object' ? { ...m.cos, palette: p.cos.palette } : p.cos;
+    p.cos = sanitizeCos(want, p.cosOwned, p.char);
+    if ('pet' in m) p.pet = typeof m.pet === 'string' && Object.prototype.hasOwnProperty.call(PETS, m.pet) ? m.pet : null;
+    this.broadcast({ t: 'cos', id: p.id, cos: p.cos, pet: p.pet });
   }
 
   onBuy(p, item) {

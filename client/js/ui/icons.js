@@ -70,6 +70,8 @@ const P = {
   bell: '<path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5z"/><path d="M10.5 19.5a1.6 1.6 0 0 0 3 0M12 3.5v2"/>',
   spring: '<path d="M4 6h16"/><path d="M7 9l10 2-10 2 10 2-10 2"/><path d="M4 20h16"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  pin: '<path d="M12 21.5s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0c0 5-6.5 11.2-6.5 11.2z"/><circle cx="12" cy="10.2" r="2.4"/>',
+  shirt: '<path d="M8 3.5L3 6.5l2 4 2.2-1V20.5h9.6V9.5l2.2 1 2-4-5-3c-.6 1.6-2.1 2.6-4 2.6S8.6 5.1 8 3.5z"/>',
 };
 export function icon(name, extra = '') {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || P.ball}</svg>`;
