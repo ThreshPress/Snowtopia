@@ -222,14 +222,14 @@ export class AudioEngine {
       case 'squish': // a gumdrop: a soft wet pop that bends down
         this.tone(d, 'sine', 520 * p, 180 * p, t, 0.003, 0.28, 0.12); this.hiss(d, t, 0.12, 900 * p, 2, 0.25, 'bandpass', 300);
         break;
-      case 'shatter': // a snow globe breaking: a glassy chime cluster and a burst of crunch
+      case 'globe': // a snow globe breaking: a glassy chime cluster and a burst of crunch
         for (let i = 0; i < 6; i++) this.bell(d, 2200 + Math.random() * 2600, t + i * 0.025, 0.09, 0.4);
         this.hiss(d, t, 0.25, 3500, 1, 0.35, 'highpass');
         break;
       case 'catch': // a boomerang back in your mitten: a soft thwap and a bright twinkle
         this.hiss(d, t, 0.08, 700, 1, 0.4, 'lowpass', 300); this.bell(d, 1760, t + 0.03, 0.12, 0.3); this.bell(d, 2349, t + 0.08, 0.1, 0.3);
         break;
-      case 'rumble': // the Avalanche Roller rolling: a low tumbling growl
+      case 'rollrum': // a big snowball rolling (the Avalanche Roller, giant snowballs): a low tumbling growl
         this.hiss(d, t, 0.32, 160 * p, 1.2, 0.4, 'lowpass', 90); this.tone(d, 'sine', 70 * p, 55 * p, t, 0.02, 0.12, 0.3);
         break;
       case 'skip': // an ice puck skipping: a quick bright tick

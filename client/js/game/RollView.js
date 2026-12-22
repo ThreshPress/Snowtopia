@@ -140,7 +140,7 @@ export class RollView {
           b.trk = 0;
         }
         if (sp > 4 && R() < dt * 14) g.effects.soft.add(b.x - b.vx / sp * b.r, y + 0.2, b.z - b.vz / sp * b.r, (R() - 0.5) * 2, 1 + R() * 1.5, (R() - 0.5) * 2, 0.6, 0.2 + b.r * 0.12, [0.96, 0.98, 1], { grav: 3, drag: 1.2, grow: 1.3, a: 0.55 });
-        if (b.snd <= 0) { b.snd = 0.55; g.audio.play('rumble', { pos: [b.x, y, b.z], vol: clamp(sp / 14, 0.08, 0.6), pitch: 1.5 - b.r * 0.35 }); }
+        if (b.snd <= 0) { b.snd = 0.55; g.audio.play('rollrum', { pos: [b.x, y, b.z], vol: clamp(sp / 14, 0.08, 0.6), pitch: 1.5 - b.r * 0.35 }); }
       }
       if (close && b.mine > 0 && !b.full && b.r > ROLL_BALL.rMax - 0.01) { b.full = true; g.ui.callout('That is one GIANT snowball!', 'good'); }
       if (M && Math.hypot(M.x - b.x, M.z - b.z) < 8) b.h.bowl ? g.ui.toast('Penguin Bowling! Push the giant snowball onto the ice and knock them all over. They love it.', 'tip', 'bowlTip') : g.ui.toast('Run into the giant snowball to roll it. It grows as it goes!', 'tip', 'rollTip');

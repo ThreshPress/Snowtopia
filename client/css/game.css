@@ -815,3 +815,24 @@ body.noanim .wp-b{animation:none}
 .bossbar.warm{box-shadow:inset 0 0 0 2px rgba(255,190,120,.6),0 4px 16px rgba(10,20,60,.35)}
 .bossbar.warm b{color:#ffe2c0}
 .bossbar.warm .bb i{background:linear-gradient(90deg,#ff9a4a,#ffe08a);box-shadow:0 0 10px rgba(255,170,90,.8)}
+
+/* v0.26 finishing touches: title cards, the iris, boss entrances, buttons that give when pressed */
+.banner h2 span{display:inline-block;white-space:nowrap}
+.banner h2 i{display:inline-block;font-style:normal;animation:letterin .5s cubic-bezier(.2,1.5,.4,1) calc(var(--i)*26ms) backwards}
+@keyframes letterin{from{opacity:0;transform:translateY(-.7em) scale(1.5) rotate(-9deg)}}
+.banner p{display:inline-block;padding:5px 16px;border-radius:99px;background:rgba(20,36,90,.74);color:#fff;box-shadow:0 4px 14px rgba(10,20,60,.28);animation:ribbonin .4s cubic-bezier(.2,1.3,.4,1) .28s backwards}
+@keyframes ribbonin{from{opacity:0;transform:scaleX(.4)}}
+.iris{position:fixed;inset:0;overflow:hidden;z-index:60;pointer-events:none;display:none}
+.iris.on{display:block}
+.iris i{position:absolute;left:50%;top:54%;width:0;height:0;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 5px #8fd8ff,0 0 0 260vmax #14204c}
+.bosscard{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden}
+.bosscard u{position:absolute;left:0;right:0;height:13%;background:#0b1230;animation:cinebar var(--ms) both}
+.bosscard u:first-child{top:0;--o:-100%}.bosscard u:nth-child(2){bottom:0;--o:100%}
+@keyframes cinebar{0%,100%{transform:translateY(var(--o))}14%,86%{transform:none}}
+.bosscard div{position:absolute;left:6%;bottom:18%;animation:cinename var(--ms) both}
+.bosscard h2{margin:0;font-size:clamp(34px,8.5vw,72px);line-height:1;color:#eaf8ff;text-shadow:0 4px 0 #2f5fc4,0 10px 26px rgba(0,0,0,.5)}
+.bosscard small{display:inline-block;margin-bottom:6px;padding:3px 12px;border-radius:99px;background:#2f5fc4;color:#fff;font-size:clamp(13px,2.4vw,18px);font-weight:700}
+.bosscard.warm h2{color:#fff0d6;text-shadow:0 4px 0 #b3541e,0 10px 26px rgba(0,0,0,.5)}.bosscard.warm small{background:#b3541e}
+@keyframes cinename{0%,12%{opacity:0;transform:translateX(-40px)}26%{opacity:1;transform:none}86%{opacity:1;transform:translateX(10px)}100%{opacity:0;transform:translateX(40px)}}
+#hud,#tags,#touch{transition:opacity .25s}body.cine #hud,body.cine #tags,body.cine #touch,body.cine .callout,body.cine .banner{opacity:0}
+.tile,.ibtn,.slot{transition:transform .12s cubic-bezier(.2,1.6,.4,1)}.tile:active,.ibtn:active,.slot:active{transform:scale(.92)}

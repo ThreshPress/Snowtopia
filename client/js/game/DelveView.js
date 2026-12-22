@@ -13,6 +13,7 @@ import { DELVES, POCKET_MIN_Y, delveAt, dw, ownDelveTiles, roomOf, roomY, floorA
 import { BOSS_LINES, BOSS } from '../../../shared/sim/delve.js';
 import { buildDelve, buildIceGate, buildRolls, buildCannon, buildCannonIce, buildBoilerIce, buildFire, buildLift, buildRink, buildScrap } from '../assets/procedural/delves.js';
 import { buildPine, buildStump, buildGoat, buildPlug, buildPlugCracks, buildPoolIce, buildPoolWater, buildChute } from '../assets/procedural/hollow.js';
+import { CHARACTERS } from '../../../shared/content/characters.js';
 import { setDelveLights } from '../world/lights.js';
 import { C } from '../assets/palette.js';
 
@@ -427,7 +428,7 @@ export class DelveView {
     const bi = this.bossInfo();
     g.ui.bossBar && g.ui.bossBar(bi);
     // the boss fight has the battle music; back to the village tune when it's over
-    if (!!bi !== !!this.bossMusic) { this.bossMusic = !!bi; g.audio.music(bi ? 'battle' : g.mode.teams ? 'battle' : 'village'); }
+    if (!!bi !== !!this.bossMusic) { this.bossMusic = !!bi; if (bi && bi.k > 0.99) g.bossIntro(bi.p, bi.name, bi.kind, !!bi.warm); g.audio.music(bi ? 'battle' : g.mode.teams ? 'battle' : 'village'); }
   }
   // Thunderpaw's Hollow, every frame
   updateHollow(D, V, s, dt, vis, lit) {
@@ -515,7 +516,7 @@ export class DelveView {
       const s = this.st[D.id]; if (!s.bs || s.w) continue; // (gone as soon as it's won)
       const p = g.players.get(s.bs); if (!p) continue;
       if (!this.inside(D)) continue;
-      const info = { name: BOSS[D.boss].name, k: clamp(p.warmth / (p.max || 1), 0, 1), ph: s.ph };
+      const info = { p, kind: CHARACTERS[D.boss].kind, name: BOSS[D.boss].name, k: clamp(p.warmth / (p.max || 1), 0, 1), ph: s.ph };
       if (D.boss === 'thunderpaw') {
         info.warm = 1;
         if (s.ph === 3) { const need = BOSS.thunderpaw.plugHits, n = (s.pl || []).filter((h) => h >= need).length; info.sub = 'Break the ice plugs: ' + n + '/' + D.plugs.length; }
@@ -536,15 +537,15 @@ export class DelveView {
         const d = this.L.delves[D.id].door, dd = Math.hypot(m.x - d.x, m.z - d.z);
         if (dd < 2.3 && Math.abs(m.y - d.y) < 1.6) {
           const can = (g.quests && g.quests[D.quest]) || col.has('delve_' + D.id);
-          opts.push({ d: dd * 0.8, label: can ? D.text.enter : D.text.locked, icon: 'door', act: () => send('enter', { d: D.id }) });
+          opts.push({ d: dd * 0.8, label: can ? D.text.enter : D.text.locked, icon: 'door', act: () => (can ? g.ui.irisOut(() => send('enter', { d: D.id })) : send('enter', { d: D.id })) });
         }
       }
       return;
     }
     const at = delveAt(m.x, m.y, m.z); if (!at) return;
     const D = at.D, s = this.st[D.id];
-    for (const e of D.exits) { const d = Math.hypot(at.lx - e.x, at.lz - e.z); if (d < 2.0) opts.push({ d, label: D.text.exit, icon: 'door', act: () => send('exit') }); }
-    if (s.w && D.lift) { const d = Math.hypot(at.lx - D.lift[0], at.lz - D.lift[1]); if (d < 2.4) opts.push({ d: d * 0.5, label: D.text.lift, icon: 'lift', act: () => send('exit') }); }
+    for (const e of D.exits) { const d = Math.hypot(at.lx - e.x, at.lz - e.z); if (d < 2.0) opts.push({ d, label: D.text.exit, icon: 'door', act: () => g.ui.irisOut(() => send('exit')) }); }
+    if (s.w && D.lift) { const d = Math.hypot(at.lx - D.lift[0], at.lz - D.lift[1]); if (d < 2.4) opts.push({ d: d * 0.5, label: D.text.lift, icon: 'lift', act: () => g.ui.irisOut(() => send('exit')) }); }
     (D.boilers || []).forEach((b, i) => {
       if (s.b & (1 << i)) return;
       const d = Math.hypot(at.lx - b.x, at.lz - b.z) - b.r;

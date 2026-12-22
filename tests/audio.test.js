@@ -38,3 +38,9 @@ test('a later tap resumes sound that Safari left interrupted or suspended', () =
   }
   const r1 = c.resumes; a.unlock(); assert.equal(c.resumes, r1, 'nothing to do when it is already playing');
 });
+
+test('every sound has its own name (a second case of the same name would never play: v0.26)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const names = [...readFileSync(new URL('../client/js/audio/Audio.js', import.meta.url), 'utf8').matchAll(/^ {6}case '(\w+)'/gm)].map((m) => m[1]);
+  assert.ok(names.length > 60); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});

@@ -12,6 +12,13 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.26: "Finishing touches"
+- **The iris.** Going through a delve's door, riding a lift or chute, Go to and joining a world close the screen to a circle and open it again where you arrive (it also covers the moment a delve is first built).
+- **Boss entrances.** Thunderpaw and Jack Frost walk on with the camera on them, their name up and bars top and bottom, for 2.5 s; they can't be hurt or throw meanwhile, and a tap skips it.
+- **Title cards** land a letter at a time, with the line under them on a ribbon you can read over snow. Your character cheers when you get something new to keep. Tiles and hotbar slots give a little when pressed.
+- Fixed: two sounds shared names with older ones, so breaking out of ice played a snow globe's chime and deep rumbles played the Avalanche Roller's growl. A test now keeps names unique.
+- All of it is CSS and one camera blend (nothing extra to draw in play), and all of it is off with Reduce motion.
+
 ## Done in v0.25: "Roll it!"
 - **Giant snowballs you can roll.** Run into one and it rolls where you're heading (both hands on it, no new button). It grows on snow up to 4.6 m across, leaves a groove, picks up speed downhill, flattens Frost Imps, tumbles anyone in the way (never freezes them, never whoever's pushing) and bursts if it slams into something. Snowballs thrown at one stick to it. Three to find: by Aurora Lake, on the village green, at the top of the sled run. Left lying about, it crumbles and a fresh one turns up where it started.
 - **Penguin Bowling** on Aurora Lake: ten penguins in scarves queue up in a triangle, flap when they see it coming, toboggan off on their tummies, knock each other over, and waddle back for more. A score each go, "STRIKE!" with fireworks for all ten, a little XP and coins (more for your first strike). On the map, with a sign by the shore.

@@ -112,6 +112,7 @@ export class Game {
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
     this.roll.welcome(m.ro);
+    this.ui.irisIn();
     this.ui.onWelcome(this, m);
     if (m.token) this.app.sessionToken = { code: m.code, token: m.token, id: m.you };
     this.audio.music(this.mode.teams ? 'battle' : 'village');
@@ -704,6 +705,32 @@ export class Game {
     this.rig.yaw = m.yaw; this.rig.pitch = -0.12;
     this.effects.puff(m.p[0], m.p[1], m.p[2], 0.8, 18); this.audio.play('poof', { vol: 0.6 });
     if (this.world_view.trolley) this.world_view.trolley.visible = true;
+    this.ui.irisIn();
+  }
+  // A boss walks on: the camera swings over to them for a couple of seconds with their name up, then comes back to
+  // you. (They can't throw or be hurt yet: the Room gives them a moment.) A tap skips it.
+  bossIntro(p, name, kind, warm) {
+    if (!this.ui.fancy) return;
+    const dur = 2.5; this.cine = { p, t: 0, dur };
+    this.ui.bossCard(name, kind, dur * 1000, warm); this.audio.play(warm ? 'rumble' : 'twinkle', { vol: 0.8 });
+    const skip = () => { if (this.cine) this.cine.t = Math.max(this.cine.t, dur - 0.4); document.querySelectorAll('.bosscard').forEach((q) => q.remove()); document.body.classList.remove('cine'); };
+    setTimeout(() => { if (this.cine) addEventListener('pointerdown', skip, { once: true }); setTimeout(() => removeEventListener('pointerdown', skip), dur * 1000); }, 500);
+  }
+  cineCam(dt) {
+    const c = this.cine, b = c.p, cam = this.cam, me = this.me.m; c.t += dt;
+    if (c.t >= c.dur || !this.players.has(b.info.id)) { this.cine = null; return; }
+    const S = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, k = Math.min(S(c.t / 0.55), S((c.dur - c.t) / 0.45)), h = b.view.height || 1.8;
+    const dx = me.x - b.x, dz = me.z - b.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz) + 0.35 - c.t * 0.12;
+    const D = Math.min(h * (1.7 - c.t * 0.1) + 1.6, Math.max(d - 1, h + 1)), to = [b.x + Math.sin(a) * D, b.y + h * 0.42 + 0.3, b.z + Math.cos(a) * D], at = [b.x, b.y + h * 0.6, b.z];
+    for (let i = 0; i < 3; i++) { cam.pos[i] += (to[i] - cam.pos[i]) * k; cam.target[i] += (at[i] - cam.target[i]) * k; }
+    if (k > 0.5) this.env.shadowCenter = [b.x, b.y, b.z];
+    c.hide = k > 0.3 && Math.hypot(cam.pos[0] - me.x, cam.pos[2] - me.z) < 3.2; // (you, if you're in the way of the shot)
+  }
+  // something new to keep: a little cheer from your character, sparkles in its colour (never mid-battle)
+  celebrate(hex) {
+    const me = this.me; if (!me || !me.m || !me.view || this.mode.teams || me.frozen) return;
+    me.view.playEmote(0); const c = hexToRgb(hex || '#ffd23f');
+    this.effects.sparkle(me.m.x, me.m.y + 1.9, me.m.z, c, 26, 1.1); this.effects.confetti(me.m.x, me.m.y + 1.6, me.m.z, [c, [1, 1, 1], [1, 0.85, 0.35]], 16, 2.6, 5);
   }
   on_pong(m) { this.ping = performance.now() - m.c; }
 
@@ -855,9 +882,10 @@ export class Game {
       if (this.scope) { const s = this.scope; this.rig.yaw = s.look + clamp(wrapAngle(this.rig.yaw - s.look), -1.3, 1.3); this.rig.pitch = clamp(this.rig.pitch, -0.6, 0.35); }
       this.rig.update(dt, [me.m.x, me.m.y, me.m.z], me.view.height * (1 - 0.26 * (me.view.crouchK || 0)), sp, { scope: this.scope ? this.scope.eye : null, noClip: !!me.zip, sled: me.m.sled || !!me.zip, calm: !!this.app.settings.get('reducedMotion'), grounded: me.m.grounded, combat: !!this.lockTarget, side: this.side || 1, charge: this.app.settings.get('reducedMotion') ? 0 : me.charge || 0, ceil: room ? room.y + room.h - 0.15 : undefined });
       this.env.shadowCenter = [me.m.x + this.rig.f[0] * 12, me.m.y, me.m.z + this.rig.f[2] * 12];
+      if (this.cine) this.cineCam(dt);
       // props right beside the third-person camera dissolve instead of blocking the view (more room when it's further back)
       this.env.nearFade = this.rig.fp ? 0 : clamp(this.rig.curDist * 0.33, 1.4, 3);
-      me.view.root.visible = (!this.rig.fp || me.m.sled) && !this.scope;
+      me.view.root.visible = (!this.rig.fp || me.m.sled) && !this.scope && !(this.cine && this.cine.hide);
       // your own character only dissolves when the camera is practically inside it (tight rooms pull it close)
       me.view.mat.noFade = this.rig.curDist > 0.85;
     }

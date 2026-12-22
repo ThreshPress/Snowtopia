@@ -188,7 +188,7 @@ export function trailFx(E, b, dt) {
         b.trk = (b.trk || 0) + Math.hypot(b.vx, b.vz) * dt;
         if (b.trk > 0.7) { b.trk = 0; const W = E.game && E.game.world; E.decals.add(b.x, b.y - b.r, b.z, W && b.y < 900 ? W.T.normalAt(b.x, b.z) : [0, 1, 0], b.r * 1.3, [0.92, 0.95, 1], 10); }
         b.rum = (b.rum || 0) - dt;
-        if (b.rum <= 0 && E.game) { b.rum = 0.28; E.game.audio.play('rumble', { pos: [b.x, b.y, b.z], vol: Math.min(0.8, 0.25 + b.r) }); }
+        if (b.rum <= 0 && E.game) { b.rum = 0.28; E.game.audio.play('rollrum', { pos: [b.x, b.y, b.z], vol: Math.min(0.8, 0.25 + b.r) }); }
       }
       break;
     case 'boomerang':

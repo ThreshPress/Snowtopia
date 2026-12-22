@@ -830,6 +830,32 @@ export class UI {
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
     setTimeout(() => t.remove(), 4600);
   }
+  // The iris: the screen closes to a circle on you and opens again somewhere else (doors, delves, joining a world).
+  // irisOut(fn) closes it, then does fn; irisIn() opens it (from shut, if it wasn't). Off with Reduce motion, and in
+  // test pages (?test) unless they ask for it (&cine).
+  get fancy() { return !this.app.settings.get('reducedMotion') && !this.app.hold && (!/[?&]test/.test(location.search) || /[?&]cine/.test(location.search)); }
+  irisEl() { if (!this.irisN) { this.irisN = el('<div class="iris" aria-hidden="true"><i></i></div>'); document.body.appendChild(this.irisN); } return this.irisN; }
+  irisOut(fn) {
+    if (!this.fancy) { fn(); return; }
+    const n = this.irisEl(), c = n.firstChild; n.classList.add('on'); clearTimeout(this.irisT);
+    this.app.audio.play('whoosh', { vol: 0.35, pitch: 0.8 });
+    c.animate([{ width: '240vmax', height: '240vmax' }, { width: '0', height: '0' }], { duration: 260, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+    this.irisT = setTimeout(() => { fn(); this.irisT = setTimeout(() => this.irisIn(), 900); }, 270); // (it always opens again)
+  }
+  irisIn() {
+    if (!this.fancy) { if (this.irisN) this.irisN.classList.remove('on'); return; }
+    const n = this.irisEl(), c = n.firstChild; n.classList.add('on'); clearTimeout(this.irisT);
+    c.animate([{ width: '0', height: '0' }, { width: '34vmin', height: '34vmin', offset: 0.35, easing: 'cubic-bezier(.6,0,.7,.4)' }, { width: '240vmax', height: '240vmax' }], { duration: 620, delay: 60, easing: 'cubic-bezier(.2,.9,.4,1)', fill: 'both' });
+    this.irisT = setTimeout(() => n.classList.remove('on'), 720);
+  }
+  // a boss's entrance: bars top and bottom, the name big, what they are under it (the camera is Game.bossIntro's)
+  bossCard(name, kind, ms, warm) {
+    document.querySelectorAll('.bosscard').forEach((q) => q.remove());
+    const c = el(`<div class="bosscard${warm ? ' warm' : ''}"><u></u><u></u><div><small></small><h2></h2></div></div>`);
+    c.querySelector('h2').textContent = name; c.querySelector('small').textContent = kind; c.style.setProperty('--ms', ms + 'ms');
+    document.body.appendChild(c); document.body.classList.add('cine');
+    setTimeout(() => { c.remove(); document.body.classList.remove('cine'); }, ms);
+  }
   // a delve boss's warmth along the top of the screen (Jack Frost), and what he just said under it
   bossBar(info) {
     const h = this.h; if (!h || !h.boss) return;
@@ -870,7 +896,10 @@ export class UI {
   banner(title, sub) {
     document.querySelectorAll('.banner').forEach((b) => b.remove());
     const b = el(`<div class="banner"><h2></h2><p></p></div>`);
-    b.querySelector('h2').textContent = title; b.querySelector('p').textContent = sub || '';
+    // (the title lands a letter at a time, each with a little bounce; words stay whole when it wraps)
+    let i = 0; const h = b.querySelector('h2'); h.setAttribute('aria-label', title);
+    String(title).split(' ').forEach((w, k) => { if (k) h.append(' '); const s = document.createElement('span'); for (const c of w) { const l = document.createElement('i'); l.textContent = c; l.style.setProperty('--i', Math.min(i++, 26)); s.append(l); } h.append(s); });
+    if (sub) b.querySelector('p').textContent = sub; else b.querySelector('p').remove();
     document.body.appendChild(b); setTimeout(() => b.remove(), 3500);
   }
   feed(text, cls = '') {
@@ -972,6 +1001,7 @@ export class UI {
       const l = el(`<div class="loot cardpop" style="--c:${RARITIES[LAUNCHERS[it.launcher].rarity].color}">${itemCardHtml(it.launcher, temp ? 0 : (it.star ?? prof.stars?.[it.launcher] ?? 0), { tag, noStars: temp })}</div>`);
       document.body.appendChild(l);
       this.app.audio.play(RARITIES[LAUNCHERS[it.launcher].rarity].rank >= 3 ? 'fanfare' : 'collect');
+      if (this.app.game) this.app.game.celebrate(RARITIES[LAUNCHERS[it.launcher].rarity].color);
       l.onclick = () => l.remove();
       setTimeout(() => l.remove(), 3400);
       return;
@@ -985,6 +1015,7 @@ export class UI {
     if (quiet && !it.launcher && !it.cosmetic && !it.pet) return;
     document.querySelectorAll('.loot').forEach((l) => l.remove());
     const col = RARITIES[rar].color;
+    if (this.app.game) this.app.game.celebrate(col);
     const l = el(`<div class="loot panel" style="--c:${col}"><div class="burst">${icon(ic)}</div><div class="rr" style="color:${col}">${RARITIES[rar].name.toUpperCase()}</div><h3></h3><p></p></div>`);
     l.querySelector('h3').textContent = name; l.querySelector('p').textContent = desc;
     document.body.appendChild(l);

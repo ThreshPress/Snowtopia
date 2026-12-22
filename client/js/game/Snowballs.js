@@ -110,7 +110,7 @@ export class Snowballs {
       this.balls.set(kk, { key: kk, owner: ownerId, w: 'globebit', k, style: 'plain', x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], r: bit.r, g: bit.grav, bounce: bit.bounce, b0: bit.bounce, wob: null, ...ballInit('globebit', v[0], v[2], bit.r, bit.dmg, 0, 0), splash: 0, col, glow: 0.2, trail: null, ctrail: null, power: false, age: 0, c: 0, spin: (Math.random() - 0.5) * 20 });
     });
     this.game.effects.sparkle(o[0], o[1], o[2], [0.75, 0.92, 1], 22, 1.4);
-    this.game.audio.play('shatter', { pos: o, vol: 0.8 });
+    this.game.audio.play('globe', { pos: o, vol: 0.8 });
   }
   // A boomerang came home and was caught: it vanishes into the thrower's mitten with a twinkle.
   caught(key, ownerId) {
