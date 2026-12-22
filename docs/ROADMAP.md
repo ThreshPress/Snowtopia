@@ -12,6 +12,13 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.28: "It's still there"
+- **Your world remembers.** Everything built in a family's world stays built, and so does the cabin. The free server has no database, so the family's own devices hold the memory: the Room hands each one a small copy when something changes, and when a world opens empty, whoever arrives with the newest copy gives it back. The Room puts every piece through the ordinary building rules first, and never builds over what people have just made. Up to 48 pieces a person at a time and 120 in a world (the oldest crumbles past that). Playing on this device only works the same way.
+- **The Family Cabin**, on the road to the Toy Works: nine spots (rug, sofa, bed, corner, table, play corner, wall, lights, front yard) with 28 things to put there, 19 of them bought with coins (3,750 in all; the toy shop's outfits came to 670). Bought once for the whole family, free to swap after. A trophy shelf, a frame with room for the invitation's five torn pieces, and your pets napping by the fire. The Mayor's new quest shows you in. Family → "Go to our cabin".
+- **Move my progress** (Settings): a link, or a code to paste, with everything you've earned, your family code and your world in it. The other device asks before replacing anything. Nothing is stored on a server.
+- Forts are drawn in one go per kind of piece, so a big one costs about the same as a single block.
+- Next: enemies that play differently (a shield, a burrower, a hat thief), things that take two people, and a helper mode for the littlest players.
+
 ## Done in v0.27: "Clear air"
 - **Light and air.** Daytime haze turns blue with distance instead of white, so the mountains have shape and the summit looks out over the whole valley. A warmer sun, bluer shade on the snow, slightly richer colour. The clearer the weather, the more shows through the haze; a blizzard still closes in.
 - **Thunderpaw's Hollow is rock now.** Each wall is one sculpted sheet of boulders and ledges with its shading baked in and snow lying on the ledges, in place of pebbles on a flat backing. It draws 30% fewer triangles (107,000 to 75,000).

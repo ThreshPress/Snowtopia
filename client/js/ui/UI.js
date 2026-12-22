@@ -1,4 +1,7 @@
 // All DOM UI: loading, menus, HUD, touch controls, overlays and modals.
+import { HOME_SPOTS, HOME_ITEMS } from '../../../shared/content/home.js';
+import { levelForXp } from '../../../shared/content/items.js';
+import { saveCode, saveLink, readSave, applySave } from '../keep.js';
 import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
@@ -231,6 +234,7 @@ export class UI {
           ${this.toggle('colorblind', 'Colour-blind friendly team colours')}
           ${this.toggle('showFps', 'Show frame rate')}
           <div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>
+          <div class="field" style="margin-top:12px"><label>Move my progress</label><div class="row" style="gap:10px"><button class="btn ghost small" id="svout">To another device</button><button class="btn ghost small" id="svin">Bring it in</button></div><small style="color:var(--muted)">Progress is saved on this device. New phone? Take it with you.</small></div>
           <div class="field" style="margin-top:12px"><label>Controls</label><p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Touch: the move pad (bottom left) drags to walk, taps to talk, double-taps for your power; hold your thumb still on it to crouch (keep holding and drag to sneak, let go to stand). The action pad (bottom right) taps to throw at the target in red brackets, holds to pack harder, swipes up to jump (again to flip), down to slide and sideways to roll; jump mid-slide for a long jump. Swipe anywhere else to turn the camera, or tap an enemy to lock on. Pinch with two fingers to move the camera in or out (all the way in is first person). Standing still in Adventure, swipe down hops on your sled. Tap the hammer to build: aim with the camera, tap the right side to place (hold to keep placing), jump and place to build up under yourself. Frozen? Tap fast to wiggle free.</p><p style="margin:0;font-size:14px;color:var(--muted)">Keyboard: WASD move · Mouse look · Click throw (hold to pack harder) · Space jump (twice to double jump) · Shift sprint · C crouch (hold; while running it slides) · Ctrl slide · Q ability · E interact · R reload or scoop snow · G sled · B build (aim + click to place, 1-5 pieces, X turns) · V first person · Ctrl + wheel (or trackpad pinch) camera distance · 1-5 equipment · Z cocoa · T emotes · Tab scores · M map · Esc menu. Controllers work too: click in the left stick to crouch.</p></div>
         </div>
       </div>`;
@@ -251,6 +255,7 @@ export class UI {
       const g = this.app.game; if (g) { g.setCamDist(CAM_DIST[b.dataset.cd], false); g.rig.fp = false; }
       camSync();
     }));
+    { const a = wrap.querySelector('#svout'), b = wrap.querySelector('#svin'); if (a) a.onclick = () => this.saveSheet(); if (b) b.onclick = () => this.loadSheet(); }
     const nf = wrap.querySelector('#newfam');
     if (nf) nf.onclick = () => { this.app.settings.set('familyCode', randomFamilyCode()); nf.previousElementSibling.outerHTML = picsHtml(this.app.familyCode(), true); this.toast('New family code: ' + codeWords(this.app.familyCode()), 'good'); };
     wrap.querySelectorAll('[data-fr]').forEach((b) => (b.onclick = () => { st.set('batterySaver', b.dataset.fr === '60'); wrap.querySelectorAll('[data-fr]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.fr === b.dataset.fr)); }));
@@ -1121,10 +1126,12 @@ export class UI {
       : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : esc(this.app.forceSolo ? 'This world is on this device only.' : this.app.online.available ? 'This world is on this device only. Leave and tap Play to open your family world.' : (this.app.online.reason || 'Family play needs the internet.'))}</p>`}
       ${battle ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>
       ${others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
+      <button class="btn ghost" id="tohome" style="width:100%;margin-top:12px">${icon('hammer')}Go to our cabin</button>
       <button class="btn" id="tocastle" style="width:100%;margin-top:12px">${icon('ball')}Battle at Glacier Keep</button>`}
       <button class="btn ghost small" id="fx" style="width:100%;margin-top:8px">Close</button>`);
     m.querySelector('#fx').onclick = () => this.closeModal();
     m.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { game.send({ t: 'goto', to: b.dataset.go }); this.closeModal(); }));
+    const th = m.querySelector('#tohome'); if (th) th.onclick = () => { this.closeModal(); this.irisOut(() => game.send({ t: 'goto', to: 'home' })); };
     const tc = m.querySelector('#tocastle'); if (tc) tc.onclick = () => { game.send({ t: 'goto', to: 'castle' }); this.closeModal(); };
     const sh = m.querySelector('#share');
     if (sh) sh.onclick = () => {
@@ -1313,6 +1320,49 @@ export class UI {
     this.dlgEl = d; this.app.input.uiOpen = true; this.app.input.unlock();
   }
   closeDialog() { if (this.dlgEl) { this.dlgEl.remove(); this.dlgEl = null; this.app.input.uiOpen = !!this.modalEl; } }
+  // ---------------- the family cabin and saves (v0.28) ----------------
+  flakeCount() { const c = this.app.profile.data.collected || []; return c.filter((id) => /^(flake|sf|f)_?\d+$/.test(id)).length; }
+  // choose what stands at a spot. What the family has is free to swap; anything else is bought once, for everyone.
+  homeSheet(game, spot) {
+    let cur = HOME_SPOTS.find((q) => q.id === spot) || HOME_SPOTS[0], sure = null;
+    const m = this.modal(`<div class="homehead"><h2>The Family Cabin</h2><span class="chip">${icon('star', 'style="width:16px;height:16px"')} <b id="hcoins"></b> coins</span></div><div class="homespots"></div><div class="homegrid"></div><small class="muted" style="display:block">Coins come from playing. Nothing here costs real money, and it's just for looks.</small><button class="btn ghost small" id="cl" style="margin-top:12px">Close</button>`);
+    m.querySelector('.panel').classList.add('homesheet');
+    const draw = () => {
+      const H = game.home; m.querySelector('#hcoins').textContent = game.me.coins | 0;
+      m.querySelector('.homespots').innerHTML = HOME_SPOTS.map((q) => `<button class="hs${q === cur ? ' on' : ''}" data-s="${q.id}">${q.name}</button>`).join('');
+      m.querySelector('.homegrid').innerHTML = cur.items.map((id) => { const I = HOME_ITEMS[id], has = !I.price || H.own.has(id), here = H.put[cur.id] === id, can = (game.me.coins | 0) >= I.price; return `<button class="hi${here ? ' here' : ''}${!has && !can ? ' poor' : ''}" data-i="${id}"><b>${I.name}</b><small>${I.desc}</small><em>${here ? 'In the cabin' : has ? 'Put it here' : sure === id ? 'Tap again to buy' : I.price + ' coins'}</em></button>`; }).join('');
+      m.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { cur = HOME_SPOTS.find((q) => q.id === b.dataset.s); sure = null; this.app.audio.play('click', { vol: 0.5 }); draw(); }));
+      m.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
+        const id = b.dataset.i, I = HOME_ITEMS[id], has = !I.price || H.own.has(id);
+        if (H.put[cur.id] === id) { this.closeModal(); return; }
+        if (!has && (game.me.coins | 0) < I.price) { this.app.audio.play('nope'); this.toast('You need ' + (I.price - (game.me.coins | 0)) + ' more coins for that'); return; }
+        if (!has && sure !== id) { sure = id; this.app.audio.play('click'); draw(); return; }
+        game.send({ t: 'home', i: id }); this.closeModal(); // (close, so you see it arrive)
+      }));
+    };
+    draw(); m.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  // Settings → Move my progress: a link (or a code) with everything you've earned in it, to open on another device
+  async saveSheet() {
+    const code = await saveCode(this.app.profile, this.app.familyCode()), link = saveLink(code), url = link !== code;
+    const m = this.modal(`<h2>Move my progress</h2><p>This ${url ? 'link' : 'code'} holds everything ${esc(this.app.profile.data.name)} has earned, and your family's world. ${url ? 'Send it to yourself and open it on the other device.' : 'Copy it, then paste it into Settings on the other device.'}</p><textarea class="savebox" id="sv" readonly rows="3"></textarea><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn small" id="cp">${icon('copy')}Copy</button>${navigator.share && url ? `<button class="btn small" id="sh">${icon('share')}Send</button>` : ''}<button class="btn ghost small" id="cl">Close</button></div><small class="muted" style="display:block;margin-top:10px">It's a snapshot: make a new one whenever you want to move again. Anyone who opens it gets a copy of your progress and your family code, so only send it to family.</small>`);
+    const t = m.querySelector('#sv'); t.value = link;
+    m.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(link); this.toast('Copied!', 'good'); } catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); this.toast('Copied!', 'good'); } catch (e2) { this.toast('Hold the text to copy it'); } } };
+    const sh = m.querySelector('#sh'); if (sh) sh.onclick = () => navigator.share({ title: 'My Snowtopia progress', url: link }).catch(() => {});
+    m.querySelector('#cl').onclick = () => this.closeModal();
+  }
+  async loadSheet(text) {
+    if (text === undefined) {
+      const m = this.modal(`<h2>Bring in progress</h2><p>Paste the link or code from your other device.</p><textarea class="savebox" id="sv" rows="3" placeholder="SNOW1..."></textarea><div class="row" style="gap:10px;margin-top:10px"><button class="btn small" id="go">Next</button><button class="btn ghost small" id="cl">Cancel</button></div>`);
+      m.querySelector('#go').onclick = () => this.loadSheet(m.querySelector('#sv').value); m.querySelector('#cl').onclick = () => this.closeModal(); return;
+    }
+    const s = await readSave(text, this.app.profile), now = this.app.profile.data;
+    if (!s) { this.closeModal(); this.toast('That doesn\'t look like a Snowtopia save. Copy the whole thing and try again.', 'bad'); return; }
+    const line = (d, w) => `<div class="savecmp"><small>${w}</small><b>${esc(d.name)}</b><span>Level ${levelForXp(d.xp | 0).level} · ${d.coins | 0} coins · ${Object.values(d.quests || {}).filter((q) => q && q.done).length} quests done</span></div>`;
+    const m = this.modal(`<h2>Bring in this progress?</h2>${line(s.p, 'From the other device')}${line(now, 'On this device now (this will be replaced)')}<div class="row" style="gap:10px;margin-top:12px"><button class="btn small" id="yes">Bring it in</button><button class="btn ghost small" id="cl">Keep what's here</button></div>`);
+    m.querySelector('#yes').onclick = () => { applySave(s, this.app); this.closeModal(); this.showTitle(); this.toast('Welcome back, ' + s.p.name + '!', 'good'); this.app.audio.play('fanfare'); };
+    m.querySelector('#cl').onclick = () => this.closeModal();
+  }
   shop(game, kind) {
     const items = kind === 'cocoa' ? ['cocoa'] : ['cocoa', 'candy', 'mallow', ...Object.values(COSMETICS).filter((c) => c.price).map((c) => c.id)];
     const m = this.modal(`<h2>${kind === 'cocoa' ? "Auntie Cocoa's stand" : 'The Toy Shop'}</h2><p style="color:var(--muted);margin-top:4px">You have <b id="cc">${game.me.coins}</b> coins. Coins are earned by playing. Nothing here costs real money.</p>

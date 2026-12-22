@@ -15,6 +15,7 @@ import { AudioEngine } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
 import { Profile, Settings } from './profile.js';
 import { LocalTransport, WsTransport, serverUrl } from './net/transports.js';
+import { Worlds } from './keep.js';
 import { buildPet } from './assets/procedural/items.js';
 import { getTerrain } from '../../shared/world/terrain.js';
 import { getLayout } from '../../shared/world/layout.js';
@@ -123,6 +124,9 @@ class App {
     this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60;
     this.ui.hideLoading();
     this.ui.showTitle();
+    // opened from a save link (Settings → Move my progress): ask before bringing it in
+    if (/^#save=/.test(location.hash)) { const t = location.hash.slice(6); history.replaceState(null, '', location.pathname + location.search); this.ui.loadSheet(t); }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // (please don't clear this game's saves to make room)
     if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
     window.__snowtopia = this;
     let last = performance.now(), due = 0;
@@ -272,7 +276,9 @@ class App {
     this.ui.showHud(this.game);
     this.effects.setWeather('snow');
   }
-  startSolo(mode, bots, extra = {}) { this.beginGame(new LocalTransport({ mode, bots, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.profile.hello(), ...extra } }), { solo: true }); }
+  startSolo(mode, bots, extra = {}) { this.beginGame(new LocalTransport({ mode, bots, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.hello(this.familyCode()), ...extra } }), { solo: true }); }
+  // what we tell a world about ourselves: who we are, and the number of our copy of that world (shared/sim/Keep.js)
+  hello(code) { return { ...this.profile.hello(), kr: Worlds.rev(code) }; }
 
   // ---------- family worlds and castle battles (v0.18) ----------
   // this device's family code (made the first time; Settings → Family code → New code makes another)
@@ -309,12 +315,12 @@ class App {
     if (this.canFamily()) return this.playWorld(this.familyCode());
     this.startSolo('freeRoam', 0);
   }
-  playWorld(code, at) { this.beginGame(new WsTransport(serverUrl(), { t: 'world', code, at, hello: this.profile.hello() }), { online: true, world: code, fallbackSolo: true, back: at === 'castle' }); }
+  playWorld(code, at) { this.beginGame(new WsTransport(serverUrl(), { t: 'world', code, at, hello: this.hello(code) }), { online: true, world: code, fallbackSolo: true, back: at === 'castle' }); }
   joinFamily(code) {
     // remember families you've played with (for one-tap rejoining)
     const list = (this.settings.get('families') || []).filter((c) => c !== code);
     this.settings.set('families', [code, ...list].slice(0, 4));
-    this.beginGame(new WsTransport(serverUrl(), { t: 'join', code, hello: this.profile.hello() }), { online: true, world: code, joined: true });
+    this.beginGame(new WsTransport(serverUrl(), { t: 'join', code, hello: this.hello(code) }), { online: true, world: code, joined: true });
   }
   // off to a battle from the castle circles: online with the ticket the world handed us, or locally with bots
   startMatch(m) {

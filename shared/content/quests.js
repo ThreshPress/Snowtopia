@@ -48,6 +48,19 @@ export const QUESTS = {
     outro: ['Outstanding throwing, recruit! Take the Blizzard Blaster from our armoury.'],
     reward: { xp: 250, coins: 60, launcher: 'blizzard' },
   },
+  cabin: {
+    id: 'cabin', name: 'A Place of Your Own', giver: 'mayor', requires: 'welcome',
+    intro: [
+      'You\'ve settled in so nicely that the village had a whip-round. See the big cabin on the road to the Toy Works? It\'s your family\'s now!',
+      'It\'s a little plain. Go in and choose something new for it. Whatever you pick stays, for the whole family.',
+    ],
+    steps: [
+      { type: 'home', count: 1, text: 'Go into the Family Cabin and pick something new for it' },
+      { type: 'talk', npc: 'mayor', text: 'Tell the Mayor how it looks' },
+    ],
+    outro: ['Splendid! It already looks like somebody lives there.', 'Build a snow fort outside while you\'re at it. It\'ll still be standing next time you visit.'],
+    reward: { xp: 200, coins: 80 },
+  },
   star: {
     id: 'star', name: 'Light the Great Tree', giver: 'mayor', requires: 'welcome',
     intro: ['The star on our Great Tree shattered into five glowing shards!', 'They landed in the grotto, on the summit, atop Glacier Keep, on the lake island and in the Gingerbread Hamlet. Everyone can help collect them!'],

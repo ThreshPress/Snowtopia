@@ -13,6 +13,7 @@ import { CIRCLES, CASTLE_SPOT, BATTLE_MODES, circleAt } from '../world/castle.js
 import { newMover } from '../world/physics.js';
 import { sphereOverlaps } from '../world/colliders.js';
 import { TAU } from '../math.js';
+import { toWorld } from '../world/interiors.js';
 
 export const COUNT = 20, ALL_ON = 4, HORN_CD = 20, TP_CD = 2;
 
@@ -115,6 +116,8 @@ export class Castle {
     if (to === 'castle') {
       const a = R.rand() * TAU;
       x = CASTLE_SPOT.x + Math.cos(a) * 1.4; z = CASTLE_SPOT.z + Math.sin(a) * 1.0; yaw = 0;
+    } else if (to === 'home') { // just inside the cabin's door
+      const c = R.L.props.find((q) => q.open === 'cabin'); [x, z] = toWorld(c, (R.rand() - 0.5) * 0.8, 2.7); yaw = (c.rot || 0) + Math.PI;
     } else {
       const q = R.players.get(to);
       if (!q || q === p || q.bot || q.imp || !q.connected) return false;
@@ -131,7 +134,7 @@ export class Castle {
       [x, z] = best || [q.m.x, q.m.z];
       yaw = Math.atan2(q.m.x - x, q.m.z - z);
     }
-    const y = W.groundAt(x, z, to === 'castle' ? 5 : R.players.get(to).m.y + 0.6).y;
+    const y = W.groundAt(x, z, to === 'castle' ? 5 : to === 'home' ? W.T.heightAt(x, z) + 1 : R.players.get(to).m.y + 0.6).y;
     p.m = newMover(x, y, z); p.yaw = yaw;
     p.allowT = Math.max(p.allowT, 1.5); p.lastStateT = R.time; p.lastTp = R.time;
     R.send(p.id, { t: 'tp', p: [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100], yaw: Math.round(yaw * 100) / 100 });

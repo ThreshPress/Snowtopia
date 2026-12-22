@@ -84,7 +84,7 @@ const TOYS = ['#e0203f', '#f0b000', '#1a6ee0', '#12b04e', '#d83ab0', '#ff8f3a'];
 
 function item(gi, F, it, build) { gi.pushT(it.x, F, it.z, it.rot || 0); build(gi); gi.pop(); }
 
-const ITEMS = {
+export const ITEMS = {
   fireplace(g, it, S, H) {
     const { w, d, h } = it, stone = '#a9a39a', dark = '#2a2220';
     g.box(0, 0, 0, w, h, d, stone, { jitter: 0.06 });

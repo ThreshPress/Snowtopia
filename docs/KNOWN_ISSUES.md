@@ -1,6 +1,8 @@
 # Known issues and limits (v0.23)
 
 - **The quest helper points straight at the place, not along a path** (v0.23): it's a marker, not a route, so a cliff can be between you and it. For someone or something inside a walk-in building it points at the building's doorway until you're inside (v0.24). With several places for one quest step (calves, snowflakes, star shards) it points at the nearest.
+- **A family's world is remembered by its devices, not the server** (v0.28): if every device that's been in it clears its browser data, it starts fresh. Each device keeps the last four worlds it's been in. Safari can clear a site's data after about a week without a visit unless the game is on the home screen, so install it on iPhones and iPads.
+- **A save link is a snapshot:** two devices don't stay in step afterwards. Coins and progress are per person; the cabin and builds are the family's.
 - **Giant snowballs roll on the ground, not on decks or roofs** (v0.25): anything taller than a kerb stops them. With a slow connection a ball someone else is pushing can glide a little behind them.
 - **Thunderpaw's bar stops at "worn out"** (v0.24) on purpose: snowballs can't finish him, the three ice plugs do. Only packed snowballs (or Giant Snowballs) crack a plug, and only once he's worn out; a soft one says so.
 - **A heap of snowballs from a boulder lasts 14 s**, and there are at most six on the floor. Picking one up gives four Giant Snowballs and refills your current launcher.
@@ -27,7 +29,7 @@
 
 - **Installing:** Chrome and Edge only offer **Get the app** once they've decided the site can be installed (after a few seconds on the page, over https). Firefox on Android has no install offer: use its menu → Add to Home screen. On iPhones, only Safari (and, on iOS 16.4+, other browsers' share menus) can add to the home screen, and it must be done by hand.
 - **The installed app needs the server once:** opened from the home screen with no connection, solo play works if the game was opened online at least once since the last update (the service worker keeps its files).
-- **On Render's free plan the server sleeps** after about 15 minutes with nobody playing; the next start takes up to a minute, and family worlds start fresh.
+- **On Render's free plan the server sleeps** after about 15 minutes with nobody playing; the next start takes up to a minute (since v0.28 family worlds come back from the family's devices).
 
 - **The far dissolve is a fine dot pattern.** Groups of props in the last quarter of their draw distance thin out with a screen-space dither (no pop any more). On a slow phone at low resolution the dots can be visible on large shapes far away for a moment.
 - **A boomerang can be lost:** if it hits a wall or a person on the way, it bursts like any snowball and doesn't come back. If you've moved more than about 1.7 m from where it comes home, it drops near you instead of being caught.

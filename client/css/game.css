@@ -836,3 +836,11 @@ body.noanim .wp-b{animation:none}
 @keyframes cinename{0%,12%{opacity:0;transform:translateX(-40px)}26%{opacity:1;transform:none}86%{opacity:1;transform:translateX(10px)}100%{opacity:0;transform:translateX(40px)}}
 #hud,#tags,#touch{transition:opacity .25s}body.cine #hud,body.cine #tags,body.cine #touch,body.cine .callout,body.cine .banner{opacity:0}
 .tile,.ibtn,.slot{transition:transform .12s cubic-bezier(.2,1.6,.4,1)}.tile:active,.ibtn:active,.slot:active{transform:scale(.92)}
+
+/* v0.28 the family cabin and saves */
+.homesheet{max-width:720px}.homehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.homehead h2{margin:0}
+.homespots{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.hs{flex:none;border:0;border-radius:99px;padding:9px 15px;font:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.1)}.hs.on{background:var(--gold);color:#3a2408}
+.homegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.hi{display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-radius:16px;padding:12px 13px;font:inherit;color:#fff;background:rgba(255,255,255,.09);transition:transform .12s}.hi:active{transform:scale(.96)}.hi small{color:var(--muted);min-height:2.4em}.hi em{font-style:normal;font-weight:800;color:var(--gold)}.hi.here{box-shadow:inset 0 0 0 3px var(--gold)}.hi.poor em{color:#ffb3b3}
+.savebox{width:100%;box-sizing:border-box;border-radius:12px;border:0;padding:10px;font:12px ui-monospace,monospace;background:rgba(0,0,0,.28);color:#fff;resize:none}
+.savecmp{display:flex;flex-direction:column;padding:10px 13px;margin-top:8px;border-radius:14px;background:rgba(255,255,255,.08)}.savecmp small{color:var(--muted)}

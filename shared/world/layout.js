@@ -295,6 +295,8 @@ function buildLayout() {
   add('rink', RINKS[0].x, RINKS[0].z, { r: RINKS[0].r, y: RINKS[0].y });
 
   // Santa's Toy Works (yard + workshop)
+  add('cottage', 10.5, -38, { rot: -Math.PI / 2, w: 10.4, d: 8.4, wallH: 3.6, roofH: 3.0, color: '#a5563a', v: 21, lit: true, id: 'cabin', open: 'cabin' });
+  add('sign', 4.0, -42.6, { text: 'Family Cabin', v: 12, rot: -Math.PI / 2 });
   add('workshop', 0, -63, { w: 22, d: 8, wallH: 6, roofH: 3.4, color: '#b83a3a', id: 'workshop', open: 'workshop' });
   const yardFence = [
     [-14, -56, Math.PI / 2 * 0, 18, 0], // west side, along z

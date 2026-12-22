@@ -99,6 +99,7 @@ export class RollView {
     for (const q of this.pins) if (q.st === 'slide') { q.st = 'up'; q.vx = q.vz = 0; }
     if (!this.near(BOWL.x, BOWL.z, 70)) return;
     const mine = g.me && m.by === g.me.id, who = mine ? 'You' : m.name || 'The hill';
+    if (all && mine) { g.track('strikes'); g.profile.save(); }
     if (all) {
       g.ui.banner('STRIKE!', who + ' bowled over all ten penguins. They want to go again!');
       g.audio.play('fanfare', { vol: 0.8 }); g.effects.fireworks(BOWL.x + 2, g.world.T.heightAt(BOWL.x, BOWL.z), BOWL.z, 3);

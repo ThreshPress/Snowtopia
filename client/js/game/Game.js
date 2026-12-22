@@ -15,6 +15,10 @@ import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
 import { RollView } from './RollView.js';
+import { HomeView } from './HomeView.js';
+import { BuildBatch } from './BuildBatch.js';
+import { Worlds } from '../keep.js';
+import { isFamilyCode } from '../../../shared/content/family.js';
 import { buildChunk } from '../assets/procedural/hollow.js';
 import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
@@ -59,6 +63,8 @@ export class Game {
     this.delve = new DelveView(this);
     this.guide = new Guide(this);
     this.roll = new RollView(this);
+    this.home = new HomeView(this);
+    this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
 
   start(transport, info) {
@@ -112,6 +118,7 @@ export class Game {
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
     this.roll.welcome(m.ro);
+    this.home.welcome(m.ho);
     this.ui.irisIn();
     this.ui.onWelcome(this, m);
     if (m.token) this.app.sessionToken = { code: m.code, token: m.token, id: m.you };
@@ -638,6 +645,11 @@ export class Game {
   // delves (v0.22)
   on_dv(m) { this.delve.on_dv(m); }
   on_dfx(m) { this.delve.on_dfx(m); }
+  // the world's memory: this device keeps the latest copy, and gives it back when the world has forgotten
+  worldKey() { return this.mode.id !== 'freeRoam' ? null : this.transport.kind === 'local' ? this.app.familyCode() : isFamilyCode(this.code) ? this.code : null; }
+  on_keep(m) { Worlds.set(this.worldKey(), m.w); }
+  on_keepq() { const k = this.worldKey(); if (k) for (const part of Worlds.parts(k)) this.send(part); }
+  on_home(m) { this.home.on_home(m); }
   on_rb(m) { this.roll.on_rb(m); }
   on_rbx(m) { this.roll.on_rbx(m); }
   on_rh(m) { this.roll.on_rh(m); }
@@ -764,7 +776,7 @@ export class Game {
     }
     let col = null;
     if (e.k === 'build') {
-      node.add(new Node(pieceGeo(this, e.p, !!e.g), this.mats.flat));
+      // (drawn by BuildBatch: this node is only where it stands)
       // the same collider the server uses, so you bump into (and stand on) what you and others build
       col = this.world.addDynamic(pieceCollider(e.p, e.x, e.y, e.z, e.r || 0, { build: e.id, sink: !!e.g }));
       if (this.me && this.me.building && this.me.building.pending) this.me.building.pending.delete(pieceKey(e.p, e.x, e.y, e.z));
@@ -791,6 +803,7 @@ export class Game {
     const r = this.ents.get(id); if (!r) return;
     this.scene.remove(r.node); this.ents.delete(id);
     if (r.col) this.world.removeDynamic(r.col.id);
+    if (r.e.k === 'build') this.batch.dirty = true;
     if (fx === 'crumble') { this.effects.puff(r.e.x, r.e.y + 0.6, r.e.z, 1.2, 30); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
     if (fx === 'open' && r.e.k === 'chunk') { this.effects.puff(r.e.x, r.e.y + 0.4, r.e.z, 0.9, 16); this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [0.85, 0.95, 1], 20); this.audio.play('scoop', { pos: [r.e.x, r.e.y, r.e.z] }); }
     else if (fx === 'open') { this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [1, 0.85, 0.4], 26); this.audio.play('unwrap', { pos: [r.e.x, r.e.y, r.e.z] }); }
@@ -842,6 +855,8 @@ export class Game {
     this.explore.update(dt);
     this.delve.update(dt);
     this.roll.update(dt);
+    this.home.update(dt);
+    this.batch.update(this.ents);
     this.guide.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
@@ -1746,6 +1761,7 @@ export class Game {
     for (const rec of this.world_view.collectibles.values()) if (rec.vis && near(rec.c.x, rec.c.z, 2.2, rec.c.y - 1)) this.collect(rec.c.id);
     // button prompts
     const opts = [];
+    { const s = this.home.spotFor(m); if (s !== undefined) opts.push({ d: 1.7, label: s ? 'Change the ' + s.name.toLowerCase() : 'Decorate the cabin', icon: 'hammer', act: () => this.ui.homeSheet(this, s && s.id) }); }
     for (const n of this.L.npcs) if (near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: 'Talk to ' + n.name, icon: 'talk', act: () => this.send({ t: 'talk', npc: n.id }) });
     if (this.mode.loot === 'world') for (const c of this.L.chests) {
       if (this.world_view.chests.get(c.id).open) continue;
@@ -1783,7 +1799,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.home.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

@@ -14,6 +14,7 @@ import { safeName, randomName } from '../names.js';
 import { ballStats, throwCooldown, expandThrow, numId, LAUNCHER_IDS, POWERS, powerBall, respawnDelay, reloadTime, ballInit, splitVel, BOOM } from './rules.js';
 import { Explore } from './Explore.js';
 import { Roll } from './Roll.js';
+import { Keep, KEEP } from './Keep.js';
 import { Castle } from './castle.js';
 import { Delves, BOSS } from './delve.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
@@ -79,6 +80,7 @@ export class Room {
     this.targetsHit = new Map();
     this.emptyT = 0;
     this.explore = new Explore(this, opts);
+    this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
     this.delve = new Delves(this);
@@ -130,6 +132,7 @@ export class Room {
     // back from a battle: you arrive at the castle circles, not the village
     if (!this.mode.teams && hello.at === 'castle') { const [x, z] = this.castle.spawnSpot(); p.m = newMover(x, this.world.groundAt(x, z, 5).y, z); p.yaw = 0; }
     this.send(id, this.welcome(p));
+    this.keep.join(p, hello);
     this.broadcast({ t: 'pj', p: this.pub(p) }, id);
     this.fillBots();
     this.syncQuests(p);
@@ -294,7 +297,7 @@ export class Room {
       presents: [...this.presents].filter(([, c]) => !c.alive).map(([id]) => id),
       shards: [...this.shards], treeLit: this.treeLit, scores: this.scores, timeLeft: Math.ceil(this.timeLeft), state: this.state, ot: this.overtime,
       obj: Object.values(this.objectives), inv: this.inv(p), pos: [r2(p.m.x), r2(p.m.y), r2(p.m.z)], yaw: p.yaw, round: this.round,
-      ex: this.explore.pub(), dv: this.delve.pubAll(), ro: this.roll.pub(),
+      ex: this.explore.pub(), dv: this.delve.pubAll(), ro: this.roll.pub(), ho: this.keep.pub(),
     };
   }
 
@@ -329,6 +332,8 @@ export class Room {
       case 'talk': return this.onTalk(p, m.npc);
       case 'accept': return this.onAccept(p, m.q);
       case 'buy': return this.onBuy(p, m.item);
+      case 'home': return this.keep.furnish(p, m.i);
+      case 'keep': return this.keep.onKeep(p, m);
       case 'cos': return this.onCos(p, m);
       case 'build': return this.onBuild(p, m);
       case 'scoop': return this.onScoop(p);
@@ -469,6 +474,7 @@ export class Room {
     this.delve.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
+    this.keep.tick(dt);
     this.tickBalls(dt);
     this.tickEnts(dt);
     this.tickDrops(dt);
@@ -1406,7 +1412,9 @@ export class Room {
   placePiece(p, k, x, y, z, rot, ttl, free, ground) {
     const B = BUILD_PIECES[k];
     const e = this.addEnt({ kind: 'build', piece: k, x, y, z, r: rot, owner: p.id, hp: B.hp, ttl: ttl || 0, ground: !!ground });
-    if (!free) { p.builds.push(e.id); if (p.builds.length > 24) this.removeEnt(p.builds.shift(), 'crumble'); }
+    if (!free) { p.builds.push(e.id); if (p.builds.length > (this.keep.on ? KEEP.perPerson : 24)) this.removeEnt(p.builds.shift(), 'crumble'); }
+    // (a world keeps its newest pieces: past the limit the oldest one crumbles)
+    if (this.keep.on) { const all = this.keep.builds(); if (all.length > KEEP.max) this.removeEnt(all[0].id, 'crumble'); this.keep.touch(); }
     if (this.explore.ev) this.explore.onPlace(p, e);
     return e;
   }
@@ -1440,7 +1448,7 @@ export class Room {
     if (e.col) this.world.removeDynamic(e.col.id);
     this.ents.delete(id);
     this.broadcast({ t: 'ent-', id, fx });
-    if (e.kind === 'build') { const o = this.players.get(e.owner); if (o) o.builds = o.builds.filter((b) => b !== id); this.settleBuilds(e); }
+    if (e.kind === 'build') { this.keep.touch(); const o = this.players.get(e.owner); if (o) o.builds = o.builds.filter((b) => b !== id); this.settleBuilds(e); }
   }
 
   tickEnts(dt) {

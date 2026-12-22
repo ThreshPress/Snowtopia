@@ -129,6 +129,7 @@ function landmarks(L) {
   const CAVES = { grotto: 'Whisperfall Grotto', glimmer: 'Glimmer Cave', hollow: 'Crystal Hollow' };
   for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: CAVES[p.id] || 'Cave', small: !!p.small });
   out.push({ x: BOWL.x, z: BOWL.z, icon: 'skate', fill: '#2b3350', name: 'Penguin Bowling' });
+  { const c = L.props.find((p) => p.open === 'cabin'); if (c) out.push({ x: c.x, z: c.z, icon: 'house', fill: '#a5563a', name: 'The Family Cabin' }); }
   if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });

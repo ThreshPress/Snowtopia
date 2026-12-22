@@ -8,7 +8,24 @@
 // (default true), r = radius for round things. Width runs along the item's own x, depth along its z.
 // backWindow: false when furniture covers the back window from inside (no indoor pane there).
 
+import { HOME_SPOTS } from '../content/home.js';
+
 export const OPEN = {
+  // the family's own cabin (v0.28), on the road to the Toy Works. Its furniture is chosen by the family: the spots
+  // here only say where it stands (client HomeView.js draws it)
+  cabin: {
+    name: 'The Family Cabin', sub: 'Yours to fill',
+    door: 1.5, doorH: 2.4, floor: 0.35, t: 0.3, backWindow: false, swing: true,
+    inside: '#f0dcb8', trim: '#8a4b2a', floorCol: '#b07f52', ceiling: '#83583a',
+    items: [
+      { k: 'fireplace', x: 0, z: -3.55, w: 2.2, d: 0.7, h: 1.5 },
+      { k: 'trophies', x: 4.65, z: -0.6, w: 1.7, d: 0.45, h: 1.9, rot: -Math.PI / 2 },
+      ...HOME_SPOTS.map((s) => ({ k: 'spot', ...s, solid: !!s.h })),
+    ],
+    lights: [{ x: 0, y: 0.95, z: -3.0, r: 8.5, c: [1.0, 0.55, 0.22], k: 2.8, fire: true }, { x: 0, y: 2.6, z: 1.0, r: 9, c: [1.0, 0.82, 0.56], k: 1.7 }],
+    chest: { x: -4.3, z: 3.35, rot: Math.PI / 2 },
+  },
+
   // the red cottage facing the Great Tree, south-east of it
   home: {
     name: 'Holly Cottage', sub: 'A cosy fireside and a stocking full of surprises',
