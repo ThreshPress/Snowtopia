@@ -6,6 +6,7 @@ import { C } from '../palette.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { BUILD_PIECES } from '../../../../shared/content/items.js';
 import { OPEN } from '../../../../shared/world/interiors.js';
+import { star as goldStar } from './items.js';
 import { hollowShell, openDoor, furnish } from './interiors.js';
 import { solidRuns, bastionSegs, PARA_T } from '../../../../shared/world/layout.js';
 
@@ -163,6 +164,9 @@ export function gingerHouse(L, p) {
 export function workshop(L, p) {
   const g = L.main, w = p.w, d = p.d, H = p.wallH, R = p.roofH;
   g.box(0, -0.5, 0, w + 0.4, 0.9, d + 0.4, C.stone, { top: C.snowShade });
+  // a big gold star on the roof ridge, lit up at night: find Santa's from anywhere
+  g.cyl(0, H + R - 0.2, 0, 0.1, 0.14, 1.3, 6, C.woodDark);
+  g.pushT(0, H + R + 2.0, 0, 0, Math.PI / 2); goldStar(g, 1.25, 0.3, '#ffcf3f', EMIT.WINDOW); g.pop();
   const open = OPEN[p.open];
   if (open) hollowShell(L, p, p.color, [
     ...[-7, -4.3, 4.3, 7].map((x) => ({ side: 'front', x, y: 1.6, w: 1.3, h: 1.9 })), ...[-6, -2, 2, 6].map((x) => ({ side: 'front', x, y: 4.45, w: 0.95, h: 0.9 })),
@@ -483,9 +487,9 @@ export function target(L, p) {
 export function sign(L, p) {
   const g = L.main;
   g.cyl(0, 0, 0, 0.08, 0.1, 2.4, 6, C.wood);
-  g.box(0, 1.65, 0.08, 1.9, 0.5, 0.1, C.woodLight);
-  g.box(0, 1.6, 0.06, 2.0, 0.6, 0.06, C.woodDark);
-  snowCap(g, 0, 1.9, 0.08, 1.95, 0.16, 0.07);
+  g.box(0, 1.5, 0.08, 2.5, 0.68, 0.1, C.woodLight);
+  g.box(0, 1.44, 0.06, 2.64, 0.8, 0.06, C.woodDark);
+  snowCap(g, 0, 2.22, 0.08, 2.6, 0.18, 0.08);
   g.cone(0, 2.4, 0, 0.12, 0.2, 5, C.snow);
 }
 
@@ -741,9 +745,11 @@ export function tower(L, p) {
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; L.main.pushT(Math.cos(a) * (r + 0.02), H * 0.6, Math.sin(a) * (r + 0.02), Math.PI / 2 - a).box(0, 0, 0, 0.5, 1.1, 0.1, '#bfe9ff', { e: EMIT.SOFT }).pop(); }
   // a slim spire on two of the towers, open tops on the others (walkable)
   if (p.v === 1 || p.v === 2) {
-    L.main.cone(0, H + 0.9, 0, r * 0.55, 3.2, 10, '#5b6fd6');
-    L.main.cone(0, H + 3.0, 0, r * 0.25, 1.2, 10, C.snow);
-    L.main.cyl(0, H + 4.1, 0, 0.04, 0.04, 1.2, 4, C.iron); L.main.box(0.35, H + 4.8, 0, 0.7, 0.45, 0.04, p.v === 1 ? '#ff4d6d' : '#3d9bff', { jitter: 0 });
+    // (tall enough, with a flag big enough, to pick out from the village and the summit)
+    const flag = p.v === 1 ? '#ff4d6d' : '#ffc53d';
+    L.main.cone(0, H + 0.9, 0, r * 0.62, 6.2, 12, '#4a5fd8'); L.main.cone(0, H + 5.0, 0, r * 0.23, 2.3, 12, C.snow);
+    L.main.cyl(0, H + 7.1, 0, 0.06, 0.06, 2.4, 5, C.iron); L.main.sphere(0, H + 9.6, 0, 0.18, C.gold, { detail: 1, jitter: 0 });
+    L.main.box(0.85, H + 8.2, 0, 1.6, 1.05, 0.06, flag, { jitter: 0 }); L.main.box(0.85, H + 8.6, 0, 1.62, 0.2, 0.08, C.white, { jitter: 0 });
   }
   L.main.cyl(0, H, 0, r - 0.3, r - 0.3, 0.08, 12, C.snow, { jitter: 0 });
 }

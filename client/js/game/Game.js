@@ -868,6 +868,7 @@ export class Game {
     // a telescope sees through the haze (that's what it's for)
     if (this.scope) { this.env.fogDensity *= 0.3; this.env.snowDensity *= 0.3; }
     // down in a delve: no snow falling and only a little haze (the big caverns would look washed out in the day's fog)
+    this.env.exposure = this.delve && this.delve.pocket ? 0.98 : undefined; // (lamplight, a little brighter than outdoors)
     if (this.delve && this.delve.pocket) { this.env.fogDensity *= 0.35; this.env.snowDensity = 0; this.env.gusts = 0; }
     pickLights(this.L, this.env, this.cam, this.now);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];

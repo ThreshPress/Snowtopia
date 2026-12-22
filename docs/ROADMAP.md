@@ -12,6 +12,13 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.27: "Clear air"
+- **Light and air.** Daytime haze turns blue with distance instead of white, so the mountains have shape and the summit looks out over the whole valley. A warmer sun, bluer shade on the snow, slightly richer colour. The clearer the weather, the more shows through the haze; a blizzard still closes in.
+- **Thunderpaw's Hollow is rock now.** Each wall is one sculpted sheet of boulders and ledges with its shading baked in and snow lying on the ledges, in place of pebbles on a flat backing. It draws 30% fewer triangles (107,000 to 75,000).
+- **Landmarks.** A gold star on the Toy Works' roof (lit at night), a bigger star on the Great Tree, taller spires with proper flags on two of the castle's towers.
+- **Signs** have a bigger board and bigger outlined letters, and stay readable with the sun behind them.
+- Frame cost on the test machine, eight views, GPU work forced to finish: about the same as v0.26 (1,509 ms against 1,579 ms in total, within its usual spread), with the same draw calls.
+
 ## Done in v0.26: "Finishing touches"
 - **The iris.** Going through a delve's door, riding a lift or chute, Go to and joining a world close the screen to a circle and open it again where you arrive (it also covers the moment a delve is first built).
 - **Boss entrances.** Thunderpaw and Jack Frost walk on with the camera on them, their name up and bars top and bottom, for 2.5 s; they can't be hurt or throw meanwhile, and a tap skips it.

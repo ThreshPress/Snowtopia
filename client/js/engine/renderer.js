@@ -335,6 +335,8 @@ void main(){
   float f = clamp(1.0 - exp(-d * d * uFogD * uFogD), 0.0, 1.0);
   // height haze: low valleys gather a little more mist
   f = max(f, clamp((1.0 - exp(-d * uFogD * 0.35)) * smoothstep(8.0, -2.0, vW.y) * 0.35, 0.0, 1.0));
+  // (the clearer the air, the more of a far mountain, the castle or the Great Tree still shows through it)
+  f = min(f, 0.77 + uFogD * 10.0);
   col = mix(col, uFog, f);
   glowOut = max(glowOut, clamp((hdrL - 1.6) * 0.35, 0.0, 0.7));
   // frosted and cracked ice is less see-through than clear ice
@@ -945,7 +947,7 @@ export class Renderer {
     gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uGlow, env.glow); gl.uniform1f(u.uTime, env.time);
     gl.uniform1f(u.uTexel, 1 / (this.shadowSize || 1));
     if (u.uNear) gl.uniform1f(u.uNear, env.nearFade || 0);
-    gl.uniform1i(u.uTaps, this.shadowTaps || 8); gl.uniform1f(u.uExpo, env.exposure ?? (0.86 + (env.night || 0) * 0.5));
+    gl.uniform1i(u.uTaps, this.shadowTaps || 8); gl.uniform1f(u.uExpo, env.exposure ?? (0.8 + (env.night || 0) * 0.5));
     const L = env.lights, n = L ? Math.min(6, L.count || 0) : 0;
     if (u.uPLN) gl.uniform1i(u.uPLN, n);
     if (n && u.uPL) { gl.uniform4fv(u.uPL, L.pos); gl.uniform3fv(u.uPLC, L.col); }

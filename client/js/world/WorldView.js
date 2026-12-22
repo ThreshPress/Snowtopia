@@ -330,8 +330,8 @@ export class WorldView {
       }
     }
     const starDim = new GB(), starLit = new GB();
-    starDim.pushT(0, 18.75, 0, 0, Math.PI / 2); star(starDim, 1.25, 0.32, C.gold); starDim.pop();
-    starLit.pushT(0, 18.75, 0, 0, Math.PI / 2); star(starLit, 1.45, 0.38, '#ffe066', EMIT.GLOW); starLit.pop();
+    starDim.pushT(0, 19.1, 0, 0, Math.PI / 2); star(starDim, 1.8, 0.42, C.gold); starDim.pop();
+    starLit.pushT(0, 19.1, 0, 0, Math.PI / 2); star(starLit, 2.1, 0.5, '#ffe066', EMIT.GLOW); starLit.pop();
     this.tree = new Node(); this.tree.setPos(0, this.T.heightAt(0, 0), 0); this.root.add(this.tree);
     base.smoothNormals(65); lit.smoothNormals(80); dim.smoothNormals(80); shiny.smoothNormals(70);
     const glassMat = this.mats.ornament || (this.mats.ornament = new Material({ spec: 0.95, toon: 0, rim: 0.9 }));
@@ -362,8 +362,8 @@ export class WorldView {
       lit.sphere(x, y, z, 0.13, col, { detail: 0, e: EMIT.TWINKLE, jitter: 0 });
     }
     const starDim = new GB(), starLit = new GB();
-    starDim.pushT(0, 18.7, 0, 0, Math.PI / 2); star(starDim, 1.2, 0.3, '#8a7a4a'); starDim.pop();
-    starLit.pushT(0, 18.7, 0, 0, Math.PI / 2); star(starLit, 1.35, 0.35, '#ffe066', EMIT.GLOW); starLit.pop();
+    starDim.pushT(0, 19.0, 0, 0, Math.PI / 2); star(starDim, 1.7, 0.4, '#8a7a4a'); starDim.pop();
+    starLit.pushT(0, 19.0, 0, 0, Math.PI / 2); star(starLit, 2.0, 0.5, '#ffe066', EMIT.GLOW); starLit.pop();
     this.tree = new Node(); this.tree.setPos(0, this.T.heightAt(0, 0), 0); this.root.add(this.tree);
     base.smoothNormals(65); lit.smoothNormals(80);
     this.tree.add(new Node(this.geo(base), this.mats.props));
@@ -454,15 +454,17 @@ export class WorldView {
     for (const p of this.L.props.filter((q) => q.type === 'sign' && q.text)) {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
       const x = cv.getContext('2d');
-      x.fillStyle = '#b07c52'; x.fillRect(0, 0, 512, 128);
-      x.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < 6; i++) x.fillRect(0, i * 22 + 8, 512, 3);
-      x.fillStyle = '#fff8ec'; x.font = '700 50px Fredoka, "Trebuchet MS", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(p.text, 256, 66, 480);
+      x.fillStyle = '#8a5634'; x.fillRect(0, 0, 512, 128);
+      x.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 3; i++) x.fillRect(0, i * 42 + 40, 512, 4);
+      // (as big as the board allows, cream with a dark edge: readable from across the green on a phone)
+      const F = (px) => `700 ${px}px Fredoka, "Trebuchet MS", system-ui, sans-serif`; let px = 84; x.font = F(px); while (px > 40 && x.measureText(p.text).width > 476) x.font = F(px -= 2);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 12; x.strokeStyle = '#3c2212'; x.strokeText(p.text, 256, 68, 484);
+      x.fillStyle = '#fff6df'; x.fillText(p.text, 256, 68, 484);
       const tex = this.r.makeTexture(cv);
-      const g = new GB();
-      g.quad([-0.9, 1.43, 0.14], [0.9, 1.43, 0.14], [0.9, 1.87, 0.14], [-0.9, 1.87, 0.14], [1, 1, 1], 0, [[0, 1], [1, 1], [1, 0], [0, 0]]);
-      g.quad([0.9, 1.43, 0.02], [-0.9, 1.43, 0.02], [-0.9, 1.87, 0.02], [0.9, 1.87, 0.02], [1, 1, 1], 0, [[0, 1], [1, 1], [1, 0], [0, 0]]);
-      const n = new Node(this.geo(g), new Material({ tex, castShadow: false }));
+      const g = new GB(), T = [[0, 1], [1, 1], [1, 0], [0, 0]];
+      g.quad([-1.22, 1.53, 0.145], [1.22, 1.53, 0.145], [1.22, 2.15, 0.145], [-1.22, 2.15, 0.145], [1, 1, 1], 0, T);
+      g.quad([1.22, 1.53, 0.015], [-1.22, 1.53, 0.015], [-1.22, 2.15, 0.015], [1.22, 2.15, 0.015], [1, 1, 1], 0, T);
+      const n = new Node(this.geo(g), new Material({ tex, castShadow: false, receiveShadow: false, toon: 0, rim: 0, amb: 1.5 })); // (readable with the sun behind it)
       n.setPos(p.x, p.y, p.z); n.setRot(0, p.rot, 0); n.maxDist = 60; this.root.add(n);
     }
   }

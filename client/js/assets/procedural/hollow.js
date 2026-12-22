@@ -23,6 +23,35 @@ function slab(g, x0, x1, z0, z1, ya, yb, y0, top, side) {
 }
 // a lumpy rock: a squashed, noisy sphere
 function lump(g, x, y, z, r, col, o = {}) { g.sphere(x, y, z, r, col, { detail: o.detail ?? 1, sx: o.sx ?? 1, sy: o.sy ?? 1, sz: o.sz ?? 1, noise: o.noise ?? 0.18, jitter: 0.06 }); }
+// A cave wall as one sculpted sheet: big bulging boulders and ledges pushed in and out of a grid, with its light
+// baked in (dark in the cracks, pale on what sticks out, snow lying on the ledges, a rusty seam). at(u, v, d) gives
+// the point d metres out from the wall. Low down it stays shallow, so you can still walk right up to it.
+const ns = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, h = y - j, a = f * f * (3 - 2 * f), b = h * h * (3 - 2 * h); return (hsh(i, j) * (1 - a) + hsh(i + 1, j) * a) * (1 - b) + (hsh(i, j + 1) * (1 - a) + hsh(i + 1, j + 1) * a) * b; };
+function bulge(u, v) { // rounded boulders (nearest of jittered centres), each standing out by its own amount
+  let d1 = 9, d2 = 9, id = 0; const U = u / 2.3, V = v / 1.75, i0 = Math.floor(U), j0 = Math.floor(V);
+  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const d = Math.hypot(U - i - 0.15 - hsh(i, j + 40) * 0.7, V - j - 0.15 - hsh(i + 60, j) * 0.7); if (d < d1) { d2 = d1; d1 = d; id = hsh(i + 7, j + 3); } else if (d < d2) d2 = d; }
+  const edge = Math.min(1, (d2 - d1) * 2.6); return [Math.sqrt(edge) * (0.45 + id * 0.75) + ns(u * 0.9, v * 0.9) * 0.3, edge, id];
+}
+function rockFace(g, u0, u1, v0, v1, at, floorOf, seed = 0) {
+  if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
+  const nu = Math.max(1, Math.round((u1 - u0) / 0.62)), nv = Math.max(1, Math.round((v1 - v0) / 0.62)), P = [], K = [], c = (h) => hexToRgb(h), cols = [c('#6b6076'), c('#857a88'), c('#a3968f'), c('#a07a58')], dark = c('#403b58'), snow = c(SNOW);
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const ed = i === 0 || i === nu || j === nv, u = u0 + (u1 - u0) * (i + (ed ? 0 : (hsh(i + seed, j) - 0.5) * 0.35)) / nu, v = v0 + (v1 - v0) * (j + (j === 0 || ed ? 0 : (hsh(j, i + seed) - 0.5) * 0.35)) / nv;
+    const [b, edge, id] = bulge(u + seed * 13.7, v), hi = v - floorOf(u), reach = hi < 2.6 ? 0.34 : Math.min(1.05, 0.34 + (hi - 2.6) * 0.4);
+    P.push(at(u, v, ed ? 0.02 : b * reach - 0.02));
+    let q = cols[id > 0.9 ? 3 : id > 0.62 ? 2 : id > 0.3 ? 1 : 0]; const seam = Math.max(0, Math.sin(v * 1.9 + u * 0.35 + seed) - 0.72) * 1.4;
+    const lit = Math.min(1, 0.12 + edge * 0.95) * (0.82 + 0.18 * Math.min(1, hi / 3)); q = q.map((x, k) => { const w = x * (1 - seam) + cols[3][k] * seam; return dark[k] + (w - dark[k]) * lit; });
+    K.push(q);
+  }
+  g.pid++;
+  const A = P[0], B = P[1], D = P[nu + 1], o = at((u0 + u1) / 2, (v0 + v1) / 2, 1), w = at((u0 + u1) / 2, (v0 + v1) / 2, 0), n = [o[0] - w[0], o[1] - w[1], o[2] - w[2]];
+  const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [D[0] - A[0], D[1] - A[1], D[2] - A[2]], flip = (e1[1] * e2[2] - e1[2] * e2[1]) * n[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * n[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * n[2] < 0;
+  const T = (a, b, d) => { const t = flip ? [a, d, b] : [a, b, d], c0 = g.c.length, n0 = g.n.length; g.tri(P[t[0]], P[t[1]], P[t[2]], [1, 1, 1], 0); if (g.c.length === c0) return;
+    // (mostly one colour a facet, like the rest of the game's rock; facets that face up hold snow)
+    const mid = [0, 1, 2].map((m) => (K[a][m] + K[b][m] + K[d][m]) / 3), sn = g.n[n0 + 1] > 0.62;
+    for (let k = 0; k < 3; k++) for (let m = 0; m < 3; m++) g.c[c0 + k * 4 + m] = sn ? snow[m] : mid[m] * 0.7 + K[t[k]][m] * 0.3; };
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1, e = d + 1; if ((i + j) % 2) { T(a, b, e); T(a, e, d); } else { T(a, b, d); T(b, e, d); } }
+}
 // a cluster of glowing crystals growing out of a surface
 function crystals(g, x, y, z, col, n = 4, s = 1, k = 0) {
   for (let i = 0; i < n; i++) {
@@ -67,35 +96,13 @@ function rooms(L, D) {
     for (const s of [-1, 1]) {
       const fx = s < 0 ? r.x0 : r.x1;
       g.box(fx - s * -WALL / 2, lo, cz, WALL, top - lo, d + 0.02, ROCKD, { jitter: 0.04, bevel: 0 });
-      // (close round the floor: small rocks, close together; higher up, fewer and bigger, simpler too. Spaced and
-      // sized unevenly so the wall reads as a cliff, not a stone wall; some carry a cap of snow, a few a rusty streak)
-      const rockCol = (a, b) => { const q = hsh(a * 3.1, b * 1.7); return q > 0.93 ? OCHRE : q > 0.72 ? ROCKL : q > 0.36 ? ROCK : ROCKD; };
-      for (let z = r.z0 + 0.4; z < r.z1; z += 1.1 + hsh(z, s * 3) * 1.5) {
-        const fy = floorAt(r, fx, Math.min(r.z1 - 0.01, z));
-        for (let yy = Math.max(lo, fy - 1.2) + 0.5 + hsh(z, 9) * 0.6; yy < Math.min(top - 0.6, fy + 3.4); yy += 1.0 + hsh(yy, z) * 1.1) {
-          const rr = 0.42 + hsh(yy, z) * 0.55, cx2 = fx + s * (rr * 0.6 - 0.28), cy2 = yy + (hsh(z + 1, yy) - 0.5) * 0.5, cz2 = z + (hsh(z, yy + 2) - 0.5) * 0.8;
-          lump(g, cx2, cy2, cz2, rr, rockCol(z, yy), { sx: 0.5 + hsh(z, yy + 5) * 0.3, sy: 0.7 + hsh(yy + 1, z) * 0.5, sz: 0.9 + hsh(z + 4, yy) * 0.6 });
-          if (hsh(z + 7, yy * 2) > 0.62) g.sphere(cx2 - s * 0.05, cy2 + rr * 0.55, cz2, rr * 0.75, SNOW, { detail: 1, sx: 0.55, sy: 0.3, sz: 1.0, cut: 0, jitter: 0.02 });
-        }
-      }
-      for (let z = r.z0 + 1.0; z < r.z1; z += 1.8 + hsh(z, s) * 1.8) {
-        const fy = floorAt(r, fx, Math.min(r.z1 - 0.01, z));
-        for (let yy = fy + 3.4 + hsh(z, 3) * 0.8; yy < top - 0.8; yy += 1.8 + hsh(yy, z) * 1.4) {
-          const rr = 0.8 + hsh(z, yy) * 0.9;
-          lump(g, fx + s * (rr * 0.6 - 0.45), yy, z + (hsh(z, yy + 2) - 0.5) * 1.0, rr, rockCol(yy, z), { sx: 0.55, sy: 0.75 + hsh(z, yy) * 0.4, sz: 0.9 + hsh(yy, z + 3) * 0.6, detail: 0 });
-          if (hsh(yy, z + 9) > 0.7) g.sphere(fx + s * (rr * 0.6 - 0.5), yy + rr * 0.6, z, rr * 0.7, SNOWS, { detail: 0, sx: 0.5, sy: 0.25, sz: 1.0, cut: 0, jitter: 0.02 });
-        }
-      }
+      rockFace(g, r.z0 - 0.01, r.z1 + 0.01, lo, top, (u, v, d) => [fx - s * d, v, u], (u) => floorAt(r, fx, Math.max(r.z0 + 0.01, Math.min(r.z1 - 0.01, u))), i * 5 + s + 2);
       for (let z = r.z0 + 1; z < r.z1 - 0.5; z += 2.2) icicle(L.ice, fx - s * 0.35, top - 0.6, z + hsh(z, s) * 0.6, 0.4 + hsh(s, z) * 0.7, 0.07);
     }
     // end walls: solid rock where there's no doorway (the first room's back wall, the last room's far wall)
     const endWall = (z, f) => {
       g.box(cx, lo, z + f * WALL / 2, w + WALL * 2, top - lo, WALL, ROCKD, { jitter: 0.04, bevel: 0 });
-      for (let x = r.x0 + 0.5; x < r.x1; x += 1.0 + hsh(x, z) * 1.4) for (let yy = lo + 0.5 + hsh(x, 2) * 0.6; yy < top - 0.6; yy += (yy - lo > 3.5 ? 1.8 + hsh(yy, x) * 1.2 : 0.9 + hsh(yy, x) * 0.8)) {
-        const big = yy - lo > 3.5, rr = big ? 0.8 + hsh(x, yy) * 0.8 : 0.45 + hsh(yy, x) * 0.5;
-        lump(g, x + (hsh(x, yy) - 0.5) * 0.7, yy + (hsh(yy, x + 1) - 0.5) * 0.4, z - f * 0.2, rr, hsh(x * 2, yy) > 0.93 ? OCHRE : hsh(x * 2, yy) > 0.7 ? ROCKL : hsh(x * 2, yy) > 0.35 ? ROCK : ROCKD, { sx: 0.8 + hsh(x, yy + 3) * 0.5, sy: 0.7 + hsh(yy, x + 2) * 0.5, sz: 0.6, detail: big ? 0 : 1 });
-        if (hsh(x + 5, yy) > 0.7) g.sphere(x, yy + rr * 0.55, z - f * 0.25, rr * 0.7, SNOW, { detail: 1, sx: 1.0, sy: 0.3, sz: 0.5, cut: 0, jitter: 0.02 });
-      }
+      rockFace(g, r.x0, r.x1, lo, top, (u, v, d) => [u, v, z - f * d], () => lo, i * 7 + 31);
     };
     if (i === 0) endWall(r.z0, -1);
     if (i === R.length - 1) endWall(r.z1, 1);
@@ -107,7 +114,8 @@ function rooms(L, D) {
       g.box(0, dy + DOOR_H, z, r.door, H - dy - DOOR_H, WALL, ROCKD, { jitter: 0.04, bevel: 0 });
       if (dy > L0 + 0.01) g.box(0, L0, z, r.door, dy - L0, WALL, ROCK, { jitter: 0.04, bevel: 0 });
       for (const f of [-1, 1]) {
-        const fz = z + f * (WALL / 2 + 0.15);
+        const fz = z + f * (WALL / 2 + 0.15), q = f < 0 ? p : r, qt = roomTop(q), ql = roomLo(q), wz = (u, v, d) => [u, v, z + f * (WALL / 2 + d)], fl = () => roomY(q);
+        rockFace(g, q.x0, -hw - 0.1, ql, qt, wz, fl, i * 9 + f + 50); rockFace(g, hw + 0.1, q.x1, ql, qt, wz, fl, i * 9 + f + 70); rockFace(g, -hw - 0.1, hw + 0.1, dy + DOOR_H, qt, wz, fl, i * 9 + f + 90); if (dy > ql + 0.1) rockFace(g, -hw - 0.1, hw + 0.1, ql, dy - 0.05, wz, fl, i * 9 + f + 110);
         for (let yy = dy + 0.4; yy < dy + DOOR_H; yy += 0.95) for (const sx of [-1, 1]) lump(g, sx * (hw + 0.6), yy, fz, 0.55 + hsh(yy, sx + f) * 0.12, yy > dy + 2 ? ROCK : ROCKD, { sz: 0.7 });
         for (let x = -hw - 0.2; x <= hw + 0.21; x += 0.9) lump(g, x, dy + DOOR_H + 0.45, fz, 0.55, ROCKL, { sz: 0.7, sy: 0.8, detail: 0 });
         for (let k = 0; k < 6; k++) icicle(L.ice, -hw + 0.3 + k * ((r.door - 0.6) / 5), dy + DOOR_H + 0.05, fz + f * 0.15, 0.25 + hsh(k, i + f) * 0.35, 0.05);

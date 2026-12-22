@@ -5,9 +5,9 @@ const K = [
   [0.0, { zen: '#0a1134', hor: '#22306a', fog: '#1d2858', sun: '#7f97ff', sunI: 0.42, sky: '#3a4a8c', gnd: '#202a52', glow: 1, aur: 1 }],
   [0.2, { zen: '#141f55', hor: '#3d3f80', fog: '#33386e', sun: '#8a9dff', sunI: 0.36, sky: '#4a5596', gnd: '#262c58', glow: 1, aur: 0.7 }],
   [0.26, { zen: '#4d74c4', hor: '#ffa98a', fog: '#d8b0b0', sun: '#ffc79a', sunI: 0.8, sky: '#9fb2e6', gnd: '#6f6a90', glow: 0.55, aur: 0 }],
-  [0.33, { zen: '#3a86e8', hor: '#c6e3ff', fog: '#c4ddf8', sun: '#fff0d2', sunI: 1.05, sky: '#a9c8f2', gnd: '#7f8fc0', glow: 0.12, aur: 0 }],
-  [0.5, { zen: '#2f7fe6', hor: '#cfe7ff', fog: '#c9e1fa', sun: '#fff8ea', sunI: 1.1, sky: '#aecbf4', gnd: '#8696c6', glow: 0.05, aur: 0 }],
-  [0.67, { zen: '#3f85dd', hor: '#e4e2f2', fog: '#d6dcf0', sun: '#ffe7c4', sunI: 1.05, sky: '#adc3ec', gnd: '#8a94c2', glow: 0.12, aur: 0 }],
+  [0.33, { zen: '#2f7ce6', hor: '#b4d8fb', fog: '#92bcec', sun: '#ffeccb', sunI: 1.16, sky: '#8fb4ee', gnd: '#7186c0', glow: 0.12, aur: 0 }],
+  [0.5, { zen: '#2474e4', hor: '#b2d8fc', fog: '#8fbcf0', sun: '#fff4e0', sunI: 1.17, sky: '#8db4f0', gnd: '#7388c6', glow: 0.05, aur: 0 }],
+  [0.67, { zen: '#3a7fdc', hor: '#dcd6ee', fog: '#a9bbe6', sun: '#ffdcac', sunI: 1.14, sky: '#97b0e8', gnd: '#7c88be', glow: 0.12, aur: 0 }],
   [0.74, { zen: '#4b5aa8', hor: '#ff9268', fog: '#e7a08e', sun: '#ffab72', sunI: 0.85, sky: '#a69ad0', gnd: '#6e5f8a', glow: 0.6, aur: 0 }],
   [0.8, { zen: '#1f2a6e', hor: '#7e5598', fog: '#463f7c', sun: '#a58cff', sunI: 0.45, sky: '#5a5aa0', gnd: '#2d2a5a', glow: 0.95, aur: 0.5 }],
   [1.0, { zen: '#0a1134', hor: '#22306a', fog: '#1d2858', sun: '#7f97ff', sunI: 0.42, sky: '#3a4a8c', gnd: '#202a52', glow: 1, aur: 1 }],
@@ -52,7 +52,7 @@ export function computeEnv(phase, weather, time, out = {}) {
   const wfog = W.fog, wmix = W.grey;
   let fog = mix('fog');
   const zen = mix('zen'), hor = mix('hor');
-  const grey = mixRgb(fog, [0.86, 0.9, 0.96], 0.6 * (1 - num('glow') * 0.8));
+  const grey = mixRgb(fog, [0.74, 0.82, 0.93], 0.5 * (1 - num('glow') * 0.8));
   fog = mixRgb(fog, grey, wmix);
   out.sunDir = ld.map((v) => v / l);
   out.skySunDir = sd;
@@ -61,7 +61,7 @@ export function computeEnv(phase, weather, time, out = {}) {
   out.skyColor = scaleRgb(mix('sky'), 0.62);
   out.groundColor = scaleRgb(mix('gnd'), 0.55);
   out.shadeColor = mixRgb([0.06, 0.11, 0.3], [0.02, 0.04, 0.12], Math.max(0, Math.min(1, (0.1 - sd[1]) / 0.25)));
-  out.saturation = 1.04; out.outline = 0; out.vignette = 0.18;
+  out.saturation = 1.1; out.outline = 0; out.vignette = 0.18;
   out.fogColor = fog;
   out.fogDensity = wfog;
   out.zenith = mixRgb(zen, fog, wmix * 0.8);
