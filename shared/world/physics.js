@@ -3,6 +3,7 @@
 import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
 import { topAt, pushCircle, sphereOverlaps, surfaceNormal } from './colliders.js';
 import { clamp } from '../math.js';
+import { POCKET_MIN_Y } from './delves.js';
 
 const CELL = 8;
 
@@ -79,6 +80,19 @@ export class PhysicsWorld {
   }
 
   // Ray march for cameras and aiming. Returns distance to first hit (or max).
+  // Nudge a point (the camera) sideways out of anything it's within r of at its height, so the edge of the view
+  // never pokes through a wall it's right up against (indoors and in delves that showed the outside). Returns [x, z].
+  pushOut(x, y, z, r) {
+    const q = this._q3 || (this._q3 = []);
+    for (let k = 0; k < 2; k++) for (const c of this.query(x, z, r + 0.1, q)) {
+      if (c.npc || c.ceiling || y < c.y0 - 0.25 || y > (c.t === 'r' ? Math.max(c.y1a, c.y1b) : c.y1) + 0.25) continue;
+      // (a point already inside something stays put: pushing it out could take it through a wall to the far side)
+      if (c.t === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r : insideBox(c, x, z)) continue;
+      const p = pushCircle(c, x, z, r);
+      if (p) { x = p[0]; z = p[1]; }
+    }
+    return [x, z];
+  }
   raycast(ox, oy, oz, dx, dy, dz, max, step = 0.3, skipNpc = false) {
     let t = 0;
     const q = this._q2 || (this._q2 = []);
@@ -101,6 +115,8 @@ export class PhysicsWorld {
   }
 }
 
+function insideBox(c, x, z) { const dx = x - c.x, dz = z - c.z, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos; return Math.abs(lx) < c.hw && Math.abs(lz) < c.hd; }
+
 export function newMover(x, y, z) {
   return { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, jumps: 0, coyote: 0, slideT: 0, slideCd: 0, rollT: 0, jumpBuf: 0, longJump: false, sled: false, airT: 0, surface: 'snow', bump: null, landed: 0, groundCol: null, padT: 0, padded: 0, crouch: false, springV: 0, springN: 0 };
 }
@@ -111,7 +127,8 @@ export function moveCharacter(s, input, dt, world, mods) {
   const T = world.T;
   s.bump = null; s.landed = 0; s.padded = 0;
   s.slideCd = Math.max(0, s.slideCd - dt);
-  const surf = s.grounded ? T.surfaceAt(s.x, s.z) : s.surface;
+  // (in a delve, high above the world, the floor under you decides: wood and stone, or a rink Jack froze)
+  const surf = s.grounded ? (s.y > POCKET_MIN_Y ? (s.groundCol && s.groundCol.ice ? 'ice' : 'floor') : T.surfaceAt(s.x, s.z)) : s.surface;
   s.surface = surf;
   const onIce = surf === 'ice' && s.grounded;
   // crouching (only on your feet, not while sliding, rolling or sledding): slower, no sprint

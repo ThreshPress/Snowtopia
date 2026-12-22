@@ -288,7 +288,7 @@ export class ExploreView {
   // ------------------------------------------------------------------ prompts and pads
   prompts(opts, m) {
     const b = this.bell;
-    if (b && this.on && Math.hypot(m.x - b.p.x, m.z - b.p.z) < 2.4 && m.y > b.p.y + b.p.h - 0.4) opts.push({ d: 0.5, label: 'Ring the bell!', icon: 'bell', act: () => this.g.send({ t: 'ring' }) });
+    if (b && this.on && Math.hypot(m.x - b.p.x, m.z - b.p.z) < 2.4 && m.y > b.p.y + b.p.h - 0.4 && m.y < b.p.y + b.p.h + 6) opts.push({ d: 0.5, label: 'Ring the bell!', icon: 'bell', act: () => this.g.send({ t: 'ring' }) });
   }
   // the local player just bounced or launched (moveCharacter set m.padded)
   onPad(m) {

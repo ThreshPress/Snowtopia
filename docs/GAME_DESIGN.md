@@ -190,7 +190,7 @@ The goal: items that make you feel powerful, dodging that's worth timing, combat
 | | Speed | Jump | Warmth | Throw rate | Ability |
 |---|---|---|---|---|---|
 | Jingle (elf) | 1.12 | 1.0 | 90 | 1.18 | Flurry Frenzy: triple fire rate, no reloads |
-| Frosty (snowman) | 0.92 | 0.9 | 130 | 0.95 | Instant Fort: three snow walls |
+| Snowby (snowman) | 0.92 | 0.9 | 130 | 0.95 | Instant Fort: three snow walls |
 | Flurry (yeti) | 0.95 | 1.0 | 120 | 0.85 (big balls) | Puff Slam: area knockback |
 | Waddles (penguin) | 1.0 | 0.92 | 100 | 1.0 (ice grip) | Belly Blast: rocket slide, bonks |
 | Gingersnap (gingerbread) | 1.08 | 1.05 | 95 | 1.05 | Frosting Trap: sticky slow puddle |
@@ -204,7 +204,7 @@ Smooth, soft and appealing, like characters modelled in Blender for an animated 
 - **Eyes that look alive:** a real eyeball with a pupil, an iris that is darker at the rim and lighter in the middle, two catch-lights, and skin eyelids with a lash line (wide open and friendly; the imps' are a little mischievous). Brows, mouths (teeth, tongue, dimples), freckles and blush sit flush on the face.
 - **Materials:** glossy eyes, candy, beaks, buttons and bells; soft skin that glows warm at the edge of its shadow; velvety felt and knits; plush fur; snow that scatters cool light. A soft rim of light lifts every character off the background.
 - **Flurry the yeti is a cuddly plush,** not a monster: no horns or fangs, round ears, a soft blue face, big friendly eyes, a heart nose and a big smile, soft round fluff instead of spikes.
-- Each character's look: Jingle (freckles, sculpted swept hair, leaf-shaped ears, pointy-hemmed tunic, curly bell shoes, floppy hat), Frosty (snowy eyelids, carrot nose with growth rings, a smile, glossy coal buttons, twig arms), Waddles (a crisp white tummy and heart-shaped face, glossy beak), Gingersnap (toasted edges, glossy icing, gumdrop buttons, a candy-cane clip with twisting stripes), Sprinkles (one head with a soft muzzle, lashes, a glowing nose, smooth antlers with lights, puffy cuffs), the snow imps (cheeky grin, ice-crystal crown).
+- Each character's look: Jingle (freckles, sculpted swept hair, leaf-shaped ears, pointy-hemmed tunic, curly bell shoes, floppy hat), Snowby (snowy eyelids, carrot nose with growth rings, a smile, glossy coal buttons, twig arms), Waddles (a crisp white tummy and heart-shaped face, glossy beak), Gingersnap (toasted edges, glossy icing, gumdrop buttons, a candy-cane clip with twisting stripes), Sprinkles (one head with a soft muzzle, lashes, a glowing nose, smooth antlers with lights, puffy cuffs), the snow imps (cheeky grin, ice-crystal crown).
 - Village NPCs (elves, the polar bear with her apron, snowmen, the gingerbread baker) use the same models.
 
 ## Launchers and rarity

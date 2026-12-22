@@ -8,6 +8,7 @@ import { ZIP, zipPoint } from './zipline.js';
 import { CIRCLES } from './castle.js';
 import { circle, box, ramp, topAt } from './colliders.js';
 import { OPEN, toWorld } from './interiors.js';
+import { DELVES, delveColliders, delveInteriors } from './delves.js';
 
 const off = (p, lx, lz) => {
   const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);
@@ -741,7 +742,15 @@ function buildLayout() {
     { id: 'sergeant', name: 'Sergeant Sleet', model: 'snowman', look: 1, x: 7, z: 41.5 },
     { id: 'crumbs', name: 'Crumbs', model: 'ginger', look: 0, x: -75, z: 82 },
   ].map((n) => ({ ...n, y: T.heightAt(n.x, n.z), rot: faceTo(n.x, n.z, 0, 0) }));
-  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60] };
+  // Santa's Workshop (v0.22): inside the Toy Works (building-local spots; they stand on its floor)
+  {
+    const tw = props.find((p) => p.open === 'workshop'), fy = tw.y + OPEN.workshop.floor;
+    for (const [id, name, model, look, lx, lz] of [['santa', 'Santa', 'santa', 0, 1.95, -2.35], ['mrsclaus', 'Mrs. Claus', 'mrsclaus', 0, -4.0, -1.8], ['tinsel', 'Tinsel', 'elf', 5, 9.6, 2.7], ['nutmeg', 'Nutmeg', 'elf', 6, 6.4, -0.8]]) {
+      const [x, z] = toWorld(tw, lx, lz);
+      npcs.push({ id, name, model, look, x, z, y: fy, rot: 0, inside: 'workshop' });
+    }
+  }
+  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50] };
   for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
   for (const n of npcs) colliders.push(circle(n.x, n.z, 0.55, n.y - 1, n.y + 1.8, { npc: n.id }));
 
@@ -759,13 +768,27 @@ function buildLayout() {
   }
   arena.pickups = arena.pickups.map(([x, z, top]) => ({ x, z, y: top ? topY(x, z) : T.heightAt(x, z), ...(top ? { top: true } : {}) }));
 
+  // ===== delves (v0.22): sets of rooms in pockets high above the world, reached through doors in the world =====
+  const delves = {};
+  for (const D of Object.values(DELVES)) {
+    const { col, tiles, gates } = delveColliders(D);
+    colliders.push(...col);
+    const b = props.find((q) => q.open === D.door.open), S = OPEN[D.door.open], y = b.y + S.floor;
+    const [x, z] = toWorld(b, D.door.lx, D.door.lz), [ox, oz] = toWorld(b, D.door.out[0], D.door.out[1]);
+    delves[D.id] = { D, tiles, gates, door: { x, y, z, rot: (b.rot || 0) + D.door.face, out: [ox, y, oz], outYaw: (b.rot || 0) + D.door.face } };
+  }
+
   // gate seals exist only in battles
   const arenaColliders = colliders.filter((c) => c.arenaOnly);
   for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].arenaOnly) colliders.splice(i, 1);
 
   return {
     // the walk-in buildings: their floor area, for the "you found it" banner and indoor effects
-    interiors: props.filter((q) => OPEN[q.open]).map((q) => ({ id: 'in_' + q.open, kind: q.open, name: OPEN[q.open].name, sub: OPEN[q.open].sub, x: q.x, z: q.z, y: q.y + OPEN[q.open].floor, rot: q.rot || 0, hw: q.w / 2 - OPEN[q.open].t, hd: q.d / 2 - OPEN[q.open].t, h: q.wallH - OPEN[q.open].floor })),
+    interiors: [
+      ...props.filter((q) => OPEN[q.open]).map((q) => ({ id: 'in_' + q.open, kind: q.open, name: OPEN[q.open].name, sub: OPEN[q.open].sub, x: q.x, z: q.z, y: q.y + OPEN[q.open].floor, rot: q.rot || 0, hw: q.w / 2 - OPEN[q.open].t, hd: q.d / 2 - OPEN[q.open].t, h: q.wallH - OPEN[q.open].floor })),
+      ...Object.values(DELVES).flatMap(delveInteriors),
+    ],
+    delves,
     props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),

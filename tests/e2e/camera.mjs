@@ -100,7 +100,11 @@ const pinch = async (from, to, steps = 8, apart = false) => {
 };
 await put(); await wait(300);
 const before = await camTo();
+// (the game's clock held for this one: at the software renderer's few frames a second, touches are delivered a
+// frame apart, so a second finger 40 ms behind the first could arrive half a second later)
+await p.evaluate(() => { window.__snowtopia.hold = true; });
 await pinch(60, 220, 8, true);
+await p.evaluate(() => { window.__snowtopia.hold = false; });
 c = await camTo();
 ok('spreading two fingers moves the camera in', c.dist < before.dist - 1 && c.dist >= 3.6 && !c.fp, `${before.dist} -> ${c.dist.toFixed(2)}`);
 ok('the pinch neither turned the camera nor walked you', Math.abs(c.yaw - before.yaw) < 0.03 && c.move[0] === 0 && c.move[1] === 0, JSON.stringify({ dyaw: c.yaw - before.yaw, move: c.move }));

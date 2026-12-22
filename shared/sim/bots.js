@@ -46,7 +46,8 @@ function think(room, p, B) {
   for (const t of room.players.values()) {
     if (t === p || t.frozen || !t.connected || !room.canHurt(p.team, p.imp, t) || t.invuln > 0.8) continue;
     if (!t.bot && !p.imp && (B.calmT || 0) > 0) continue; // just froze someone: celebrating, not hunting people
-    if (p.imp && Math.hypot(t.m.x, t.m.z) < 36) continue; // imps leave the village alone
+    if (p.imp && Math.hypot(t.m.x, t.m.z) < 36 && t.m.y < 900) continue; // imps leave the village alone
+    if (Math.abs(t.m.y - me.y) > 40) continue; // (someone up in a delve, or down on the ground from one)
     const d = Math.hypot(t.m.x - me.x, t.m.z - me.z);
     if (d > aggro) continue;
     if (p.imp && Math.hypot(t.m.x - p.home.x, t.m.z - p.home.z) > p.home.r + 22) continue;
@@ -109,7 +110,7 @@ function think(room, p, B) {
     if (p.imp) { const a = B.rand() * TAU, d = B.rand() * p.home.r; B.wanderGoal = [p.home.x + Math.cos(a) * d, p.home.z + Math.sin(a) * d]; }
     else if (room.mode.arena) { const A = room.L.arena; B.wanderGoal = [A.x + (B.rand() * 2 - 1) * (A.hx - 3), A.z + (B.rand() * 2 - 1) * (A.hz - 12)]; }
     else {
-      const human = [...room.players.values()].find((t) => !t.bot && !t.imp);
+      const human = [...room.players.values()].find((t) => !t.bot && !t.imp && t.m.y < 900);
       if (human) B.wanderGoal = [human.m.x + (B.rand() - 0.5) * 14, human.m.z + (B.rand() - 0.5) * 14];
       else { const a = B.rand() * TAU; B.wanderGoal = [Math.cos(a) * 30, Math.sin(a) * 30]; }
     }

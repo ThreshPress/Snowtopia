@@ -361,7 +361,7 @@ export class AudioEngine {
   ambience(env, pos, weather) {
     if (!this.ready) return;
     const w = 0.07 + (env.gusts || 0) * 0.3 + (env.snowDensity || 0) * 0.12 + (weather === 'blizzard' ? 0.15 : 0);
-    const h = pos ? Math.max(0, pos.y) / 40 : 0;
+    const h = pos && pos.y < 900 ? Math.max(0, pos.y) / 40 : 0; // (higher up, more wind; but not down in a delve, high above it all)
     this.windG.gain.setTargetAtTime(w + h * 0.15, this.ctx.currentTime, 0.8);
     this.windF.frequency.setTargetAtTime(380 + Math.sin(this.ctx.currentTime * 0.3) * 160 + ((env.gusts || 0) * 260), this.ctx.currentTime, 0.5);
   }

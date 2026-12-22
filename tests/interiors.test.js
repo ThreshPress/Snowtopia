@@ -20,7 +20,8 @@ const walk = (m, b, lx, lz, secs, jump = false) => {
 };
 
 test('the walk-in buildings are listed with their names', () => {
-  assert.deepEqual(L.interiors.map((i) => i.kind).sort(), ['home', 'shop', 'workshop']);
+  // (the delves' rooms are interiors too since v0.22: tests/delves.test.js covers them)
+  assert.deepEqual(L.interiors.filter((i) => i.kind !== 'delve').map((i) => i.kind).sort(), ['home', 'shop', 'workshop']);
   for (const i of L.interiors) assert.ok(i.name && i.hw > 1 && i.hd > 1 && i.h > 2, i.name);
 });
 

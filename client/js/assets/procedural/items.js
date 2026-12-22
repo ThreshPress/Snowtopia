@@ -91,6 +91,16 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       g.pushT(0, 0.1, 0.235, 0, Math.PI / 2); star(g, 0.09, 0.03, '#dff6ff', EMIT.GLOW); g.pop();
       for (const sgn of [-1, 1]) { g.pushT(sgn * 0.13, 0.06, 0.2, 0, Math.PI / 2); star(g, 0.05, 0.02, '#bfe9ff', EMIT.GLOW); g.pop(); }
       break;
+    case 'hat_bells': // Tinsel's hat: a green felt cap, a red band studded with twelve little gold bells, a pompom
+      g.sphere(0, -0.06, 0, 0.27, '#2fa45a', { detail: 1, sy: 0.82, cut: 0, smooth: true });
+      g.cyl(0, -0.09, 0, 0.285, 0.29, 0.11, 18, '#e8364f', { jitter: 0 });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, x = Math.sin(a) * 0.3, z = Math.cos(a) * 0.3;
+        g.sphere(x, -0.035, z, 0.034, C.gold, { detail: 1 });
+        g.sphere(x * 1.08, -0.05, z * 1.08, 0.009, '#6a4a10', { detail: 0, jitter: 0 });
+      }
+      g.sphere(0, 0.2, 0, 0.075, '#ffd23f', { detail: 1, noise: 0.25 });
+      break;
     case 'hat_bobble':
       g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 1, sy: 1.05, cut: 0, smooth: true });
       for (let i = 0; i < 3; i++) g.cyl(0, 0.02 + i * 0.07, 0, 0.275 - i * 0.03, 0.28 - i * 0.03, 0.03, 14, C.white, { jitter: 0, caps: false });
@@ -220,6 +230,14 @@ export function buildLauncher(id) {
       g.pushT(0, 0.03, 0.2, 0, Math.PI / 2).torus(0, 0, 0, 0.056, 0.014, 10, 4, '#ff5c8a').pop();
       g.pushT(0, 0.03, 0.29, 0, Math.PI / 2).cyl(0, 0, 0, 0.055, 0.095, 0.09, 12, '#ff5c8a').pop();
       g.sphere(0.125, 0.06, -0.1, 0.022, '#7fd4ff', { detail: 0, e: EMIT.GLOW }); g.sphere(-0.125, 0.06, -0.1, 0.022, '#7fd4ff', { detail: 0, e: EMIT.GLOW });
+      break;
+    case 'icicle': // Jack Frost's icicle paintbrush: a long pale handle, a silver ferrule and a frosty brush dipped in frost paint
+      g.box(0, -0.1, -0.06, 0.05, 0.15, 0.06, '#3a6fd8');
+      g.pushT(0, 0.03, -0.12, 0, Math.PI / 2).cyl(0, 0, 0, 0.026, 0.03, 0.5, 8, '#eaf6ff').pop();
+      for (const z of [0.0, 0.22]) g.pushT(0, 0.03, z, 0, Math.PI / 2).torus(0, 0, 0, 0.029, 0.008, 10, 4, '#7fc8ff', { e: EMIT.GLOW }).pop();
+      g.pushT(0, 0.03, 0.38, 0, Math.PI / 2).cyl(0, 0, 0, 0.034, 0.04, 0.07, 10, '#d6e2ee').pop();
+      g.pushT(0, 0.03, 0.45, 0, Math.PI / 2).cone(0, 0, 0, 0.05, 0.2, 10, '#bfe9ff', { e: EMIT.GLOW, smooth: true }).pop();
+      g.sphere(0, 0.03, 0.47, 0.045, '#dff6ff', { detail: 1, e: EMIT.GLOW });
       break;
     case 'comet': // a starry wand with an orb of aurora light
       g.box(0, -0.1, -0.04, 0.06, 0.16, 0.08, '#3a2f6b');

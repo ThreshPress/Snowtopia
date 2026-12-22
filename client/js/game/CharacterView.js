@@ -77,6 +77,7 @@ export class CharacterView {
     this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, ...(rig.mat || {}), char: 1 });
     this.style = rig.style || {};
     const key = opts.npc ? 'npc:' + opts.npc.model + opts.npc.look : info.char + ':' + palIdx + (rig.external ? ':ext' : '');
+    this.npcKey = opts.npc ? opts.npc.model + opts.npc.look : null; // (each villager's own default hat)
     // baked soft shading in the creases, then smooth normals (GLB parts arrive already shaded)
     const finish = (g) => (rig.external ? g : g.bakeAO(rig.ao || {})).smoothNormals(72);
     const mk = (part) => new Node(assets.cached(key + ':' + part, () => finish(rig.parts[part])), this.mat);
@@ -206,7 +207,7 @@ export class CharacterView {
     const pal = rig.npcPal || (CHARACTERS[this.char] || CHARACTERS.jingle).palettes[(cos.palette | 0)] || {};
     if (hat) this.hatNode.add(new Node(assets.cached('hat:' + hat + ':' + rig.hatR.toFixed(2), () => { const g = new GB(); buildHat(g, hat, rig.hatR, pal); if (!HARD_HATS.has(hat)) surf(g, SURF.FABRIC); return g.smoothNormals(70); }), this.mat));
     else if (rig.defaultHat) {
-      const dk = 'dhat:' + this.char + ':' + (cos.palette | 0) + (rig.npcPal ? 'npc' : '');
+      const dk = 'dhat:' + (this.npcKey ? 'npc:' + this.npcKey : this.char + ':' + (cos.palette | 0));
       this.hatNode.add(new Node(assets.cached(dk, () => { const g = new GB(); rig.defaultHat(g); return g.bakeAO({ grad: 0 }).smoothNormals(70); }), this.mat));
       if (rig.hatExtra) {
         const x = rig.hatExtra, n = new Node(assets.cached(dk + ':tip', () => { const g = new GB(); x.build(g); return g.smoothNormals(70); }), this.mat);
@@ -455,7 +456,7 @@ export class CharacterView {
     } else if (walk > 0.05) {
       const sw = Math.sin(ph), cw = Math.cos(ph), wk = Math.min(1, walk);
       if (this.style.hop) {
-        // Frosty bounces along: a squash as he lands, a stretch as he springs up
+        // Snowby bounces along: a squash as he lands, a stretch as he springs up
         const u = Math.abs(Math.sin(ph * 0.9)), hop = u * (0.16 + 0.06 * runK) * wk;
         this.body.pos[1] += hop; this.legL.pos[1] += hop; this.legR.pos[1] += hop;
         this.body.setRot(0.08 * walk, 0, sw * 0.05);

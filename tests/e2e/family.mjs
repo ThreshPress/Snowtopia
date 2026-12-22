@@ -180,8 +180,10 @@ ok('"Go!" takes you to the castle circles', Math.hypot(bAt[0], bAt[1] - 37) < 2.
 // both step onto the circles (right after arriving, while the server allows the hop)
 const hop = (pg, x) => pg.evaluate((x) => { const m = window.__snowtopia.game.me.m; m.x = x; m.z = 40; m.vx = m.vz = 0; }, x);
 await sleep(2200); // teleport cooldowns
+const pre = await Promise.all([A, B].map((pg) => pg.evaluate(() => { const m = window.__snowtopia.game.me.m; return [m.x, m.z]; })));
 await Promise.all([A, B].map((pg) => pg.evaluate(() => window.__snowtopia.game.send({ t: 'goto', to: 'castle' }))));
-await sleep(400);
+// hop once the Room's move has arrived (a busy page can take a while to read it; hopping first would be undone)
+await Promise.all([A, B].map((pg, i) => pg.waitForFunction(([x, z]) => { const m = window.__snowtopia.game.me.m; return Math.hypot(m.x - x, m.z - z) > 0.01; }, pre[i], { timeout: 1500 }).catch(() => {})));
 await Promise.all([hop(A, -8), hop(B, 8)]);
 await sleep(1500);
 const onC = await Promise.all([A, B].map((pg) => pg.evaluate(() => { const gm = window.__snowtopia.game, c = gm.castle; return { at: [gm.me.m.x.toFixed(1), gm.me.m.z.toFixed(1)], n: c && c.n, on: c && c.on }; })));

@@ -14,6 +14,8 @@ import { safeName, randomName } from '../names.js';
 import { ballStats, throwCooldown, expandThrow, numId, LAUNCHER_IDS, POWERS, powerBall, respawnDelay, reloadTime, ballInit, splitVel, BOOM } from './rules.js';
 import { Explore } from './Explore.js';
 import { Castle } from './castle.js';
+import { Delves } from './delve.js';
+import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
 import { TAU, rng } from '../math.js';
@@ -77,6 +79,7 @@ export class Room {
     this.emptyT = 0;
     this.explore = new Explore(this, opts);
     this.castle = new Castle(this);
+    this.delve = new Delves(this);
     this.setupMode();
   }
 
@@ -239,9 +242,9 @@ export class Room {
 
   leaveBot(p) { this.dropObjective(p); this.players.delete(p.id); this.broadcast({ t: 'pl', id: p.id }); }
 
-  addImp(zone, chief = false) {
+  addImp(zone, chief = false) { // (returns the imp)
     const id = 'i' + this.nextId++;
-    const p = this.makePlayer(id, { name: chief ? 'Imp Chief' : 'Snow Imp', char: 'imp', team: 'imps', bot: true, imp: true });
+    const p = this.makePlayer(id, { name: chief ? 'Imp Chief' : zone.delve ? 'Frost Imp' : 'Snow Imp', char: 'imp', team: 'imps', bot: true, imp: true });
     p.home = zone;
     // an Imp Chief: a big, tough imp with heavy snowballs and a guaranteed good drop
     if (chief) { p.chief = true; p.maxWarmth = p.warmth = 260; }
@@ -250,13 +253,18 @@ export class Room {
     this.players.set(id, p);
     this.spawnAt(p);
     this.broadcast({ t: 'pj', p: this.pub(p) });
+    return p;
   }
 
+  // where someone (re)appears: [x, z] on the ground, or [x, z, y] up in a delve
   spawnPoint(p) {
     if (p.imp) {
       const z = p.home; const a = this.rand() * TAU, d = this.rand() * z.r * 0.8;
-      return [z.x + Math.cos(a) * d, z.z + Math.sin(a) * d];
+      return [z.x + Math.cos(a) * d, z.z + Math.sin(a) * d, z.y];
     }
+    // frozen in a delve: back at the furthest room you'd reached
+    const cp = !p.bot && this.delve.checkpoint(p);
+    if (cp) return cp;
     if (this.mode.teams) {
       const list = this.L.spawns[p.team];
       return list[Math.floor(this.rand() * list.length)].map((v) => v + (this.rand() - 0.5) * 1.5);
@@ -266,10 +274,10 @@ export class Room {
   }
 
   spawnAt(p) {
-    const [x, z] = this.spawnPoint(p);
-    const g = this.world.groundAt(x, z, 50);
+    const [x, z, y] = this.spawnPoint(p);
+    const g = this.world.groundAt(x, z, y !== undefined ? y + 2 : 50);
     p.m = newMover(x, g.y, z);
-    p.yaw = this.mode.teams ? (p.team === 'peppermint' ? 0 : Math.PI) : Math.atan2(-x, -z);
+    p.yaw = this.mode.teams ? (p.team === 'peppermint' ? 0 : Math.PI) : g.y > POCKET_MIN_Y ? 0 : Math.atan2(-x, -z); // (in a delve: facing on in)
     p.warmth = p.maxWarmth; p.frozen = false; p.thaw = 0; p.invuln = 1.5; p.spawnT = this.time; p.anim = ANIM.idle;
     p.allowT = 1; p.lastStateT = this.time; p.stamina = STAMINA.max; p.blocking = false; p.guardBreakT = -99;
     return [x, g.y, z];
@@ -284,13 +292,15 @@ export class Room {
       presents: [...this.presents].filter(([, c]) => !c.alive).map(([id]) => id),
       shards: [...this.shards], treeLit: this.treeLit, scores: this.scores, timeLeft: Math.ceil(this.timeLeft), state: this.state, ot: this.overtime,
       obj: Object.values(this.objectives), inv: this.inv(p), pos: [r2(p.m.x), r2(p.m.y), r2(p.m.z)], yaw: p.yaw, round: this.round,
-      ex: this.explore.pub(),
+      ex: this.explore.pub(), dv: this.delve.pubAll(),
     };
   }
 
   pub(p) {
     const o = { id: p.id, name: p.name, char: p.char, team: p.team, bot: p.bot, imp: p.imp, cos: p.cos, pet: p.pet, level: p.level, max: p.maxWarmth, warmth: p.warmth, frozen: p.frozen, weapon: p.weapon };
     if (p.chief) o.chief = 1;
+    if (p.boss) o.boss = p.boss;
+    if (p.decoy) o.dc = 1;
     if (p.frozen) o.ps = p.pose;
     return o;
   }
@@ -332,6 +342,8 @@ export class Room {
       case 'horn': return this.castle.horn(p);
       case 'cmode': return this.castle.pick(p, m.mode);
       case 'goto': return this.castle.teleport(p, typeof m.to === 'string' ? m.to : '');
+      // delves (v0.22): in through a door, out up the stairs, lighting a boiler
+      case 'dlv': return this.delve.message(p, m);
     }
   }
 
@@ -351,6 +363,11 @@ export class Room {
       return;
     }
     if (this.mode.arena && !inArena(this.L.arena, x, z, 2.5)) { this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] }); p.lastStateT = this.time; return; }
+    // delves: only the Room moves you between the ground and a delve (through its door), and in one you can't
+    // be past a gate that's still shut
+    if ((y > POCKET_MIN_Y) !== (p.m.y > POCKET_MIN_Y) || (y > POCKET_MIN_Y && !this.delve.allowed(x, y, z))) {
+      this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] }); p.lastStateT = this.time; return;
+    }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
     p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying);
     // crouch only counts on your feet and at crouching speed (otherwise it would just be a smaller hitbox)
@@ -445,6 +462,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
+    this.delve.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.tickBalls(dt);
     this.tickEnts(dt);
@@ -475,7 +493,7 @@ export class Room {
       p.reloadT -= dt;
       if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.weapon] = LAUNCHERS[p.weapon].clip; if (!p.bot) this.send(p.id, this.inv(p)); }
     }
-    if (p.bot) { if (this.state === 'playing' || this.state === 'ended') updateBot(this, p, dt); }
+    if (p.bot) { if (this.state === 'playing' || this.state === 'ended') { if (p.boss) this.delve.bossTick(p, dt); else updateBot(this, p, dt); } }
     if (p.frozen) {
       p.anim = ANIM.frozen;
       const sinceFrozen = this.time - p.frozenT;
@@ -505,9 +523,11 @@ export class Room {
     // warmth regen
     const since = this.time - p.lastHit;
     let regen = since > 4 ? 5 : 0;
-    for (const s of this.L.stations) if (Math.hypot(s.x - p.m.x, s.z - p.m.z) < s.r) { regen = Math.max(regen, 24); break; }
-    if (!this.mode.teams && Math.hypot(p.m.x, p.m.z) < TRUCE_RADIUS && since > 1.5) regen = Math.max(regen, 12);
-    if (regen && p.warmth < p.maxWarmth) p.warmth = Math.min(p.maxWarmth, p.warmth + regen * dt);
+    for (const s of this.L.stations) if (Math.hypot(s.x - p.m.x, s.z - p.m.z) < s.r && Math.abs(s.y - p.m.y) < 4) { regen = Math.max(regen, 24); break; }
+    if (!this.mode.teams && Math.hypot(p.m.x, p.m.z) < TRUCE_RADIUS && p.m.y < POCKET_MIN_Y && since > 1.5) regen = Math.max(regen, 12);
+    // the warm vents in a delve's boss hall
+    if (p.m.y > POCKET_MIN_Y && !p.imp && this.delve.ventNear(p)) regen = Math.max(regen, 18);
+    if (regen && p.warmth < p.maxWarmth && !p.decoy) p.warmth = Math.min(p.maxWarmth, p.warmth + regen * dt);
     // passive snow gathering for building
     if (this.tickN % Math.round(TICK_RATE * 1.4) === 0 && p.snow < MAX_SNOW) p.snow++;
     // arena confinement for bots (humans are validated in onState)
@@ -529,8 +549,8 @@ export class Room {
         if (Math.hypot(p.m.x - ex, p.m.z - ez) > 8 && Math.hypot(p.m.x - sx, p.m.z - sz) > 8) continue;
         // crouching players are a smaller target
         const cr = !p.imp && !p.frozen && (p.flags & FLAG.crouch);
-        const hh = p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
-        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
+        const hh = p.boss ? 1.85 : p.chief ? 1.7 : p.imp ? 1.0 : cr ? CROUCH.hitH : CROUCH.standH;
+        const h = segCapsuleHit(sx, sy, sz, ex, ey, ez, p.m.x, p.m.y, p.m.z, hh, (p.boss ? 0.6 : p.chief ? 0.85 : cr ? CROUCH.hitR : CROUCH.standR) + b.r);
         if (h) { victim = p; at = h; head = h.y - p.m.y >= hh * CRIT.headFrac; break; }
         // a snowball whooshing right past someone mid-dodge is a perfect dodge too
         if (p.dodgeT > 0 && !p.pdRoll && !p.frozen && this.state === 'playing' && this.canHurt(b.team, b.imp, p) &&
@@ -626,6 +646,8 @@ export class Room {
     const stream = !!(b && LAUNCHERS[b.w] && LAUNCHERS[b.w].stream);
     if (stream) base.s = 1; // (clients go easy on the fanfare for a spray: it hits many times a second)
     if (v.frozen || v.invuln > 0) { this.broadcast({ ...base, d: 0, f: 'ice' }); return; }
+    // one of Jack Frost's ice copies: any hit at all shatters it
+    if (v.decoy) { this.broadcast({ ...base, d: 0, f: 'ice' }); this.delve.decoyHit(v); return; }
     if (v.dodgeT > 0 && b) { if (!v.pdRoll) this.perfectDodge(v, b); this.broadcast({ ...base, d: 0, f: 'dodge' }); return; }
     // blocking: snowballs from in front are mostly soaked up; just-in-time blocks are perfect
     let blocked = null;
@@ -657,7 +679,7 @@ export class Room {
       v.eff.shieldHits--; if (v.eff.shieldHits <= 0) v.eff.shield = 0;
       this.broadcast({ ...base, d: 0, f: 'shield' }); return;
     }
-    const truce = !this.mode.teams && !v.imp && !(by && by.imp) && Math.hypot(v.m.x, v.m.z) < TRUCE_RADIUS;
+    const truce = !this.mode.teams && !v.imp && !(by && by.imp) && Math.hypot(v.m.x, v.m.z) < TRUCE_RADIUS && v.m.y < POCKET_MIN_Y;
     if (truce) { this.broadcast({ ...base, d: 0, f: 'truce' }); return; }
     // pacing in battles: people's snowballs pack a little more punch, and bot-vs-bot scraps resolve faster,
     // so the arena stays lively without bots being tougher on people
@@ -754,6 +776,7 @@ export class Room {
   }
 
   ballHitsCollider(b, c) {
+    if (c.dtarget) this.delve.ballHit(b, c);
     if (c.target) {
       const owner = this.players.get(b.owner);
       this.broadcast({ t: 'fx', k: 'target', id: c.target });
@@ -806,6 +829,8 @@ export class Room {
   }
 
   freeze(v, by) {
+    // a delve's boss never freezes: an ice copy shatters, and the real one is beaten (Delves.bossBeaten)
+    if (v.boss) { if (v.decoy) this.delve.decoyHit(v); else this.delve.bossBeaten(v); return; }
     this.adaptBots(v, by && by.id ? by : null);
     if (by && by.bot && !by.imp && by.brain) {
       by.brain.calmT = 3; // celebrate instead of chasing the next person straight away
@@ -891,7 +916,9 @@ export class Room {
     const zone = p.home, chief = p.chief;
     this.players.delete(p.id);
     this.broadcast({ t: 'pl', id: p.id });
-    this.later(chief ? 120 : 22, () => { if (this.mode.imps) this.addImp(zone, chief); });
+    // (a delve's imps don't come back by themselves: the delve puts them back when it resets)
+    if (zone && zone.delve) this.delve.impGone(p);
+    else this.later(chief ? 120 : 22, () => { if (this.mode.imps) this.addImp(zone, chief); });
   }
 
   later(sec, fn) { (this.timers || (this.timers = [])).push({ at: this.time + sec, fn }); }
@@ -953,7 +980,14 @@ export class Room {
   }
 
   // ---------- loot ----------
-  near(p, x, z, d, y) { return Math.hypot(p.m.x - x, p.m.z - z) <= d && (y === undefined || Math.abs(p.m.y - y) < 3.5); }
+  // (someone up in a delve is never near anything on the ground: things given without a height are on the ground)
+  near(p, x, z, d, y) { return Math.hypot(p.m.x - x, p.m.z - z) <= d && (y === undefined ? p.m.y < POCKET_MIN_Y : Math.abs(p.m.y - y) < 3.5); }
+
+  // The Room moves someone (into or out of a delve): they're told, and their next few moves aren't questioned.
+  teleport(p, x, y, z, yaw) {
+    p.m = newMover(x, y, z); p.yaw = yaw; p.allowT = Math.max(p.allowT, 2); p.lastStateT = this.time; p.lastTp = this.time;
+    this.send(p.id, { t: 'tp', p: [r2(x), r2(y), r2(z)], yaw: r2(yaw) });
+  }
 
   onOpen(p, id) {
     if (p.frozen || typeof id !== 'string' && typeof id !== 'number') return;
@@ -1000,6 +1034,7 @@ export class Room {
       this.removeEnt(e.id, 'open');
       this.applyPower(p, e.item);
     } else if (e.kind === 'pickup') this.grabPickup(p, e);
+    else if (e.kind === 'scrap') this.delve.takeScrap(p, e);
   }
 
   applyPower(p, k) {
@@ -1196,6 +1231,8 @@ export class Room {
   syncQuests(p) { if (!p.bot && this.mode.quests) this.send(p.id, { t: 'quests', q: p.quests, shards: this.shards.size }); }
 
   questProgressFor(p, step) {
+    if (step.type === 'delve') return p.collected.has('delve_' + step.id) ? 1 : 0;
+    if (step.type === 'collect' && step.kind === 'scrap') { let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
     if (step.type === 'rescue') return this.countKind(p, 'calf');
     return null;
@@ -1210,6 +1247,7 @@ export class Room {
       const step = Q.steps[st.step];
       if (!step || step.type !== type) continue;
       if (type === 'collect' && step.kind !== data.kind) continue;
+      if (type === 'delve' && step.id !== data.id) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
       st.n = fixed !== null ? fixed : st.n + 1;
@@ -1327,6 +1365,7 @@ export class Room {
   onBuild(p, m) {
     const B = BUILD_PIECES[m.k];
     if (!B || p.frozen || this.state !== 'playing' || ![m.x, m.y, m.z].every((v) => typeof v === 'number' && isFinite(v))) return;
+    if (p.m.y > POCKET_MIN_Y || m.y > POCKET_MIN_Y) { this.send(p.id, { t: 'nobuild', why: 'No building in here' }); return; } // (no snow-block stairs round a delve's gates)
     const r = snapRot(+m.r || 0), [x, z] = snapXZ(m.k, m.x, m.z, r);
     const no = (why) => { this.send(p.id, { t: 'nobuild', why }); this.send(p.id, { t: 'snow', n: p.snow }); };
     if (Math.hypot(x - m.x, z - m.z) > 0.05) return no('Not on the grid');

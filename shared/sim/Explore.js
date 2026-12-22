@@ -135,7 +135,7 @@ export class Explore {
   ring(p) {
     const R = this.room, b = R.L.props.find((q) => q.id === 'belfry');
     if (!b || p.frozen || R.time - this.bellT < 2.5) return;
-    if (Math.hypot(p.m.x - b.x, p.m.z - b.z) > 2.6 || p.m.y < b.y + b.h - 0.4) return;
+    if (Math.hypot(p.m.x - b.x, p.m.z - b.z) > 2.6 || p.m.y < b.y + b.h - 0.4 || p.m.y > b.y + b.h + 6) return;
     this.bellT = R.time;
     R.broadcast({ t: 'bell', by: p.id });
     if (!p.bot && p.collected && !p.collected.has('x:bell')) {

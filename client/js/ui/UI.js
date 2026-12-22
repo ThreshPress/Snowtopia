@@ -277,7 +277,7 @@ export class UI {
           <div class="xpline" style="margin-top:6px"><span id="lvl">Lv 1</span><i><b id="xpb"></b></i><span id="coins"></span></div></div>
         <div class="quest hidden" id="quest"></div>
       </div>
-      <div class="hud-tc"><div class="scorebox hidden" id="score"></div><div class="callout" id="callout"></div><div class="kfeed" id="kfeed"></div><div class="zonechip" id="zone"></div><div class="evcard hidden" id="evcard"></div><div class="cpanel hidden" id="cpanel"></div></div>
+      <div class="hud-tc"><div class="scorebox hidden" id="score"></div><div class="callout" id="callout"></div><div class="kfeed" id="kfeed"></div><div class="zonechip" id="zone"></div><div class="evcard hidden" id="evcard"></div><div class="cpanel hidden" id="cpanel"></div><div class="bossbar hidden" id="bossbar"><b></b><div class="bb"><i></i><u style="left:66%"></u><u style="left:33%"></u></div><small></small></div></div>
       <div class="hud-tr">
         <div class="topbtns"><button class="ibtn" id="h-emote" aria-label="Emotes and messages">${icon('emote')}</button><button class="ibtn" id="h-bag" aria-label="Inventory">${icon('bag')}</button><button class="ibtn" id="h-board" aria-label="Scores">${icon('trophy')}</button><button class="ibtn" id="h-menu" aria-label="Menu">${icon('menu')}</button></div>
         <div class="minimap" id="mm"><canvas width="220" height="220"></canvas></div>
@@ -305,6 +305,7 @@ export class UI {
     const $ = (id) => hud.querySelector('#' + id);
     this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), bhint: $('bhint'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
     this.h.cpanel = $('cpanel');
+    { const bb = $('bossbar'); this.h.boss = bb; this.h.bossName = bb.querySelector('b'); this.h.bossFill = bb.querySelector('.bb i'); this.h.bossLine = bb.querySelector('small'); }
     this.last = {}; // values last written to the page (update() writes only changes)
     $('h-menu').onclick = () => this.togglePause(game);
     $('h-board').onclick = () => this.toggleBoard(game);
@@ -360,7 +361,7 @@ export class UI {
     if (p.isMe) return;
     const t = el(`<div class="tag ${p.info.bot && !p.info.imp ? 'bot' : ''} ${p.info.chief ? 'chief' : ''} t-${p.team}"><span class="nm"></span><span class="wb"><b></b></span></div>`);
     // bots carry a BOT badge, so their tag drops the "Bot " prefix from the name
-    t.querySelector('.nm').textContent = p.info.chief ? 'Imp Chief' : p.info.imp ? 'Snow Imp' : p.info.bot ? p.info.name.replace(/^Bot\s+/, '') : p.info.name;
+    t.querySelector('.nm').textContent = p.info.chief ? 'Imp Chief' : p.info.imp ? p.info.name || 'Snow Imp' : p.info.bot ? p.info.name.replace(/^Bot\s+/, '') : p.info.name;
     const ttl = p.info.cos && COSMETICS[p.info.cos.title];
     if (ttl) { const e = el('<small class="ttl"></small>'); e.textContent = ttl.name; t.insertBefore(e, t.querySelector('.wb')); }
     const col = p.team === 'peppermint' ? '#ffb3c1' : p.team === 'frost' ? '#a8d8ff' : p.info.imp ? '#c8f0ff' : '#ffffff';
@@ -426,7 +427,8 @@ export class UI {
     } else h.score.classList.add('hidden');
     // inside a walk-in building, that building is the place you're in (and a discovery of its own)
     const indoor = game.interiorAt ? game.interiorAt(me.m.x, me.m.z, me.m.y) : null;
-    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : game.world.T.zoneAt(me.m.x, me.m.z);
+    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : me.m.y > 900 ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
+    if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
     h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + timeLabel(game.env.phase || 0.5) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
@@ -492,6 +494,7 @@ export class UI {
     h.abil.classList.toggle('ready', frac <= 0);
     h.build.classList.toggle('hidden', !me.building);
     this.hud.classList.toggle('building', !!me.building);
+    this.hud.classList.toggle('delve', me.m.y > 900); // (no building in a delve: its button goes)
   }
 
   // why the ghost is red (or a short flash when a placement is refused)
@@ -750,6 +753,21 @@ export class UI {
     this.toastsEl.appendChild(t);
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
     setTimeout(() => t.remove(), 4600);
+  }
+  // a delve boss's warmth along the top of the screen (Jack Frost), and what he just said under it
+  bossBar(info) {
+    const h = this.h; if (!h || !h.boss) return;
+    const on = !!info;
+    if (on !== !h.boss.classList.contains('hidden')) { h.boss.classList.toggle('hidden', !on); this.hud.classList.toggle('boss', on); }
+    if (!on) return;
+    const w = Math.round(info.k * 1000) / 10 + '%';
+    if (h.bossFill.style.width !== w) h.bossFill.style.width = w;
+    if (h.bossName.textContent !== info.name) h.bossName.textContent = info.name;
+  }
+  bossLine(name, line) {
+    const h = this.h; if (!h || !h.bossLine) return;
+    h.bossLine.textContent = line; h.bossLine.classList.add('on');
+    clearTimeout(this.bossLineT); this.bossLineT = setTimeout(() => h.bossLine.classList.remove('on'), 4200);
   }
   // a short line under the score bar ("Your team takes the lead!")
   callout(text, kind = '') {
@@ -1184,7 +1202,8 @@ export class UI {
     const zoom = 2.2, scale = (S / 300) * zoom;
     x.save(); x.fillStyle = '#e6eef9'; x.fillRect(0, 0, S, S);
     x.translate(S / 2, S / 2); x.rotate(Math.PI + game.rig.yaw);
-    x.translate(-(me.m.x + 150) * scale, -(me.m.z + 150) * scale);
+    const [meX, meZ] = game.mapXZ(me.m.x, me.m.y, me.m.z);
+    x.translate(-(meX + 150) * scale, -(meZ + 150) * scale);
     x.drawImage(this.mapImg, 0, 0, this.mapImg.width, this.mapImg.height, 0, 0, 300 * scale, 300 * scale);
     const dot = (wx, wz, col, r = 4) => { x.fillStyle = col; x.beginPath(); x.arc((wx + 150) * scale, (wz + 150) * scale, r, 0, Math.PI * 2); x.fill(); };
     if (game.mode.arena) { const A = game.L.arena; x.strokeStyle = 'rgba(255,77,109,.6)'; x.lineWidth = 3; x.strokeRect((A.x - A.hx + 150) * scale, (A.z - A.hz + 150) * scale, A.hx * 2 * scale, A.hz * 2 * scale); }
@@ -1195,10 +1214,11 @@ export class UI {
       if (game.explore) for (const mk of game.explore.markers()) dot(mk.x, mk.z, mk.col, 6);
     }
     for (const p of game.players.values()) {
-      if (p.isMe) continue;
+      if (p.isMe || (p.y > 900 && p.info.imp)) continue;
       const friend = !game.isEnemy(p);
-      if (!friend && Math.hypot(p.x - me.m.x, p.z - me.m.z) > 45) continue;
-      dot(p.x, p.z, p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d', 4);
+      if (!friend && (Math.hypot(p.x - me.m.x, p.z - me.m.z) > 45 || Math.abs(p.y - me.m.y) > 60)) continue;
+      const [px, pz] = game.mapXZ(p.x, p.y, p.z);
+      dot(px, pz, p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d', 4);
     }
     x.restore();
     x.fillStyle = '#ff4d6d'; x.beginPath(); x.moveTo(S / 2, S / 2 - 9); x.lineTo(S / 2 - 6, S / 2 + 6); x.lineTo(S / 2 + 6, S / 2 + 6); x.closePath(); x.fill();

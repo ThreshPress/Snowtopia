@@ -13,6 +13,8 @@ import { newMover, moveCharacter } from '../../../shared/world/physics.js';
 import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RADIUS, WORLD_HALF, STAMINA, BLOCK, HEAVY, THAW } from '../../../shared/constants.js';
 import { throwFx } from './LauncherFX.js';
 import { ExploreView } from './ExploreView.js';
+import { DelveView, scrapGeo } from './DelveView.js';
+import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
 const aimY = (p, k = 0.95) => p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
@@ -51,6 +53,7 @@ export class Game {
     this.alive = true; this.ended = false;
     this.ghostMat = new Material({ transparent: true, alpha: 0.55, castShadow: false, depthWrite: false, toon: 0, rim: 1 });
     this.explore = new ExploreView(this);
+    this.delve = new DelveView(this);
   }
 
   start(transport, info) {
@@ -102,6 +105,7 @@ export class Game {
     this.refreshCollectibles();
     this.setObjectives(m.obj || []);
     this.explore.welcome(m.ex);
+    this.delve.welcome(m.dv);
     this.ui.onWelcome(this, m);
     if (m.token) this.app.sessionToken = { code: m.code, token: m.token, id: m.you };
     this.audio.music(this.mode.teams ? 'battle' : 'village');
@@ -448,7 +452,7 @@ export class Game {
       // sticky gumdrop goo round their boots
       const gc = [[0.44, 0.84, 0.35], [1, 0.36, 0.54], [1, 0.7, 0.23]][(Math.random() * 3) | 0];
       for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, r = 0.2 + Math.random() * 0.3; this.effects.chunks.add(pos[0] + Math.cos(a) * r, pos[1] + 0.15, pos[2] + Math.sin(a) * r, Math.cos(a) * 0.8, 1 + Math.random(), Math.sin(a) * 0.8, 0.05 + Math.random() * 0.04, gc, { floor: pos[1], life: 1.4 }); }
-      this.effects.decals.add(pos[0], pos[1], pos[2], this.world.T.normalAt(pos[0], pos[2]), 0.7, gc.map((c) => 0.7 + c * 0.35), 3);
+      this.effects.decals.add(pos[0], pos[1], pos[2], pos[1] > POCKET_MIN_Y ? [0, 1, 0] : this.world.T.normalAt(pos[0], pos[2]), 0.7, gc.map((c) => 0.7 + c * 0.35), 3);
       this.audio.play('squish', { pos, vol: 0.6, pitch: 0.7 });
     }
     if (v.isMe) { this.me.eff[m.k] = m.d; if (m.k === 'leap') { const f = ABILITIES.leap; this.me.m.vx = Math.sin(this.rig.yaw) * f.fwd; this.me.m.vz = Math.cos(this.rig.yaw) * f.fwd; this.me.m.vy = f.up; this.me.m.grounded = false; } if (m.k === 'slide') this.me.slideT = ABILITIES.slide.dur; }
@@ -603,6 +607,15 @@ export class Game {
     this.explore.onEv(m);
   }
   on_bell(m) { this.explore.onBell(m); }
+  // delves (v0.22)
+  on_dv(m) { this.delve.on_dv(m); }
+  on_dfx(m) { this.delve.on_dfx(m); }
+  on_bsay(m) { this.delve.on_bsay(m); }
+  // where something is on the map: someone up in a delve shows at its door
+  mapXZ(x, y, z) {
+    if (y > POCKET_MIN_Y) { const at = delveAt(x, y, z); if (at) { const d = this.L.delves[at.D.id].door; return [d.x, d.z]; } }
+    return [x, z];
+  }
   on_rev(m) { this.explore.onRev(m); }
   on_sc(m) {
     const prev = this.calloutSc || this.scores;
@@ -698,6 +711,11 @@ export class Game {
       this.effects.puff(e.x, e.y + 0.4, e.z, 0.8, 14); this.audio.play('build', { pos: [e.x, e.y, e.z] });
       if (this.me && e.o === this.me.id) this.track('builds');
     }
+    if (e.k === 'scrap') {
+      // a scrap of the old invitation, turning slowly in a column of gold light
+      const sc = new Node(scrapGeo(this), this.mats.flat); sc.setScale(1.6); node.add(sc); node.spin = sc; node.spinY = 0.2;
+      lootBeam('legendary');
+    }
     if (e.k === 'trap') {
       node.add(new Node(this.assets.cached('trap', () => { const g = new GB(); g.cyl(0, 0, 0, 1.5, 1.6, 0.06, 14, '#ff9fd0', { jitter: 0.05 }); for (let i = 0; i < 9; i++) g.sphere(Math.cos(i * 2.4) * 1.0, 0.06, Math.sin(i * 2.4) * 1.0, 0.16, ['#ff5c8a', '#ffffff', '#5cc8ff'][i % 3], { detail: 0, sy: 0.5 }); return g; }), this.mats.flat));
     }
@@ -756,6 +774,7 @@ export class Game {
     this.updateRemotes(dt);
     this.updateEnts(dt);
     this.explore.update(dt);
+    this.delve.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
     this.app.santa.update(dt);
@@ -772,7 +791,8 @@ export class Game {
   }
 
   renderFrame(dt) {
-    const phase = ((this.now + this.dayOffset) / DAY_LENGTH) % 1;
+    // (down in a delve it's always lamplight: the same light whatever the time of day up top)
+    const phase = this.delve && this.delve.pocket ? 0.42 : ((this.now + this.dayOffset) / DAY_LENGTH) % 1;
     this.wx = blendWeather(this.wx, this.weather, dt);
     computeEnv(phase, this.wx, this.now, this.env);
     // no snow falling indoors (the camera inside a walk-in building)
@@ -963,6 +983,7 @@ export class Game {
   toggleBuild() {
     const me = this.me;
     if (me.building) { this.cancelBuild(); return; }
+    if (me.m.y > POCKET_MIN_Y) { this.ui.toast('No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
     me.building = { piece: this.lastPiece || 'block', rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0 };
     this.audio.play('click');
@@ -1652,7 +1673,7 @@ export class Game {
     for (const rec of this.world_view.collectibles.values()) if (rec.vis && near(rec.c.x, rec.c.z, 2.2, rec.c.y - 1)) this.collect(rec.c.id);
     // button prompts
     const opts = [];
-    for (const n of this.L.npcs) if (near(n.x, n.z, 3.6)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: 'Talk to ' + n.name, icon: 'talk', act: () => this.send({ t: 'talk', npc: n.id }) });
+    for (const n of this.L.npcs) if (near(n.x, n.z, 3.6) && Math.abs(m.y - n.y) < 6) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: 'Talk to ' + n.name, icon: 'talk', act: () => this.send({ t: 'talk', npc: n.id }) });
     if (this.mode.loot === 'world') for (const c of this.L.chests) {
       if (this.world_view.chests.get(c.id).open) continue;
       // a hideout stash pops open by itself the moment you make it up there
@@ -1660,6 +1681,7 @@ export class Game {
       if (near(c.x, c.z, 3.0, c.y)) opts.push({ d: Math.hypot(m.x - c.x, m.z - c.z), label: 'Open ' + (c.tier === 'crystal' ? 'crystal chest' : c.tier === 'gold' ? 'golden chest' : 'chest'), icon: 'chest', act: () => tryOpen(c.id) });
     }
     if (this.explore) this.explore.prompts(opts, m);
+    if (this.delve) this.delve.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
     // Frostwatch Overlook (v0.17): the zipline from the lookout deck, and the telescopes (here and on the summit)
@@ -1689,6 +1711,7 @@ export class Game {
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
     this.explore.dispose();
+    this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);
   }

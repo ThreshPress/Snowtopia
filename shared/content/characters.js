@@ -15,7 +15,7 @@ export const CHARACTERS = {
     ],
   },
   frosty: {
-    id: 'frosty', name: 'Frosty', kind: 'The Snowman',
+    id: 'frosty', name: 'Snowby', kind: 'The Snowman', // (the id stays 'frosty' so saved profiles keep their character)
     blurb: 'Sturdy, cheerful and impossible to chill. Builds instant snow forts.',
     stats: { speed: 0.92, jump: 0.9, warmth: 130, throwRate: 0.95, ballSize: 1.05, damage: 1.0 },
     ability: 'fort',
@@ -80,6 +80,13 @@ export const CHARACTERS = {
     stats: { speed: 0.9, jump: 1.0, warmth: 55, throwRate: 0.7, ballSize: 0.85, damage: 0.7 },
     ability: null,
     palettes: [{ main: '#8fd8ff', trim: '#e6f7ff', skin: '#ffe066', accent: '#5a7dff' }],
+  },
+  // Not selectable: Jack Frost, the boss of the Icebound Workshop delve (moved by the Room: Delves.bossTick)
+  jack: {
+    id: 'jack', name: 'Jack Frost', kind: 'The Festival Crasher', hidden: true,
+    stats: { speed: 1.1, jump: 1.0, warmth: 320, throwRate: 1, ballSize: 1, damage: 1 },
+    ability: null,
+    palettes: [{ main: '#f2faff', trim: '#8fd4ff', skin: '#cfe6fb', accent: '#2a55c0' }],
   },
 };
 

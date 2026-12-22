@@ -1,6 +1,11 @@
 // Quests are data-driven. Step types understood by the Room's quest engine:
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
-//  collect(kind,count) · freezeImp(count) · lightTree · build(piece,count)
+//  collect(kind,count) · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
+//
+// v0.22: The Melted Invitation. Long ago Jack Frost's invitation to the very first festival rode north in a sleigh
+// driver's mitten, right beside the cocoa urn, and arrived as a soggy blob. Nobody ever knew. He tore it into five
+// pieces, flung them into a blizzard, and has crashed the festival every year since. Chapter 1 is below; each
+// chapter ends with a scrap of that invitation.
 export const QUESTS = {
   welcome: {
     id: 'welcome', name: 'Welcome to Snowtopia!', giver: 'mayor',
@@ -74,12 +79,37 @@ export const QUESTS = {
     outro: ['Marvellous engineering! Here, a Bauble Bouncer from the toy line.'],
     reward: { xp: 180, coins: 40, launcher: 'bauble' },
   },
+  // Chapter 1 of The Melted Invitation
+  icebound: {
+    id: 'icebound', name: 'The Icebound Workshop', giver: 'tinsel', requires: 'welcome',
+    intro: [
+      'This is NOT on the schedule! Four days to Christmas Eve, and Jack Frost has frozen every toy machine under the Toy Works solid!',
+      'The way down is the frosted door behind me. Thaw the machine floor, room by room, and find that frost-painting rascal.',
+      'Be careful down there. And be back by tea time. That is also on the schedule.',
+    ],
+    steps: [
+      { type: 'delve', id: 'workshop', count: 1, text: 'Thaw the Icebound Workshop and beat Jack Frost' },
+      { type: 'collect', kind: 'scrap', count: 1, text: 'Pick up the paper scrap Jack dropped' },
+      { type: 'talk', npc: 'nutmeg', text: 'Show the scrap to Nutmeg at her workbench' },
+    ],
+    outro: [
+      'Ooh, let me see. "...vited." Old paper. Very old. And it smells like cocoa!',
+      'That swirly writing is Santa\'s. Why would Jack be carrying something Santa wrote? I\'ll pin it above my workbench till we find out.',
+      'Oh! Tinsel left you this. Her spare hat, all twelve bells. She counted them twice.',
+    ],
+    reward: { xp: 500, coins: 120, cosmetic: 'hat_bells' },
+  },
 };
 
 export const NPC_CHATTER = {
   mayor: ['Have you seen the Great Tree? Well, of course you have, it is enormous.'],
   auntie: ['Cocoa is best with three marshmallows. Four if it has been a long day.', 'Stand near a campfire to warm up, dear.'],
-  pepper: ['Welcome to the Toy Shop! Everything here is paid for in snowflake coins you earn by playing.'],
+  pepper: ['Welcome to the Toy Shop! Everything here is paid for in snowflake coins you earn by playing.', 'If it isn\'t fast, it\'s broken. That goes for sleighs AND sleds.', 'My great-great-grandpa drove the very first festival sleigh. He always kept the cocoa urn right beside him.'],
+  // Santa's Workshop (v0.22)
+  santa: ['Ho, ho... oh no. My toy machines!', 'Every year Jack Frost crashes our festival. Every single year. I never could work out why.', 'Mrs. Claus says I should eat more cookies. I say she is very wise.'],
+  mrsclaus: ['A mug of Thaw-Strength Cocoa warms you right down to your toes. My own recipe!', 'I won the snowball contest at the very first festival, you know. My trophy is still up at Glacier Keep.', 'Santa worries too much. Here, have a gingersnap.'],
+  tinsel: ['This is NOT on the schedule!', 'Twelve bells on my hat, and every one of them rings when something goes wrong. So they ring a lot.', 'Clipboard, whistle, schedule. A foreman never goes anywhere without them.'],
+  nutmeg: ['I invented every launcher in the Toy Shop. It only exploded a little.', 'These goggles have saved my eyebrows nine times. Well. Most of my eyebrows.', 'The Snow Blower was an accident. A very good accident.'],
   keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.'],
   tinker: ['Careful on the conveyor belts! Or do not be careful, they are quite fun.'],
   fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
@@ -89,7 +119,7 @@ export const NPC_CHATTER = {
 
 // Short preset lines bots say in battles (shown as speech bubbles). Friendly teasing only.
 export const BOT_LINES = [
-  'Gotcha!', 'Brrr-illiant throw!', 'Snow way!', 'Ice to meet you!', 'Chill out!', // 0-4 after freezing someone
+  'Gotcha!', 'Snow-tastic throw!', 'Snow way!', 'Ice to meet you!', 'Chill out!', // 0-4 after freezing someone
   'Brrrr!', 'Ice cold!', 'Nooo, my toes!', 'Thaw me, team!', // 5-8 when frozen
   'Missed me!', 'Too slow!', 'Whoosh!', // 9-11 after a dodge
   'Ooh, shiny!', 'Power up!', // 12-13 grabbing a drop

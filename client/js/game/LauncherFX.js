@@ -22,7 +22,7 @@ export function ballStyle(w, k = 0) {
     case 'santa': return 'ornament';
     case 'golden': return 'gold';
     case 'bauble': return 'bauble';
-    case 'precision': return 'shard';
+    case 'precision': case 'icicle': return 'shard';
     case 'blizzard': return k % 2 ? 'shard' : 'plain';
     default: return 'plain';
   }
@@ -64,6 +64,7 @@ export function throwFx(G, w, o, v, c, isMe) {
       E.sparkle(o[0], o[1], o[2], GOLD, 12, 0.8);
       break;
     case 'golden': A.play('throw', { pos, vol, pitch: 1.05 }); A.play('ding', { pos, vol: vol * 0.25, pitch: 1.3 }); E.sparkle(o[0], o[1], o[2], GOLD, 8, 0.5); break;
+    case 'icicle': A.play('throw', { pos, vol, pitch: 1.25 }); A.play('tink', { pos, vol: vol * 0.4, pitch: 1.8 }); E.sparkle(o[0], o[1], o[2], ICE, 6, 0.4); break;
     case 'precision': A.play('ping', { pos, vol }); E.flash(o[0] + fx * 0.3, o[1] + fy * 0.3, o[2] + fz * 0.3, 0.6, ICE); if (isMe) G.kick(0.35, 0, 1); break;
     case 'bauble': A.play('throw', { pos, vol, pitch: 1.15 }); A.play('tink', { pos, vol: vol * 0.4 }); break;
     // v0.19 launchers
@@ -144,6 +145,11 @@ export function trailFx(E, b, dt) {
       if (R() < 0.8) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 0.5, 0.2, (R() - 0.5) * 0.5, 0.4, 0.09, [1, 0.9, 0.55], { grav: 0, drag: 1 });
       if (R() < 0.3) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 1.5, R() * 1.5, (R() - 0.5) * 1.5, 0.5, 0.05, WHITE, { grav: 2, drag: 1.5 });
       break;
+    case 'icicle':
+      // Jack's frost paint: a glittering pale-blue sparkle trail
+      if (R() < 0.9) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 0.6, (R() - 0.5) * 0.4, (R() - 0.5) * 0.6, 0.35, 0.07, [0.62, 0.86, 1], { grav: 0, drag: 1.5, a: 0.9 });
+      if (R() < 0.5) E.soft.add(b.x, b.y, b.z, (R() - 0.5) * 0.3, 0.1, (R() - 0.5) * 0.3, 0.3, 0.12, [0.72, 0.88, 1], { grav: 0, drag: 2, grow: 0.8, a: 0.55 });
+      break;
     case 'precision':
       // a long, thin, straight streak
       for (let i = 0; i < 3; i++) { const t = (i / 3) * dt; E.glow.add(b.x - b.vx * t, b.y - b.vy * t, b.z - b.vz * t, 0, 0, 0, 0.22, 0.05, [0.6, 0.85, 1], { grav: 0, drag: 0, a: 0.9 }); }
@@ -175,7 +181,7 @@ export function trailFx(E, b, dt) {
         // snow sprays off it, and it leaves a track pressed into the snow
         if (R() < 0.7) E.soft.add(b.x - b.vx * 0.04, b.y - b.r * 0.7, b.z - b.vz * 0.04, (R() - 0.5) * 2, 1 + R() * 1.5, (R() - 0.5) * 2, 0.45 + R() * 0.25, b.r * (0.4 + R() * 0.4), SNOW, { grav: 2, drag: 2, a: 0.7 });
         b.trk = (b.trk || 0) + Math.hypot(b.vx, b.vz) * dt;
-        if (b.trk > 0.7) { b.trk = 0; const W = E.game && E.game.world; E.decals.add(b.x, b.y - b.r, b.z, W ? W.T.normalAt(b.x, b.z) : [0, 1, 0], b.r * 1.3, [0.92, 0.95, 1], 10); }
+        if (b.trk > 0.7) { b.trk = 0; const W = E.game && E.game.world; E.decals.add(b.x, b.y - b.r, b.z, W && b.y < 900 ? W.T.normalAt(b.x, b.z) : [0, 1, 0], b.r * 1.3, [0.92, 0.95, 1], 10); }
         b.rum = (b.rum || 0) - dt;
         if (b.rum <= 0 && E.game) { b.rum = 0.28; E.game.audio.play('rumble', { pos: [b.x, b.y, b.z], vol: Math.min(0.8, 0.25 + b.r) }); }
       }
@@ -211,7 +217,7 @@ export function bounceFx(G, b) {
     for (let i = 0; i < 10; i++) { const a = R() * 6.28, v = 1.5 + R() * 2; E.chunks.add(b.x, floor + 0.05, b.z, Math.cos(a) * v, 2 + R() * 2.5, Math.sin(a) * v, 0.045 + R() * 0.04, i % 2 ? [1.1, 0.2, 0.3] : SNOW, { floor, life: 0.9 }); }
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; E.glow.add(b.x, floor + 0.1, b.z, Math.cos(a) * 3, 0.4, Math.sin(a) * 3, 0.3, 0.08, i % 2 ? [1, 0.5, 0.65] : WHITE, { grav: 0, drag: 4 }); }
     E.puff(b.x, floor, b.z, 0.4, 6);
-    const W = G.world; E.decals.add(b.x, floor, b.z, W && W.T ? W.T.normalAt(b.x, b.z) : [0, 1, 0], 0.32, [1, 0.8, 0.86], 8);
+    const W = G.world; E.decals.add(b.x, floor, b.z, W && W.T && b.y < 900 ? W.T.normalAt(b.x, b.z) : [0, 1, 0], 0.32, [1, 0.8, 0.86], 8);
   } else if (b.w === 'santa') {
     A.play('tink', { pos, vol: 0.5, pitch: 1.2 }); E.sparkle(b.x, b.y, b.z, GOLD, 12, 1);
   } else if (b.w === 'puck') {
@@ -264,6 +270,10 @@ export function impactFx(G, b, x, y, z, nrm, onPlayer) {
     case 'bauble':
       E.snowImpact(x, y, z, { ...base, col: b && b.col ? b.col : PINK, col2: SNOW, stretch: 1.7, decal: [1, 0.78, 0.88], glint: PINK });
       A.play('tink', { pos, vol: 0.6, pitch: 1.4 }); A.play('impact', { pos, vol: 0.5, size: 0.8 });
+      return 0.8;
+    case 'icicle':
+      E.snowImpact(x, y, z, { ...base, col: [0.66, 0.85, 1], col2: SNOW, stretch: 1.2, decal: [0.78, 0.9, 1], glint: ICE, flash: [0.7, 0.9, 1] });
+      A.play('tink', { pos, vol: 0.5, pitch: 1.6 }); A.play('impact', { pos, vol: 0.6, size: 0.8, pitch: 1.15 });
       return 0.8;
     case 'precision':
       E.snowImpact(x, y, z, { ...base, size: size * 0.9, col: ICECHIP, col2: SNOW, stretch: 1.4, glint: ICE, flash: [0.7, 0.9, 1] });

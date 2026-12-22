@@ -1,6 +1,12 @@
-# Known issues and limits (v0.21)
+# Known issues and limits (v0.22)
 
-- **Feet follow the body's height, not the slope under each foot** (v0.21). On a steep slope the uphill foot dips into the snow a little and the downhill one floats a little. Frosty (hopping) and Waddles (waddling) keep their own simpler steps.
+- **Delves trust your movement like the rest of the game** (v0.22): the Room checks you can't jump between the ground and a delve or past a gate that's still shut, but not every wall inside. Rewards only come from beating the boss, which the Room decides.
+- **Entry to a delve is remembered on the device** (v0.22): like the rest of your progress, the quest and "been before" live in the device's saved profile, not on the server.
+- **A delve has one state per world:** if two groups in the same family world go down at different times, the second finds it as the first left it (gates open, boss beaten) until it has been empty for 40 s.
+- **Jack's ice copies look exactly like him** on purpose: the sparkling footprints (or a snowball, which shatters a copy) tell them apart.
+- **Down in a delve it's always the same lamplight**, whatever the time of day up top, and the clock in the top label shows mid-morning while you're there.
+
+- **Feet follow the body's height, not the slope under each foot** (v0.21). On a steep slope the uphill foot dips into the snow a little and the downhill one floats a little. Snowby (hopping) and Waddles (waddling) keep their own simpler steps.
 - **A Snow Blower sprays about a dozen puffs a second**, and each one is a message to everyone in the room. On a very slow connection, someone else's spray can arrive in clumps.
 
 - **The iPad changes were checked at iPad size in a software renderer, not on an iPad.** The snow's cost was measured there (about half of all lighting work), but the gain from reading a texture instead (large on real GPUs) can't be measured on a software renderer, where texture reads are slow.
@@ -88,6 +94,6 @@
 - **Your copy of a snowball pops on the Jolly Star or a lantern** using the same test as the server, but the server's decision is the one that counts (on a slow connection a near miss can pop on your screen without counting).
 - **Night trails skip spots on top of buildings and rocks**, so the wisps can have a small gap where the path passes something tall.
 - **The ice bridge can melt under you** at dawn if you ignore the warning; you drop onto the slope below, unhurt.
-- **Secret-spot heights were checked in the shared physics, not with real thumbs:** two blocks are enough from at least one side for most characters; heavier characters (Frosty) need three.
+- **Secret-spot heights were checked in the shared physics, not with real thumbs:** two blocks are enough from at least one side for most characters; heavier characters (Snowby) need three.
 - **Beacons and music boxes are cosmetic hints only** and can be seen through walls (on purpose: they're there to lead you).
 

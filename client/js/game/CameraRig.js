@@ -60,6 +60,8 @@ export class CameraRig {
       const ground = this.world.T.heightAt(px, pz) + 0.35;
       if (py < ground) py = ground;
       if (opts.ceil !== undefined && py > opts.ceil - 0.22) py = opts.ceil - 0.22;
+      // and never right up against a wall at the side (the edge of the view would see through it)
+      if (!opts.noClip && this.world.pushOut) [px, pz] = this.world.pushOut(px, py, pz, 0.4);
     }
     // a light rumble from the runners near top speed (off with reduced motion)
     if (opts.sled && opts.grounded && !opts.calm && !this.fp && speed > 16) {

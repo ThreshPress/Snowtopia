@@ -123,7 +123,7 @@ export class Castle {
         const a = Math.atan2(-Math.sin(q.yaw), -Math.cos(q.yaw)) + k * (TAU / 8), cx = q.m.x + Math.sin(a) * 1.6, cz = q.m.z + Math.cos(a) * 1.6;
         const g = W.groundAt(cx, cz, q.m.y + 0.6);
         if (Math.abs(g.y - q.m.y) > 0.6) continue;
-        if (W.raycast(q.m.x, q.m.y + 1, q.m.z, Math.sin(a), 0, Math.cos(a), 1.7, 0.2, true) < 1.65) continue;
+        if (W.raycast(q.m.x, q.m.y + 1, q.m.z, Math.sin(a), 0, Math.cos(a), 1.7, 0.2, true).t < 1.65) continue; // (not through a wall or a delve's ice)
         let clear = true;
         for (const c of W.query(cx, cz, 0.6)) if (sphereOverlaps(c, cx, g.y + 0.9, cz, 0.38) || sphereOverlaps(c, cx, g.y + 0.45, cz, 0.38)) { clear = false; break; }
         if (clear) best = [cx, cz];

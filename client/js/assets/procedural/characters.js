@@ -13,7 +13,7 @@
 import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { CHARACTERS } from '../../../../shared/content/characters.js';
-import { SURF, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, faceBegin, faceEnd } from './sculpt.js';
+import { SURF, EMIT as SEMIT, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, maxZ, faceBegin, faceEnd } from './sculpt.js';
 
 const mix = (a, b, t) => hexOf(mixc(a, b, t));
 
@@ -137,7 +137,7 @@ export function buildJingle(pal, o = {}) {
   return R;
 }
 
-// ---------- Frosty the Snowman ----------
+// ---------- Snowby the Snowman (id: frosty) ----------
 export function buildFrosty(pal, o = {}) {
   const R = newRig(), P = R.parts, coal = '#23262e', twig = '#5a3a24', snow = pal.main;
   const snowCol = (d) => mixc(snow, mixc(snow, '#b9cce8', 0.9), 0.55 * sstep(0.1, -0.95, d[1]));
@@ -413,7 +413,7 @@ export function buildImp(pal) {
   return R;
 }
 
-export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp };
+export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack };
 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;
@@ -434,7 +434,13 @@ const NPC_LOOKS = {
     { main: '#e8364f', trim: '#ffffff', skin: '#c98d6a', accent: '#2fa45a', hat: 'hat_santa', hair: '#2a1a12' },
     { main: '#3e7d3a', trim: '#d9a441', skin: '#f2c19e', accent: '#7a4a2c', hat: 'hat_beanie', hair: '#c8642a' },
     { main: '#4a6fa5', trim: '#ffc93c', skin: '#a8714f', accent: '#ff8c2b', hat: 'hat_earmuffs', hair: '#3a2416' },
+    // Tinsel, the workshop foreman: twelve-bell hat, clipboard, whistle
+    { main: '#c8283c', trim: '#ffd166', skin: '#f3cba8', accent: '#2fa45a', hat: 'hat_bells', hair: '#d9822b', clipboard: true, whistle: true },
+    // Nutmeg, the toymaker: goggles up on her forehead, a leather apron
+    { main: '#8a5a2b', trim: '#e8b04a', skin: '#c98d6a', accent: '#ff8c2b', hair: '#3a2416', goggles: true, apron: '#5a3a24' },
   ],
+  santa: [{ main: '#d42a3a', trim: '#fbf8f2', skin: '#f2c4a2', accent: '#23201f' }],
+  mrsclaus: [{ main: '#c8283c', trim: '#fbf8f2', skin: '#f0c2a0', accent: '#2fa45a', hair: '#eceef4' }],
   bear: [{ main: '#fff8ec', trim: '#e8364f', skin: '#2b2b33', accent: '#e8364f' }],
   snowman: [{ main: '#f7fbff', trim: '#3d9bff', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_beanie' }, { main: '#f7fbff', trim: '#e8364f', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_crown' }],
   ginger: [{ main: '#c98a4b', trim: '#ffffff', skin: '#ff5c8a', accent: '#3ec46d' }],
@@ -444,12 +450,15 @@ export function buildNpcRig(model, look = 0, opts = {}) {
   let R;
   if (opts.face) faceBegin();
   if (model === 'bear') { R = buildFlurry(pal, { bear: true, iris: '#3a2a1a' }); R.npcHat = null; }
+  else if (model === 'santa') R = buildSanta(pal);
+  else if (model === 'mrsclaus') R = buildMrsClaus(pal);
   else if (model === 'snowman') R = buildFrosty(pal);
   else if (model === 'ginger') R = buildGingersnap(pal, { v: 2 });
   else R = buildJingle(pal, { hair: pal.hair });
   if (opts.face) R.face = faceEnd();
   R.npcHat = pal.hat || null;
   R.npcPal = pal;
+  if (model === 'elf') elfKit(R, pal);
   if (model === 'bear') {
     // an apron, tied on
     const b = R.parts.body, zb = blobZ({ c: [0, 0.48, 0], r: [0.55, 0.57, 0.5] });
@@ -457,4 +466,248 @@ export function buildNpcRig(model, look = 0, opts = {}) {
     patch(b, (x, y) => zb(x, y), -0.1, 0.1, () => 0.6, () => 0.47, '#ffffff', { off: 0.034, cols: 8, rows: 3, e: SURF.FABRIC });
   }
   return R;
+}
+
+// ---------- The cast of The Melted Invitation (v0.22) ----------
+// round wire spectacles on a face: two rims, a bridge, and arms back toward the ears
+function specs(h, zf, ex, ey, r, col = C.gold) {
+  for (const s of [-1, 1]) {
+    const cx = s * ex, pts = [];
+    for (let i = 0; i <= 22; i++) { const a = (i / 22) * TAU, x = cx + Math.cos(a) * r, y = ey + Math.sin(a) * r; pts.push([x, y, zf(x, y) + 0.016]); }
+    tube(h, pts, 0.0065, { seg: 6, raw: true, col, e: SURF.GLOSS, caps: 'none' });
+    const x0 = s * (ex + r), z0 = zf(x0, ey) + 0.01;
+    tube(h, [[x0, ey, z0], [s * (ex + r + 0.028), ey + 0.006, z0 - 0.07], [s * (ex + r + 0.04), ey + 0.012, z0 - 0.17]], 0.006, { seg: 5, col, e: SURF.GLOSS, caps: 'end' });
+  }
+  const bx = ex - r;
+  tube(h, [[-bx, ey + 0.004, zf(-bx, ey) + 0.016], [0, ey + 0.014, zf(0, ey + 0.014) + 0.022], [bx, ey + 0.004, zf(bx, ey) + 0.016]], 0.006, { seg: 5, col, e: SURF.GLOSS, caps: 'none' });
+}
+// an apron (or any panel over the front of a turned garment): part of a turn just outside the garment's profile
+function apronPanel(g, prof, col, o = {}) {
+  latheS(g, prof, { seg: 22, sub: 3, a0: -(o.half ?? 0.75), arc: 2 * (o.half ?? 0.75), e: o.e ?? SURF.FABRIC, col, wave: o.scallop ? (a, t) => [0, t < 0.02 ? -0.016 * Math.pow(0.5 + 0.5 * Math.cos(a * 22), 2) : 0] : undefined });
+}
+
+// ---------- Santa ----------
+export function buildSanta(pal) {
+  const R = newRig(), P = R.parts, red = pal.main, fur = pal.trim, skin = pal.skin, boot = pal.accent, beard = '#f7f7f3';
+  const redD = mix(red, '#3a0710', 0.4), beardS = mix(beard, '#c9d2e0', 0.5);
+  R.pivots = { legL: [-0.17, 0.42, 0], legR: [0.17, 0.42, 0], body: [0, 0.42, 0], head: [0, 0.98, 0.03], armL: [-0.47, 0.79, 0], armR: [0.47, 0.79, 0] };
+  for (const k of ['legL', 'legR']) {
+    const g = P[k];
+    tube(g, [[0, 0.02, 0], [0, -0.15, 0.0], [0, -0.28, 0.01]], (t) => 0.125 - 0.02 * t, { seg: 16, col: red, e: SURF.FABRIC, caps: 'start' });
+    // big glossy black boots with a turned-down fur cuff
+    blob(g, { c: [0, -0.31, 0.01], r: [0.118, 0.1, 0.118], seg: 16, rings: 10, col: boot, e: SURF.GLOSS });
+    blob(g, { c: [0, -0.362, 0.07], r: [0.124, 0.066, 0.19], seg: 18, rings: 10, col: boot, e: SURF.GLOSS, cut: -0.412 });
+    blob(g, { c: [0, -0.41, 0.07], r: [0.127, 0.012, 0.192], seg: 14, rings: 5, col: '#14110f', e: SURF.BASE });
+    fluffBand(g, -0.19, 0.116, 0.116, 0.07, 0.035, 8, fur);
+  }
+  const b = P.body;
+  // a round jolly belly in the red coat (deeper red low down), the coat's skirt and its fur hem
+  const bo = { c: [0, 0.38, 0.04], r: [0.5, 0.5, 0.47], push: (d) => 1 + 0.05 * Math.max(0, -d[1]) - 0.14 * Math.max(0, d[1]) * Math.max(0, d[1]) };
+  blob(b, { ...bo, seg: 40, rings: 28, e: SURF.FABRIC, col: (d) => mixc(red, redD, 0.45 * sstep(0.2, -0.9, d[1])) });
+  const zb = blobZ(bo);
+  latheS(b, [[0.42, -0.15], [0.465, -0.07], [0.495, 0.08], [0.5, 0.26]], { c: [0, 0, 0.04], sz: 0.94, seg: 40, col: redD, e: SURF.FABRIC });
+  b.pushT(0, 0, 0.04); fluffBand(b, -0.05, 0.47, 0.44, 0.11, 0.05, 13, fur); b.pop();
+  // broad shoulders and a fur collar
+  blob(b, { c: [0, 0.8, -0.01], r: [0.37, 0.22, 0.33], seg: 30, rings: 20, col: red, e: SURF.FABRIC });
+  fluffBand(b, 1.0, 0.19, 0.18, 0.09, 0.06, 10, fur);
+  // the fur strip down the front, from the collar to the hem (soft puffs on the coat's surface)
+  const front = (y) => Math.max(zb(0, y), y < 0.28 ? 0.04 + 0.94 * (0.42 + (0.5 - 0.42) * sstep(-0.15, 0.26, y)) : -9);
+  for (let y = -0.06; y <= 0.86; y += 0.07) if (Math.abs(y - 0.36) > 0.06) blob(b, { c: [0, y, front(y) - 0.012], r: [0.068, 0.052, 0.034], seg: 12, rings: 8, col: fur, e: SURF.FUR });
+  // a wide black belt with a big gold buckle
+  tube(b, ringPts(0.36, 0.506, 0.478, 36, 0, 0.04), 0.052, { seg: 8, raw: true, col: '#221a17', e: SURF.GLOSS, caps: 'none' });
+  blob(b, { c: [0, 0.36, 0.54], r: [0.09, 0.075, 0.022], seg: 14, rings: 8, col: C.gold, e: SURF.GLOSS });
+  blob(b, { c: [0, 0.36, 0.556], r: [0.052, 0.038, 0.012], seg: 12, rings: 6, col: '#221a17', e: SURF.GLOSS });
+  const h = P.head, HY = 0.22;
+  const zf = head(h, [0, HY, 0], [0.25, 0.25, 0.24], skin);
+  for (const s of [-1, 1]) blob(h, { c: [s * 0.243, HY, -0.01], r: [0.034, 0.058, 0.044], seg: 12, rings: 8, col: skin, e: SURF.SKIN });
+  // kind, twinkly eyes behind little gold spectacles, big snowy brows, a round button nose
+  const ex = 0.088, ey = HY + 0.03, er = 0.047;
+  for (const s of [-1, 1]) eye(h, s * ex, ey, zf(s * ex, ey) - er * 0.5, er, { side: s, iris: '#3a7bd5', lidCol: skin, lash: '#7a6a60', lid: 1.12, lower: 0.44 });
+  specs(h, zf, ex, ey, er * 1.45);
+  for (const s of [-1, 1]) brow(h, zf, s * 0.095, ey + 0.088, 0.095, 0.032, beard, { tilt: -s * 0.12, arch: 0.016, e: SURF.FUR, off: 0.008 });
+  blob(h, { c: [0, HY - 0.035, zf(0, HY - 0.035) - 0.004], r: [0.043, 0.039, 0.037], seg: 14, rings: 10, col: mix(skin, '#d98a6e', 0.32), e: SURF.SKIN });
+  // the beard: big, soft and snowy, coming to a round point on his chest, with fluffy tufts at the bottom
+  const bd = { c: [0, HY - 0.2, 0.085], r: [0.235, 0.2, 0.19], push: (d) => 1 + 0.45 * Math.pow(Math.max(0, -d[1]), 1.5) - 0.15 * Math.max(0, d[1]) };
+  blob(h, { ...bd, seg: 30, rings: 20, col: (d) => mixc(beard, beardS, 0.5 * sstep(0.1, -0.95, d[1])), e: SURF.FUR });
+  for (let i = -2; i <= 2; i++) clump(h, i * 0.075, HY - 0.4 + Math.abs(i) * 0.05, 0.17 - Math.abs(i) * 0.04, i * 0.1, -1, 0.25, 0.09, 0.045, i % 2 ? beardS : beard);
+  for (const s of [-1, 1]) blob(h, { c: [s * 0.212, HY - 0.03, 0.05], r: [0.06, 0.12, 0.085], seg: 14, rings: 10, col: beard, e: SURF.FUR });
+  const zm = maxZ(zf, blobZ(bd));
+  // a curly moustache over a smile
+  for (const s of [-1, 1]) lock(h, [[s * 0.008, HY - 0.07, zm(s * 0.008, HY - 0.07) + 0.01], [s * 0.075, HY - 0.088, zm(s * 0.075, HY - 0.088) + 0.008], [s * 0.145, HY - 0.07, zm(s * 0.145, HY - 0.07) - 0.004], [s * 0.168, HY - 0.035, zm(s * 0.168, HY - 0.035) - 0.03]], 0.042, beard, { e: SURF.FUR });
+  mouth(h, zm, 0, HY - 0.118, 0.05, 0.034, { open: 0.75, inside: '#6a2430' });
+  // snowy hair round the back and sides, under the hat
+  blob(h, { c: [0, HY + 0.01, -0.035], r: [0.262, 0.225, 0.245], seg: 28, rings: 18, col: beard, e: SURF.FUR, keep: (d) => d[2] < 0.25 });
+  for (const s of [-1, 1]) {
+    const a = P[s < 0 ? 'armL' : 'armR'];
+    // big red sleeves (angled out round the belly), fur cuffs, white gloves
+    blob(a, { c: [s * 0.01, 0.0, -0.01], r: [0.13, 0.13, 0.13], seg: 16, rings: 10, col: red, e: SURF.FABRIC });
+    tube(a, [[0, 0.02, -0.01], [s * 0.045, -0.2, 0.03], [s * 0.075, -0.41, 0.1]], (t) => 0.118 - 0.018 * t, { seg: 18, sub: 4, col: red, e: SURF.FABRIC, caps: 'start' });
+    a.pushT(s * 0.075, -0.43, 0.1); fluffBand(a, 0.04, 0.098, 0.098, 0.07, 0.035, 7, fur); a.pop();
+    mitten(a, s * 0.075, -0.545, 0.11, '#f4f1ea', s, null, 1.25);
+  }
+  R.hand = [0.075, -0.57, 0.13]; R.hatY = 0.4; R.hatR = 0.26; R.height = 2.0; R.scarfY = 0.98; R.scarfR = 0.22;
+  R.mat = { rim: 1, spec: 0.12 };
+  // his hat: a floppy red cap with a fur brim, and a pompom that swings
+  R.defaultHat = (g) => {
+    tube(g, [[0, 0.03, 0], [0, 0.22, -0.04], [0.05, 0.36, -0.12], [0.12, 0.4, -0.22]], (t) => 0.245 * Math.pow(1 - t, 0.9) + 0.035, { seg: 26, sub: 6, caps: 'none', col: (t) => mixc(red, mixc(red, '#ffffff', 0.08), t), e: SURF.FABRIC });
+    latheS(g, [[0.25, -0.07], [0.29, -0.05], [0.3, 0.0], [0.29, 0.05], [0.25, 0.07]], { seg: 32, col: fur, e: SURF.FUR });
+  };
+  R.hatExtra = { pivot: [0.12, 0.4, -0.22], amp: 0.45, axis: 'x', build: (g) => blob(g, { c: [0.02, -0.05, -0.03], r: 0.078, seg: 14, rings: 10, col: fur, e: SURF.FUR }) };
+  return R;
+}
+
+// ---------- Mrs. Claus ----------
+export function buildMrsClaus(pal) {
+  const R = newRig(), P = R.parts, red = pal.main, fur = pal.trim, skin = pal.skin, hair = pal.hair || '#eceef4', apron = '#fbf7ee';
+  const redD = mix(red, '#3a0710', 0.4);
+  R.pivots = { legL: [-0.1, 0.4, 0], legR: [0.1, 0.4, 0], body: [0, 0.4, 0], head: [0, 0.74, 0.02], armL: [-0.3, 0.6, 0], armR: [0.3, 0.6, 0] };
+  for (const k of ['legL', 'legR']) {
+    const g = P[k];
+    tube(g, [[0, -0.05, 0], [0, -0.3, 0.01]], 0.05, { seg: 10, col: '#f2ece4', e: SURF.FABRIC });
+    blob(g, { c: [0, -0.355, 0.04], r: [0.07, 0.05, 0.11], seg: 14, rings: 8, col: '#2b2020', e: SURF.GLOSS, cut: -0.4 });
+  }
+  const b = P.body;
+  // a long red dress with a fur hem, a frilly white apron, the bodice and a soft fur collar
+  latheS(b, [[0.4, -0.34], [0.41, -0.3], [0.37, -0.05], [0.31, 0.15], [0.25, 0.3], [0.23, 0.38]], { seg: 40, sub: 3, e: SURF.FABRIC, col: (t) => mixc(redD, red, sstep(0, 0.5, t)) });
+  fluffBand(b, -0.25, 0.4, 0.4, 0.1, 0.045, 14, fur);
+  apronPanel(b, [[0.418, -0.21], [0.388, -0.05], [0.333, 0.12], [0.285, 0.26]], apron, { half: 0.78, scallop: true });
+  tube(b, ringPts(0.27, 0.279, 0.279, 32), 0.012, { seg: 6, raw: true, col: apron, e: SURF.FABRIC, caps: 'none' });
+  for (const s of [-1, 1]) blob(b, { c: [s * 0.05, 0.27, -0.285], r: [0.05, 0.028, 0.02], seg: 10, rings: 6, col: apron, e: SURF.FABRIC });
+  blob(b, { c: [0, 0.48, 0.0], r: [0.25, 0.2, 0.22], seg: 30, rings: 20, col: red, e: SURF.FABRIC });
+  fluffBand(b, 0.69, 0.15, 0.14, 0.09, 0.06, 10, fur);
+  const h = P.head, HY = 0.2;
+  const zf = head(h, [0, HY, 0], [0.235, 0.235, 0.225], skin);
+  for (const s of [-1, 1]) blob(h, { c: [s * 0.228, HY, -0.01], r: [0.03, 0.05, 0.038], seg: 12, rings: 8, col: skin, e: SURF.SKIN });
+  const ex = 0.083, ey = HY + 0.012, er = 0.05;
+  for (const s of [-1, 1]) eye(h, s * ex, ey, zf(s * ex, ey) - er * 0.52, er, { side: s, iris: '#5a8a4a', lidCol: skin, lash: '#4a3a34', lid: 1.08, lower: 0.42, lashes: true });
+  specs(h, zf, ex, ey, er * 1.4);
+  for (const s of [-1, 1]) brow(h, zf, s * 0.09, ey + 0.085, 0.07, 0.016, mix(hair, '#8a909a', 0.45), { tilt: -s * 0.2, arch: 0.012 });
+  blob(h, { c: [0, HY - 0.035, zf(0, HY - 0.035) - 0.006], r: [0.03, 0.026, 0.028], seg: 12, rings: 8, col: mix(skin, '#e0907a', 0.25), e: SURF.SKIN });
+  mouth(h, zf, 0, HY - 0.092, 0.05, 0.032, { open: 0.75 });
+  // snowy hair swept up into a round bun, with a sprig of holly
+  blob(h, { c: [0, HY + 0.015, -0.012], r: [0.248, 0.248, 0.24], seg: 32, rings: 22, e: SURF.FUR, col: (d) => mixc(hair, '#c9ced8', 0.3 * sstep(0.3, -0.6, d[1])), keep: (d) => d[1] > 0.36 || (d[2] < 0.32 && d[1] > -0.3) });
+  for (let i = 0; i < 5; i++) { const x0 = -0.14 + i * 0.07, y0 = HY + 0.165 - Math.abs(x0) * 0.3; lock(h, [[x0, y0, zf(x0, y0) - 0.004], [x0 * 1.05, y0 + 0.07, zf(x0, y0 + 0.05) - 0.03], [x0 * 0.9, y0 + 0.12, zf(x0, y0 + 0.08) - 0.09]], 0.03, hair, { e: SURF.FUR }); }
+  blob(h, { c: [0, HY + 0.27, -0.08], r: [0.105, 0.09, 0.1], seg: 18, rings: 12, col: hair, e: SURF.FUR });
+  tube(h, [[-0.06, HY + 0.3, -0.03], [0, HY + 0.345, -0.05], [0.07, HY + 0.31, -0.07], [0.03, HY + 0.27, -0.0]], 0.02, { seg: 8, col: mix(hair, '#c9ced8', 0.4), e: SURF.FUR });
+  for (const s of [-1, 1]) { h.pushT(0.08 + s * 0.035, HY + 0.31, -0.02, s * 0.6, -0.3, s * 0.5); blob(h, { r: [0.045, 0.01, 0.022], seg: 12, rings: 6, col: '#2f8a4a', e: SURF.GLOSS, push: (d) => 1 - 0.5 * Math.abs(d[0]) ** 3 }); h.pop(); }
+  for (let i = 0; i < 3; i++) bead(h, 0.07 + i * 0.018, HY + 0.32 + (i % 2) * 0.016, -0.0, 0.014, C.red);
+  for (const s of [-1, 1]) {
+    const a = P[s < 0 ? 'armL' : 'armR'];
+    tube(a, [[0, 0.04, 0], [s * 0.03, -0.14, 0.0], [s * 0.035, -0.3, 0.04]], (t) => 0.075 - 0.01 * t, { seg: 14, sub: 3, col: red, e: SURF.FABRIC, caps: 'start' });
+    a.pushT(s * 0.035, -0.31, 0.045); fluffBand(a, 0.03, 0.068, 0.068, 0.06, 0.03, 7, fur); a.pop();
+    mitten(a, s * 0.035, -0.39, 0.05, skin, s, null, 0.85);
+  }
+  R.hand = [0.035, -0.42, 0.07]; R.hatY = 0.44; R.hatR = 0.22; R.height = 1.7; R.scarfY = 0.72; R.scarfR = 0.17;
+  R.defaultHat = null;
+  R.mat = { rim: 1, spec: 0.12 };
+  return R;
+}
+
+// ---------- Jack Frost (the boss of the Icebound Workshop) ----------
+// Tall and thin, pale-ice skin, chiming icicle hair, a long coat painted with frost ferns, skates for shoes.
+export function buildJack(pal) {
+  const R = newRig(), P = R.parts, hair = pal.main, frost = pal.trim, skin = pal.skin, coat = pal.accent;
+  const navy = mix(coat, '#0d1838', 0.5), pale = '#eaf6ff', silver = '#d6e2ee';
+  // the coat's frost ferns: thin curling streaks, thicker toward the hem, and a pale vest where it falls open
+  const fern = (t, a) => {
+    // feathery fronds curling up from the hem (thin bright veins), a frost line round the hem, the pale vest
+    const frond = Math.pow(Math.abs(Math.sin(a * 13 + 2.2 * Math.sin(t * 7 + a * 3))), 24) * sstep(0.75, 0.05, t);
+    const vein = Math.pow(Math.abs(Math.sin(a * 23 - t * 19 + Math.sin(a * 5) * 2)), 30) * 0.7;
+    const f = Math.min(0.85, frond + vein * sstep(0.9, 0.3, t) + 0.45 * sstep(0.16, 0.0, t));
+    return mixc(mixc(coat, frost, f), pale, sstep(0.93, 0.985, Math.cos(a)) * sstep(0.16, 0.26, t) * 0.92);
+  };
+  R.pivots = { legL: [-0.11, 0.86, 0], legR: [0.11, 0.86, 0], body: [0, 0.86, 0], head: [0, 0.7, 0.02], armL: [-0.25, 0.58, 0], armR: [0.25, 0.58, 0] };
+  for (const k of ['legL', 'legR']) {
+    const g = P[k];
+    tube(g, [[0, 0.03, 0], [0, -0.33, 0.01], [0, -0.66, 0.02]], (t) => 0.068 - 0.012 * t, { seg: 14, sub: 4, col: navy, e: SURF.FABRIC, caps: 'start' });
+    // pointy ice-blue boots with a little curl, on silver skate blades
+    blob(g, { c: [0, -0.715, 0.035], r: [0.074, 0.062, 0.13], seg: 16, rings: 10, col: frost, e: SURF.GLOSS, push: (d) => 1 + 0.18 * Math.max(0, d[2]) });
+    tube(g, [[0, -0.73, 0.15], [0, -0.71, 0.205], [0, -0.67, 0.215], [0, -0.65, 0.19]], (t) => 0.03 * (1 - t * 0.6), { seg: 8, col: frost, e: SURF.GLOSS, caps: 'end' });
+    for (const z of [-0.04, 0.1]) tube(g, [[0, -0.77, z], [0, -0.83, z]], 0.012, { seg: 6, col: silver, e: SURF.GLOSS, caps: 'none' });
+    blob(g, { c: [0, -0.838, 0.04], r: [0.012, 0.02, 0.17], seg: 10, rings: 6, col: silver, e: SURF.GLOSS });
+    tube(g, [[0, -0.838, 0.2], [0, -0.82, 0.235], [0, -0.79, 0.228]], 0.011, { seg: 6, col: silver, e: SURF.GLOSS, caps: 'end' });
+  }
+  const b = P.body;
+  // the long coat: tails split at the back and open in front at the hem, a slim waist, a silver belt
+  latheS(b, [[0.21, -0.44], [0.205, -0.3], [0.17, -0.06], [0.152, 0.04], [0.165, 0.2], [0.2, 0.42], [0.205, 0.52], [0.17, 0.6], [0.1, 0.64], [0.0, 0.65]], {
+    seg: 44, sub: 3, e: SURF.FABRIC, col: fern,
+    wave: (a, t) => { const w = sstep(0.24, 0.0, t); return [0, w * (0.32 * Math.pow(Math.max(0, -Math.cos(a)), 40) + 0.3 * Math.pow(Math.max(0, Math.cos(a)), 14))]; },
+  });
+  tube(b, ringPts(0.03, 0.158, 0.158, 30), 0.016, { seg: 6, raw: true, col: silver, e: SURF.GLOSS, caps: 'none' });
+  // squared-off shoulders under the coat
+  blob(b, { c: [0, 0.53, -0.005], r: [0.25, 0.1, 0.17], seg: 24, rings: 14, col: (d) => fern(0.82 + d[1] * 0.1, Math.atan2(d[0], d[2])), e: SURF.FABRIC });
+  blob(b, { c: [0, 0.03, 0.17], r: [0.03, 0.03, 0.014], seg: 12, rings: 8, col: '#bfe9ff', e: SEMIT.GLOW });
+  // a tall collar of frosty crystals standing up behind his neck (round-tipped, like icicles in a cartoon)
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI + (i - 3) * 0.42, dx = Math.sin(a), dz = Math.cos(a), len = 0.2 + 0.07 * (1 - Math.abs(i - 3) / 3);
+    lock(b, [[dx * 0.1, 0.58, dz * 0.1], [dx * 0.15, 0.58 + len * 0.55, dz * 0.15], [dx * 0.19, 0.58 + len, dz * 0.19]], 0.042, (t) => mixc(pale, frost, t * 0.8), { e: SURF.GLOSS });
+  }
+  const h = P.head, HY = 0.22;
+  const zf = head(h, [0, HY, 0], [0.2, 0.235, 0.205], skin, { push: (d) => 1 - 0.1 * Math.pow(Math.max(0, -d[1]), 2) * (1 - Math.abs(d[0])) });
+  // pointed ears, swept back
+  for (const s of [-1, 1]) {
+    h.pushT(s * 0.19, HY + 0.01, -0.02, s * 0.7, 0.2, -s * 1.15);
+    latheS(h, [[0, -0.01], [0.04, 0.03], [0.05, 0.08], [0.035, 0.14], [0.012, 0.19], [0.0, 0.21]], { seg: 14, sub: 2, sz: 0.4, e: SURF.SKIN, col: (t, a) => mixc(skin, frost, 0.35 * sstep(0.5, 1, t)) });
+    h.pop();
+  }
+  // big bright ice-blue eyes, half-lidded and up to something; high arched brows; a slim pointed nose; a grin
+  const ex = 0.082, ey = HY + 0.022, er = 0.062;
+  for (const s of [-1, 1]) eye(h, s * ex, ey, zf(s * ex, ey) - er * 0.5, er, { side: s, iris: '#4fc4ff', lidCol: mix(skin, frost, 0.25), lash: '#3a5f9a', lid: 1.16, lower: 0.4, lidTilt: 0.12, lashes: true });
+  for (const s of [-1, 1]) brow(h, zf, s * 0.088, ey + 0.1, 0.085, 0.014, mix(hair, frost, 0.4), { tilt: s * 0.28, arch: 0.022 });
+  tube(h, [[0, HY - 0.0, zf(0, HY) - 0.025], [0, HY - 0.035, zf(0, HY - 0.035) + 0.025], [0.004, HY - 0.055, zf(0, HY - 0.055) + 0.052]], (t) => 0.028 * (1 - t * 0.65), { seg: 12, sub: 4, col: (t) => mixc(skin, frost, t * 0.3), e: SURF.SKIN, caps: 'end' });
+  mouth(h, zf, 0.008, HY - 0.102, 0.062, 0.036, { open: 0.55, inside: '#3a2a5a', tongueCol: '#ff9ab8' });
+  // icicle hair: a cap of frosty white and a crown of glossy locks swept up and back, bluer at the tips
+  const hm = (d) => Math.max(sstep(-0.05, 0.05, d[1] - 0.25 - 0.4 * Math.max(0, d[2])), sstep(-0.08, 0.08, -d[2] - 0.1) * sstep(-0.15, 0.05, d[1] + 0.2));
+  blob(h, { c: [0, HY + 0.012, -0.008], r: [0.21, 0.245, 0.215], seg: 30, rings: 22, col: (d) => mixc(hair, frost, 0.3 * sstep(0.2, -0.6, d[1])), e: SURF.GLOSS, push: (d) => 0.93 + 0.08 * hm(d) });
+  const spikes = [[0, 0.26, 0.1, 0, 0.27, -0.08], [-0.08, 0.24, 0.08, -0.1, 0.24, -0.1], [0.08, 0.24, 0.08, 0.1, 0.24, -0.1], [-0.15, 0.17, 0.02, -0.17, 0.18, -0.13], [0.15, 0.17, 0.02, 0.17, 0.18, -0.13], [-0.05, 0.22, -0.08, -0.07, 0.24, -0.27], [0.05, 0.22, -0.08, 0.07, 0.24, -0.27], [-0.13, 0.11, -0.09, -0.16, 0.12, -0.26], [0.13, 0.11, -0.09, 0.16, 0.12, -0.26]];
+  for (const [x0, y0, z0, dx, dy, dz] of spikes) {
+    lock(h, [[x0, HY + y0, z0], [x0 + dx * 0.5, HY + y0 + dy * 0.55, z0 + dz * 0.5], [x0 + dx, HY + y0 + dy, z0 + dz]], 0.06, (t) => mixc(hair, frost, sstep(0.3, 1, t) * 0.85), { e: SURF.GLOSS, taper: 1.1 });
+  }
+  for (const s of [-1, 1]) {
+    const a = P[s < 0 ? 'armL' : 'armR'];
+    // long thin sleeves with frost-crystal cuffs, and slim ice-blue gloves
+    tube(a, [[0, 0.05, 0], [s * 0.03, -0.24, 0.0], [s * 0.02, -0.5, 0.04]], (t) => 0.07 - 0.012 * t, { seg: 14, sub: 4, col: (t) => fern(0.5 + t * 0.4, s * 2.2 + t * 3), e: SURF.FABRIC, caps: 'start' });
+    a.pushT(s * 0.02, -0.5, 0.04); fluffBand(a, 0.04, 0.064, 0.064, 0.07, 0.03, 8, pale, { e: SURF.GLOSS, shade: frost }); a.pop();
+    mitten(a, s * 0.02, -0.6, 0.05, mix(frost, '#ffffff', 0.4), s, null, 0.88);
+  }
+  R.hand = [0, -0.62, 0.07]; R.hatY = 0.46; R.hatR = 0.21; R.height = 2.05; R.scarfY = 0.6; R.scarfR = 0.17;
+  R.defaultHat = null;
+  R.mat = { rim: 1.1, spec: 0.2 };
+  return R;
+}
+
+// The workshop elves' bits and bobs (NPC looks): goggles, a clipboard, a whistle, a leather apron.
+function elfKit(R, pal) {
+  const P = R.parts;
+  if (pal.goggles) {
+    R.defaultHat = null; R.hatExtra = null; // (no hat: the goggles sit up on her hair)
+    const h = P.head, brass = '#b8862e', glass = '#9fd8ff';
+    tube(h, ringPts(0.335, 0.243, 0.238, 30, 0, -0.008), 0.014, { seg: 6, raw: true, col: '#5a3a24', e: SURF.FABRIC, caps: 'none' });
+    for (const s of [-1, 1]) {
+      h.pushT(s * 0.085, 0.345, 0.228, s * 0.32, Math.PI / 2 - 0.5);
+      blob(h, { r: [0.05, 0.016, 0.05], seg: 16, rings: 8, col: glass, e: SURF.GLOSS });
+      h.torus(0, 0, 0, 0.056, 0.016, 16, 6, brass, { jitter: 0 });
+      h.pop();
+    }
+    tube(h, [[-0.035, 0.35, 0.25], [0, 0.358, 0.258], [0.035, 0.35, 0.25]], 0.01, { seg: 6, col: brass, e: SURF.GLOSS, caps: 'none' });
+  }
+  if (pal.clipboard) {
+    const a = P.armR;
+    a.pushT(0.01, -0.47, 0.13, 0, -0.35);
+    a.box(0, -0.115, 0, 0.17, 0.23, 0.014, '#8a5a3a', { jitter: 0 });
+    a.box(0, -0.1, 0.009, 0.148, 0.19, 0.004, '#fbfbf6', { jitter: 0, bevel: 0 });
+    for (let i = 0; i < 5; i++) a.box(-0.01, 0.04 - i * 0.032, 0.0115, 0.11 - (i % 2) * 0.03, 0.006, 0.002, '#8a96a8', { jitter: 0, bevel: 0 });
+    a.box(0, 0.095, 0.012, 0.06, 0.026, 0.014, '#c0c6d0', { jitter: 0 });
+    a.pop();
+  }
+  if (pal.whistle) {
+    const b = P.body;
+    tube(b, [[-0.1, 0.47, 0.08], [-0.06, 0.4, 0.19], [0, 0.35, 0.214], [0.06, 0.4, 0.19], [0.1, 0.47, 0.08]], 0.006, { seg: 5, col: pal.accent, e: SURF.FABRIC, caps: 'none' });
+    blob(b, { c: [0, 0.325, 0.226], r: [0.026, 0.021, 0.036], seg: 12, rings: 8, col: '#d9dee6', e: SURF.GLOSS });
+    tube(b, [[0, 0.33, 0.258], [0, 0.333, 0.282]], 0.01, { seg: 6, col: '#d9dee6', e: SURF.GLOSS });
+  }
+  if (pal.apron) {
+    apronPanel(P.body, [[0.312, -0.09], [0.292, 0.06], [0.254, 0.22], [0.22, 0.34]], pal.apron, { half: 0.8 });
+    blob(P.body, { c: [0.07, 0.07, 0.29], r: [0.06, 0.05, 0.012], seg: 12, rings: 6, col: mix(pal.apron, '#000000', 0.2), e: SURF.FABRIC });
+  }
 }

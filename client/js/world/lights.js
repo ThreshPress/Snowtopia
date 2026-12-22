@@ -1,8 +1,12 @@
 // Little point lights for the night: street lamps and campfires, nearest few to the camera.
 import { getTerrain } from '../../../shared/world/terrain.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
+import { DELVES, POCKET_MIN_Y } from '../../../shared/world/delves.js';
 
 let ALL = null;
+// delve lights that come and go (a boiler that's lit): key -> brightness, set by DelveView each frame
+let DYN = {};
+export function setDelveLights(m) { DYN = m || {}; }
 function collect(L) {
   const T = getTerrain(), out = [];
   for (const p of L.props) {
@@ -21,6 +25,8 @@ function collect(L) {
       out.push({ x: p.x, y: T.heightAt(p.x, p.z) + 0.75, z: p.z, r: 12, c: [1.0, 0.52, 0.2], k: 3.0, fire: true });
     }
   }
+  // the delves' lamps and fires (up in their pockets: only lit while the camera's up there too)
+  for (const D of Object.values(DELVES)) for (const l of D.lights) out.push({ x: D.origin[0] + l.x, y: D.origin[1] + l.y, z: D.origin[2] + l.z, r: l.r, c: l.c, k: l.k, fire: !!l.fire, indoor: true, pocket: true, dyn: l.dyn || null });
   return out;
 }
 
@@ -29,9 +35,10 @@ export function pickLights(L, env, cam, time) {
   if (!ALL) ALL = collect(L);
   const glow = env.glow ?? 0;
   const lt = env.lights || (env.lights = { count: 0, pos: new Float32Array(24), col: new Float32Array(18), tmp: [] });
-  const cx = cam.pos[0], cz = cam.pos[2], tmp = lt.tmp; tmp.length = 0;
+  const cx = cam.pos[0], cz = cam.pos[2], inPocket = cam.pos[1] > POCKET_MIN_Y, tmp = lt.tmp; tmp.length = 0;
   for (const l of ALL) {
-    const k = l.night ? glow : 0.6 + glow * 0.4;
+    if (!!l.pocket !== inPocket) continue;
+    const k = l.pocket ? (l.dyn ? DYN[l.dyn] ?? 1 : 1) : l.night ? glow : 0.6 + glow * 0.4;
     if (k < 0.02) continue;
     const d = Math.hypot(l.x - cx, l.z - cz);
     if (d < 60) tmp.push([d, l, k]);

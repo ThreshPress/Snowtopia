@@ -39,11 +39,13 @@ export class NPCs {
 
   update(dt, player) {
     const T = this.game.world.T;
-    const px = player ? player.x : 0, pz = player ? player.z : 0;
+    const px = player ? player.x : 0, pz = player ? player.z : 0, py = player ? player.y : 0;
     for (const e of this.list) {
       const d = e.def;
       const dx = px - d.x, dz = pz - d.z, dist = Math.hypot(dx, dz);
-      const vis = dist < 90;
+      // (villagers inside a building only show from close by: from further off the walls hide them anyway; and
+      // nobody on the ground shows to someone up in a delve)
+      const vis = dist < (d.inside ? 24 : 90) && Math.abs(py - d.y) < 60;
       e.v.root.visible = vis;
       if (!vis) continue;
       let want = d.rot;

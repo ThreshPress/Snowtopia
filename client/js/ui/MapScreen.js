@@ -333,7 +333,7 @@ export class MapScreen {
     if (this.s) this.clampView();
   }
   fitScale() { return Math.min(this.w, this.h) / (SPAN * 1.02); }
-  center() { const m = this.game.me.m; this.cx = m.x; this.cz = m.z; this.clampView(); this.dirty = true; }
+  center() { const m = this.game.me.m; [this.cx, this.cz] = this.game.mapXZ(m.x, m.y, m.z); this.clampView(); this.dirty = true; }
   clampView() {
     this.s = clamp(this.s, this.fitScale(), 9);
     const hw = this.w / 2 / this.s, hh = this.h / 2 / this.s;
@@ -395,7 +395,7 @@ export class MapScreen {
   shows(p) {
     const g = this.game, me = g.me.m;
     if (!g.isEnemy(p)) return true;
-    return Math.hypot(p.x - me.x, p.z - me.z) < 45;
+    return Math.hypot(p.x - me.x, p.z - me.z) < 45 && Math.abs(p.y - me.y) < 60;
   }
 
   // quest steps with a place you can mark
@@ -414,6 +414,8 @@ export class MapScreen {
       if (step.type === 'lightTree') add(0, 0, 'star', 'The Great Tree');
       if (step.type === 'hitTarget') for (const t of L.targets || []) add(t.x, t.z, 'star', 'Practice snowman');
       if (step.type === 'freezeImp') for (const zz of L.impZones || []) add(zz.x, zz.z, 'bolt', 'Snow imps');
+      // a delve: its door (and the scrap that's waiting down there)
+      if (step.type === 'delve' || (step.type === 'collect' && step.kind === 'scrap')) { const d = L.delves && L.delves[step.id || 'workshop']; if (d) add(d.door.x, d.door.z, 'star', 'The frosted door'); }
     }
     return out;
   }
@@ -421,7 +423,7 @@ export class MapScreen {
   loop = (t) => {
     this.raf = requestAnimationFrame(this.loop);
     const g = this.game; if (!g.me || !g.me.m) return;
-    if (this.follow) { const m = g.me.m; if (Math.abs(m.x - this.cx) > 0.05 || Math.abs(m.z - this.cz) > 0.05) { this.cx = m.x; this.cz = m.z; this.clampView(); this.dirty = true; } }
+    if (this.follow) { const m = g.me.m, [mx, mz] = g.mapXZ(m.x, m.y, m.z); if (Math.abs(mx - this.cx) > 0.05 || Math.abs(mz - this.cz) > 0.05) { this.cx = mx; this.cz = mz; this.clampView(); this.dirty = true; } }
     if (!this.dirty && t - (this.lastDraw || 0) < 120) return; // markers refresh ~8x a second
     this.lastDraw = t;
     this.draw(t / 1000);
@@ -465,7 +467,8 @@ export class MapScreen {
       return true;
     };
     // reserve your own spot and the on-screen panels/buttons so no label hides under them
-    { const mx0 = X(g.me.m.x), my0 = Y(g.me.m.z); taken.push([mx0 - 14, my0 - 14, mx0 + 14, my0 + 14]); }
+    const [meX, meZ] = g.mapXZ(g.me.m.x, g.me.m.y, g.me.m.z);
+    { const mx0 = X(meX), my0 = Y(meZ); taken.push([mx0 - 14, my0 - 14, mx0 + 14, my0 + 14]); }
     for (const q of this.el.querySelectorAll('.map-title,.map-x,.map-compass,.map-zoom,.map-keybtn,.map-quests:not(.hidden),.map-key:not(.hidden)')) { const r = q.getBoundingClientRect(); if (r.width) taken.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); }
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
     // battle: arena edge, team bases, objectives, power-up drops
@@ -510,7 +513,9 @@ export class MapScreen {
     ctx.font = '700 12px Fredoka, sans-serif'; ctx.textAlign = 'center';
     for (const p of g.players.values()) {
       if (p.isMe || !this.shows(p)) continue;
-      const friend = !g.isEnemy(p), x = X(p.x), y = Y(p.z);
+      // (someone down in a delve shows at its door; the Frost Imps down there don't show at all)
+      if (p.y > 900 && p.info.imp) continue;
+      const [pxw, pzw] = g.mapXZ(p.x, p.y, p.z), friend = !g.isEnemy(p), x = X(pxw), y = Y(pzw);
       ctx.fillStyle = p.info.imp ? '#7fd4ff' : friend ? '#3ddc84' : '#ff4d6d';
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, p.frozen ? 5 : 6, 0, TAU); ctx.fill(); ctx.stroke();
       if (p.frozen) { ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 2; ctx.strokeRect(x - 7, y - 7, 14, 14); }
@@ -520,7 +525,7 @@ export class MapScreen {
     const zfs = s < 2.4 ? clamp(11 + s * 3.2, 12, 20) : 13;
     for (const zn of ZONES) label(zn.name.toUpperCase(), X(zn.x), Y(zn.z) + (zn.id === 'village' ? -24 * s : 0), zfs, 'zone');
     // you: a pulsing ring, a view cone for the camera, and an arrow for your facing
-    const me = g.me, mx = X(me.m.x), my = Y(me.m.z), cy = g.rig.yaw;
+    const me = g.me, mx = X(meX), my = Y(meZ), cy = g.rig.yaw;
     const fwd = (a) => [Math.sin(a), Math.cos(a)];
     const [cfx, cfz] = fwd(cy), ang = Math.atan2(cfz, cfx), cone = 0.55, cr = clamp(40 + s * 6, 46, 90);
     const grad = ctx.createRadialGradient(mx, my, 4, mx, my, cr);
