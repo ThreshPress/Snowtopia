@@ -1109,7 +1109,7 @@ export class UI {
   toggleInventory(game) {
     if (this.modalEl && this.modalEl.dataset.k === 'inv') { this.closeModal(); return; }
     const me = game.me, p = this.app.profile.data;
-    const st = (W) => { const b = (l, v, max) => `<div>${l}<i><b style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></b></i></div>`; return `<div class="mini-stats">${b('Power', W.dmg * (W.count || 1), 60)}${b('Speed', W.speed, 62)}${b('Rate', 1 / W.cd, 9)}${b('Splash', W.splash || 0, 3.6)}</div>`; };
+    const st = (W) => { const b = (l, v, max) => `<div>${l}<i><b style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></b></i></div>`; return `<div class="mini-stats">${b('Power', W.stream ? (W.dmg / W.cd) * 0.5 : W.dmg * (W.count || 1), 60)}${b('Speed', W.speed, 62)}${b('Rate', 1 / W.cd, 9)}${b('Splash', W.splash || 0, 3.6)}</div>`; };
     const flakes = p.collected.filter((c) => c.startsWith('f')).length;
     const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>
       <div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}"><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>

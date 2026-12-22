@@ -12,6 +12,7 @@ class FakeCtx {
   createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
   createBufferSource() { const self = this; return { connect() {}, start() { self.started++; }, playbackRate: { value: 1 }, loop: false }; }
   createBiquadFilter() { return { connect() {}, frequency: { value: 0 }, Q: { value: 0 } }; }
+  createOscillator() { return { connect() {}, start() {}, type: 'sine', frequency: { value: 0, setTargetAtTime() {} } }; }
 }
 globalThis.window = { AudioContext: FakeCtx };
 Object.defineProperty(globalThis, 'navigator', { value: { audioSession: { type: 'auto' } }, configurable: true, writable: true });

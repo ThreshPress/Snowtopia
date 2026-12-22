@@ -6,6 +6,7 @@ import { HEAVY } from '../../../shared/constants.js';
 const R = Math.random;
 const RED = [1, 0.25, 0.35], WHITE = [1, 1, 1], GOLD = [1, 0.82, 0.25], GREEN = [0.3, 0.95, 0.45], ICE = [0.65, 0.88, 1];
 const PINK = [1, 0.55, 0.75], SNOW = [1.22, 1.24, 1.3], ICECHIP = [0.95, 1.12, 1.32];
+const BLOW = [0.72, 0.83, 1.0]; // the Snow Blower's powder: a touch of cold blue, so the spray reads against white snow
 
 // Which ball mesh a launcher's snowballs use (see Snowballs). Blizzard mixes snowballs and ice chips.
 export function ballStyle(w, k = 0) {
@@ -13,7 +14,7 @@ export function ballStyle(w, k = 0) {
     case 'goo': return 'gumdrop';
     case 'puck': return 'puck';
     case 'boomerang': return 'flake';
-    case 'fan': return 'puff';
+    case 'fan': case 'blower': return 'puff';
     case 'globe': return 'globe';
     case 'comet': return 'comet';
     case 'roller': return 'roller';
@@ -74,6 +75,15 @@ export function throwFx(G, w, o, v, c, isMe) {
       // a cone of powder bursts out of the fan
       for (let i = 0; i < 16; i++) { const s = 4 + R() * 6; E.soft.add(o[0], o[1], o[2], fx * s + (R() - 0.5) * 4, fy * s + (R() - 0.5) * 2, fz * s + (R() - 0.5) * 4, 0.35 + R() * 0.3, 0.2 + R() * 0.25, [0.96, 0.98, 1], { grav: 0.5, drag: 3, grow: 1.8, a: 0.7 }); }
       if (isMe) G.kick(0.4, 0, 1.5);
+      break;
+    case 'blower':
+      // each puff of the spray: a gust of powder out of the nozzle (the roar is one loop: Audio.blower), and
+      // a faint shudder of the view in your hands
+      for (let i = 0; i < 3; i++) { const s = 1.5 + R() * 4; E.soft.add(o[0] + fx * 0.1, o[1] + fy * 0.1, o[2] + fz * 0.1, fx * s + (R() - 0.5) * 1.4, fy * s + (R() - 0.5) * 0.9, fz * s + (R() - 0.5) * 1.4, 0.22 + R() * 0.12, 0.17 + R() * 0.12, BLOW, { grav: 0, drag: 4, grow: 2.2, a: 0.78 }); }
+      // grains of snow streaming out with it (lit little bits read against bright snow where soft puffs can't)
+      for (let i = 0; i < 3; i++) { const s = 10 + R() * 8; E.chunks.add(o[0], o[1], o[2], fx * s + (R() - 0.5) * 3, fy * s + (R() - 0.5) * 1.8 + 0.6, fz * s + (R() - 0.5) * 3, 0.026 + R() * 0.026, SNOW, { life: 0.3 + R() * 0.18, grav: 4, drag: 1.2, stretch: 1.8 }); }
+      if (R() < 0.5) E.glow.add(o[0], o[1], o[2], fx * 4 + (R() - 0.5), fy * 4, fz * 4 + (R() - 0.5), 0.18, 0.04, ICE, { grav: 0, drag: 3 });
+      if (isMe) G.kick(0.05, (R() - 0.5) * 0.06, 0);
       break;
     case 'roller': A.play('throw', { pos, vol, pitch: 0.75 }); A.play('heavy', { pos, vol: vol * 0.5 }); if (isMe) G.kick(0.5, 0, 2); break;
     case 'globe': A.play('throw', { pos, vol, pitch: 0.95 }); A.play('ding', { pos, vol: vol * 0.25, pitch: 1.6 }); E.sparkle(o[0], o[1], o[2], [0.8, 0.94, 1], 8, 0.5); break;
@@ -149,6 +159,15 @@ export function trailFx(E, b, dt) {
       // the puff itself: soft billows of powder that swell and thin out as they melt away
       const life = b.life || 0.4, k = Math.min(1, (b.lt || 0) / life);
       for (let i = 0; i < 2; i++) E.soft.add(b.x + (R() - 0.5) * 0.3, b.y + (R() - 0.5) * 0.3, b.z + (R() - 0.5) * 0.3, b.vx * 0.3 + (R() - 0.5), b.vy * 0.3 + (R() - 0.5) * 0.6, b.vz * 0.3 + (R() - 0.5), 0.3 + R() * 0.15, b.r * (1.2 + k * 1.6), [0.97, 0.98, 1], { grav: 0, drag: 2.5, grow: 1.4, a: 0.55 * (1 - k * 0.6) });
+      break;
+    }
+    case 'blower': {
+      // a billow of powder that swells and thins as it flies, so the puffs run together into one gusty cone
+      if (R() > (E.mul || 1)) break; // (fewer on Low graphics)
+      const life = b.life || 0.38, k = Math.min(1, (b.lt || 0) / life);
+      // (they keep only a little of the puff's speed, so the cone stays filled right back to the nozzle)
+      for (let i = 0; i < 2; i++) E.soft.add(b.x + (R() - 0.5) * 0.2 * (1 + k), b.y + (R() - 0.5) * 0.2 * (1 + k), b.z + (R() - 0.5) * 0.2 * (1 + k), b.vx * 0.14 + (R() - 0.5) * 1.1, b.vy * 0.14 + (R() - 0.5) * 0.6 + 0.25, b.vz * 0.14 + (R() - 0.5) * 1.1, 0.24 + R() * 0.12, b.r * (0.55 + k * 2.3), BLOW, { grav: -0.1, drag: 2.5, grow: 1.3, a: 0.68 * (1 - k * 0.45) });
+      if (R() < 0.12) E.glow.add(b.x, b.y, b.z, (R() - 0.5) * 1.5, (R() - 0.5), (R() - 0.5) * 1.5, 0.35, 0.035, WHITE, { grav: 0.5, drag: 2 });
       break;
     }
     case 'roller':
@@ -281,6 +300,11 @@ export function impactFx(G, b, x, y, z, nrm, onPlayer) {
       E.puff(x, y, z, 0.5, 5);
       if (!b || !b.k) A.play('poof', { pos, vol: 0.4, pitch: 1.3 });
       return 0.3;
+    case 'blower':
+      // a spray puff just puffs out (hits on people get their sound from Game.streamHitFx)
+      E.puff(x, y, z, 0.35, 3);
+      if (!onPlayer && R() < 0.12) A.play('poof', { pos, vol: 0.25, pitch: 1.3 + R() * 0.3 });
+      return 0.2;
     case 'roller': {
       const s = r / ((b && b.r0) || 0.26);
       E.snowImpact(x, y, z, { ...base, size: size * 1.1, heavy: s > 1.8 });

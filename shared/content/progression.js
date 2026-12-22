@@ -43,6 +43,8 @@ export const PERKS = {
   roller: { name: 'Snowball Effect', desc: 'The farther it rolls, the bigger it gets: up to three times the size and twice the punch.' },
   globe: { name: 'Shatter', desc: 'A direct hit with the globe itself is a critical hit.' },
   comet: { name: 'Northern Lights', desc: 'It hits 25% harder for every person it has already flown through.' },
+  // v0.21
+  blower: { name: 'Snowed In', desc: 'Keep someone in the spray for a second and they get snowed in: slowed right down for a moment.' },
 };
 // Names for each kind of critical hit (shown as the big floating word).
 export const CRIT_WORDS = { head: 'BONK!', counter: 'COUNTER!', packed: 'PACKED!', bounce: 'BANK SHOT!', brain: 'BRAIN FREEZE!', skip: 'SKIP SHOT!', boom: 'RETURN TRIP!', goo: 'GOOEY!', globe: 'SMASH!' };

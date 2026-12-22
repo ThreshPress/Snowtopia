@@ -14,7 +14,8 @@ export const starsHtml = (n, max = STARS.max) => `<span class="stars" aria-label
 export function itemCardHtml(w, stars = 0, o = {}) {
   const W = LAUNCHERS[w], R = RARITIES[W.rarity], P = PERKS[w];
   // power: everything one throw can do (a roller at full size, a globe and its six little snowballs)
-  const pw = (W.dmg * (W.count || 1) * (W.roll ? 2.3 : 1) + (W.split ? W.split * LAUNCHERS.globebit.dmg * 0.5 : 0)) * starMult(stars);
+  // (a stream's power: what half a second of spray does)
+  const pw = (W.stream ? (W.dmg / W.cd) * 0.5 : W.dmg * (W.count || 1) * (W.roll ? 2.3 : 1) + (W.split ? W.split * LAUNCHERS.globebit.dmg * 0.5 : 0)) * starMult(stars);
   const reach = W.range ? W.range * 1.6 : W.speed;
   const bar = (l, v, max) => `<div class="cs"><span>${l}</span><i><b style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></b></i></div>`;
   return `<div class="icard r-${W.rarity}" style="--c:${R.color}">

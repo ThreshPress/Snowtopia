@@ -231,7 +231,8 @@ class App {
     if (this.menuKind === 'chars' && this.preview) {
       const wide = innerWidth > 760;
       const px = 4.5, pz = 13.5, py = T.heightAt(px, pz);
-      this.preview.update(dt, { x: px, y: py, z: pz, yaw: Math.PI + Math.sin(this.menuT * 0.6) * 0.45 - (wide ? 0.2 : 0), pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
+      // (looking at you: head and eyes follow the camera)
+      this.preview.update(dt, { look: [cam.pos[0], cam.pos[1], cam.pos[2]], x: px, y: py, z: pz, yaw: Math.PI + Math.sin(this.menuT * 0.6) * 0.45 - (wide ? 0.2 : 0), pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
       if (this.previewPet) { this.previewPet.setPos(px + 1.1, py, pz - 0.6); this.previewPet.setRot(0, Math.PI + 0.4, 0); }
       const h = this.preview.height;
       if (wide) {

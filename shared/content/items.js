@@ -51,6 +51,10 @@ export const LAUNCHERS = {
     desc: 'Lands and rolls along the ground, growing bigger as it goes and faster downhill. Jump over it!' },
   globe: { id: 'globe', name: 'Snow Globe Lobber', rarity: 'epic', dmg: 22, speed: 19, grav: 20, cd: 1.2, clip: 2, reload: 1.6, r: 0.24, splash: 1.4, lob: true, split: 6, range: 20, color: '#bfe6ff',
     desc: 'Lobs a snow globe high over walls. It shatters into six little snowballs that hop out in a ring.' },
+  // v0.21: stream: fires a steady spray while held (tiny damage per puff, crits never, a soft push instead of a
+  // knock-back; Room.streamHit). Puffs melt away after life seconds.
+  blower: { id: 'blower', name: 'Snow Blower', rarity: 'epic', dmg: 3, speed: 20, grav: 3, cd: 0.1, clip: 36, reload: 1.6, r: 0.3, spread: 5, life: 0.38, range: 7, stream: true, color: '#eef8ff',
+    desc: 'Hold it down and it roars out a gusty cone of powder, pushing back anyone in front of you. Keep someone in it and they get snowed in. Short range!' },
   comet: { id: 'comet', name: 'Aurora Comet', rarity: 'legendary', dmg: 30, speed: 46, grav: 5, cd: 0.9, clip: 4, reload: 1.5, r: 0.18, pierce: 2, color: '#7dffd4', trail: '#b56bff',
     desc: 'A shimmering comet that flies straight through the first two people it hits and keeps on going.' },
   santa: { id: 'santa', name: "Santa's Secret Launcher", rarity: 'mythic', dmg: 26, speed: 31, grav: 14, cd: 0.34, clip: 12, reload: 0.9, r: 0.23, splash: 2.2, bounce: 1, magic: true, color: '#ffffff', trail: '#ff4d6d', glow: true,

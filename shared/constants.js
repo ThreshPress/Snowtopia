@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.20.2';
+export const VERSION = '0.21.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // world spans -150..150 on X and Z
@@ -41,6 +41,11 @@ export const BLOCK = { cone: 0.2, chip: 0.2, splash: 0.5, parryWindow: 0.3, spee
 export const CROUCH = { speed: 0.55, hitH: 0.95, hitR: 0.47, standH: 1.4, standR: 0.55 };
 // Fully packed throws (charge at least 0.95) hit harder in feel too: a little shove on a direct hit.
 export const HEAVY = { charge: 0.95, knock: 3 };
+// The Snow Blower's stream (v0.21, Room.streamHit). Each person in it gets a soft push (m/s, sideways only, so
+// they stay on their feet) at most every `every` seconds. A pause longer than `burst` starts a new burst: one
+// throw and at most one hit per person for the stats. Snowed In: `snowed` seconds in the spray (gaps under
+// `gap` don't reset it) slows you for `slow` seconds. Blocking soaks it up for a sliver of stamina per puff.
+export const STREAM = { push: 2.4, every: 0.15, burst: 0.4, snowed: 1.0, gap: 0.3, slow: 1.0, blockCost: 0.12 };
 // Thawing a frozen friend: stand close for THAW.need seconds (two friends thaw faster). Everyone who helped
 // shares the reward; two or more together earn a team bonus, and each rescuer gets a little warmth back.
 export const THAW = { need: 1.6, radius: 2.4, xp: 25, teamBonus: 10, warmGift: 15 };

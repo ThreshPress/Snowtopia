@@ -10,7 +10,7 @@
 //  - patch()/oval()/brow(): flush decals on a face (mouths, cheeks, brows), following its curve.
 // Resolution follows the global quality (GQ.seg): characters are built at full size near the camera and with
 // about a third of the segments for the far-away build.
-import { GQ, SURF, EMIT } from '../../engine/geometry.js';
+import { GB, GQ, SURF, EMIT } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 
 export const TAU = Math.PI * 2;
@@ -167,30 +167,66 @@ export function bandSphere(g, stops, o = {}) {
 // gaze [yaw, pitch], s [sx,sy,sz], lid (how far the upper lid comes down: radians from the top, about 1.0 wide
 // open to 1.4 sleepy), lidCol, lash, lidTilt (outer corner down > 0), lower (lower lid size, 0 for none),
 // lashes (little flicks at the outer corner), shine (catch-light size).
+// ---- face pieces (v0.21) ----
+// While a face capture is open (faceBegin ... faceEnd round building a character), eye() keeps each eyeball and
+// the upper lids apart from the head mesh and mouth() keeps the mouth apart, so the character view can turn the
+// eyes, blink and change expression. Lids come in five positions and mouths in five shapes (the view swaps
+// between them). Without a capture (far-away builds, pets) everything is baked into the head as before.
+let FACE = null;
+export const LID_STATES = ['wide', 'open', 'relax', 'half', 'closed'];
+export const MOUTH_SHAPES = ['smile', 'grin', 'shout', 'flat', 'wince'];
+export function faceBegin() { FACE = { eyes: [], lids: {}, mouths: {} }; }
+export function faceEnd() { const f = FACE; FACE = null; return f && f.eyes.length ? f : null; }
+
 export function eye(g, x, y, z, r, o = {}) {
   const side = o.side || 1, s = o.s || [1, 1.08, 0.92], [yaw, pitch] = o.gaze || [-0.03, 0];
   const iris = rgb(o.iris || '#3b6fd8'), irisD = mixc(iris, '#0b0f24', 0.55), irisL = mixc(iris, '#ffffff', 0.32);
   const pupil = o.pupil || '#12141c', sclera = o.sclera || '#fbfdff', back = mixc(sclera, '#c9d6ea', 0.6);
   const ir = o.irisSize ?? 0.66, pr = o.pupilSize ?? 0.27;
-  g.pushT(x, y, z, yaw * side, -pitch, 0, 1, 1, 1);
-  g.pushT(0, 0, 0, 0, 0, 0, r * s[0], r * s[1], r * s[2]);
-  bandSphere(g, [[0, pupil], [pr, pupil], [pr, irisL], [ir * 0.55, mixc(irisL, iris, 0.5)], [ir * 0.86, iris], [ir * 0.86, irisD], [ir, irisD], [ir, sclera], [1.3, sclera], [Math.PI, back]], { e: SURF.GLOSS, seg: o.seg || 20, rings: 12 });
-  g.pop(); g.pop();
-  // catch-lights: a big one up and to one side, a small one opposite (the same side for both eyes)
+  // (only where the head isn't being built inside some other transform, so the pieces share its space)
+  const cap = !!FACE && !g.xf;
+  const bands = [[0, pupil], [pr, pupil], [pr, irisL], [ir * 0.55, mixc(irisL, iris, 0.5)], [ir * 0.86, iris], [ir * 0.86, irisD], [ir, irisD], [ir, sclera], [1.3, sclera], [Math.PI, back]];
+  if (cap) {
+    // a unit eyeball; its node puts it in place, at its size, looking ahead (and turns it to look around)
+    const eg = new GB();
+    bandSphere(eg, bands, { e: SURF.GLOSS, seg: o.seg || 20, rings: 12 });
+    FACE.eyes.push({ side, pos: [x, y, z], rot: [-pitch, yaw * side, 0], scale: [r * s[0], r * s[1], r * s[2]], geo: eg });
+  } else {
+    g.pushT(x, y, z, yaw * side, -pitch, 0, 1, 1, 1);
+    g.pushT(0, 0, 0, 0, 0, 0, r * s[0], r * s[1], r * s[2]);
+    bandSphere(g, bands, { e: SURF.GLOSS, seg: o.seg || 20, rings: 12 });
+    g.pop(); g.pop();
+  }
+  // catch-lights: a big one up and to one side, a small one opposite (the same side for both eyes). In a face
+  // capture they go with the lid positions that leave the eye open, so they vanish when it shuts.
   const shine = o.shine ?? 1;
-  if (shine > 0 && !lowRes()) {
-    const put = (dx, dy, sz) => { const d = norm([dx, dy, 1]); g.pushT(x + d[0] * r * s[0] * 1.0, y + d[1] * r * s[1] * 1.0, z + d[2] * r * s[2] * 1.0, Math.atan2(d[0], d[2]), -Math.asin(d[1]), 0); blob(g, { c: [0, 0, 0], r: [sz * r, sz * r * 1.05, sz * r * 0.25], seg: 8, rings: 6, col: '#ffffff', e: EMIT.GLOW }); g.pop(); };
-    put(-0.34, 0.42, 0.2 * shine); put(0.3, -0.3, 0.085 * shine);
-  } else if (shine > 0) { const d = norm([-0.34, 0.42, 1]); blob(g, { c: [x + d[0] * r * s[0], y + d[1] * r * s[1], z + d[2] * r * s[2]], r: 0.2 * shine * r, seg: 6, rings: 4, col: '#ffffff', e: EMIT.GLOW }); }
+  const lights = (gg) => {
+    if (shine > 0 && !lowRes()) {
+      const put = (dx, dy, sz) => { const d = norm([dx, dy, 1]); gg.pushT(x + d[0] * r * s[0] * 1.0, y + d[1] * r * s[1] * 1.0, z + d[2] * r * s[2] * 1.0, Math.atan2(d[0], d[2]), -Math.asin(d[1]), 0); blob(gg, { c: [0, 0, 0], r: [sz * r, sz * r * 1.05, sz * r * 0.25], seg: 8, rings: 6, col: '#ffffff', e: EMIT.GLOW }); gg.pop(); };
+      put(-0.34, 0.42, 0.2 * shine); put(0.3, -0.3, 0.085 * shine);
+    } else if (shine > 0) { const d = norm([-0.34, 0.42, 1]); blob(gg, { c: [x + d[0] * r * s[0], y + d[1] * r * s[1], z + d[2] * r * s[2]], r: 0.2 * shine * r, seg: 6, rings: 4, col: '#ffffff', e: EMIT.GLOW }); }
+  };
+  if (cap) for (const k of ['wide', 'open', 'relax']) lights(FACE.lids[k] ||= new GB());
+  else lights(g);
   // eyelids: a skin shell over the top of the eyeball, edged with a lash line; a small lower lid
   const lidCol = o.lidCol || '#f2c3a0', lash = o.lash || '#2a1c18', lid = o.lid ?? 1.0, rl = 1.07, lw = o.lashW ?? 0.085;
   // (the lid's local axes: z points up, y points back, so the eye's own squash goes on as [sx, sz, sy];
-  // the tilt turns it round the forward axis, which slants the lid's edge)
+  // the tilt turns it round the forward axis, which slants the lid's edge). L: how far down it comes (radians
+  // from the top of its shell)
+  const lidAt = (gg, L) => {
+    gg.pushT(x, y, z, 0, 0, -(o.lidTilt || 0) * side);
+    gg.pushT(0, 0, 0, 0, -Math.PI / 2 - 0.06, 0, r * s[0] * rl, r * s[2] * rl, r * s[1] * rl);
+    bandSphere(gg, [[0, lidCol], [L - lw, lidCol], [L - lw, lash], [L, lash]], { e: o.lidE ?? SURF.SKIN, seg: 20, rings: 8 });
+    gg.pop(); gg.pop();
+  };
   if (lid > 0) {
-    g.pushT(x, y, z, 0, 0, -(o.lidTilt || 0) * side);
-    g.pushT(0, 0, 0, 0, -Math.PI / 2 - 0.06, 0, r * s[0] * rl, r * s[2] * rl, r * s[1] * rl);
-    bandSphere(g, [[0, lidCol], [lid - lw, lidCol], [lid - lw, lash], [lid, lash]], { e: o.lidE ?? SURF.SKIN, seg: 20, rings: 8 });
-    g.pop(); g.pop();
+    if (cap) {
+      // shut: down to meet the lower lid (the upper shell's top and the lower one's bottom are pi - 0.14 apart
+      // round the front of the eye)
+      const shut = Math.PI - 0.14 - (o.lower || 0.3) + 0.05;
+      const L = { wide: Math.max(lw * 2.5, lid - 0.24), open: lid, relax: lid + 0.3, half: (lid + shut) / 2 + 0.05, closed: shut };
+      for (const k of LID_STATES) lidAt(FACE.lids[k] ||= new GB(), L[k]);
+    } else lidAt(g, lid);
     if (o.lashes && !lowRes()) for (let i = 0; i < 3; i++) {
       // flicks at the outer corner, curling out and up
       const a = 0.25 + i * 0.32, base = [x + side * Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.85 + r * 0.1, z + r * 0.35];
@@ -236,7 +272,18 @@ export function brow(g, zf, cx, cy, len, thick, col, o = {}) {
 }
 // a smiling mouth on a face: the dark inside, white top teeth, a pink tongue, and soft lip corners.
 // w: half-width, h: depth of the smile; o: open (0 closed line .. 1 big grin), teeth, tongue, line colour.
+// A mouth decal. In a face capture it is made in five shapes the view swaps between: the character's own
+// smile, a big grin, a shout (tall and open), a flat determined line and a wince.
 export function mouth(g, zf, cx, cy, w, h, o = {}) {
+  if (FACE && !g.xf) {
+    const op = o.open ?? 1;
+    const V = { smile: [w, h, op, {}], grin: [w * 1.14, h * 1.15, Math.max(op, 0.92), {}], shout: [w * 0.7, h * 1.5, 1, {}], flat: [w * 0.8, h * 0.55, 0, {}], wince: [w * 0.92, h * 0.6, 0.3, { tongue: false }] };
+    for (const k of MOUTH_SHAPES) { const [ww, hh, oo, extra] = V[k]; mouthAt(FACE.mouths[k] ||= new GB(), zf, cx, cy, ww, hh, { ...o, open: oo, ...extra }); }
+    return;
+  }
+  mouthAt(g, zf, cx, cy, w, h, o);
+}
+function mouthAt(g, zf, cx, cy, w, h, o = {}) {
   const inside = o.inside || '#5a1f2e', open = o.open ?? 1;
   const top = (x) => { const u = (x - cx) / w; return cy - h * 0.18 * (1 - u * u) + h * 0.12 * u * u; };
   const bot = (x) => { const u = (x - cx) / w; return top(x) - h * open * Math.sqrt(Math.max(0, 1 - u * u)) - 0.0015; };

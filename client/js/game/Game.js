@@ -160,6 +160,18 @@ export class Game {
     this.snowballs.spawn(m.id, p.info.char, m.s, m.w, m.o, m.v, m.c, m.pw);
     p.view.onThrow(m.h === -1 ? -1 : 1, m.c);
     throwFx(this, m.w, m.o, m.v, +m.c || 0, false);
+    if (LAUNCHERS[m.w] && LAUNCHERS[m.w].stream) p.sprayAt = this.now; // (its roar: blowerSound)
+  }
+
+  // The Snow Blower's roar: one loop, as loud as the nearest one spraying (yours at full volume).
+  blowerSound() {
+    let lv = this.now - (this.mySprayAt ?? -9) < 0.15 ? 1 : 0;
+    const me = this.me && this.me.m;
+    if (me) for (const p of this.players.values()) {
+      if (p.isMe || !(this.now - (p.sprayAt ?? -9) < 0.2)) continue;
+      lv = Math.max(lv, 0.75 * clamp(1 - Math.hypot(p.x - me.x, p.z - me.z) / 28, 0, 1));
+    }
+    this.audio.blower(lv);
   }
 
   // Game feel helpers. A kick is a quick nudge of the view (it springs back); punch widens (+) or narrows (-)
@@ -171,6 +183,17 @@ export class Game {
     const d = Math.hypot(x - me.m.x, y - me.m.y, z - me.m.z);
     if (size >= 1.5 && d < 10 && !this.app.settings.get('reducedMotion')) this.rig.shake(0.05 * size * (1 - d / 10), 0.18);
   }
+  // Who a character looks at (v0.21): the nearest other person within 9 m who isn't right behind them (their
+  // head height), or null. You look where you're aiming while you aim.
+  lookFor(p, x, z, yaw) {
+    let best = null, bd = 9;
+    for (const q of this.players.values()) {
+      if (q === p) continue;
+      const qp = this.posOf(q), d = Math.hypot(qp[0] - x, qp[2] - z);
+      if (d < bd && Math.abs(wrapAngle(Math.atan2(qp[0] - x, qp[2] - z) - yaw)) < 2.0) { bd = d; best = [qp[0], qp[1] + (q.view.height || 1.5) * 0.9, qp[2]]; }
+    }
+    return best;
+  }
   // where a player is right now (you: your predicted position)
   posOf(p) { return p.isMe && this.me && this.me.m ? [this.me.m.x, this.me.m.y, this.me.m.z] : [p.x, p.y, p.z]; }
   headOf(p) { if (!p || !this.players.has(p.id)) return null; const q = this.posOf(p); q[1] += (p.view.height || 1.5) + 0.12; return q; }
@@ -180,8 +203,17 @@ export class Game {
     const heavy = !!(ball && ball.c >= HEAVY.charge && ball.w !== 'popper');
     if (m.f !== 'parry') this.snowballs.pop(m.b, m.x, m.y, m.z, true);
     const v = this.players.get(m.id);
-    if (v) { v.view.onHit(); if (m.wa !== undefined) v.warmth = m.wa; }
+    if (v) {
+      // the hit pushes the body the way the snowball was flying (v0.21); a stream only buffets
+      if (m.d > 0 || m.f === 'block' || m.f === 'guardbreak') {
+        let fx = ball ? ball.vx : 0, fz = ball ? ball.vz : 0;
+        if (!ball) { const by = this.players.get(m.by), q = this.posOf(v); if (by) { const bp = this.posOf(by); fx = q[0] - bp[0]; fz = q[2] - bp[2]; } }
+        v.view.onHit(fx, fz, m.cr ? 1.5 : heavy ? 1.4 : m.d >= 26 ? 1.15 : 1, !!m.s);
+      }
+      if (m.wa !== undefined) v.warmth = m.wa;
+    }
     const meHit = this.me && m.id === this.me.id, byMe = this.me && m.by === this.me.id;
+    if (m.s) { this.streamHitFx(m, v, meHit, byMe); return; }
     if (m.st !== undefined && meHit) this.me.stamina = m.st;
     if (m.f === 'block' || m.f === 'guardbreak' || m.f === 'parry') { this.onBlockHit(m, v, meHit, byMe, ball); return; }
     // head bonks: cartoon stars circle the bonked head (everyone sees them)
@@ -234,6 +266,41 @@ export class Game {
       else if (m.f === 'shield') this.ui.float('Blocked', m.x, m.y + 1.2, m.z, '#ffb3d9');
     }
     if (m.d > 0) this.audio.play('splat', { pos: [m.x, m.y, m.z], vol: 0.55 });
+  }
+
+  // A puff of a Snow Blower's spray landed (m.s). It hits many times a second, so it doesn't get a snowball's
+  // fanfare each time: the damage numbers add up and show a few times a second, the ding and the hit marker
+  // come once a burst (and the combo counts a burst as one hit), and being sprayed is a squint and a shove.
+  streamHitFx(m, v, meHit, byMe) {
+    if (!v) return;
+    const now = this.now, S = (v.spray ||= { d: 0, t: -9, at: -9, burst: -9 });
+    if (now - S.at > 0.45) S.burst = now; // a new burst on this person
+    S.at = now;
+    if (m.st !== undefined && meHit) this.me.stamina = m.st;
+    if (m.d > 0) S.d += m.d;
+    if (meHit && m.d > 0) {
+      if (S.burst === now) { this.audio.play('ouch', { vol: 0.55, char: this.me.info.char }); this.ui.hurt(m); }
+      if (Math.random() < 0.25) this.rig.shake(0.05, 0.1);
+    }
+    if (meHit && m.f === 'guardbreak') { this.ui.pop('Guard broken!', 'dodge'); this.rig.shake(0.3, 0.25); this.me.guardBreakUntil = performance.now() / 1000 + BLOCK.breakT; this.audio.play('crumble', { vol: 0.6 }); }
+    if (byMe && m.d > 0 && S.burst === now) {
+      this.combo = now - (this.lastHitT || -9) < 2.6 ? (this.combo || 0) + 1 : 1;
+      this.ui.hitmarker(false);
+      this.audio.play('ding', { vol: 0.4, pitch: 1 + Math.min(0.6, (this.combo - 1) * 0.09) });
+      if (this.combo >= 3) this.ui.float('Combo x' + this.combo, m.x, m.y + 1.6, m.z, '#9ef0ff', true);
+    }
+    if (byMe && m.d > 0) this.lastHitT = now;
+    // the numbers: what's piled up since the last one, every 0.4 s (yours to see, or when you're the one in it)
+    if ((byMe || meHit) && S.d > 0 && now - S.t > 0.4) {
+      this.ui.float((m.f === 'block' ? 'Blocked -' : '-') + S.d, m.x, m.y + 0.6, m.z, meHit ? '#ffb3b3' : m.f === 'block' ? '#b9c6ea' : '#ffffff');
+      S.d = 0; S.t = now;
+    }
+    if (byMe && !(m.d > 0) && m.f && now - (S.f || -9) > 1.2) {
+      S.f = now;
+      const txt = { dodge: 'Dodged', truce: 'Truce zone', friend: 'Teammate!', shield: 'Blocked' }[m.f];
+      if (txt) this.ui.float(txt, m.x, m.y + 1.2, m.z, m.f === 'friend' ? '#a8e6ff' : '#9ef0ff');
+    }
+    if (m.d > 0 && now - (S.snd || -9) > 0.22) { S.snd = now; this.audio.play('poof', { pos: [m.x, m.y, m.z], vol: 0.3, pitch: 1.1 + Math.random() * 0.3 }); }
   }
 
   // A snowball met raised mittens: a block (a little chip damage, some stamina), a guard break, or a perfect block.
@@ -347,7 +414,12 @@ export class Game {
     else { v.buf = []; v.x = m.p[0]; v.y = m.p[1]; v.z = m.p[2]; }
   }
   on_cor(m) { if (this.me) { this.me.m.x = m.p[0]; this.me.m.y = m.p[1]; this.me.m.z = m.p[2]; this.me.m.vx = this.me.m.vz = 0; } }
-  on_kb(m) { if (this.me) { this.me.knock = m.v; this.rig.shake(0.4, 0.3); } }
+  on_kb(m) {
+    if (!this.me) return;
+    // a Snow Blower's push: blown along a little, feet still on the snow (the server sends one every 0.15 s)
+    if (m.s) { if (this.me.m && !this.me.frozen) { this.me.m.vx += m.v[0]; this.me.m.vz += m.v[2]; } return; }
+    this.me.knock = m.v; this.rig.shake(0.4, 0.3);
+  }
   on_inv(m) { this.applyInv(m); }
   applyInv(m) {
     const me = this.me; if (!me || !m) return;
@@ -365,7 +437,13 @@ export class Game {
     if (m.k === 'candy') { this.effects.sparkle(pos[0], pos[1] + 1, pos[2], [1, 0.3, 0.4], 18); this.audio.play('zoom', { pos }); }
     if (m.k === 'mallow') this.audio.play('boing', { pos });
     if (m.k === 'frenzy' || m.k === 'leap' || m.k === 'slide' || m.k === 'trap' || m.k === 'fort') this.audio.play('ability', { pos, pitch: { frenzy: 1.2, leap: 1.0, slide: 0.9, trap: 0.8, fort: 0.7 }[m.k] });
-    if (m.k === 'slow' && v.isMe) this.ui.toast(m.src === 'chill' ? 'Whiteout! Chilled and slowed' : m.src === 'goo' ? 'Gooey! Sticky boots for a moment' : 'Sticky frosting! Slowed down', 'bad', m.src === 'goo' ? 'gooTip' : undefined);
+    if (m.k === 'slow' && m.src === 'drift') {
+      // snowed in: powder heaps up round their boots
+      this.effects.puff(pos[0], pos[1] + 0.1, pos[2], 0.7, 10);
+      for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, r = 0.25 + Math.random() * 0.25; this.effects.chunks.add(pos[0] + Math.cos(a) * r, pos[1] + 0.3, pos[2] + Math.sin(a) * r, Math.cos(a) * 0.5, 0.5 + Math.random(), Math.sin(a) * 0.5, 0.06 + Math.random() * 0.05, [1.15, 1.18, 1.25], { floor: pos[1], life: 1.2 }); }
+      if (v.isMe && performance.now() - (this.driftToastT || 0) > 4000) { this.driftToastT = performance.now(); this.ui.toast('Snowed in! Get out of the spray', 'bad'); }
+    }
+    else if (m.k === 'slow' && v.isMe) this.ui.toast(m.src === 'chill' ? 'Whiteout! Chilled and slowed' : m.src === 'goo' ? 'Gooey! Sticky boots for a moment' : 'Sticky frosting! Slowed down', 'bad', m.src === 'goo' ? 'gooTip' : undefined);
     if (m.k === 'slow' && m.src === 'goo') {
       // sticky gumdrop goo round their boots
       const gc = [[0.44, 0.84, 0.35], [1, 0.36, 0.54], [1, 0.7, 0.23]][(Math.random() * 3) | 0];
@@ -999,6 +1077,11 @@ export class Game {
       if (Math.hypot(o[0] - me.m.x, o[2] - me.m.z) > 2.2) o = [me.m.x, me.m.y + 1.3, me.m.z];
     }
     const a = this.aimPoint, W = LAUNCHERS[w] || LAUNCHERS.snowball;
+    if (W.stream) {
+      // the spray comes out of the nozzle, a little in front of the hands
+      if (!this.rig.fp) { const dx = a[0] - o[0], dy = a[1] - o[1], dz = a[2] - o[2], l = Math.hypot(dx, dy, dz) || 1; o = [o[0] + (dx / l) * 0.45, o[1] + (dy / l) * 0.45, o[2] + (dz / l) * 0.45]; }
+      this.mySprayAt = this.now;
+    }
     const speed = bs.maxSpeed * 0.98;
     // a boomerang goes straight at where it'll turn round; a snow globe is lobbed high to land on the aim point
     let v = ballistic(o[0], o[1], o[2], a[0], a[1], a[2], speed, W.boom ? 0 : bs.g, !!W.lob);
@@ -1019,7 +1102,8 @@ export class Game {
     if (!me.eff.frenzy) { me.ammo[w] = (me.ammo[w] | 0) - 1; if (me.ammo[w] <= 0) this.startReload(); }
     throwFx(this, w, o, v, charge, true);
     this.yawLockT = 0.5;
-    this.profile.data.stats.throws = (this.profile.data.stats.throws || 0) + 1;
+    if (!W.stream || this.now - (this.lastStreamT ?? -9) > 0.4) this.profile.data.stats.throws = (this.profile.data.stats.throws || 0) + 1; // (a burst of spray is one throw)
+    if (W.stream) this.lastStreamT = this.now;
   }
   // a roll or slide: the server opens a dodge window if you have the stamina (predicted here for the bar)
   dodgeStart() {
@@ -1228,7 +1312,8 @@ export class Game {
       if ((inp.throwHeld && !me.buildHeld) || tap) { this.placePiece(true); b.repeatT = 0.3; }
       else if (inp.throwHeld && b.repeatT <= 0 && b.ok && b.lastKey !== pieceKey(b.piece, b.x, b.y, b.z)) { this.placePiece(false); b.repeatT = 0.18; }
       me.buildHeld = inp.throwHeld;
-    } else if (W.id === 'popper' || me.eff.frenzy > 0) {
+    } else if (W.id === 'popper' || W.stream || me.eff.frenzy > 0) {
+      // (a Snow Blower sprays for as long as it's held)
       if ((throwHeld || tap) && canFire) this.fire(0);
       me.charge = 0;
     } else if (throwHeld && !me.blocking) {
@@ -1276,13 +1361,15 @@ export class Game {
     }
     if ((anim === ANIM.slide || anim === ANIM.roll) && m.grounded && sp > 2 && Math.random() < dt * 30) this.effects.splash(m.x - m.vx * 0.04, m.y + 0.05, m.z - m.vz * 0.04, 0.3);
     this.audio.sled(m.sled || me.zip ? sp : 0, (m.sled && m.grounded) || !!me.zip);
+    this.blowerSound();
     if (m.sled && m.grounded && sp > 2) this.effects.sledSpray(m, me.yaw, sp, m.carve || 0, dt);
     if (this.env.night > 0.5 && Math.random() < dt * 0.6) this.effects.breath(m.x + Math.sin(me.yaw) * 0.25, m.y + me.view.height * 0.85, m.z + Math.cos(me.yaw) * 0.25);
     // view
     me.x = m.x; me.y = m.y; me.z = m.z; me.vx = m.vx; me.vz = m.vz;
     const carryTeam = me.team === 'peppermint' ? 'frost' : 'peppermint';
     const counter = (this.counterUntil || 0) > this.now;
-    me.view.update(dt * (this.vs ?? 1), { x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
+    const myLook = (aiming || me.charge > 0) && this.aimPoint ? this.aimPoint : this.lookFor(me, m.x, m.z, me.yaw);
+    me.view.update(dt * (this.vs ?? 1), { look: myLook, x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
     this.frozenFx(me, dt); this.ghostTrail(me, dt * (this.vs ?? 1));
     // a counter ready to go: icy sparkles swirl round you until you throw it
     if (counter && !this.effects.auras.has('counter')) {
@@ -1333,7 +1420,7 @@ export class Game {
       p.view.root.visible = near;
       // frozen/thawed come straight from the server's messages; the interpolated snapshots lag a moment behind
       const anim = p.frozen ? ANIM.frozen : p.anim === ANIM.frozen ? ANIM.idle : p.anim;
-      if (near) { p.view.update(dt * (this.vs ?? 1), { x: p.x, y: p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
+      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, x: p.x, y: p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
       if (p.anim !== ANIM.air && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
         const step = Math.floor(p.view.phase / Math.PI);
         if (step !== p.lastStep) { p.lastStep = step; this.effects.footprint(p.x, p.y, p.z, p.yaw, step % 2 ? 1 : -1); }
@@ -1603,7 +1690,7 @@ export class Game {
     this.world_view.setArena(false); this.world.setArena(false);
     this.explore.dispose();
     if (this.transport) this.transport.close();
-    this.audio.sled(0);
+    this.audio.sled(0); this.audio.blower(0);
   }
 }
 

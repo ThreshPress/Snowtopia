@@ -52,7 +52,8 @@ export class NPCs {
       e.yaw += dy * Math.min(1, dt * 3);
       if (e.kind === 'snowman' && dist < 6 && !e.waved) { e.v.playEmote(0); e.waved = true; }
       if (dist > 10) e.waved = false;
-      e.v.update(dt, { x: d.x, y: d.y, z: d.z, yaw: e.yaw, pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
+      // (they watch you go by: head and eyes follow you while you're close)
+      e.v.update(dt, { look: dist < 10 && player ? [px, (player.y || d.y) + 1.3, pz] : null, x: d.x, y: d.y, z: d.z, yaw: e.yaw, pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
     }
     // penguins: path from hill top to lake
     const top = [130, -16], bottom = [108, -6];

@@ -3,9 +3,11 @@ import { Node, Material } from '../engine/scene.js';
 import { GB, EMIT, SURF, withQuality } from '../engine/geometry.js';
 import { ANIM, FLAG } from '../../../shared/constants.js';
 import { CHARACTERS } from '../../../shared/content/characters.js';
-import { COSMETICS } from '../../../shared/content/items.js';
+import { COSMETICS, LAUNCHERS } from '../../../shared/content/items.js';
 import { buildHat, buildScarf, buildPresent, cosmeticColor, buildPet } from '../assets/procedural/items.js';
 import { buildNpcRig } from '../assets/procedural/characters.js';
+import { LID_STATES, MOUTH_SHAPES } from '../assets/procedural/sculpt.js';
+import { Spring, smooth, hump, envelope, wrapA, easeOut } from './anim.js';
 import { C } from '../assets/palette.js';
 import { clamp } from '../../../shared/math.js';
 import { ZIP_HANG } from '../../../shared/world/zipline.js';
@@ -43,6 +45,20 @@ export const CHAR_Q = { seg: 2, detail: 1, minR: 0.2, jit: 0 };
 // and colours, fewer segments. Swapped by distance with a little hysteresis so it never flickers.
 export const CHAR_LO = { seg: 0.75, detail: 0, cap: 1, minR: 0.2, jit: 0 };
 const LOD_FAR = 21, LOD_NEAR = 17;
+const TAU = Math.PI * 2;
+
+// One leg through a stride (u: 0..1). For the first D of it the foot is planted: it sweeps from the front to
+// the back under the hip with its distance from the hip changing at an even rate (sin of the angle linear in
+// time), so when the stride rate matches the ground speed it stays put on the snow. Then it lifts and swings
+// through: on past the back (the kick-up of a run), forward to a reach and a little way back to plant (m sets
+// how fast it leaves the back, matching the planted sweep as far as that looks natural).
+function strideLeg(o, u, D, sA, A, m, liftH) {
+  if (u < D) { const p = u / D; o.th = Math.asin(sA * (2 * p - 1)); o.lift = 0; o.p = p; return o; }
+  const v = (u - D) / (1 - D);
+  o.th = A * Math.cos(Math.PI * v) + (m / TAU) * Math.sin(TAU * v);
+  o.lift = liftH * Math.pow(Math.sin(Math.PI * v), 0.7); o.p = -1;
+  return o;
+}
 const PARTS = ['legL', 'legR', 'body', 'head', 'armL', 'armR'];
 
 export class CharacterView {
@@ -54,7 +70,8 @@ export class CharacterView {
     this.char = info.char;
     this.root = new Node();
     const palIdx = (info.cos && info.cos.palette) | 0;
-    const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look) : assets.rig(info.char, palIdx, {});
+    // (the close-up build keeps its eyes, lids and mouth as their own pieces, so they can move: see buildFace)
+    const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rig(info.char, palIdx, { face: true });
     this.rig = rig;
     // the character shader: soft film-like light, surface types from the model (glossy eyes, felt, skin...)
     this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, ...(rig.mat || {}), char: 1 });
@@ -71,6 +88,8 @@ export class CharacterView {
     }));
     this.legL = mk('legL'); this.legR = mk('legR'); this.body = mk('body'); this.head = mk('head'); this.armL = mk('armL'); this.armR = mk('armR');
     for (const pt of PARTS) this.hiGeo[pt] = this[pt].geo;
+    this.face = null;
+    if (rig.face && !rig.external) this.buildFace(rig.face, key);
     const P = rig.pivots;
     this.base = {};
     for (const k of ['legL', 'legR', 'body', 'head', 'armL', 'armR']) { this[k].setPos(...P[k]); this.base[k] = [...P[k]]; }
@@ -129,12 +148,54 @@ export class CharacterView {
     this.sled = null;
     this.launcherId = null;
     this.phase = Math.random() * 6; this.t = Math.random() * 10;
+    this.gL = { th: 0, lift: 0, p: 0 }; this.gR = { th: 0, lift: 0, p: 0 }; this.gait = { D: 0.6, sA: 0.35, A: 0.36, m: 0, lift: 0, comp: 0, fly: 0, e: 0, lf: 0 };
+    // ---- life (v0.21): springs for follow-through and wobble, the face, fidgets ----
+    this.sq = new Spring(170, 0.42);       // landing squash (dips, overshoots, settles)
+    this.leanS = new Spring(60, 0.85);     // leaning into speed and acceleration
+    this.bankS = new Spring(50, 0.8);      // leaning into turns
+    this.hitP = new Spring(140, 0.38);     // knocked back by a hit: forward/back
+    this.hitR = new Spring(140, 0.38);     //   and sideways
+    this.headY = new Spring(45, 0.9); this.headP = new Spring(45, 0.9); // the head turning to look at something
+    this.recoil = new Spring(220, 0.5);    // a launcher kicking back
+    this.vyEst = 0; this.prevY = null; this.prevFwd = 0; this.accF = 0; this.turnR = 0; this.prevYaw = null;
+    this.wasG = true; this.airVy = 0; this.takeoffT = 9; this.landK = 0; this.hitArmT = 9;
+    this.idleT = 0; this.fid = null; this.fidT = 0; this.nextFid = 3 + Math.random() * 4;
+    this.blinkT = 1 + Math.random() * 3; this.blinkP = -1; this.gazeT = 0.5; this.gaze = [0, 0]; this.gazeS = [new Spring(260, 0.85), new Spring(260, 0.85)];
+    this.ex = null; this.sprayT = 9;
     this.throwT = 9; this.charge = 0; this.hitT = 0; this.emote = null; this.emoteT = 0; this.landT = 0;
     this.lastStep = 0;
     this.height = rig.height + 0.1;
     // the Imp Chief is a giant imp
     if (info.chief) { this.root.setScale(1.65); this.height *= 1.65; }
   }
+
+  // The face (v0.21): each eyeball is its own node (it turns to look around), the two upper lids share a node
+  // whose shape is swapped between five positions (wide, open, relaxed, half shut, closed: blinks and squints),
+  // and the mouth is swapped between five shapes (smile, grin, shout, flat, wince). Only the close-up build has
+  // these; far away the light build has its face baked in.
+  buildFace(F, key) {
+    const A = this.game.assets, fin = (g) => g.smoothNormals(72);
+    const eyes = F.eyes.map((e, i) => {
+      const n = new Node(A.cached(key + ':eye' + i, () => fin(e.geo)), this.mat);
+      n.setPos(...e.pos); n.setRot(...e.rot); n.setScale(...e.scale); this.head.add(n);
+      return { n, rot: e.rot, side: e.side };
+    });
+    const lids = {}; for (const k of LID_STATES) lids[k] = A.cached(key + ':lid:' + k, () => fin(F.lids[k]));
+    const lidN = new Node(lids.open, this.mat); this.head.add(lidN);
+    let mouths = null, mouthN = null;
+    if (F.mouths && F.mouths.smile) {
+      mouths = {}; for (const k of MOUTH_SHAPES) mouths[k] = A.cached(key + ':mouth:' + k, () => fin(F.mouths[k]));
+      mouthN = new Node(mouths.smile, this.mat); this.head.add(mouthN);
+    }
+    this.face = { eyes, lids, lidN, mouths, mouthN, lid: 'open', mouth: 'smile' };
+  }
+  // A passing expression: a mouth shape and a lid position for a while. Higher priority wins; when it runs out
+  // the face goes back to what fits the moment (see faceBase).
+  express(mouth, lid, hold = 0.4, prio = 1) {
+    if (this.ex && this.ex.t > 0 && this.ex.p > prio) return;
+    this.ex = { m: mouth, l: lid, t: hold, p: prio };
+  }
+  blink() { if (this.blinkP < 0) this.blinkP = 0; }
 
   setCosmetics(cos, team) { withQuality(CHAR_Q, () => this.applyCosmetics(cos || {}, team)); }
   applyCosmetics(cos, team) {
@@ -195,13 +256,34 @@ export class CharacterView {
     if (side === this.handSide) return;
     this.handSide = side; this.throwArm(side).add(this.hand);
   }
-  onThrow(side, power = 0) { if (side) this.setHand(side); this.throwT = 0; this.throwFrom = this.throwArm().rot[0]; this.cockT = undefined; this.throwPow = clamp(+power || 0, 0, 1); }
-  windUp() { this.cockT = 0; }
+  onThrow(side, power = 0) {
+    if (side) this.setHand(side);
+    const stream = this.launcherId && LAUNCHERS[this.launcherId] && LAUNCHERS[this.launcherId].stream;
+    if (stream) { this.sprayT = 0; this.recoil.kick(-1.2); return; } // a stream: the hose shudders, no throw swing
+    this.throwT = 0; this.throwFrom = this.throwArm().rot[0]; this.cockT = undefined; this.throwPow = clamp(+power || 0, 0, 1);
+    this.recoil.kick(-(5 + this.throwPow * 4));
+    // a shout as it goes (louder for a fully packed one), eyes wide
+    this.express('shout', 'wide', 0.2 + this.throwPow * 0.2, 2);
+  }
+  windUp() { this.cockT = 0; this.express('flat', 'relax', 0.25, 1); }
   wiggle() { this.wigT = 0.22; }
   setFreezePose(ps) { this.pose = ((ps | 0) % FREEZE_POSE.length + FREEZE_POSE.length) % FREEZE_POSE.length; }
   flip() { this.flipT = 0; }
-  onHit() { this.hitT = 0.18; }
-  playEmote(e) { this.emote = e; this.emoteT = 0; }
+  // Hit by a snowball. fx, fz: the way it was flying (the push); power about 1 for a normal hit, more for big
+  // ones. A spray (the Snow Blower's stream) only buffets: no flash, no squash, just a squint and a shove.
+  onHit(fx = 0, fz = 0, power = 1, spray = false) {
+    const l = Math.hypot(fx, fz);
+    if (l > 1e-3 && this.lastYawS !== undefined) {
+      const y = this.lastYawS, f = (fx * Math.sin(y) + fz * Math.cos(y)) / l, sd = (fx * Math.cos(y) - fz * Math.sin(y)) / l;
+      const k = spray ? 0.6 : 5 + 3 * Math.min(1.5, power);
+      this.hitP.kick(f * k); this.hitR.kick(-sd * k);
+    }
+    if (spray) { this.sprayHitT = 0.3; this.express('wince', 'half', 0.3, 2); return; }
+    this.hitT = 0.18; this.hitArmT = 0;
+    this.express('wince', 'closed', 0.22, 3);
+    this.blinkP = -1;
+  }
+  playEmote(e) { this.emote = e; this.emoteT = 0; this.express(e === 3 ? 'wince' : e === 5 ? 'flat' : 'grin', e === 4 || e === 6 ? 'relax' : 'open', e === 2 ? 4 : 2.2, 2); }
 
   // s: {x,y,z,yaw,pitch,speed,vy,grounded,anim,flags,warmth (0..1),charge}
   setLod(lo) {
@@ -210,6 +292,7 @@ export class CharacterView {
     if (lo) this.loRig = null;
     for (const pt of PARTS) this[pt].geo = lo ? this.loBuild(pt) : this.hiGeo[pt];
     this.loRig = null;
+    if (this.face) { for (const e of this.face.eyes) e.n.visible = !lo; this.face.lidN.visible = !lo; if (this.face.mouthN) this.face.mouthN.visible = !lo; }
   }
   update(dt, s) {
     this.t += dt; this.throwT += dt; this.emoteT += dt;
@@ -224,7 +307,37 @@ export class CharacterView {
     const sp = s.speed || 0;
     const walk = clamp(sp / 6, 0, 1.4);
     const frozen = s.anim === ANIM.frozen;
-    this.phase += dt * (2.2 + sp * 1.25) * (this.style.hop ? 0.8 : 1);
+    // ---- motion signals (v0.21) ----
+    const dtc = Math.max(1e-4, Math.min(dt, 0.05));
+    // vertical speed: yours comes with the state; for everyone else it's worked out from their height
+    if (this.prevY !== null && dt > 0) this.vyEst += ((s.y - this.prevY) / dtc - this.vyEst) * Math.min(1, dtc * 12);
+    this.prevY = s.y;
+    const vy = Math.abs(s.vy || 0) > 1e-6 ? s.vy : this.vyEst;
+    const fwd = (s.vx || 0) * Math.sin(s.yaw) + (s.vz || 0) * Math.cos(s.yaw);
+    this.accF += (clamp((fwd - this.prevFwd) / dtc, -40, 40) - this.accF) * Math.min(1, dtc * 8); this.prevFwd = fwd;
+    if (this.prevYaw !== null && dt > 0) this.turnR += (clamp(wrapA(s.yaw - this.prevYaw) / dtc, -12, 12) - this.turnR) * Math.min(1, dtc * 10);
+    this.prevYaw = s.yaw; this.lastYawS = s.yaw;
+    // The gait: steps come from the ground actually covered, so planted feet don't slide (see strideLeg). The
+    // step rate rises gently with speed (little legs scurry); from it follows the share of each stride a foot
+    // is down: over half at a walk (both feet down for a moment), under half from a jog up (a flight between
+    // steps, which grows into a bouncy run). Phase advances one full stride per 2 pi, a footfall every pi.
+    const legLen = Math.max(0.12, this.base.legL[1]);
+    const runK = clamp((sp - 3.5) / 5, 0, 1);
+    const G = this.gait;
+    if (this.style.hop) this.phase += Math.PI * sp / (0.62 + sp * 0.05) * dt / 0.9 + dt * 0.4;
+    else if (this.style.waddle) this.phase += Math.PI * clamp(2.2 + sp * 0.6, 2.2, 7) * dt;
+    else {
+      G.A = clamp(0.3 + 0.06 * sp, 0.32, 0.52); G.sA = Math.sin(G.A);
+      const cad = (2.8 + 0.24 * sp) * Math.sqrt(0.6 / legLen); // footfalls a second
+      G.D = clamp(cad * legLen * G.sA / Math.max(sp, 0.3), 0.14, 0.62);
+      G.fly = clamp((0.55 - G.D) / 0.3, 0, 1); // 0 walking .. 1 running
+      // leaving the back as fast as the planted sweep, up to a natural kick-up (wider when sprinting)
+      G.m = Math.min(2 * G.sA * (1 - G.D) / (G.D * Math.cos(G.A)), 2.2 + 0.08 * sp);
+      G.lift = legLen * (0.08 + 0.12 * G.fly); G.comp = legLen * 0.12 * G.fly;
+      G.e = smooth(clamp((sp - 0.3) / 0.9, 0, 1)); // eases in from a standstill
+      G.lf = -0.05 - 0.06 * G.fly; // where in the stride the leg reaches furthest forward
+      this.phase += sp > 0.05 ? Math.PI * G.D * sp / (legLen * G.sA) * dt : dt * 0.5;
+    }
     const ph = this.phase;
     // reset pose
     const B = this.base;
@@ -316,9 +429,12 @@ export class CharacterView {
         r.pos[1] -= 0.3;
       }
     } else if (!s.grounded) {
-      this.legL.setRot(-0.6, 0, 0); this.legR.setRot(0.35, 0, 0);
-      this.armL.setRot(-0.4, 0, -0.9); this.armR.setRot(-0.4, 0, 0.9);
-      if (s.vy > 0) this.body.setScale(0.96, 1.05, 0.96);
+      // going up: knees tucked, arms out; coming down: legs reach for the snow, arms up for balance
+      const k = clamp(vy / 6, -1, 1), up = Math.max(0, k), dn = Math.max(0, -k);
+      this.legL.setRot(-0.6 - 0.35 * up + 0.3 * dn, 0, 0.05 * dn); this.legR.setRot(0.35 - 0.55 * up - 0.15 * dn, 0, -0.05 * dn);
+      this.armL.setRot(-0.4 - 0.5 * dn, 0, -0.9 - 0.35 * dn + Math.sin(t * 9) * 0.08 * dn); this.armR.setRot(-0.4 - 0.5 * dn, 0, 0.9 + 0.35 * dn - Math.sin(t * 9) * 0.08 * dn);
+      this.head.setRot(-0.12 * up + 0.12 * dn, 0, 0);
+      if (vy > 0) this.body.setScale(0.96, 1.05, 0.96);
       // double-jump front flip, spinning around the middle of the body
       if (this.flipT !== undefined && this.flipT < 0.42) {
         this.flipT += dt;
@@ -337,25 +453,101 @@ export class CharacterView {
       this.body.setRot(0.7, 0, 0); this.armL.setRot(-1.3 + Math.sin(t * 9) * 0.3, 0, -0.2); this.armR.setRot(-1.3 - Math.sin(t * 9) * 0.3, 0, 0.2);
       this.legL.setRot(-0.5, 0, 0); this.legR.setRot(-0.5, 0, 0); r.pos[1] -= 0.08;
     } else if (walk > 0.05) {
-      const sw = Math.sin(ph);
+      const sw = Math.sin(ph), cw = Math.cos(ph), wk = Math.min(1, walk);
       if (this.style.hop) {
-        const hop = Math.abs(Math.sin(ph * 0.9)) * 0.16 * Math.min(1, walk);
+        // Frosty bounces along: a squash as he lands, a stretch as he springs up
+        const u = Math.abs(Math.sin(ph * 0.9)), hop = u * (0.16 + 0.06 * runK) * wk;
         this.body.pos[1] += hop; this.legL.pos[1] += hop; this.legR.pos[1] += hop;
         this.body.setRot(0.08 * walk, 0, sw * 0.05);
-      } else {
-        const amp = this.style.waddle ? 0.35 : 0.75;
-        this.legL.setRot(-sw * amp * walk, 0, 0); this.legR.setRot(sw * amp * walk, 0, 0);
-        this.body.pos[1] += Math.abs(Math.cos(ph)) * 0.05 * walk;
+        const st = (u - 0.35) * wk; this.body.setScale(1 - st * 0.04, 1 + st * 0.07, 1 - st * 0.04);
+      } else if (this.style.waddle) {
+        this.legL.setRot(-sw * 0.35 * walk, 0, 0); this.legR.setRot(sw * 0.35 * walk, 0, 0);
+        this.body.pos[1] += Math.abs(cw) * 0.05 * walk;
         this.body.setRot(0.06 * walk, 0, 0);
+      } else {
+        const uL = ((ph / TAU) % 1 + 1) % 1, e = G.e;
+        const gl = strideLeg(this.gL, uL, G.D, G.sA, G.A, G.m, G.lift), gr = strideLeg(this.gR, (uL + 0.5) % 1, G.D, G.sA, G.A, G.m, G.lift);
+        this.legL.setRot(gl.th * e, 0, 0.03); this.legR.setRot(gr.th * e, 0, -0.03);
+        // The hips ride exactly as high as the planted leg allows (highest as it passes under, lowest as the
+        // legs part), so the planted foot stays on the snow. Running, the planted leg also gives a little (no
+        // knees, so it slides up into the body while the hips drop by the same amount: the foot stays put) and
+        // the body arcs up through the flight between footfalls.
+        let hip = -1e9, give = 0;
+        for (const g of [gl, gr]) if (g.p >= 0) { const c = G.comp * Math.sin(Math.PI * g.p), hh = -legLen * (1 - Math.cos(g.th)) - c; if (hh > hip) { hip = hh; give = c; } }
+        if (hip < -1e8) { const u2 = uL % 0.5, f = (u2 - G.D) / (0.5 - G.D); hip = -legLen * (1 - Math.cos(G.A)) + legLen * 0.11 * G.fly * 4 * f * (1 - f); }
+        r.pos[1] += hip * e;
+        // the swinging leg tucks up (as if its knee bent) so its foot clears the snow; the planted one gives
+        this.legL.pos[1] += (gl.lift + (gl.p >= 0 ? G.comp * Math.sin(Math.PI * gl.p) : 0)) * e;
+        this.legR.pos[1] += (gr.lift + (gr.p >= 0 ? G.comp * Math.sin(Math.PI * gr.p) : 0)) * e;
+        // squashed as the planted leg gives, stretched in the flight
+        const st = G.fly * (give > 0 ? -give / Math.max(1e-3, G.comp) : hip > -legLen * (1 - Math.cos(G.A)) ? clamp((hip + legLen * (1 - Math.cos(G.A))) / (legLen * 0.11), 0, 1) : 0) * e;
+        this.body.setScale(1 - st * 0.03, 1 + st * 0.05, 1 - st * 0.03);
+        // swing basis for the upper body: +1 as the right leg (legL) reaches furthest forward
+        const sb = Math.cos(TAU * (uL - G.lf));
+        // shoulders turn against the hips; the head keeps looking ahead
+        this.body.setRot(0, -sb * (0.1 + 0.06 * runK) * wk, 0);
+        this.head.setRot(G.fly * 0.03 * runK, sb * 0.08 * wk, 0);
       }
       if (this.style.waddle) r.rot[2] = sw * 0.16 * Math.min(1, walk);
-      this.armL.setRot(sw * 0.6 * walk, 0, -0.18); this.armR.setRot(-sw * 0.6 * walk, 0, 0.18);
+      // arms swing against the legs, a beat behind (overlap), and out wider when running
+      const as = this.style.hop || this.style.waddle ? Math.sin(ph - 0.3) : Math.cos(TAU * (((ph / TAU) % 1 + 1) % 1 - G.lf) - 0.3), aa = 0.55 * wk + 0.35 * runK;
+      this.armL.setRot(as * aa, 0, -0.18 - 0.14 * runK); this.armR.setRot(-as * aa, 0, 0.18 + 0.14 * runK);
     } else {
       const br = Math.sin(t * 2.1) * 0.015;
       this.body.setScale(1 + br * 0.4, 1 + br, 1 + br * 0.4);
-      this.head.setRot(Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.43) * 0.35, 0);
       this.armL.setRot(Math.sin(t * 2.1) * 0.04, 0, -0.14); this.armR.setRot(-Math.sin(t * 2.1) * 0.04, 0, 0.14);
+      this.fidget(dt, s);
     }
+    if (!(walk <= 0.05 && s.grounded && s.anim === ANIM.idle && this.emote === null && !frozen && !(s.charge > 0) && !s.block)) { this.idleT = 0; this.fid = null; this.fidLook = null; }
+
+    // ---- on top of every pose (v0.21) ----
+    const special = frozen || this.emote !== null || s.anim === ANIM.zip || s.anim === ANIM.sled || s.anim === ANIM.roll || s.anim === ANIM.slide || (this.flipT !== undefined && this.flipT < 0.42);
+    // take-off stretch, and a squash on landing that dips, overshoots and settles (harder landings, bigger squash)
+    if (this.wasG && !s.grounded && vy > 1) this.takeoffT = 0;
+    if (!this.wasG && s.grounded && !frozen) {
+      const imp = clamp(-this.airVy / 13, 0, 1.2);
+      if (imp > 0.12) { this.sq.kick(-(2.2 + imp * 7)); this.landK = imp; if (imp > 0.5) this.express('wince', 'half', 0.18, 1); else this.blink(); }
+    }
+    if (!s.grounded) this.airVy = vy;
+    this.wasG = s.grounded;
+    this.takeoffT += dt;
+    const sq = this.sq.step(0, dt);
+    if (!special) {
+      if (this.takeoffT < 0.2) { const k = 1 - this.takeoffT / 0.2; this.body.setScale(this.body.scale[0] * (1 - 0.06 * k), this.body.scale[1] * (1 + 0.1 * k), this.body.scale[2] * (1 - 0.06 * k)); }
+      if (Math.abs(sq) > 0.002) {
+        const q = clamp(sq, -0.6, 0.4);
+        this.body.setScale(this.body.scale[0] * (1 - q * 0.22), this.body.scale[1] * (1 + q * 0.34), this.body.scale[2] * (1 - q * 0.22));
+        r.pos[1] += Math.min(0, q) * legLen * 0.35;
+        this.armL.setRot(this.armL.rot[0], this.armL.rot[1], this.armL.rot[2] + q * 0.9); this.armR.setRot(this.armR.rot[0], this.armR.rot[1], this.armR.rot[2] - q * 0.9);
+        this.head.setRot(this.head.rot[0] - q * 0.25, this.head.rot[1], this.head.rot[2]);
+      }
+    }
+    // leaning into speed and acceleration (back when braking hard), and into turns
+    const moving = !special && s.grounded && sp > 0.5;
+    const leanT = moving ? clamp(0.03 * Math.min(1, walk) + 0.08 * runK + clamp(this.accF * 0.011, -0.16, 0.18), -0.18, 0.28) : 0;
+    const lean = this.leanS.step(leanT, dt);
+    const bank = this.bankS.step(moving && s.anim !== ANIM.skate ? clamp(-this.turnR * Math.min(sp, 10) * 0.016, -0.26, 0.26) : 0, dt);
+    if (!special) { this.body.setRot(this.body.rot[0] + lean, this.body.rot[1], this.body.rot[2]); r.rot[2] += bank; }
+    // knocked by a hit: the body tips the way the snowball pushed it, wobbles and rights itself; arms fly out
+    const hp = this.hitP.step(0, dt), hr = this.hitR.step(0, dt);
+    if (!frozen) {
+      this.body.setRot(this.body.rot[0] + clamp(hp, -1, 1) * 0.32, this.body.rot[1], this.body.rot[2]);
+      r.rot[2] += clamp(hr, -1, 1) * 0.2; r.rot[0] += clamp(hp, -1, 1) * 0.06;
+      this.head.setRot(this.head.rot[0] - clamp(hp, -1, 1) * 0.3, this.head.rot[1], this.head.rot[2] + clamp(hr, -1, 1) * 0.25);
+      this.hitArmT += dt;
+      if (this.hitArmT < 0.35) { const k = hump(this.hitArmT / 0.35); this.armL.setRot(this.armL.rot[0] - 0.5 * k, 0, this.armL.rot[2] - 0.9 * k); this.armR.setRot(this.armR.rot[0] - 0.5 * k, 0, this.armR.rot[2] + 0.9 * k); }
+    }
+    // looking at things: the head turns towards someone nearby (or where you're aiming), within what a neck
+    // can do; the eyes take the rest
+    let wantY = 0, wantP = 0;
+    if (s.look && !special) {
+      const dx = s.look[0] - s.x, dz = s.look[2] - s.z, d = Math.hypot(dx, dz);
+      if (d > 0.3) { wantY = clamp(wrapA(Math.atan2(dx, dz) - s.yaw), -1.0, 1.0); wantP = clamp(-Math.atan2(s.look[1] - (s.y + this.height * 0.9), d), -0.5, 0.5); }
+    }
+    if (this.fidLook) { wantY = this.fidLook[0]; wantP = this.fidLook[1]; }
+    const hy = this.headY.step(wantY * 0.7, dt), hpp = this.headP.step(wantP * 0.6, dt);
+    if (!special) this.head.setRot(this.head.rot[0] + hpp, this.head.rot[1] + hy, this.head.rot[2]);
+    this.lookRest = [wantY - hy, wantP - hpp];
 
     // crouch: knees bent, body low and leaning in, arms tucked; blends in and out smoothly
     const wantC = !frozen && !!s.crouch && s.grounded && this.emote === null && (s.anim === ANIM.idle || s.anim === ANIM.walk || s.anim === ANIM.run || s.anim === ANIM.skate);
@@ -383,33 +575,59 @@ export class CharacterView {
     // thrower is armR (+x side), -1 for armL; outward arm swing (z) and body twist (y) flip with it
     const T = this.throwArm(), O = T === this.armR ? this.armL : this.armR, k = T === this.armR ? 1 : -1;
     const blocking = !!s.block && !frozen;
+    this.sprayT += dt; this.sprayHitT = (this.sprayHitT || 0) - dt;
+    const rc = this.recoil.step(0, dt);
     if (!frozen && !blocking && this.emote === null && s.anim !== ANIM.sled && s.anim !== ANIM.zip) {
       const holding = this.launcherId && this.launcherId !== 'snowball' && this.launcherId !== 'golden';
+      const W = holding ? LAUNCHERS[this.launcherId] : null;
       const ch = s.charge || 0;
-      if (holding && this.throwT < 0.28) {
+      if (W && W.stream) {
+        // the Snow Blower: carried in both hands at the hip, nozzle forward; while it roars it shudders and
+        // you brace against it (feet apart, leaning in)
+        const on = this.sprayT < 0.2 ? 1 - this.sprayT / 0.2 : 0, aimP = s.pitch || 0;
+        const sh = on ? Math.sin(t * 61) * 0.03 + Math.sin(t * 37) * 0.02 : 0;
+        T.setRot(-1.15 - aimP * 0.8 + sh + rc * 0.04, 0, 0.12 * k);
+        O.setRot(-1.05 - aimP * 0.7 - sh, 0, 0.5 * k); // (the other hand comes across to steady the nozzle)
+        this.body.setRot(this.body.rot[0] + 0.1 * on, this.body.rot[1] + 0.12 * k, this.body.rot[2] + sh * 0.3);
+        if (on && walk <= 0.05) { this.legL.setRot(this.legL.rot[0] - 0.2 * on, 0, this.legL.rot[2] + 0.06); this.legR.setRot(this.legR.rot[0] + 0.25 * on, 0, this.legR.rot[2] - 0.06); }
+      } else if (holding && this.throwT < 0.28) {
+        // a launcher kicks: the arm jumps up and the body rocks back, then springs forward again
         const q = this.throwT / 0.28;
         T.setRot(-1.5 - (s.pitch || 0) + (1 - q) * 0.5, 0, 0.15 * k);
-        this.body.setRot(this.body.rot[0] + (1 - q) * 0.15, (1 - q) * -0.3 * k, 0);
+        this.body.setRot(this.body.rot[0] + (1 - q) * 0.15 + rc * 0.012, (1 - q) * -0.3 * k, 0);
       } else if (!holding && this.throwT < 0.4) {
         // overhand throw: cock the ball up behind the head, whip it over the top, follow through
         // (arm x-rotation: 0 = hanging down, + swings back and up, PI = straight up, ~5 = forward and down)
         const q = this.throwT / 0.4, from = Math.max(0, this.throwFrom || 0);
         const ease = (x) => x * x * (3 - 2 * x);
         let th, tw, lean, lead;
-        if (q < 0.25 && from < 2.3) { const a = ease(q / 0.25); th = from + (2.7 - from) * a; tw = -0.5 * a; lean = -0.1 * a; lead = a; }
-        else if (q < 0.55) { const a = ease(Math.max(0, (q - (from < 2.3 ? 0.25 : 0)) / (from < 2.3 ? 0.3 : 0.55))); th = 2.7 + 2.5 * a; tw = -0.5 + 0.85 * a; lean = -0.1 + 0.35 * a; lead = 1 - a; }
+        // (an arm already wound up whips straight over from where it is, so the ball and the arm leave together)
+        const cocked = from >= 1.4, w0 = cocked ? Math.min(from, 2.9) : 2.7, ws = cocked ? 0 : 0.25;
+        if (q < ws) { const a = ease(q / 0.25); th = from + (2.7 - from) * a; tw = -0.5 * a; lean = -0.1 * a; lead = a; }
+        else if (q < 0.55) { const a = ease((q - ws) / (0.55 - ws)); th = w0 + (5.2 - w0) * a; tw = -0.5 + 0.85 * a; lean = -0.1 + 0.35 * a; lead = 1 - a; }
         else { const a = ease((q - 0.55) / 0.45); th = 5.2 + (Math.PI * 2 - 5.2) * a; tw = 0.35 * (1 - a); lean = 0.25 * (1 - a); lead = 0; }
         // a fully packed throw is a big one: more twist, more lean, and a little hop forward off the back foot
         const pw = 1 + this.throwPow * 0.7;
         T.setRot(th, 0, 0.35 * k);
         O.setRot(-1.3 * lead, 0, -0.25 * k);
         this.body.setRot(this.body.rot[0] + lean * pw, tw * k * pw, 0);
+        // the whole body throws: a step forward on the other foot as the arm comes over, a stretch up the back
+        // at release and a little squash as the weight lands on the front foot
+        const rel = hump(clamp((q - 0.2) / 0.55, 0, 1)), land = hump(clamp((q - 0.5) / 0.5, 0, 1));
+        if (s.grounded && walk <= 0.6) {
+          const front = T === this.armL ? this.legR : this.legL, back = T === this.armL ? this.legL : this.legR;
+          front.setRot(front.rot[0] - 0.42 * rel * pw, 0, front.rot[2]); back.setRot(back.rot[0] + 0.3 * rel * pw, 0, back.rot[2]);
+          r.pos[1] -= 0.04 * land * pw;
+        }
+        this.body.setScale(this.body.scale[0] * (1 - 0.03 * rel + 0.03 * land), this.body.scale[1] * (1 + 0.06 * rel - 0.05 * land), this.body.scale[2] * (1 - 0.03 * rel + 0.03 * land));
+        this.head.setRot(this.head.rot[0] + 0.12 * land, this.head.rot[1] - tw * k * 0.5, this.head.rot[2]);
         if (this.throwPow > 0.9) { const hop = Math.sin(Math.min(1, q / 0.8) * Math.PI); r.pos[1] += hop * 0.1; r.pos[0] += Math.sin(s.yaw) * hop * 0.12; r.pos[2] += Math.cos(s.yaw) * hop * 0.12; this.legR.setRot(this.legR.rot[0] + hop * 0.5, 0, this.legR.rot[2]); }
       } else if (!holding && this.cockT !== undefined && this.cockT < 0.15) {
         // quick cock before a tap throw
         this.cockT += dt; const a = Math.min(1, this.cockT / 0.08);
         T.setRot(2.7 * a, 0, 0.4 * a * k); O.setRot(-1.2 * a, 0, -0.2 * k); this.body.setRot(this.body.rot[0] - 0.1 * a, -0.45 * a * k, 0);
       } else if (ch > 0) {
+        this.express('flat', ch > 0.9 ? 'half' : 'relax', 0.12, 1);
         if (holding) { T.setRot(-1.45 - (s.pitch || 0), 0, 0.1 * k); if (ch > 0.95) T.setRot(T.rot[0] + Math.sin(t * 40) * 0.02, 0, T.rot[2]); }
         else {
           // wind-up: ball up behind the head, other arm points at the target, body turns away
@@ -440,6 +658,15 @@ export class CharacterView {
     }
     // the snowball in your hand gets bigger and tighter as you pack it (and trembles when it's fully packed)
     const held = this.hand.children[0];
+    // a held launcher points where you're aiming while you use it, and about straight ahead otherwise, whatever
+    // the arm is doing: the hand turns against the arm (v0.21; raising the arm to fire used to tip launchers up
+    // at the sky). Its kick tips it up for a moment.
+    if (held && this.launcherId !== 'snowball' && this.launcherId !== 'golden') {
+      const Wl = LAUNCHERS[this.launcherId], use = !frozen && (this.throwT < 0.3 || (s.charge || 0) > 0 || blocking || (Wl && Wl.stream && this.sprayT < 0.3)) ? 1 : 0;
+      this.useK = (this.useK || 0) + (use - (this.useK || 0)) * Math.min(1, dt * (use ? 20 : 6));
+      const a = T.rot[0], u = this.useK, aim = blocking ? 0 : clamp(s.pitch || 0, -0.8, 0.8);
+      this.hand.setRot(-a * (0.7 + 0.3 * u) - aim * u + clamp(rc, -0.5, 0.2) * 0.6, 0, 0);
+    } else if (this.hand.rot[0] !== 0) this.hand.setRot(0, 0, 0);
     if (held) {
       const hs = this.launcherId === 'snowball' || this.launcherId === 'golden' ? 1 + Math.min(1, s.charge || 0) * 0.55 + (s.charge > 0.95 ? Math.sin(t * 38) * 0.04 : 0) : 1;
       if (Math.abs(held.scale[0] - hs) > 0.001) held.setScale(hs);
@@ -466,6 +693,7 @@ export class CharacterView {
       if (this.hatJig) step(this.hatJig);
     }
     this.lastAnim = s.anim;
+    this.updateFace(dt, s, frozen);
     this.mat.tint = frozen ? [0.62 + 0.3 * this.thawK, 0.82 + 0.08 * this.thawK, 1.15 - 0.15 * this.thawK] : this.hitT > 0 ? [1.5, 1.5, 1.5] : (s.flags & FLAG.slowed) ? [1.1, 0.95, 1.05] : [1, 1, 1];
     // a counter ready to go (after a perfect dodge or block): a cool blue shimmer
     const cg = s.counter ? 0.1 + 0.08 * Math.sin(t * 9) : 0;
@@ -491,6 +719,98 @@ export class CharacterView {
     if (this.ring) this.ring.visible = !frozen;
     if (!frozen) { this.thawK = 0; this.crackK = 0; }
     r.visible = !(s.flags & FLAG.away) || Math.sin(t * 4) > 0;
+  }
+
+  // The face each frame: a passing expression if one is showing, else what fits the moment; blinks; and the
+  // eyes taking whatever the head didn't turn to, with little glances now and then.
+  updateFace(dt, s, frozen) {
+    const F = this.face; if (!F || this.lod) return;
+    if (this.ex) { this.ex.t -= dt; if (this.ex.t <= 0) this.ex = null; }
+    let m = 'smile', l = 'open';
+    const sp = s.speed || 0;
+    if (frozen) { m = 'shout'; l = 'wide'; } // frozen mid-"whoa!", eyes wide
+    else {
+      if (s.anim === ANIM.zip || (s.anim === ANIM.sled && sp > 10)) { m = 'grin'; l = 'wide'; } // wheee
+      else if (s.block) { m = 'flat'; l = 'relax'; }
+      else if (s.warmth < 0.3) { m = Math.sin(this.t * 23) > 0 ? 'wince' : 'flat'; l = 'relax'; } // teeth chattering
+      else if (this.sprayHitT > 0) { m = 'wince'; l = 'half'; }
+      else if (sp > 7.5 && s.grounded) m = 'grin';
+      else if (s.crouch) m = 'flat';
+      if (this.ex) { m = this.ex.m; l = this.ex.l; }
+    }
+    // a blink every couple of seconds (now and then a double one); never while frozen in the ice
+    if (!frozen && l !== 'closed') {
+      this.blinkT -= dt;
+      if (this.blinkT <= 0 && this.blinkP < 0) { this.blinkP = 0; this.blinkT = Math.random() < 0.18 ? 0.3 : 2 + Math.random() * 3.6; }
+    } else this.blinkP = -1;
+    if (this.blinkP >= 0) {
+      this.blinkP += dt / 0.15;
+      const p = this.blinkP;
+      if (p >= 1) this.blinkP = -1;
+      else l = p < 0.22 ? (l === 'wide' ? 'open' : 'half') : p < 0.62 ? 'closed' : 'half';
+    }
+    if (F.lid !== l) { F.lid = l; F.lidN.geo = F.lids[l]; }
+    if (F.mouthN && F.mouth !== m) { F.mouth = m; F.mouthN.geo = F.mouths[m]; }
+    this.gazeT -= dt;
+    if (this.gazeT <= 0) { this.gazeT = 0.6 + Math.random() * 2.2; this.gaze = Math.random() < 0.6 ? [0, 0] : [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.2]; }
+    const rest = this.lookRest || [0, 0];
+    const gy = this.gazeS[0].step(frozen ? 0 : clamp(rest[0] + this.gaze[0], -0.4, 0.4), dt);
+    const gp = this.gazeS[1].step(frozen ? 0 : clamp(rest[1] + this.gaze[1], -0.25, 0.25), dt);
+    for (const e of F.eyes) e.n.setRot(e.rot[0] + gp, e.rot[1] + gy, e.rot[2]);
+  }
+
+  // Standing about: now and then a little something (a look round, a glance over the shoulder, a stretch,
+  // kicking the snow, bouncing on the toes, rubbing cold hands, tapping a foot; penguins flap, snowmen sway),
+  // so nobody stands like a statue.
+  fidget(dt, s) {
+    this.fidLook = null;
+    if (s.charge > 0 || s.block || s.crouch || !s.grounded) return;
+    this.idleT += dt;
+    if (!this.fid) {
+      if (this.idleT < this.nextFid) return;
+      const list = ['look', 'look', 'glance', 'stretch', 'kick', 'bounce', s.warmth < 0.6 ? 'rub' : 'tap'];
+      if (this.style.waddle) list.push('flap', 'flap');
+      if (this.style.hop) list.push('sway', 'sway');
+      this.fid = list[(Math.random() * list.length) | 0]; this.fidT = 0; this.fidSide = Math.random() < 0.5 ? -1 : 1; this.kicked = false;
+      this.fidDur = { look: 2.2, glance: 1.4, stretch: 2.0, kick: 1.1, bounce: 1.3, rub: 2.2, tap: 1.6, flap: 1.2, sway: 1.8 }[this.fid];
+    }
+    this.fidT += dt;
+    const u = this.fidT / this.fidDur, e = envelope(u, 0.18, 0.28), sd = this.fidSide, t = this.t, r = this.root;
+    switch (this.fid) {
+      case 'look': this.fidLook = [sd * 0.95 * e, -0.06 * e]; break;
+      case 'glance': this.fidLook = [sd * 1.25 * e, 0.08 * e]; this.body.setRot(this.body.rot[0], this.body.rot[1] + sd * 0.35 * e, this.body.rot[2]); break;
+      case 'stretch': { // arms up, up on the toes, a big yawn
+        const k = envelope(u, 0.3, 0.35);
+        this.armL.setRot(-2.7 * k, 0, -0.35 * k); this.armR.setRot(-2.7 * k, 0, 0.35 * k);
+        this.body.setScale(this.body.scale[0] * (1 - 0.02 * k), this.body.scale[1] * (1 + 0.05 * k), this.body.scale[2] * (1 - 0.02 * k));
+        this.head.setRot(this.head.rot[0] - 0.3 * k, this.head.rot[1], this.head.rot[2]); r.pos[1] += 0.03 * k;
+        if (u > 0.3 && u < 0.75) this.express('shout', 'closed', 0.1, 1);
+        break;
+      }
+      case 'kick': { // scuff the snow with one foot
+        const leg = sd < 0 ? this.legL : this.legR, k = hump(Math.min(1, u * 1.4));
+        leg.setRot(-0.95 * k + 0.25 * hump(Math.min(1, u * 2.8)), 0, 0);
+        this.armL.setRot(this.armL.rot[0], 0, this.armL.rot[2] - 0.25 * k); this.armR.setRot(this.armR.rot[0], 0, this.armR.rot[2] + 0.25 * k);
+        if (!this.kicked && u > 0.45) {
+          this.kicked = true;
+          const E = this.game.effects, ox = Math.sin(s.yaw) * 0.45 + Math.cos(s.yaw) * 0.12 * -sd, oz = Math.cos(s.yaw) * 0.45 - Math.sin(s.yaw) * 0.12 * -sd;
+          if (E && E.puff && this.root.visible && !this.lod) E.puff(s.x + ox, s.y + 0.05, s.z + oz, 0.25, 5);
+        }
+        break;
+      }
+      case 'bounce': r.pos[1] += Math.abs(Math.sin(u * Math.PI * 6)) * 0.05 * e; this.armL.setRot(0.25 * e, 0, -0.2); this.armR.setRot(0.25 * e, 0, 0.2); break;
+      case 'rub': { // cold hands, rubbed together in front
+        const w = Math.sin(t * 18) * 0.1 * e;
+        this.armL.setRot(-1.1 * e, 0, 0.55 * e + w); this.armR.setRot(-1.1 * e, 0, -0.55 * e + w);
+        this.head.setRot(this.head.rot[0] + 0.15 * e, this.head.rot[1], this.head.rot[2]);
+        this.express('flat', 'relax', 0.1, 1);
+        break;
+      }
+      case 'tap': { const leg = sd < 0 ? this.legL : this.legR; leg.setRot(-0.22 * Math.abs(Math.sin(t * 9)) * e, 0, 0); break; }
+      case 'flap': { const f = (0.5 + 0.5 * Math.abs(Math.sin(t * 15))) * e; this.armL.setRot(0, 0, -0.15 - 0.9 * f); this.armR.setRot(0, 0, 0.15 + 0.9 * f); r.pos[1] += 0.03 * f; break; }
+      case 'sway': r.rot[2] += Math.sin(u * Math.PI * 2) * 0.1 * e; this.head.setRot(this.head.rot[0], this.head.rot[1], this.head.rot[2] - Math.sin(u * Math.PI * 2) * 0.08 * e); break;
+    }
+    if (u >= 1) { this.fid = null; this.fidLook = null; this.idleT = 0; this.nextFid = 3.5 + Math.random() * 5; }
   }
 
   animEmote(e, et) {

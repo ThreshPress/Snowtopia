@@ -12,6 +12,17 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.21: "Characters come alive"
+- Feet stay put: each step comes from the ground actually covered. A planted foot sweeps back under the body at exactly the running speed, while the other one tucks up and swings through. Measured side-on, a planted foot now slides about 2% of the running speed (before: about as fast as the character moved). A walk rides up over each step with both feet down for a moment; from a jog up there's a flight between steps that turns into a bouncy run. Little legs take quicker steps.
+- Throws use the whole body: a step onto the front foot, a stretch up the back and a squash as the weight lands, and a hop on a fully packed throw. An arm that's already wound up whips straight over, so the arm and the ball leave together. Launchers kick in the hands.
+- Hits rock the body the way the snowball was flying, with flailing arms and a wince. Jumps stretch on take-off and squash on landing (harder landings squash more). Characters lean into speed, braking and turns.
+- Faces: blinks (sometimes a double blink), eyes that dart about and look at what you aim at or at the nearest person, and expressions. A shout when throwing, a grin at speed, a wince when hit, squinting while packing a throw, chattering when cold.
+- Standing still, each character fidgets in their own way. They glance round, stretch and yawn, kick at the snow, bounce on their toes, rub their mittens when cold or tap a foot. Waddles flaps and Frosty sways. NPCs and the character-select preview look at you.
+- No more rosy cheeks on any character.
+- A new epic launcher, the Snow Blower. Hold it down and it roars out a gusty cone of powder: a little warmth per puff, a gentle push that keeps your feet on the snow, and Snowed In (slowed) after a second in the spray. It never crits, and a burst counts as one throw. Blocking soaks it up for a sliver of stamina. Bots spray it in bursts.
+- Held launchers point where you aim. Raising the arm to fire used to tip them up at the sky.
+- Next: the same planted-foot stride for Frosty's hop and Waddles' waddle; feet that follow slopes (foot IK); a turn-on-the-spot shuffle.
+
 ## Done in v0.20.2: "iPad fixes"
 - Cheaper snow: the snow's dunes, ripples and grain come from a small baked noise texture (`client/js/engine/noise.js`: the noise and its exact slope, 8-bit, with mip levels) read three or four times per pixel, instead of 14 noise calls (about 1,000 math operations, half of all the lighting work). The ice and character shading are compiled only into their own shader versions, and every version is compiled on the loading screen (`Renderer.warmPrograms`), so nothing stalls mid-game. Panels no longer blur the game behind them on phones and tablets.
 - The character no longer walks on by itself: letting go of the move pad while sneaking left the stick pushed. A safety net also lets go of the pads whenever the screen reports no fingers, the app is hidden or loses focus, or a menu opens; a cancelled touch never throws or jumps; a finger that lands on the throw pad and lifts without moving always throws, even after a slow frame.

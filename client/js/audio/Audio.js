@@ -56,11 +56,28 @@ export class AudioEngine {
     this.rushF = c.createBiquadFilter(); this.rushF.type = 'bandpass'; this.rushF.frequency.value = 300; this.rushF.Q.value = 0.9;
     this.rushG = c.createGain(); this.rushG.gain.value = 0;
     this.rushS.connect(this.rushF); this.rushF.connect(this.rushG); this.rushG.connect(this.sfxG); this.rushS.start();
+    // the Snow Blower's roar (v0.21): a breathy rush of air over a little puttering motor (never in the way of
+    // sound starting at all)
+    try { this.blowerLoop(c, nb); } catch (e) { this.blowG = null; }
     this.applyVolumes();
     this.ready = true;
     if (this.pendingTrack) this.music(this.pendingTrack);
     this.timer = setInterval(() => this.schedule(), 60);
     this.loadSamples();
+  }
+  blowerLoop(c, nb) {
+    this.blowS = c.createBufferSource(); this.blowS.buffer = nb; this.blowS.loop = true; this.blowS.playbackRate.value = 0.85;
+    this.blowF = c.createBiquadFilter(); this.blowF.type = 'bandpass'; this.blowF.frequency.value = 850; this.blowF.Q.value = 0.7;
+    const g = c.createGain(); g.gain.value = 0;
+    this.blowM = c.createOscillator(); this.blowM.type = 'triangle'; this.blowM.frequency.value = 58;
+    const mf = c.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 380;
+    const mg = c.createGain(); mg.gain.value = 0.45;
+    const lfo = c.createOscillator(); lfo.frequency.value = 21; const putter = c.createGain(); putter.gain.value = 0.3;
+    lfo.connect(putter); putter.connect(mg.gain);
+    this.blowM.connect(mf); mf.connect(mg); mg.connect(g);
+    this.blowS.connect(this.blowF); this.blowF.connect(g); g.connect(this.sfxG);
+    this.blowS.start(); this.blowM.start(); lfo.start();
+    this.blowG = g; // (set last: blower() only runs once the whole loop is wired up)
   }
   // a tiny silent sound started inside the tap: some iPhones and iPads only open the speaker for a sound started there
   kick() {
@@ -331,6 +348,15 @@ export class AudioEngine {
     const r = Math.max(0, Math.min(1, (speed - 9) / 19));
     this.rushG.gain.setTargetAtTime(r * r * 0.42, t, 0.15);
     this.rushF.frequency.setTargetAtTime(260 + r * 520, t, 0.15);
+  }
+  // lv: 0 silent .. 1 your own Snow Blower going (someone else's nearby is quieter); it roars up fast and dies away
+  blower(lv) {
+    if (!this.ready || !this.blowG || lv === this.blowLv) return;
+    const t = this.ctx.currentTime, up = lv > (this.blowLv || 0);
+    this.blowG.gain.setTargetAtTime(lv * 0.3, t, up ? 0.035 : 0.12);
+    this.blowF.frequency.setTargetAtTime(650 + lv * 450, t, up ? 0.05 : 0.2);
+    this.blowM.frequency.setTargetAtTime(lv > 0 ? 64 : 44, t, 0.15);
+    this.blowLv = lv;
   }
   ambience(env, pos, weather) {
     if (!this.ready) return;

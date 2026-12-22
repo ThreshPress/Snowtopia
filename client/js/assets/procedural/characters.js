@@ -13,26 +13,19 @@
 import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { CHARACTERS } from '../../../../shared/content/characters.js';
-import { SURF, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ } from './sculpt.js';
+import { SURF, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, faceBegin, faceEnd } from './sculpt.js';
 
 const mix = (a, b, t) => hexOf(mixc(a, b, t));
-const G = (d, c, s) => Math.exp(-((d[0] - c[0]) ** 2 + (d[1] - c[1]) ** 2 + (d[2] - c[2]) ** 2) / s); // soft spot on a blob
-const BLUSH = '#ff8f9e';
 
 function newRig() {
   return { parts: { body: new GB(), head: new GB(), armL: new GB(), armR: new GB(), legL: new GB(), legR: new GB() }, pivots: {}, hand: [0, -0.45, 0.06], hatY: 0.45, hatR: 0.25, style: {}, height: 1.5, scarfY: 0.5, scarfR: 0.22, extras: [], mat: {}, ao: { k: 0.55, max: 0.22, grad: 0.06 } };
 }
 
 // ---------- shared pieces ----------
-// a head with soft rosy cheeks baked into its colours; returns the face surface for decals
+// a head in one even skin colour (no rosy cheeks since v0.21: they looked silly); returns the face surface for decals
 function head(g, c, r, skin, o = {}) {
-  const blush = o.blush ?? 0.42, cheekY = o.cheekY ?? -0.3, push = o.push;
-  const col = (d) => {
-    const w = Math.max(G(d, [0.56, cheekY, 0.78], 0.07), G(d, [-0.56, cheekY, 0.78], 0.07));
-    let k = mixc(skin, o.blushCol || BLUSH, blush * w);
-    if (o.tint) k = o.tint(d, k);
-    return k;
-  };
+  const push = o.push;
+  const col = (d) => (o.tint ? o.tint(d, rgb(skin)) : rgb(skin));
   const opts = { c, r, seg: o.seg || 34, rings: o.rings || 24, col, e: o.e ?? SURF.SKIN, push };
   blob(g, opts);
   return blobZ(opts);
@@ -159,7 +152,7 @@ export function buildFrosty(pal, o = {}) {
   for (let i = 0; i < 3; i++) { const y = 0.9 + i * 0.12; bead(b, 0, y, zU(0, y) - 0.012, 0.036, coal, { sz: 0.7 }); }
   for (let i = 0; i < 2; i++) { const y = 0.44 + i * 0.16; bead(b, 0, y, zL(0, y) - 0.014, 0.042, coal, { sz: 0.7 }); }
   const h = P.head;
-  const zf = head(h, [0, 0.24, 0], [0.29, 0.28, 0.285], snow, { e: SURF.SNOW, blush: 0.4, tint: (d, k) => mixc(k, '#b9cce8', 0.45 * sstep(0.0, -0.95, d[1])) });
+  const zf = head(h, [0, 0.24, 0], [0.29, 0.28, 0.285], snow, { e: SURF.SNOW, tint: (d, k) => mixc(k, '#b9cce8', 0.45 * sstep(0.0, -0.95, d[1])) });
   // big friendly eyes with snowy lids, painted coal brows
   for (const s of [-1, 1]) eye(h, s * 0.105, 0.3, zf(s * 0.105, 0.3) - 0.03, 0.058, { side: s, iris: '#3a3f4f', pupilSize: 0.34, irisSize: 0.7, lidCol: snow, lidE: SURF.SNOW, lash: '#3a3f4f', lid: 1.02, lower: 0.38 });
   for (const s of [-1, 1]) brow(h, zf, s * 0.108, 0.39, 0.085, 0.02, coal, { tilt: -s * 0.15, arch: 0.012 });
@@ -216,7 +209,7 @@ export function buildFlurry(pal, o = {}) {
   // a round furry head with a soft blue face
   blob(h, { c: [0, 0.25, 0], r: [0.37, 0.355, 0.35], seg: 34, rings: 22, col: furCol, e: SURF.FUR });
   const fo = { c: [0, 0.205, 0.155], r: [0.275, 0.24, 0.22], push: (d) => 1 + 0.06 * sstep(0.1, 0.6, Math.abs(d[0])) * sstep(0.1, -0.5, d[1]) - 0.08 * sstep(0.55, 0.95, d[1]) };
-  blob(h, { ...fo, seg: 30, rings: 20, e: SURF.SKIN, col: (d) => mixc(face, BLUSH, 0.5 * Math.max(G(d, [0.62, -0.3, 0.72], 0.06), G(d, [-0.62, -0.3, 0.72], 0.06))) });
+  blob(h, { ...fo, seg: 30, rings: 20, e: SURF.SKIN, col: face });
   const zf = blobZ(fo);
   for (const s of [-1, 1]) eye(h, s * 0.105, 0.265, zf(s * 0.105, 0.265) - 0.036, 0.066, { side: s, iris: o.iris || pal.iris || '#3aa0ff', lidCol: face, lash: mix(face, '#1d1a3a', 0.65), lid: 0.98, lower: 0.42 });
   for (const s of [-1, 1]) brow(h, zf, s * 0.11, 0.352, 0.08, 0.022, o.bear ? mix(furCol, '#6a6a7a', 0.5) : mix(face, pal.trim, 0.7), { tilt: -s * 0.22, arch: 0.012 });
@@ -226,9 +219,9 @@ export function buildFlurry(pal, o = {}) {
   // round ears, and a soft swirl of fur on top
   for (const s of [-1, 1]) {
     blob(h, { c: [s * 0.29, 0.48, -0.03], r: [0.105, 0.1, 0.055], seg: 18, rings: 12, col: furCol, e: SURF.FUR });
-    blob(h, { c: [s * 0.29, 0.475, 0.0], r: [0.062, 0.058, 0.03], seg: 14, rings: 8, col: mix(face, BLUSH, 0.3), e: SURF.SKIN });
+    blob(h, { c: [s * 0.29, 0.475, 0.0], r: [0.062, 0.058, 0.03], seg: 14, rings: 8, col: mix(face, '#ffb3c0', 0.3), e: SURF.SKIN }); // (inside the ears)
   }
-  // a soft swirl of fur on top and fluffy cheeks
+  // a soft swirl of fur on top and fluffy fur at the sides of the head
   tube(h, [[-0.05, 0.56, 0.0], [0.02, 0.63, 0.02], [0.08, 0.62, 0.0], [0.07, 0.57, -0.02]], (t) => 0.055 * (1 - t * 0.6), { seg: 12, col: furCol, e: SURF.FUR });
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) blob(h, { c: [s * 0.33, 0.2 - i * 0.08, 0.06 - i * 0.04], r: [0.07, 0.06, 0.06], seg: 12, rings: 8, col: i ? shade : furCol, e: SURF.FUR });
   for (const s of [-1, 1]) {
@@ -263,11 +256,10 @@ export function buildWaddles(pal, o = {}) {
   oval(b, blobZ(bo), 0, 0.37, 0.3, 0.39, belly, { cols: 18, rows: 10, off: 0.003, e: SURF.BASE });
   b.pushT(0, 0.08, -0.33, 0, 0.9); blob(b, { r: [0.08, 0.13, 0.03], seg: 14, rings: 8, col: dark, e: SURF.BASE, push: (d) => 1 - 0.4 * Math.max(0, d[1]) }); b.pop();
   const h = P.head;
-  const zf = head(h, [0, 0.18, 0], [0.29, 0.28, 0.28], dark, { e: SURF.BASE, blush: 0 });
-  // a heart-shaped white face: two rounds round the eyes and the cheeks below, rosy
+  const zf = head(h, [0, 0.18, 0], [0.29, 0.28, 0.28], dark, { e: SURF.BASE });
+  // a heart-shaped white face: two rounds round the eyes and the cheeks below
   for (const s of [-1, 1]) oval(h, zf, s * 0.1, 0.2, 0.105, 0.115, belly, { cols: 14, rows: 8, off: 0.0028, e: SURF.BASE });
   oval(h, zf, 0, 0.12, 0.15, 0.085, belly, { cols: 14, rows: 6, off: 0.0031, e: SURF.BASE });
-  for (const s of [-1, 1]) oval(h, zf, s * 0.15, 0.125, 0.034, 0.024, mix(belly, BLUSH, 0.55), { off: 0.0038, e: SURF.SKIN });
   for (const s of [-1, 1]) eye(h, s * 0.102, 0.212, zf(s * 0.102, 0.212) - 0.03, 0.058, { side: s, iris: o.iris || '#5a3a2a', lidCol: belly, lidE: SURF.BASE, lash: '#1b1e2c', lid: 0.9, lower: 0.34, lashW: 0.06 });
   for (const s of [-1, 1]) brow(h, zf, s * 0.105, 0.3, 0.07, 0.016, dark, { tilt: -s * 0.25, arch: 0.01 });
   // a glossy two-part beak, smiling
@@ -324,7 +316,6 @@ export function buildGingersnap(pal, o = {}) {
   for (const s of [-1, 1]) eye(h, s * 0.1, 0.29, zf(s * 0.1, 0.29) - 0.034, 0.058, { side: s, iris: C.gumdrops[(o.v || 0) % 5 === 1 ? 3 : 4], lidCol: cookie, lash: baked, lid: 1.0, lower: 0.4 });
   for (const s of [-1, 1]) { const pts = []; for (let i = 0; i <= 4; i++) { const x = s * (0.06 + i * 0.022), y = 0.375 + 0.012 * Math.sin((i / 4) * Math.PI) - s * (x - s * 0.1) * 0.15; pts.push([x, y, zf(x, y) + 0.006]); } pipe(h, pts, 0.011); }
   mouth(h, zf, 0, 0.175, 0.085, 0.042, { open: 0.7, inside: '#4a1d10', tongueCol: '#ff7b8e' });
-  for (const s of [-1, 1]) oval(h, zf, s * 0.17, 0.19, 0.032, 0.026, mix(BLUSH, '#ffffff', 0.15), { e: SURF.GLOSS, off: 0.004 });
   for (const s of [-1, 1]) {
     const a = P[s < 0 ? 'armL' : 'armR'], ao = { c: [0, -0.2, 0], r: [0.11, 0.25, 0.09] };
     blob(a, { ...ao, seg: 22, rings: 16, col: dough, e: SURF.SKIN });
@@ -356,10 +347,10 @@ export function buildSprinkles(pal, o = {}) {
   tube(b, ringPts(0.48, 0.2, 0.2, 26), 0.03, { seg: 10, caps: 'none', col: C.redDark, e: SURF.FABRIC });
   for (const a of [-0.55, 0, 0.55]) bell(b, Math.sin(a) * 0.225, 0.42, Math.cos(a) * 0.225, a === 0 ? 0.048 : 0.034);
   const h = P.head;
-  // one head with a soft muzzle pushed out of it (cream on the snout, rosy cheeks)
+  // one head with a soft muzzle pushed out of it (cream on the snout)
   const snout = (d) => sstep(0.45, 0.92, d[2]) * sstep(0.35, -0.45, d[1]);
   const ho = { c: [0, 0.22, 0], r: [0.22, 0.215, 0.205], push: (d) => 1 + 0.36 * snout(d) };
-  blob(h, { ...ho, seg: 34, rings: 24, e: SURF.FUR, col: (d) => mixc(mixc(fur, cream, sstep(0.3, 0.7, snout(d) * 1.4)), BLUSH, 0.4 * Math.max(G(d, [0.6, -0.15, 0.75], 0.04), G(d, [-0.6, -0.15, 0.75], 0.04))) });
+  blob(h, { ...ho, seg: 34, rings: 24, e: SURF.FUR, col: (d) => mixc(fur, cream, sstep(0.3, 0.7, snout(d) * 1.4)) });
   const zf = blobZ(ho);
   blob(h, { c: [0, 0.16, zf(0, 0.16) - 0.012], r: [0.058, 0.05, 0.05], seg: 20, rings: 14, col: pal.skin, e: EMIT.WINDOW });
   blob(h, { c: [-0.02, 0.18, zf(0, 0.16) + 0.03], r: [0.016, 0.014, 0.006], seg: 10, rings: 6, col: '#ffffff', e: EMIT.GLOW });
@@ -408,7 +399,7 @@ export function buildImp(pal) {
   // little ice crystals down the back
   for (let i = 0; i < 4; i++) { b.pushT(-0.12 + i * 0.08, 0.28 - Math.abs(i - 1.5) * 0.03, -0.17, 0, -0.65, 0); latheS(b, [[0, 0], [0.04, 0.02], [0.03, 0.1], [0, 0.17]], { raw: true, seg: 6, col: pal.trim, e: EMIT.WINDOW }); b.pop(); }
   const h = P.head;
-  const zf = head(h, [0, 0.18, 0], [0.28, 0.26, 0.26], body, { e: SURF.SNOW, blush: 0.25, tint: (d, k) => mixc(k, '#9ecbf2', 0.35 * sstep(0.0, -0.9, d[1])) });
+  const zf = head(h, [0, 0.18, 0], [0.28, 0.26, 0.26], body, { e: SURF.SNOW, tint: (d, k) => mixc(k, '#9ecbf2', 0.35 * sstep(0.0, -0.9, d[1])) });
   for (const s of [-1, 1]) eye(h, s * 0.098, 0.215, zf(s * 0.098, 0.215) - 0.03, 0.06, { side: s, iris: pal.skin, pupilSize: 0.3, lidCol: body, lidE: SURF.SNOW, lash: mix(pal.accent, '#000000', 0.4), lid: 1.08, lidTilt: -0.14, lower: 0.45 });
   for (const s of [-1, 1]) brow(h, zf, s * 0.1, 0.31, 0.07, 0.02, pal.accent, { tilt: s * 0.3, arch: 0.008 });
   mouth(h, zf, 0.012, 0.105, 0.07, 0.038, { open: 0.6, inside: '#1f2a4a', tongueCol: '#7fd4ff' });
@@ -427,7 +418,10 @@ export const RIG_BUILDERS = { jingle: buildJingle, frosty: buildFrosty, flurry: 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;
   const pal = opts.palette || def.palettes[Math.min(paletteIndex, def.palettes.length - 1)] || def.palettes[0];
+  // opts.face: keep the eyes, lids and mouth as their own pieces (CharacterView's close-up build animates them)
+  if (opts.face) faceBegin();
   const R = RIG_BUILDERS[charId] ? RIG_BUILDERS[charId](pal, { ...opts, iris: pal.iris }) : buildJingle(pal, opts);
+  if (opts.face) R.face = faceEnd();
   if (pal.shiny) R.mat = { ...R.mat, spec: Math.max(R.mat.spec || 0, 0.45), sparkle: 0.5, rim: (R.mat.rim || 0.9) + 0.3 };
   return R;
 }
@@ -445,13 +439,15 @@ const NPC_LOOKS = {
   snowman: [{ main: '#f7fbff', trim: '#3d9bff', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_beanie' }, { main: '#f7fbff', trim: '#e8364f', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_crown' }],
   ginger: [{ main: '#c98a4b', trim: '#ffffff', skin: '#ff5c8a', accent: '#3ec46d' }],
 };
-export function buildNpcRig(model, look = 0) {
+export function buildNpcRig(model, look = 0, opts = {}) {
   const pal = (NPC_LOOKS[model] || NPC_LOOKS.elf)[look] || NPC_LOOKS[model][0];
   let R;
+  if (opts.face) faceBegin();
   if (model === 'bear') { R = buildFlurry(pal, { bear: true, iris: '#3a2a1a' }); R.npcHat = null; }
   else if (model === 'snowman') R = buildFrosty(pal);
   else if (model === 'ginger') R = buildGingersnap(pal, { v: 2 });
   else R = buildJingle(pal, { hair: pal.hair });
+  if (opts.face) R.face = faceEnd();
   R.npcHat = pal.hat || null;
   R.npcPal = pal;
   if (model === 'bear') {

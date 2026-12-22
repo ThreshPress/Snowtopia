@@ -209,6 +209,18 @@ export function buildLauncher(id) {
       g.sphere(0, 0.06, 0.05, 0.1, '#d8f1ff', { detail: 1, e: EMIT.SOFT, smooth: true });
       g.cyl(0, 0.0, 0.05, 0.015, 0.045, 0.08, 5, '#2f9e5a');
       break;
+    case 'blower': // a chunky toy snow blower: snow hopper on top, fan grill at the back, flared nozzle
+      g.box(0, -0.1, -0.05, 0.06, 0.16, 0.08, '#2a4f8a');
+      g.sphere(0, 0.05, -0.1, 0.13, '#3d9bff', { detail: 1, smooth: true, sy: 0.85, sz: 1.15 });
+      g.cyl(0, 0.13, -0.11, 0.07, 0.08, 0.1, 10, '#dff2ff', { e: EMIT.SOFT });
+      g.sphere(0, 0.23, -0.11, 0.072, C.snow, { detail: 1, noise: 0.08 });
+      g.pushT(0, 0.05, -0.27, 0, Math.PI / 2).cyl(0, 0, 0, 0.1, 0.1, 0.035, 12, '#2a4f8a').pop();
+      for (let k = 0; k < 3; k++) g.pushT(0, 0.05, -0.285, 0, 0, (k / 3) * Math.PI).box(0, 0, 0, 0.17, 0.02, 0.012, '#bfe9ff', { jitter: 0 }).pop();
+      g.pushT(0, 0.03, 0.0, 0, Math.PI / 2).cyl(0, 0, 0, 0.05, 0.055, 0.3, 10, C.white).pop();
+      g.pushT(0, 0.03, 0.2, 0, Math.PI / 2).torus(0, 0, 0, 0.056, 0.014, 10, 4, '#ff5c8a').pop();
+      g.pushT(0, 0.03, 0.29, 0, Math.PI / 2).cyl(0, 0, 0, 0.055, 0.095, 0.09, 12, '#ff5c8a').pop();
+      g.sphere(0.125, 0.06, -0.1, 0.022, '#7fd4ff', { detail: 0, e: EMIT.GLOW }); g.sphere(-0.125, 0.06, -0.1, 0.022, '#7fd4ff', { detail: 0, e: EMIT.GLOW });
+      break;
     case 'comet': // a starry wand with an orb of aurora light
       g.box(0, -0.1, -0.04, 0.06, 0.16, 0.08, '#3a2f6b');
       g.pushT(0, 0.04, -0.08, 0, Math.PI / 2).cyl(0, 0, 0, 0.045, 0.03, 0.4, 8, '#5b4aa8').pop();

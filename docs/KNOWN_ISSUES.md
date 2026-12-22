@@ -1,4 +1,7 @@
-# Known issues and limits (v0.20.2)
+# Known issues and limits (v0.21)
+
+- **Feet follow the body's height, not the slope under each foot** (v0.21). On a steep slope the uphill foot dips into the snow a little and the downhill one floats a little. Frosty (hopping) and Waddles (waddling) keep their own simpler steps.
+- **A Snow Blower sprays about a dozen puffs a second**, and each one is a message to everyone in the room. On a very slow connection, someone else's spray can arrive in clumps.
 
 - **The iPad changes were checked at iPad size in a software renderer, not on an iPad.** The snow's cost was measured there (about half of all lighting work), but the gain from reading a texture instead (large on real GPUs) can't be measured on a software renderer, where texture reads are slow.
 - **Sound plays in Silent Mode on iPhones and iPads** (v0.20.2): the game asks to play like a media app. Turn it down or off in Settings → Sound; on iPhones and iPads it also pauses music playing in another app while the game makes sound.

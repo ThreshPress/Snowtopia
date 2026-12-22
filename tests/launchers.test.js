@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { Room } from '../shared/sim/Room.js';
 import { LAUNCHERS, POOLS, LOOT, launcherRange } from '../shared/content/items.js';
 import { PERKS, CRIT_WORDS } from '../shared/content/progression.js';
-import { ballInit, expandThrow, splitVel, BOOM, ballStats, numId } from '../shared/sim/rules.js';
+import { ballInit, expandThrow, splitVel, BOOM, ballStats, numId, throwCooldown } from '../shared/sim/rules.js';
 import { stepBall } from '../shared/world/physics.js';
-import { ROLL } from '../shared/constants.js';
+import { ROLL, STREAM, STAMINA } from '../shared/constants.js';
 import { rng, ballistic } from '../shared/math.js';
 
-const NEW = ['goo', 'puck', 'boomerang', 'fan', 'roller', 'globe', 'comet'];
+const NEW = ['goo', 'puck', 'boomerang', 'fan', 'roller', 'globe', 'comet', 'blower'];
 const mkRoom = (mode = 'freeRoam', opts = {}) => {
   const inbox = [];
   const room = new Room({ mode, bots: 0, rand: rng(5), send: (to, m) => inbox.push({ to, m }), ...opts });
@@ -135,6 +135,73 @@ test('Flurry Fan: seven puffs that melt away after a few metres and push people 
   room.doThrow(a, 'fan', [x, a.m.y + 1.2, z + 0.4], [0, 0, 20], 0, 1);
   run(room, 0.6);
   assert.ok(msgs('v', 'kb').length >= 1, 'pushed back');
+});
+
+test('Snow Blower: a held spray that melts away at about 7 m, never crits, pushes gently (feet on the snow), snows you in, counts a burst as one throw', () => {
+  const { room, inbox, msgs } = mkRoom('teamBattle');
+  const [x, z] = openSpot(room);
+  const b = mkBall('blower', [x, room.T.heightAt(x, z) + 1.2, z], [0, 0, 20]);
+  let t = 0, hit = null; while (!hit && t < 2) { hit = stepBall(b, 1 / 60, room.world); t += 1 / 60; }
+  assert.equal(hit.kind, 'gone', 'melts away');
+  assert.ok(b.z - z > 6 && b.z - z < 8.5, 'reaches ' + (b.z - z).toFixed(1) + ' m');
+  assert.equal(launcherRange(LAUNCHERS.blower), 7);
+  const a = room.join('a', { name: 'A', char: 'jingle' }), v = room.join('v', { name: 'V', char: 'jingle' });
+  a.team = 'peppermint'; v.team = 'frost';
+  stand(room, a, x, z); stand(room, v, x, z + 4); give(a, 'blower');
+  // held down for 1.5 s: a puff each cooldown, as a client holding it down sends them
+  let seq = 0, puffs = 0, last = -9;
+  const cd = throwCooldown('jingle', 'blower');
+  const spray = (secs) => { for (let i = 0; i < secs * 30; i++) { if (room.time - last >= cd - 1e-6 && room.canThrow(a, 'blower')) { last = room.time; room.onThrow(a, { w: 'blower', o: [x, a.m.y + 1.2, z + 0.5], v: [0, 0, 20.5], c: 0, s: ++seq }); puffs++; } room.tick(1 / 30); } };
+  const w0 = v.warmth;
+  spray(1.5);
+  assert.ok(puffs >= 12 && puffs <= 20, puffs + ' puffs in 1.5 s (one every ' + cd.toFixed(3) + ' s, on 30 Hz ticks)');
+  const hits = msgs('v', 'hit').filter((m) => m.id === 'v' && m.d > 0);
+  assert.ok(hits.length >= 10, hits.length + ' puffs hit');
+  assert.ok(hits.every((m) => m.s === 1 && !m.cr && m.d <= 5), 'each puff: a little, flagged as a stream, never a crit');
+  assert.ok(w0 - v.warmth >= 40 && w0 - v.warmth <= 80, 'warmth lost ' + (w0 - v.warmth));
+  // pushes: the way the spray blows, flat (no hop), throttled (not one per puff)
+  const kb = msgs('v', 'kb');
+  assert.ok(kb.length >= 6 && kb.length <= 11, kb.length + ' pushes');
+  assert.ok(kb.every((m) => m.s === 1 && m.v[1] === 0 && m.v[2] > 0 && Math.abs(m.v[2] - STREAM.push) < 0.01));
+  // snowed in after a second in it (everyone is told)
+  assert.ok(inbox.some((q) => q.m.t === 'eff' && q.m.id === 'v' && q.m.k === 'slow' && q.m.src === 'drift'), 'snowed in');
+  // the stats: one burst = one throw and one hit
+  assert.equal(a.stats.throws, 1); assert.equal(a.stats.hits, 1);
+  run(room, 0.6);
+  a.ammo.blower = LAUNCHERS.blower.clip; a.reloadT = 0;
+  spray(0.5);
+  assert.equal(a.stats.throws, 2, 'a pause starts a new burst'); assert.equal(a.stats.hits, 2);
+  // mittens up: soaked up for a sliver of stamina a puff, and never a perfect block off a spray
+  run(room, 1);
+  v.warmth = v.maxWarmth; v.stamina = STAMINA.max; v.blocking = true; v.blockSince = room.time; v.yaw = Math.PI;
+  a.ammo.blower = LAUNCHERS.blower.clip; a.reloadT = 0;
+  const n0 = inbox.length;
+  spray(0.6);
+  const bl = inbox.slice(n0).filter((q) => q.to === 'v' && q.m.t === 'hit' && q.m.id === 'v').map((q) => q.m);
+  assert.ok(bl.length >= 4 && bl.every((m) => m.f === 'block'), 'blocked: ' + bl.map((m) => m.f).join(','));
+  assert.ok(STAMINA.max - v.stamina < bl.length * STAMINA.block * 0.2 + 1, 'stamina ' + v.stamina);
+  // a stream never crits, whoever sprays it
+  assert.deepEqual(room.critFor({ w: 'blower', c: 0, ctr: true }, a, true, v), [1, null]);
+});
+
+test('Snow Blower bots spray in bursts: one wind-up, a run of puffs, then a breather', () => {
+  const { room, inbox } = mkRoom('teamBattle');
+  const [x, z] = openSpot(room);
+  const v = room.join('v', { name: 'V', char: 'jingle' }); v.team = 'frost';
+  room.addBot(); const bot = [...room.players.values()].find((q) => q.bot);
+  bot.team = 'peppermint'; give(bot, 'blower'); bot.ammo.blower = 999;
+  const times = [];
+  for (let i = 0; i < 8 * 30; i++) {
+    stand(room, v, x, z + 4.5); v.warmth = v.maxWarmth;
+    if (Math.hypot(bot.m.x - x, bot.m.z - z) > 0.5) { bot.m.x = x; bot.m.z = z; bot.m.y = room.T.heightAt(x, z); }
+    const n0 = inbox.length; room.tick(1 / 30);
+    if (inbox.slice(n0).some((q) => q.m.t === 'th' && q.m.id === bot.id && q.m.w === 'blower')) times.push(room.time);
+  }
+  assert.ok(times.length >= 10, times.length + ' puffs');
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  let run = 0, best = 0; for (const g of gaps) { run = g < 0.2 ? run + 1 : 0; best = Math.max(best, run); }
+  assert.ok(best >= 5, 'a burst of ' + (best + 1) + ' puffs');
+  assert.ok(gaps.some((g) => g > 0.6), 'and a breather between bursts');
 });
 
 test('Gumdrop Goo: a hit gives sticky boots (slowed), and a hit on sticky boots is a Gooey crit', () => {

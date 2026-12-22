@@ -294,17 +294,26 @@ export function updateBot(room, p, dt) {
   const W = LAUNCHERS[w];
   const range = launcherRange(W); // (a fan only reaches a few metres, a boomerang turns round at ~16 m)
   const L = target.bot ? 0.9 : lvl(room);
-  if (B.windup > 0) { B.windup -= dt; if (B.windup > 0) return; }
-  else {
-    if (B.seenT < lerp(1.3, 0.55, L) || td > range || B.throwT > 0 || !room.canThrow(p, w)) return;
-    // visible wind-up (arm back) before every throw, so players can react
-    B.windup = p.eff.frenzy > 0 ? 0.05 : lerp(0.55, 0.32, L) + B.rand() * 0.12;
-    return;
+  if (B.sprayT > 0) {
+    // a Snow Blower is sprayed in bursts: one wind-up, a second or two of spray (it stops early if they get
+    // out of reach or the snow runs out), then a breather before the next
+    B.sprayT -= dt;
+    if (!W.stream || B.sprayT <= 0 || td > range * 1.2 || p.reloadT > 0) { B.sprayT = 0; B.throwT = lerp(1.5, 0.8, L) + B.rand() * 0.6; return; }
+    if (!room.canThrow(p, w)) return;
+  } else {
+    if (B.windup > 0) { B.windup -= dt; if (B.windup > 0) return; }
+    else {
+      if (B.seenT < lerp(1.3, 0.55, L) || td > range || B.throwT > 0 || !room.canThrow(p, w)) return;
+      // visible wind-up (arm back) before every throw, so players can react
+      B.windup = p.eff.frenzy > 0 ? 0.05 : lerp(0.55, 0.32, L) + B.rand() * 0.12;
+      return;
+    }
+    B.windup = 0;
+    if (td > range * 1.15 || !room.canThrow(p, w)) return;
+    if (W.stream) B.sprayT = lerp(1.1, 1.8, L) + B.rand() * 0.5;
+    else B.throwT = throwCooldown(p.char, w, p.eff.frenzy > 0) * (p.imp ? 2.4 : lerp(3.0, 1.6, L)) + B.rand() * 0.4;
   }
-  B.windup = 0;
-  if (td > range * 1.15 || !room.canThrow(p, w)) return;
-  B.throwT = throwCooldown(p.char, w, p.eff.frenzy > 0) * (p.imp ? 2.4 : lerp(3.0, 1.6, L)) + B.rand() * 0.4;
-  const charge = td > 18 && B.rand() < 0.5 ? 0.6 : 0;
+  const charge = td > 18 && B.rand() < 0.5 && !W.stream ? 0.6 : 0;
   const bs = ballStats(p.char, w, charge);
   const speed = bs.maxSpeed * 0.97;
   const ox = m.x + Math.sin(p.yaw + 0.5) * 0.4, oy = m.y + 1.35, oz = m.z + Math.cos(p.yaw + 0.5) * 0.4;

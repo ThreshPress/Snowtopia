@@ -1,7 +1,7 @@
 // The authoritative game simulation for one room. Pure JS with no DOM or Node APIs:
 // it runs on the Node server, inside the browser for solo play, and on the host
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
-import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, THAW, FREEZE_POSES } from '../constants.js';
+import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, NPC_CHATTER, BOT_LINE_GROUPS } from '../content/quests.js';
@@ -388,7 +388,10 @@ export class Room {
   }
 
   doThrow(p, w, o, v, c, seq, hand = 1) {
-    p.lastThrow = this.time; p.stats.throws++;
+    // a stream (Snow Blower) counts as one throw per burst of spray, not one per puff
+    const stream = !!LAUNCHERS[w].stream;
+    if (!stream || this.time - p.lastThrow > STREAM.burst) { p.stats.throws++; if (stream) p.burst = (p.burst | 0) + 1; }
+    p.lastThrow = this.time;
     p.seq = seq;
     if (!(p.eff.frenzy > 0)) {
       p.ammo[w] = (p.ammo[w] | 0) - 1;
@@ -410,6 +413,7 @@ export class Room {
         key: p.id + ':' + seq + ':' + b.k, owner: p.id, team: p.team, imp: p.imp, w,
         x: o[0], y: o[1], z: o[2], vx: b.vx, vy: b.vy, vz: b.vz, r, g: bs.g, bounce: bs.bounce, dmg: bs.dmg, splash: bs.splash, knock: bs.knock, age: 0,
         c, ox: o[0], oz: o[2], b0: bs.bounce, ctr, wob: b.wob || null, ...ballInit(w, b.vx, b.vz, r, bs.dmg, bs.splash, bs.knock),
+        ...(stream ? { bu: p.burst } : null),
       });
     }
     const th = { t: 'th', id: p.id, s: seq, w, c: r2(c), o: o.map(r2), v: v.map(r2) };
@@ -589,6 +593,7 @@ export class Room {
   // Bots never land crits on people (keeps difficulty steady); people and bot-vs-bot scraps get them all.
   critFor(b, by, head, v) {
     if (by.bot && v && !v.bot) return [1, null];
+    if (LAUNCHERS[b.w].stream) return [1, null]; // a spray of powder never crits
     const k = [];
     if (b.ctr) k.push(['counter', CRIT.counterMult]);
     if (head) k.push(['head', b.w === 'precision' ? 2 : CRIT.mult]);
@@ -618,6 +623,8 @@ export class Room {
   damage(v, dmg, byId, b, at, head) {
     const by = this.players.get(byId);
     const base = { t: 'hit', id: v.id, by: byId, b: b ? b.key : null, x: r2(at.x), y: r2(at.y), z: r2(at.z) };
+    const stream = !!(b && LAUNCHERS[b.w] && LAUNCHERS[b.w].stream);
+    if (stream) base.s = 1; // (clients go easy on the fanfare for a spray: it hits many times a second)
     if (v.frozen || v.invuln > 0) { this.broadcast({ ...base, d: 0, f: 'ice' }); return; }
     if (v.dodgeT > 0 && b) { if (!v.pdRoll) this.perfectDodge(v, b); this.broadcast({ ...base, d: 0, f: 'dodge' }); return; }
     // blocking: snowballs from in front are mostly soaked up; just-in-time blocks are perfect
@@ -626,7 +633,13 @@ export class Room {
       if (!b) dmg *= BLOCK.splash;
       else {
         const bl = Math.hypot(b.vx, b.vz) || 1, facing = -(b.vx * Math.sin(v.yaw) + b.vz * Math.cos(v.yaw)) / bl;
-        if (facing > BLOCK.cone) {
+        if (facing > BLOCK.cone && stream) {
+          // mittens up against a spray: it's soaked up for a sliver of stamina a puff (no perfect blocks off it)
+          v.stamina -= STAMINA.block * STREAM.blockCost; v.staminaT = this.time;
+          blocked = 'block';
+          if (v.stamina <= 0) { v.stamina = 0; v.guardBreakT = this.time + BLOCK.breakT; v.blocking = false; v.flags &= ~FLAG.block; blocked = 'guardbreak'; }
+          dmg *= BLOCK.chip;
+        } else if (facing > BLOCK.cone) {
           if (this.time - v.blockSince < BLOCK.parryWindow) {
             v.stamina = Math.min(STAMINA.max, v.stamina + STAMINA.parry); v.counterT = this.time + CRIT.counterWindow; v.stats.parries++;
             this.broadcast({ ...base, d: 0, f: 'parry', st: Math.round(v.stamina) });
@@ -667,20 +680,44 @@ export class Room {
     }
     dmg = Math.round(dmg);
     v.warmth -= dmg; v.lastHit = this.time;
-    if (by) { by.stats.hits++; by.stats.dmg += Math.min(dmg, Math.max(0, v.warmth + dmg)); if (v.hitters) v.hitters[by.id] = this.time; }
+    if (by) {
+      // (a stream counts one hit per person per burst)
+      if (!stream || (by.streamHits ||= {})[v.id] !== b.bu) { by.stats.hits++; if (stream) by.streamHits[v.id] = b.bu; }
+      by.stats.dmg += Math.min(dmg, Math.max(0, v.warmth + dmg)); if (v.hitters) v.hitters[by.id] = this.time;
+    }
     const hm = { ...base, d: dmg, wa: Math.max(0, Math.round(v.warmth)) };
     if (cr) hm.cr = cr;
     if (blocked) { hm.f = blocked; hm.st = Math.round(v.stamina); }
     this.broadcast(hm);
     // a fully packed throw gives a little shove even from launchers that don't normally push
-    const kn = b ? Math.max(b.knock || 0, b.c >= HEAVY.charge ? HEAVY.knock : 0) : 0;
-    if (kn) {
+    const kn = b && !stream ? Math.max(b.knock || 0, b.c >= HEAVY.charge ? HEAVY.knock : 0) : 0;
+    if (stream) this.streamHit(v, b, blocked, dmg);
+    else if (kn) {
       const l = Math.hypot(b.vx, b.vz) || 1;
       const kk = blocked ? (b.w === 'fan' ? 2 : 0.4) : 1; // braced behind your mittens you barely budge (a Flurry Fan's Big Gust blows you back twice as far)
       this.knock(v, (b.vx / l) * kn * kk, (b.knock ? 4 : 2.5) * kk, (b.vz / l) * kn * kk);
     }
-    if (v.bot && by && !by.bot && v.warmth > 0) this.botSay(v, 'ouch', 0.12);
+    if (v.bot && by && !by.bot && v.warmth > 0) this.botSay(v, 'ouch', stream ? 0.015 : 0.12);
     if (v.warmth <= 0) this.freeze(v, by);
+  }
+
+  // Caught in a Snow Blower's spray (after the puff's damage): a soft push the way the spray is blowing, at most
+  // every STREAM.every seconds (sideways only, so you keep your feet: a stream would otherwise bounce you), and
+  // Snowed In: a second in the spray slows you down for a moment.
+  streamHit(v, b, blocked, dmg) {
+    if (this.time - (v.pushT ?? -9) >= STREAM.every) {
+      v.pushT = this.time;
+      const l = Math.hypot(b.vx, b.vz) || 1, k = STREAM.push * (blocked ? 0.5 : 1), x = (b.vx / l) * k, z = (b.vz / l) * k;
+      if (v.bot) { v.m.vx += x; v.m.vz += z; } else this.send(v.id, { t: 'kb', v: [r2(x), 0, r2(z)], s: 1 });
+    }
+    const gap = this.time - (v.snowLast ?? -9);
+    v.snowLast = this.time;
+    v.snowT = gap > STREAM.gap ? 0 : (v.snowT || 0) + gap;
+    if (v.snowT >= STREAM.snowed && !blocked && v.warmth > 0) {
+      v.snowT = 0;
+      v.eff.slow = Math.max(v.eff.slow, STREAM.slow);
+      this.broadcast({ t: 'eff', id: v.id, k: 'slow', d: STREAM.slow, src: 'drift' });
+    }
   }
 
   knock(v, x, y, z) {
