@@ -442,10 +442,10 @@ export class WorldView {
     this.flakeMesh = new Instanced(this.geo(sf), this.mats.flame, 24);
     this.shardMesh = new Instanced(this.geo(sh), this.mats.flame, 8);
     this.root.add(this.flakeMesh, this.shardMesh);
-    const calfGeo = this.geo(buildPet('calf').smoothNormals(70));
+    const calfGeo = this.geo(buildPet('calf').smoothNormals(70)), calfMat = new Material({ toon: 0, rim: 1, spec: 0.12, char: 1 });
     for (const c of this.L.collectibles) {
       const rec = { c, vis: c.kind !== 'calf' };
-      if (c.kind === 'calf') { rec.n = new Node(calfGeo, this.mats.props); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.4); rec.n.visible = false; this.root.add(rec.n); }
+      if (c.kind === 'calf') { rec.n = new Node(calfGeo, calfMat); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.35); rec.n.visible = false; this.root.add(rec.n); }
       this.collectibles.set(c.id, rec);
     }
   }

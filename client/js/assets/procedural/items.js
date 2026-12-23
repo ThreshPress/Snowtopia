@@ -1,10 +1,11 @@
 // Procedural models for equipment, cosmetics, loot, collectibles and pets.
-import { GB, EMIT } from '../../engine/geometry.js';
+import { GB, GQ, EMIT, withQuality } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { COSMETICS, LAUNCHERS, RARITIES } from '../../../../shared/content/items.js';
 import { stripedPole, bulb } from './props.js';
-import { panHat, cookieHat, minerHat, towerHat } from './hats.js';
+import { panHat, cookieHat, minerHat, towerHat, copilotHat } from './hats.js';
 import { blob, blobZ, eye, mouth, SURF } from './sculpt.js';
+import { deerWhole } from './deer.js';
 
 // ---- hats (built at the hat anchor; r = head radius) ----
 export function buildHat(g, id, r = 0.25, pal = {}) {
@@ -116,6 +117,7 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
     case 'hat_pan': panHat(g); break;
     case 'hat_cookie': cookieHat(g); break;
     case 'hat_miner': minerHat(g); break;
+    case 'hat_copilot': copilotHat(g); break;
     case 'hat_tower': towerHat(g); break;
     case 'hat_bobble':
       g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 1, sy: 1.05, cut: 0, smooth: true });
@@ -340,12 +342,8 @@ export function buildPickupRing(g, rarity) {
 export function buildPet(id) {
   const g = new GB();
   switch (id) {
-    case 'calf':
-      g.sphere(0, 0.42, 0, 0.22, '#a8693f', { detail: 1, sz: 1.4, smooth: true });
-      for (const [x, z] of [[-0.1, 0.18], [0.1, 0.18], [-0.1, -0.18], [0.1, -0.18]]) g.cyl(x, 0, z, 0.04, 0.05, 0.32, 5, '#8a5432');
-      g.sphere(0, 0.62, 0.3, 0.14, '#a8693f', { detail: 1, smooth: true }); g.sphere(0, 0.58, 0.42, 0.07, '#f3dcc0', { detail: 0 }); g.sphere(0, 0.6, 0.48, 0.03, '#ff7fae', { detail: 0, e: EMIT.WINDOW });
-      for (const s of [-1, 1]) { g.sphere(s * 0.06, 0.66, 0.42, 0.025, C.black, { detail: 0 }); g.cyl(s * 0.06, 0.72, 0.28, 0.012, 0.015, 0.12, 4, '#e8c9a0'); }
-      for (let i = 0; i < 5; i++) g.sphere(Math.sin(i) * 0.12, 0.45 + Math.cos(i * 1.7) * 0.06, Math.cos(i) * 0.2, 0.025, '#f3dcc0', { detail: 0 });
+    case 'calf': // (a little one of Santa's reindeer: the same model as Holly's calves, v0.32)
+      withQuality({ ...GQ, seg: 0.6, detail: 0 }, () => { g.pushT(0, 0, 0, 0, 0, 0, 0.46); g.merge(deerWhole('calf')); g.pop(); });
       break;
     case 'chick':
       g.sphere(0, 0.18, 0, 0.17, '#9aa7b8', { detail: 1, sy: 1.1, noise: 0.08 }); g.sphere(0, 0.36, 0.02, 0.12, '#2a2f4f', { detail: 1, smooth: true });

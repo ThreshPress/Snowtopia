@@ -1,6 +1,7 @@
 // Procedural prop models in local space (ground at y=0, front faces +Z).
 // Each builder receives layer builders {main, ice, cave} already transformed to the prop's
 // world placement, plus the prop record from shared/world/layout.js.
+import { stables, hay, oven } from './stables.js';
 import { EMIT, GQ } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { hexToRgb } from '../../engine/math3d.js';
@@ -1297,6 +1298,7 @@ export const BUILDERS = {
   wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
   bank, drift, lump, burrow, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
+  stables, hay, oven, // the Stables and Cupid's oven (stables.js)
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, moose, yetiPrint, caveMouth,
   igloo, confiscated, iceBoat, raceFlag,
 };

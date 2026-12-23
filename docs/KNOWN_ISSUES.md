@@ -1,5 +1,9 @@
-# Known issues and limits (v0.31)
+# Known issues and limits (v0.32)
 
+- **Chapter 4 hasn't been tried on a real phone or iPad** (v0.32). Measured in a desktop browser the Stables cost about as much to draw as the village did in v0.31, and the sky much less, but how the flight steers was tuned with a scripted flyer.
+- **Which reindeer you've found is yours alone** (v0.32): everybody sees their own stalls full or empty, and their own Pip. Somebody else riding shows on a Pip of theirs.
+- **On a very slow device the flight slows down with the frames** (v0.32), as the race does; after three and a half minutes Pip gets tired and lands. You can go straight up again.
+- **Starlight Night is always night for whoever's flying** (v0.32), whatever time it is for everyone else.
 - **The race hasn't been tried on a real phone or iPad** (v0.31). It draws less than half of what the village does, but the feel of the steering was only tuned with a scripted driver.
 - **The Fjord Run is only for racing** (v0.31): you can look at it from the Overlook, not walk out to it.
 - **On a very slow device a race can fall behind the clock** (v0.31): below about 10 frames a second your racer slows down with the frames, while the gang keeps to time.

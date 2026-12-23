@@ -2,6 +2,7 @@
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
 //  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
 //  pack(count): snowballs packed on to Grumbleton's igloo · race(id): beat the Waddle Gang down the Fjord Run
+//  deer(count): Santa's reindeer rounded up · fly: fly with Pip on Starlight Night
 //  (a step's `nag`: what the quest's giver says if you ask again before it's done)
 //
 // v0.22: The Melted Invitation. Long ago Jack Frost's invitation to the very first festival rode north in a sleigh
@@ -176,6 +177,44 @@ export const QUESTS = {
     ],
     reward: { xp: 700, coins: 180, cosmetic: 'scarf_keeper' },
   },
+  // Chapter 4 (v0.32): Pip, and Santa's eight reindeer
+  herd: {
+    id: 'herd', name: 'Round Up the Reindeer', giver: 'pip', requires: 'icebound',
+    intro: [
+      'Watch this! ...OOF. Did you see? I was in the air for AGES. I\'m Pip! Fastest reindeer in the whole North! On the ground.',
+      'Jack Frost\'s blizzard blew Santa\'s reindeer all over Snowtopia. All EIGHT of them! No reindeer, no sleigh. No sleigh, no Christmas Eve!',
+      'I\'d fly up and look for them, only... I can\'t. Yet. So we\'ll RUN! Every one of them\'s hiding somewhere they like. Come on, I\'m right behind you. In front of you. WATCH THIS!',
+    ],
+    steps: [
+      { type: 'deer', count: 8, text: 'Round up Santa\'s reindeer', nag: ['Still some empty stalls! Dasher can\'t stand still, Dancer loves ice, and Comet\'s ALWAYS looking at the sky. Think like a reindeer!'] },
+      { type: 'fly', count: 1, text: 'It\'s Starlight Night! Meet Pip at his springboard', nag: ['Tonight\'s the night! Hop on!'] },
+      { type: 'collect', kind: 'scrap', item: 4, count: 1, text: 'Something fell in the hay. Bounce up to the loft over Pip\'s stall', nag: ['There\'s something in the hay up in my loft! Use my springboard. It\'s SO good.'] },
+      { type: 'talk', npc: 'pip', text: 'Show Pip what you found' },
+    ],
+    outro: [
+      'It says "...it just won\'t be the same without you..." Aww! Who\'s it for?',
+      'My loft window\'s been stuck open for a hundred winters. This used to be Old Juniper\'s stall. She pulled the very first festival sleigh! With the cocoa urn in it!',
+      'Nutmeg collects those, right? Take it to her! And... thanks. I kept falling down, and you kept coming back.',
+      'Here! Co-pilot\'s goggles. Because you ARE. Come and find me any time you want to go up. WATCH THIS!',
+    ],
+    reward: { xp: 900, coins: 220, cosmetic: 'hat_copilot' },
+  },
+};
+
+// All four scraps found (v0.32): Nutmeg lays them side by side. Once each.
+export const LETTER = [
+  'Four scraps! Hold still, hold still, there\'s frost-proof glue here somewhere. There. Now LOOK.',
+  '"...vited to... the very first Snowball Fest... we saved you the best seat... it just won\'t be the same without you."',
+  'It\'s an invitation! It got soaked in cocoa, and hardly a word came through. Somebody opened this and never knew what it said. They never came.',
+  'There\'s only one piece missing. The very top. The bit with the NAME on it.',
+  'Leave it with me. Somebody\'s been left out in the cold for a hundred winters, and I\'m going to find out who.',
+];
+// what a villager says once something's happened (a key in your collection), as well as their usual lines
+export const NPC_AFTER = {
+  santa: ['pip_flies', ['Ho, ho... oh YES! All eight home, and a ninth who won\'t come down!', 'Did you see him go over the Great Tree? I had something in my eye. Snow, I expect.']],
+  mrsclaus: ['pip_flies', ['That little one flew right past my kitchen window. Twice. Upside down.']],
+  keeper: ['pip_flies', ['Nine reindeer, nine full stalls, and nobody\'s slept a wink. Isn\'t it lovely?', 'Pip\'s Pip-landings are getting better. He nearly missed the haystack yesterday.']],
+  nutmeg: ['letter_4', ['Whose name goes at the top? That\'s all I can think about.', 'Everybody in the North was invited. Santa wrote every single one himself. So who never came?']],
 };
 
 export const NPC_CHATTER = {
@@ -187,7 +226,9 @@ export const NPC_CHATTER = {
   mrsclaus: ['A mug of Thaw-Strength Cocoa warms you right down to your toes. My own recipe!', 'I won the snowball contest at the very first festival, you know. My trophy is still up at Glacier Keep.', 'Santa worries too much. Here, have a gingersnap.'],
   tinsel: ['This is NOT on the schedule!', 'Twelve bells on my hat, and every one of them rings when something goes wrong. So they ring a lot.', 'Clipboard, whistle, schedule. A foreman never goes anywhere without them.'],
   nutmeg: ['I invented every launcher in the Toy Shop. It only exploded a little.', 'These goggles have saved my eyebrows nine times. Well. Most of my eyebrows.', 'The Snow Blower was an accident. A very good accident.'],
-  keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.'],
+  keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.', 'My little calves have been pulling Santa\'s sleigh while the big ones are missing. They mean well.', 'Pip practises off that springboard all day long. We\'ve moved the haystack four times.'],
+  // Pip (v0.32), Santa's youngest reindeer
+  pip: ['WATCH THIS!', 'Everybody says you just KNOW how to fly, one day. I\'d like it to be a Tuesday.', 'It\'s not falling. It\'s landing EARLY.', 'Sprinkles is my big sister. She can fly. She says she isn\'t showing off. She is.'],
   tinker: ['Careful on the conveyor belts! Or do not be careful, they are quite fun.'],
   fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
   sergeant: [

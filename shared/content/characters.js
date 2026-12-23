@@ -139,7 +139,7 @@ export const ABILITIES = {
 // Pets follow their owner around and are purely cosmetic (no combat advantage).
 export const PETS = {
   calf: { id: 'calf', name: 'Button the Reindeer Calf', source: 'Runaway Reindeer quest' },
-  chick: { id: 'chick', name: 'Pip the Penguin Chick', source: 'Cocoa Run quest' },
+  chick: { id: 'chick', name: 'Peep the Penguin Chick', source: 'Cocoa Run quest' },
   miniyeti: { id: 'miniyeti', name: 'Mini Yeti', source: 'Rare find in crystal chests' },
   fox: { id: 'fox', name: 'Ember the Snow Fox', source: 'Reach level 5' },
 };

@@ -90,7 +90,7 @@ export class CameraRig {
     // speed widens the view: a little when you sprint, a lot when you're flying down a hill on a sled
     // (gentler with reduced motion)
     const rush = opts.sled ? clamp((speed - 6) * 0.7, 0, 12) : clamp((speed - 7) * 0.6, 0, 9);
-    const targetFov = opts.scope ? 14 : (this.fp ? 70 : 62) + rush * (opts.calm ? 0.4 : 1) - this.zoom * 26 - this.chg * 4;
+    const targetFov = opts.scope ? opts.scopeFov || 14 : (this.fp ? 70 : 62) + rush * (opts.calm ? 0.4 : 1) - this.zoom * 26 - this.chg * 4;
     this.fov += (targetFov - this.fov) * Math.min(1, dt * (opts.scope ? 7 : 5));
     cam.fov = (this.fov + this.fovP) * Math.PI / 180;
   }

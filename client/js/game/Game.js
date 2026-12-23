@@ -16,6 +16,8 @@ import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
 import { RollView } from './RollView.js';
 import { HarbourView } from './HarbourView.js';
+import { HerdView } from './HerdView.js';
+import { SkyView } from './SkyView.js';
 import { MobView } from './MobView.js';
 import { HomeView } from './HomeView.js';
 import { BuildBatch } from './BuildBatch.js';
@@ -67,6 +69,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -121,7 +124,7 @@ export class Game {
     this.setObjectives(m.obj || []);
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
-    this.roll.welcome(m.ro); this.harbour.welcome();
+    this.roll.welcome(m.ro); this.harbour.welcome(); this.herd.welcome(); this.sky.welcome();
     this.home.welcome(m.ho);
     this.ui.irisIn();
     this.ui.onWelcome(this, m);
@@ -610,6 +613,7 @@ export class Game {
   // Is a villager there for you? Some only turn up once you've done something: Thunderpaw comes down to the
   // lumber camp after you've cheered him up; Bjorn waits by the Steamspring once it's flowing again (v0.24)
   npcShown(n) {
+    if (n.herd) return this.herd.pipHome(); // (Pip's off looking for the others with you, or up in the air)
     if (!n.show) return true;
     if (n.show === 'won') { const s = this.delve && this.delve.st[n.delve]; return !!(s && s.w); }
     return (this.profile.data.collected || []).includes('delve_' + n.show);
@@ -642,7 +646,7 @@ export class Game {
     if (m.k === 'weather') {
       this.weather = m.w; this.effects.setWeather(m.w);
       const say = { blizzard: 'A magical blizzard rolls in!', snow: 'Big fluffy snowflakes start to fall', flurries: 'A few snowflakes drift down', windy: 'The wind picks up! Watch the snow blow', clear: 'The clouds part. Blue skies!', sparkle: 'Diamond dust! The air is full of glitter' }[m.w];
-      if (say) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
+      if (say && !this.sky.on) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
     }
     if (m.k === 'santa') { this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); }
     this.explore.onEv(m);
@@ -665,6 +669,11 @@ export class Game {
   on_bowl(m) { this.roll.on_bowl(m); }
   on_igloo(m) { this.harbour.on_igloo(m); }
   on_race(m) { this.harbour.on_race(m); }
+  // the reindeer round-up and the flight (v0.32)
+  on_deer(m) { this.herd.on_deer(m); }
+  on_fly(m) { this.sky.on_fly(m); }
+  // out on the Fjord Run or up in the sky with Pip: something else is doing the driving
+  get rails() { return this.harbour.race ? this.harbour : this.sky.on ? this.sky : null; }
   on_bsay(m) { this.delve.on_bsay(m); }
   // where something is on the map: someone up in a delve shows at its door
   mapXZ(x, y, z) {
@@ -863,7 +872,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt);
-    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt);
+    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
     this.guide.update(dt);
@@ -884,32 +893,37 @@ export class Game {
 
   renderFrame(dt) {
     // (down in a delve it's always lamplight: the same light whatever the time of day up top)
-    const phase = this.delve && this.delve.pocket ? this.delve.phase() : ((this.now + this.dayOffset) / DAY_LENGTH) % 1;
+    let phase = this.delve && this.delve.pocket ? this.delve.phase() : ((this.now + this.dayOffset) / DAY_LENGTH) % 1;
     this.wx = blendWeather(this.wx, this.weather, dt);
-    computeEnv(phase, this.wx, this.now, this.env);
+    // Starlight Night (up with Pip), and looking for Comet's stars: the clearest night of the year, just for you
+    const starlit = Math.max(this.sky.night, this.herd.sky); if (starlit > 0) { const away = ((phase + 0.5) % 1) - 0.5; phase = (1 + away * (1 - starlit)) % 1; }
+    computeEnv(phase, starlit > 0.5 ? 'clear' : this.wx, this.now, this.env);
+    if (starlit > 0) { this.env.snowDensity *= 1 - starlit; this.env.gusts *= 1 - starlit; this.env.clouds *= 1 - starlit * 0.8; this.env.aurora = Math.max(this.env.aurora, 1.25 * starlit); }
     // no snow falling indoors (the camera inside a walk-in building)
     { const cp = this.cam.pos; if (this.interiorAt(cp[0], cp[2], cp[1])) { this.env.snowDensity = 0; this.env.gusts = 0; } }
     // a telescope sees through the haze (that's what it's for)
     if (this.scope) { this.env.fogDensity *= 0.3; this.env.snowDensity *= 0.3; }
     // down in a delve: no snow falling and only a little haze (the big caverns would look washed out in the day's fog)
-    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.outdoors() ? 1.12 : 0.98) : undefined; // (lamplight, a little brighter than outdoors)
+    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.outdoors() ? 1.12 : 0.98) : starlit > 0.5 ? 1.32 : undefined; // (lamplight, a little brighter than outdoors)
     if (this.delve && this.delve.pocket) { this.env.fogDensity *= 0.35; this.env.snowDensity = 0; this.env.gusts = 0; }
     // (out on the lighthouse's gallery the last of the light comes from high up, so shadows fall right under whoever's
     // flying over; the sunset stays where it is in the sky)
     if (this.delve && this.delve.pocket && this.delve.outdoors()) this.env.sunDir = [0.2, 0.96, 0.196];
     pickLights(this.L, this.env, this.cam, this.now);
+    if (this.sky.on) this.sky.glow(this.env.lights);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];
     const me = this.me;
     if (me && me.m) {
       const sp = Math.hypot(me.m.vx, me.m.vz);
       const room = this.interiorAt(me.m.x, me.m.z, me.m.y);
       // speed blur at the edges of the view when you're flying along on a sled (off with reduced motion)
-      const rush = (me.m.sled || me.zip || this.harbour.race) && !this.rig.fp && !this.app.settings.get('reducedMotion') ? clamp((sp - (this.harbour.race ? 15 : 10)) / 16, 0, 1) : 0;
+      const rush = (me.m.sled || me.zip || this.rails) && !this.rig.fp && !this.app.settings.get('reducedMotion') ? clamp((sp - (this.rails ? 15 : 10)) / 16, 0, 1) : 0;
       this.rushK = (this.rushK || 0) + (rush - (this.rushK || 0)) * Math.min(1, dt * 4);
       this.env.rush = this.rushK * 0.85;
       if (this.scope) { const s = this.scope; this.rig.yaw = s.look + clamp(wrapAngle(this.rig.yaw - s.look), -1.3, 1.3); this.rig.pitch = clamp(this.rig.pitch, -0.6, 0.35); }
-      this.rig.update(dt, [me.m.x, me.m.y, me.m.z], me.view.height * (1 - 0.26 * (me.view.crouchK || 0)), sp, { scope: this.scope ? this.scope.eye : null, noClip: !!me.zip || !!this.harbour.race, sled: me.m.sled || !!me.zip || !!this.harbour.race, calm: !!this.app.settings.get('reducedMotion'), grounded: me.m.grounded, combat: !!this.lockTarget, side: this.side || 1, charge: this.app.settings.get('reducedMotion') ? 0 : me.charge || 0, ceil: room ? room.y + room.h - 0.15 : undefined });
+      this.rig.update(dt, [me.m.x, me.m.y, me.m.z], me.view.height * (1 - 0.26 * (me.view.crouchK || 0)), sp, { scope: this.scope ? this.scope.eye : null, scopeFov: this.scope ? this.scope.fov : 0, noClip: !!me.zip || !!this.rails, sled: me.m.sled || !!me.zip || !!this.rails, calm: !!this.app.settings.get('reducedMotion'), grounded: me.m.grounded, combat: !!this.lockTarget, side: this.side || 1, charge: this.app.settings.get('reducedMotion') ? 0 : me.charge || 0, ceil: room ? room.y + room.h - 0.15 : undefined });
       this.env.shadowCenter = [me.m.x + this.rig.f[0] * 12, me.m.y, me.m.z + this.rig.f[2] * 12];
+      if (this.sky.on) this.sky.camera(dt);
       if (this.cine) this.cineCam(dt);
       // props right beside the third-person camera dissolve instead of blocking the view (more room when it's further back)
       this.env.nearFade = this.rig.fp ? 0 : clamp(this.rig.curDist * 0.33, 1.4, 3);
@@ -957,7 +971,7 @@ export class Game {
     if (P.has('map')) this.ui.toggleMap(this);
     const throwEdge = inp.throwHeld && !this.prevThrowHeld; this.prevThrowHeld = inp.throwHeld;
     if (me.frozen && !this.input.uiOpen && (P.has('wiggle') || P.has('jump') || P.has('tapThrow') || P.has('interact') || P.has('slide') || P.has('swipeDown') || throwEdge)) this.wiggle();
-    if (me.frozen || this.input.uiOpen || this.harbour.race) return; // (in a race there's only steering and hopping: HarbourView.drive)
+    if (me.frozen || this.input.uiOpen || this.rails) return; // (in a race there's only steering and hopping: HarbourView.drive)
     if (P.has('build')) this.toggleBuild();
     if (me.building) {
       for (let i = 0; i < PIECES.length; i++) if (P.has('slot' + (i + 1))) me.building.piece = PIECES[i];
@@ -1029,7 +1043,7 @@ export class Game {
       this.rig.yaw += wrapAngle(this.harbour.look() - this.rig.yaw) * Math.min(1, dt * 4.5); this.rig.pitch += (-0.24 - this.rig.pitch) * Math.min(1, dt * 2);
       return;
     }
-    if (this.scope) return;
+    if (this.scope || this.sky.on) return;
     if (t) {
       const d = wrapAngle(Math.atan2(t.x - m.x, t.z - m.z) - this.rig.yaw);
       if (Math.abs(d) > 0.05) this.rig.yaw += clamp(d, -0.9, 0.9) * Math.min(1, dt * 2.4);
@@ -1322,7 +1336,7 @@ export class Game {
     for (const k of Object.keys(me.eff)) if (k !== 'giant') me.eff[k] = Math.max(0, me.eff[k] - dt);
     if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) me.ammo[me.weapon] = LAUNCHERS[me.weapon].clip; }
     this.yawLockT = Math.max(0, (this.yawLockT || 0) - dt);
-    const racing = !!this.harbour.race, playing = this.state !== 'ended' && !racing;
+    const rails = this.rails, racing = !!rails, playing = this.state !== 'ended' && !racing;
     // movement input relative to camera
     const yaw = this.rig.yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
@@ -1350,7 +1364,7 @@ export class Game {
     const jump = P.has('jump') && !me.frozen;
     if (me.riding) this.updateLift(dt);
     else if (me.zip) this.updateZip(dt, jump);
-    else if (racing) this.harbour.drive(dt, inp, jump);
+    else if (racing) rails.drive(dt, inp, jump);
     else {
       if (jump && m.sled && m.grounded && P.has('jump')) { /* hop on the sled */ }
       // crouch (hold): starting one while running fast turns into a slide that ends crouched
@@ -1408,7 +1422,7 @@ export class Game {
     let anim = ANIM.idle;
     if (me.frozen) anim = ANIM.frozen;
     else if (me.zip) anim = ANIM.zip;
-    else if (racing) anim = me.info.char === 'waddles' ? (sp > 2 ? ANIM.slide : ANIM.idle) : ANIM.sled; // (penguins go on their bellies)
+    else if (racing) anim = rails === this.harbour && me.info.char === 'waddles' ? (sp > 2 ? ANIM.slide : ANIM.idle) : ANIM.sled; // (penguins go on their bellies)
     else if (me.riding || m.sled) anim = ANIM.sled;
     else if (m.rollT > 0) anim = ANIM.roll;
     else if (me.slideT > 0 || m.slideT > 0) anim = ANIM.slide;
@@ -1495,7 +1509,8 @@ export class Game {
     const carryTeam = me.team === 'peppermint' ? 'frost' : 'peppermint';
     const counter = (this.counterUntil || 0) > this.now;
     const myLook = (aiming || me.charge > 0) && this.aimPoint ? this.aimPoint : this.lookFor(me, m.x, m.z, me.yaw);
-    me.view.update(dt * (this.vs ?? 1), { look: myLook, x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
+    const seat = this.sky.on ? this.sky.mySeat() : null; // (up on Pip's back)
+    me.view.update(dt * (this.vs ?? 1), { look: myLook, ride: !!seat, x: seat ? seat[0] : m.x, y: seat ? seat[1] : m.y, z: seat ? seat[2] : m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
     this.frozenFx(me, dt); this.ghostTrail(me, dt * (this.vs ?? 1));
     // a counter ready to go: icy sparkles swirl round you until you throw it
     if (counter && !this.effects.auras.has('counter')) {
@@ -1546,7 +1561,7 @@ export class Game {
       p.view.root.visible = near;
       // frozen/thawed come straight from the server's messages; the interpolated snapshots lag a moment behind
       const anim = p.frozen ? ANIM.frozen : p.anim === ANIM.frozen ? ANIM.idle : p.anim;
-      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, x: p.x, y: p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
+      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, ride: !!p.ridden, x: p.x, y: p.ridden ? p.y + this.sky.seatOf(p.ridden.size) : p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
       if (p.anim !== ANIM.air && p.anim !== ANIM.under && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
         const step = Math.floor(p.view.phase / Math.PI);
         if (step !== p.lastStep) { p.lastStep = step; this.effects.footprint(p.x, p.y, p.z, p.yaw, step % 2 ? 1 : -1); }
@@ -1769,7 +1784,7 @@ export class Game {
   updateInteract(dt, P) {
     const me = this.me, m = me.m;
     this.prompt = null;
-    if (me.frozen || me.riding || me.zip || this.harbour.race) return;
+    if (me.frozen || me.riding || me.zip || this.rails) return;
     if (this.scope) { this.prompt = { d: 0, label: 'Step back', icon: 'scope', act: () => this.endScope() }; return; }
     const near = (x, z, d, y) => Math.hypot(m.x - x, m.z - z) < d && (y === undefined || Math.abs(m.y - y) < 3);
     const tryOpen = (id) => { const t = this.openTried.get(id) || 0; if (performance.now() - t > 1200) { this.openTried.set(id, performance.now()); this.send({ t: 'open', id }); } };
@@ -1780,7 +1795,7 @@ export class Game {
     // button prompts
     const opts = [];
     { const s = this.home.spotFor(m); if (s !== undefined) opts.push({ d: 1.7, label: s ? 'Change the ' + s.name.toLowerCase() : 'Decorate the cabin', icon: 'hammer', act: () => this.ui.homeSheet(this, s && s.id) }); }
-    for (const n of this.L.npcs) if (near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: n.race ? 'Race the Waddle Gang' : 'Talk to ' + n.name, icon: n.race ? 'sled' : 'talk', act: () => (n.race ? this.ui.irisOut(() => this.send({ t: 'race', a: 'join' })) : this.send({ t: 'talk', npc: n.id })) });
+    for (const n of this.L.npcs) if (!(n.herd && this.herd.canFly()) && near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: n.race ? 'Race the Waddle Gang' : 'Talk to ' + n.name, icon: n.race ? 'sled' : 'talk', act: () => (n.race ? this.ui.irisOut(() => this.send({ t: 'race', a: 'join' })) : this.send({ t: 'talk', npc: n.id })) });
     if (this.mode.loot === 'world') for (const c of this.L.chests) {
       if (this.world_view.chests.get(c.id).open) continue;
       // a hideout stash pops open by itself the moment you make it up there
@@ -1789,6 +1804,7 @@ export class Game {
     }
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
+    this.herd.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
     // Frostwatch Overlook (v0.17): the zipline from the lookout deck, and the telescopes (here and on the summit)
@@ -1817,7 +1833,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.home.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.home.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

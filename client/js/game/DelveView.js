@@ -434,7 +434,7 @@ export class DelveView {
     }
     if (pocket) this.bossFx(dt);
     const bi = this.bossInfo();
-    g.ui.bossBar && g.ui.bossBar(bi);
+    if (bi || !(g.herd && g.herd.bar)) g.ui.bossBar && g.ui.bossBar(bi); // (up top, a reindeer's game may be using it: HerdView)
     // the boss fight has the battle music; back to the village tune when it's over
     if (!!bi !== !!this.bossMusic) { this.bossMusic = !!bi; if (bi && bi.k > 0.99) g.bossIntro(bi.p, bi.name, bi.kind, !!bi.warm); g.audio.music(bi ? 'battle' : g.mode.teams ? 'battle' : 'village'); }
   }

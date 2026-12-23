@@ -7,6 +7,7 @@ import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, R
 import { ZIP, zipPoint } from './zipline.js';
 import { CIRCLES } from './castle.js';
 import { circle, box, ramp, topAt } from './colliders.js';
+import { BARN, BARN_W, PADDOCK, PIP_SPRING, PIP_SPOT, COOKIES, barnAt } from './herd.js';
 import { OPEN, toWorld } from './interiors.js';
 import { DELVES, delveColliders, delveInteriors } from './delves.js';
 
@@ -123,6 +124,22 @@ export const COLLIDE = {
     col.push(ramp(rx, rz, 1.6, 9.6, p.y - 1, p.y, p.y + 4.8, p.rot));
   },
   hut(p, col) { col.push(box(p.x, p.z, 2.8, 2.6, p.y - 1, p.y + 2.5, p.rot)); },
+  // the Stables (v0.32): open along the front. Low boards between the stalls, a full wall either side of Pip's, a loft
+  // over his with a porch to land on, and roofs you can walk on
+  stables(p, col) {
+    const y = p.y, W = p.w, D = p.d, B = BARN, put = (lx, lz, w, d, y0, y1, extra) => { const [x, z] = off(p, lx, lz); col.push(box(x, z, w, d, y + y0, y + y1, p.rot, extra)); };
+    put(0, -D / 2, W + 0.3, 0.3, -1, B.wallH); put(0, -D / 2, B.mid * 2 + 0.3, 0.3, B.wallH, B.loft + B.eave);
+    for (const s of [-1, 1]) {
+      put(s * W / 2, 0, 0.3, D, -1, B.wallH); put(s * B.mid, 0, 0.24, D, -1, B.loft + B.eave);
+      for (let i = 1; i < 4; i++) put(s * (B.mid + i * B.stall), -0.3, 0.16, D - 0.8, -1, 1.25);
+      const [rx, rz] = off(p, s * (B.mid + 2 * B.stall), 0.1); col.push(ramp(rx, rz, 4 * B.stall + 0.3, D + 1.1, y + B.wallH - 0.1, y + B.wallH + 1.0, y + B.wallH + 0.25, p.rot));
+    }
+    put(0, B.porch / 2, B.mid * 2, D + B.porch, B.loft - 0.25, B.loft);
+    // the loft's steep roof (its ridge runs front to back)
+    { const [x, z] = off(p, 0, 0.32); roofRamps({ x, z, rot: p.rot + Math.PI / 2 }, D + 1.4, B.mid * 2 + 1.1, y + B.loft + B.eave, 1.72, col); }
+  },
+  oven(p, col) { col.push(circle(p.x, p.z, 1.4, p.y - 1, p.y + 2.2)); const [tx, tz] = off(p, 1.9, 0.55); col.push(box(tx, tz, 1.3, 0.8, p.y - 1, p.y + 0.85, (p.rot || 0) - 0.2)); },
+  hay(p, col) { const [w, h, d] = [[2.0, 1.05, 1.2], [1.6, 0.9, 1.6], [1.2, 0.62, 0.9]][p.v % 3]; col.push(box(p.x, p.z, w, d, p.y - 1, p.y + h, p.rot)); },
   // Bramblebeard Lumber Camp (v0.24)
   logCabin(p, col) { col.push(box(p.x, p.z, p.w, p.d, p.y - 1, p.y + p.wallH, p.rot)); roofRamps(p, p.w + 0.8, p.d + 0.9, p.y + p.wallH, p.roofH, col); },
   logPile(p, col) { col.push(box(p.x, p.z, p.len, 1.5, p.y - 1, p.y + 1.15, p.rot)); },
@@ -317,22 +334,24 @@ function buildLayout() {
   add('presentPile', 11, -51, { v: 5 });
   add('campfire', -8, -50, { station: true });
 
-  // Reindeer pen
+  // The Stables and the reindeer paddock (v0.32: shared/world/herd.js): a long barn at the back, a fence round the
+  // front with a gap at the path from the village, hay bales, and Pip's springboard under the hay loft
   {
-    const cx = 32, cz = -30, r = 6.5, n = 14;
+    add('stables', BARN.x, BARN.z, { rot: BARN.rot, w: BARN_W, d: BARN.d, id: 'stables' });
+    const n = 13, at = (t) => barnAt(Math.cos(t) * PADDOCK.rx, PADDOCK.cz + Math.sin(t) * PADDOCK.rz);
     for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, am = (a0 + a1) / 2;
-      const gateA = Math.atan2(-25 - cz, 27 - cx);
-      let da = Math.abs(((am - gateA + Math.PI) % TAU + TAU) % TAU - Math.PI);
-      if (da < 0.35) continue;
-      const x = cx + Math.cos(am) * r, z = cz + Math.sin(am) * r;
-      add('fence', x, z, { len: 2 * r * Math.sin(Math.PI / n) + 0.1, rot: faceTo(x, z, cx, cz) + Math.PI / 2 });
+      if (i === 6) continue; // (the way in)
+      const [ax, az] = at((i / n) * Math.PI), [bx, bz] = at(((i + 1) / n) * Math.PI);
+      add('fence', (ax + bx) / 2, (az + bz) / 2, { len: Math.hypot(bx - ax, bz - az) + 0.1, rot: Math.atan2(bx - ax, bz - az) });
     }
-    add('hut', cx + 2.5, cz - 3, { rot: faceTo(cx + 2.5, cz - 3, cx, cz), style: 'stable', color: '#8a5a3c' });
+    for (const [lx, lz, v, r] of [[9.2, 4.6, 0, 0.3], [-9.4, 4.8, 1, -0.4], [7.9, 5.6, 2, 1.1]]) { const [x, z] = barnAt(lx, lz); add('hay', x, z, { v, rot: BARN.rot + r }); }
+    // Cupid's oven out in the Hamlet's square
+    add('oven', COOKIES.oven[0], COOKIES.oven[1], { rot: Math.atan2(COOKIES.x - COOKIES.oven[0], COOKIES.z - COOKIES.oven[1]), id: 'oven' });
+    add('spring', PIP_SPRING[0], PIP_SPRING[1], { rot: BARN.rot, r: 1.0, base: 13.4, max: 17, id: 'springStable' });
   }
 
   // ===== Signposts =====
-  [[17, -1, 'Aurora Lake', 0], [-17, -3, 'Frostpine Forest', 1], [3, -20, 'Toy Works & Snowcap', 2], [-14, 18, 'Gingerbread Hamlet', 3], [3, 22, 'Glacier Keep', 4], [14, -12, 'Reindeer Pen', 5]].forEach(([x, z, text, v]) => add('sign', x, z, { text, v, rot: faceTo(x, z, 0, 0) }));
+  [[17, -1, 'Aurora Lake', 0], [-17, -3, 'Frostpine Forest', 1], [3, -20, 'Toy Works & Snowcap', 2], [-14, 18, 'Gingerbread Hamlet', 3], [3, 22, 'Glacier Keep', 4], [14, -12, 'The Stables', 5]].forEach(([x, z, text, v]) => add('sign', x, z, { text, v, rot: faceTo(x, z, 0, 0) }));
 
   // ===== Frostpine Forest =====
   add('cabin', -88, -32, { rot: faceTo(-88, -32, -96, -28), w: 6, d: 5, wallH: 2.8, roofH: 2.2, color: '#6b4f3a', v: 30, old: true, id: 'cabin' });
@@ -730,7 +749,7 @@ function buildLayout() {
   // ===== Collectibles =====
   const roofTop = (p) => ({ x: p.x, z: p.z, top: true });
   const flakes = [
-    roofTop(village[5]), roofTop(props.find((p) => p.id === 'shop')), { x: 0, z: -4.9 }, { x: 0, z: -52, top: true }, { x: 32, z: -30 },
+    roofTop(village[5]), roofTop(props.find((p) => p.id === 'shop')), { x: 0, z: -4.9 }, { x: 0, z: -52, top: true }, { x: barnAt(9.2, 4.6)[0], z: barnAt(9.2, 4.6)[1], top: true }, // (that one's on the hay)
     { x: -79, z: 37, top: true }, roofTop(props.find((p) => p.id === 'cabin')), { x: -107, z: -58 }, { x: -111, z: -71 }, { x: -112, z: 22.5, dy: 0.8 },
     { x: -136, z: 8 }, { x: -9, z: -133 }, { x: 13.5, z: -97, dy: 3.2 }, { x: 29, z: -108 }, { x: 99.5, z: 20 },
     { x: 98, z: -3, top: true }, { x: 86, z: 42 }, { x: 128, z: -15 }, { x: -25.6, z: 120.6, top: true }, { x: -3, z: 96, top: true },
@@ -746,7 +765,7 @@ function buildLayout() {
     { name: 'the Treehouse Glade', pts: [[-6, 0], [-20, 0], [-50, -3], [-72, -7], [-80, 24], [-74, 30]] },
     { name: 'Gingerbread Hamlet', pts: [[-4, 5], [-14, 14], [-40, 42], [-64, 72], [-72, 80]] },
     { name: 'the frozen lake', pts: [[6, -1], [19, -4], [44, -8], [60, -14], [64, -11], [72, -4], [80, 4]] },
-    { name: 'the Reindeer Pen', pts: [[5, -5], [14, -14], [27, -25], [24, -36]] },
+    { name: 'the Stables', pts: [[5, -5], [14, -14], [27, -25], [24, -36]] },
     { name: 'the foot of Snowcap', pts: [[0, -6], [0, -20], [0, -45], [14, -50], [19, -62], [22, -72], [16, -80]] },
   ].map((t) => { const [gx, gz] = t.pts[t.pts.length - 1]; return { ...t, gift: { x: gx, z: gz, y: T.heightAt(gx, gz) } }; });
   // where the room events happen
@@ -799,7 +818,7 @@ function buildLayout() {
     { id: 'mayor', name: 'Mayor Marzipan', model: 'elf', look: 1, x: -4.5, z: 5.2 },
     { id: 'auntie', name: 'Auntie Cocoa', model: 'bear', look: 0, x: 10.8, z: 10.6 },
     { id: 'pepper', name: 'Pepper', model: 'elf', look: 2, x: 25.05, z: 6.43, shop: true }, // beside her shop door (you can walk in now)
-    { id: 'keeper', name: 'Holly the Herder', model: 'elf', look: 3, x: 26, z: -23.5 },
+    { id: 'keeper', name: 'Holly the Herder', model: 'elf', look: 3, x: barnAt(-5.4, 8.4)[0], z: barnAt(-5.4, 8.4)[1] },
     { id: 'tinker', name: 'Tinker Tock', model: 'elf', look: 4, x: 2, z: -54.5 },
     { id: 'fisher', name: 'Old Floe', model: 'snowman', look: 0, x: 73.5, z: 28.5 },
     { id: 'sergeant', name: 'Sergeant Sleet', model: 'snowman', look: 1, x: 7, z: 41.5 },
@@ -826,8 +845,11 @@ function buildLayout() {
   // the lighthouse (v0.31): Captain Grumbleton by his igloo, and (once the lamp's lit) Torpedo, who has his foghorn
   npcs.push({ id: 'grumbleton', name: 'Captain Grumbleton', model: 'walrus', look: 0, x: 28.2, z: 147.35, y: OVERLOOK.y, rot: 0, big: 1, tagH: 2.6 });
   npcs.push({ id: 'torpedo', name: 'Torpedo', model: 'penguin', look: 0, x: 18.9, z: 146.0, y: OVERLOOK.y, rot: 0, show: 'lighthouse', noCol: true, tagH: 1.75, race: true });
+  // Pip (v0.32), Santa's youngest reindeer, by his springboard at the Stables. HerdView draws him (four legs); once
+  // he's off with you looking for the others, or up in the air, he isn't here (`herd`)
+  npcs.push({ id: 'pip', name: 'Pip', model: 'pip', look: 0, x: PIP_SPOT[0], z: PIP_SPOT[1], y: T.heightAt(...PIP_SPOT), rot: 0, noCol: true, herd: true, tagH: 1.95 });
   const H0 = DELVES.hollow.origin;
-  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99], grumbleton: [22, 144], torpedo: [24, 145] };
+  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99], pip: barnAt(0, 14), grumbleton: [22, 144], torpedo: [24, 145] };
   for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
   for (const n of npcs) if (!n.noCol) colliders.push(circle(n.x, n.z, n.big ? 0.75 : 0.55, n.y - 1, n.y + (n.big ? 2.3 : 1.8), { npc: n.id }));
 

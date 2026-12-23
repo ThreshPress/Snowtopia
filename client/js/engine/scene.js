@@ -67,7 +67,10 @@ export class Camera {
     this.view = m4.create(); this.proj = m4.create(); this.vp = m4.create(); this.inv = m4.create(); this.planes = new Float32Array(24);
   }
   update() {
-    m4.lookAt(this.view, ...this.pos, ...this.target);
+    if (this.roll) { // (leaning into a bend: the up of the view tips towards the right)
+      const dx = this.target[0] - this.pos[0], dz = this.target[2] - this.pos[2], l = Math.hypot(dx, dz) || 1, s = Math.sin(this.roll), c = Math.cos(this.roll);
+      m4.lookAt(this.view, ...this.pos, ...this.target, (-dz / l) * s, c, (dx / l) * s);
+    } else m4.lookAt(this.view, ...this.pos, ...this.target);
     m4.perspective(this.proj, this.fov, this.aspect, this.near, this.far);
     m4.mul(this.vp, this.proj, this.view);
     m4.invert(this.inv, this.vp);

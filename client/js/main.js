@@ -1,7 +1,6 @@
 // Snowtopia client entry: boots the engine, builds the world, runs menus and game sessions.
 import { Renderer } from './engine/renderer.js';
 import { Node, Material, Camera } from './engine/scene.js';
-import { GB } from './engine/geometry.js';
 import { AssetManager } from './assets/AssetManager.js';
 import { WorldView } from './world/WorldView.js';
 import { computeEnv } from './world/Sky.js';
@@ -16,7 +15,7 @@ import { UI } from './ui/UI.js';
 import { Profile, Settings } from './profile.js';
 import { LocalTransport, WsTransport, serverUrl } from './net/transports.js';
 import { Worlds } from './keep.js';
-import { buildPet } from './assets/procedural/items.js';
+import { SantaSleigh } from './game/SantaSleigh.js';
 import { getTerrain } from '../../shared/world/terrain.js';
 import { getLayout } from '../../shared/world/layout.js';
 import { PhysicsWorld } from '../../shared/world/physics.js';
@@ -38,34 +37,6 @@ const QUALITY = {
   medium: { shadow: 1024, dpr: 1.4, aa: false, post: true, bloom: 0.8, taps: 4, ao: 1 },
   high: { shadow: 2048, dpr: 2, aa: false, post: true, bloom: 0.9, taps: 8, ao: 1 },
 };
-
-class Santa {
-  constructor(app) {
-    this.app = app; this.node = new Node(); this.node.visible = false; app.scene.add(this.node);
-    const g = new GB();
-    g.box(0, 0, 0, 1.6, 0.7, 2.6, C.red); g.box(0, 0.7, -0.9, 1.6, 0.9, 0.8, C.red);
-    for (const s of [-1, 1]) { g.box(s * 0.7, -0.35, 0, 0.1, 0.1, 3.2, C.gold); g.pushT(s * 0.7, -0.1, 1.6, 0, Math.PI / 2).torus(0, 0, 0, 0.28, 0.06, 6, 3, C.gold, { arc: Math.PI, a0: -Math.PI / 2 }).pop(); }
-    g.box(0, 0.7, 0.3, 1.0, 0.7, 1.0, '#7a3b1e'); // sack
-    g.sphere(0, 1.4, 0.3, 0.6, '#a8693f', { detail: 1 });
-    g.sphere(0, 1.1, -0.6, 0.45, C.red, { detail: 1 }); g.sphere(0, 1.65, -0.6, 0.3, '#f6c7a4', { detail: 1 }); g.sphere(0, 1.5, -0.38, 0.28, C.white, { detail: 1, sz: 0.6 });
-    g.pushT(0, 1.85, -0.6, 0, -0.4).cone(0, 0, 0, 0.3, 0.55, 8, C.red).pop();
-    const deer = buildPet('calf');
-    for (let i = 0; i < 4; i++) { g.pushT((i % 2 ? 0.6 : -0.6), 0.2, 3.2 + Math.floor(i / 2) * 1.8, 0, 0, 0, 1.6); g.merge(deer); g.pop(); }
-    this.node.add(new Node(app.renderer.geometry(g.pack()), app.mats.flat));
-    this.t = 0; this.dur = 0;
-  }
-  fly(from, to, dur) { this.from = from; this.to = to; this.dur = dur; this.t = 0; this.node.visible = true; }
-  update(dt) {
-    if (!this.node.visible) return;
-    this.t += dt;
-    const u = this.t / this.dur;
-    if (u >= 1) { this.node.visible = false; return; }
-    const x = this.from[0] + (this.to[0] - this.from[0]) * u, z = this.from[1] + (this.to[1] - this.from[1]) * u;
-    const y = 42 + Math.sin(this.t * 1.5) * 1.5;
-    this.node.setPos(x, y, z); this.node.setRot(Math.sin(this.t * 2) * 0.05, Math.atan2(this.to[0] - this.from[0], this.to[1] - this.from[1]), 0);
-    if (Math.random() < 0.6) this.app.effects.glow.add(x + (Math.random() - 0.5) * 2, y - 0.5, z + (Math.random() - 0.5) * 2, 0, -1, 0, 2.5, 0.35, [1, 0.9, 0.5], { grav: 0.4, drag: 0.5 });
-  }
-}
 
 class App {
   async boot() {
@@ -114,7 +85,7 @@ class App {
     this.effects = new Effects(this, this.quality);
     this.effects.setHalos(this.halos());
     this.npcs = new NPCs(this);
-    this.santa = new Santa(this);
+    this.santa = new SantaSleigh(this);
     this.online = await this.detectOnline();
     // every version of the main shader now, on the loading screen, rather than one stall at a time mid-game
     this.ui.loading(0.96, 'Polishing icicles');

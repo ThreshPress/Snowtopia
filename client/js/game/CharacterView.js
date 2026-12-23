@@ -39,7 +39,7 @@ const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(
 const shared = {};
 // give plain (non-glowing) vertices a surface type for the character shader: felt hats, knitted scarves, snow
 function surf(g, code) { const C = g.c; for (let i = 3; i < C.length; i += 4) if (C[i] < 0.05) C[i] = code; return g; }
-const HARD_HATS = new Set(['hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower']);
+const HARD_HATS = new Set(['hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower', 'hat_copilot']);
 function sharedGeo(assets, key, fn) { return assets.cached('cv:' + key, fn); }
 
 // Characters get extra tessellation and almost no colour noise: smooth, rounded, toy-like.
@@ -713,7 +713,7 @@ export class CharacterView {
     const cold = frozen ? 0 : Math.round((1 - clamp(s.warmth, 0, 1)) * this.snowBits.length * 1.05);
     this.snowBits.forEach((n, i) => { n.visible = i < cold; });
     this.setCarrying(s.flags & FLAG.carrying ? (s.carryTeam || 'frost') : null);
-    this.setSled(s.anim === ANIM.sled && !s.chair);
+    this.setSled(s.anim === ANIM.sled && !s.chair && !s.ride); // (ride: on a reindeer's back)
     if (!!this.chairN !== !!s.chair) {
       if (s.chair) { this.chairN = new Node(this.game.assets.cached('liftchair', () => { const g = new GB(); g.box(0, -0.05, 0.05, 1.2, 0.08, 0.6, '#d14b4b'); g.box(0, -0.05, -0.25, 1.2, 0.6, 0.06, '#d14b4b'); g.box(0.55, 0.5, -0.1, 0.05, 1.8, 0.05, C.iron); return g; }), this.game.mats.flat); this.chairN.setPos(0, 0.25, 0); this.root.add(this.chairN); }
       else { this.root.remove(this.chairN); this.chairN = null; }

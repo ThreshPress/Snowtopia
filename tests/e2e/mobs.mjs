@@ -52,7 +52,7 @@ const stats = () => p.evaluate(() => { const g = window.__snowtopia.game; return
 let id = await p.evaluate(() => { window.__put(60, 78, 0); const id = window.__only('knight', 60, 85); window.__M.go(window.__room.players.get(id), 'guard'); const c = window.__room.players.get(id); c.yaw = Math.PI; c.brain.throwT = 99; c.brain.bumpT = 99; window.__run(20); window.__face(id); window.__run(8); return id; });
 await p.evaluate((id) => { window.__face(id, 0.2); window.__run(3); }, id); await shot('1-knight'); const k0 = await S(id);
 ok('a Cookie Knight stands behind his cookie, whole and smiling', k0 && k0.k === 'guard' && k0.cookie && k0.vck === 0, JSON.stringify(k0));
-await p.evaluate((id) => window.__throw(id), id); await shot('2-crunch'); const k1 = await S(id);
+let k1 = null; for (let i = 0; i < 3 && !(k1 && k1.ck); i++) { await p.evaluate((id) => window.__throw(id), id); if (!i) await shot('2-crunch'); k1 = await S(id); } // (he's walking about: a throw can go wide)
 ok('a snowball from the front only takes a bite out of it', k1.ck === 1 && k1.vck === 1 && k1.w === k0.w, JSON.stringify(k1));
 await p.evaluate((id) => { window.__throw(id, 1); }, id); const k2 = await S(id);
 let kb = null; for (let i = 0; i < 3 && !(kb && kb.ck === 4); i++) { await p.evaluate((id) => window.__throw(id, 1), id); kb = await S(id); } await shot('3-crumbled');

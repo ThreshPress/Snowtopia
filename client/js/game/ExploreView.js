@@ -605,7 +605,7 @@ export class ExploreView {
     }
     // a faint music box plays near the closest secret
     this.nearest = best ? { id: best.id, d: bestD } : null;
-    if (best && bestD < 32) {
+    if (best && bestD < 32 && !(g.sky && g.sky.on)) {
       const k = 1 - bestD / 32;
       this.noteT -= dt;
       if (this.noteT <= 0) { this.noteT = 0.36 + (1 - k) * 0.4; g.audio.play('twinkle', { pos: [best.x, best.y + 1, best.z], vol: 0.12 + 0.4 * k, note: this.noteI++ }); }

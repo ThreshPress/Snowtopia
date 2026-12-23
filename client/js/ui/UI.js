@@ -21,6 +21,7 @@ import { ScoreBar, teamTables, endScreenHtml, statKey } from './battle.js';
 import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml } from './rpg.js';
 import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
 import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
+import { DEER, deerById, deerKey } from '../../../shared/world/herd.js';
 import { CASTLE_SPOT, BATTLE_MODES, circleAt } from '../../../shared/world/castle.js';
 import { delveAt, POCKET_MIN_Y } from '../../../shared/world/delves.js';
 import { isTouchDevice } from '../engine/governor.js';
@@ -443,7 +444,7 @@ export class UI {
     const zname = zone ? zone.name : 'The Wilds';
     h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + timeLabel(game.env.phase || 0.5) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
-    if (zone && zone.id !== this.lastZone && !M.teams) {
+    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
       if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('quest'); }
@@ -552,18 +553,26 @@ export class UI {
       const Q = QUESTS[id], step = Q.steps[st.step];
       const prog = step && step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step && step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '';
       const on = this.app.profile.data.track === id;
-      return `<div class="qrow qfol"><div><b>${esc(Q.name)}</b><span>${esc(step ? step.text : '')}${prog}</span></div><button class="btn small ${on ? 'gold' : 'ghost'}" data-tr="${id}" aria-pressed="${on}">${icon(on ? 'check' : 'compass')}${on ? 'Following' : 'Follow'}</button></div>`;
+      return `<div class="qrow qfol"><div><b>${esc(Q.name)}</b><span>${esc(step ? step.text : '')}${prog}</span></div><button class="btn small ${on ? 'gold' : 'ghost'}" data-tr="${id}" aria-pressed="${on}">${icon(on ? 'check' : 'compass')}${on ? 'Following' : 'Follow'}</button></div>${step && step.type === 'deer' ? this.herdRow() : ''}`;
     }).join('');
     const b = this.app.profile.data.bounty;
     const brows = b && b.ids ? b.ids.map((k) => { const B = BOUNTIES[k], n = Math.min(B.goal, (b.prog || {})[k] | 0), ok = (b.done || []).includes(k); return `<div class="qrow"><b>${esc(B.name)}${ok ? ' ✓' : ''}</b><span>${esc(B.desc)} (${n}/${B.goal}) · +${B.coins} coins</span></div>`; }).join('') : '';
     const m = this.modal(`<h2>Quests</h2>${rows || '<p style="color:var(--muted)">No quests right now. Look for villagers with a <b style="color:var(--gold)">!</b> above their heads.</p>'}${done ? `<p style="color:var(--muted);font-size:13px">${done} finished</p>` : ''}${brows ? `<h3 style="margin:12px 0 6px">Today's bounties</h3>${brows}` : ''}${act.length && game.settings.get('guide') === false ? '<p style="color:var(--muted);font-size:13px">The quest helper is off (Settings).</p>' : ''}<button class="btn blue" id="ok" style="margin-top:10px">OK</button>`);
     m.querySelector('#ok').onclick = () => this.closeModal();
     // Follow: the gold marker on screen points to that quest's next step (tap again for "whichever is nearest")
+    m.querySelectorAll('[data-deer]').forEach((b) => (b.onclick = () => { const d = deerById[b.dataset.deer]; this.app.audio.play('click'); m.querySelectorAll('[data-deer]').forEach((q) => q.classList.toggle('sel', q === b)); m.querySelector('#herd-hint').textContent = this.herdHint(d); }));
     m.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => {
       const id = b.dataset.tr, on = this.app.profile.data.track === id;
       if (game.guide) game.guide.track(on ? null : id);
       this.app.audio.play('click'); this.quests(game); this.questSheet(game);
     }));
+  }
+
+  // Santa's reindeer in the quest list: who's home, and (tap a name) a clue about the ones still out there
+  herdHint(d) { return (this.app.profile.data.collected || []).includes(deerKey(d.id)) ? `${d.name} is home! "${d.tip}"` : `${d.name}: ${d.hint}`; }
+  herdRow() {
+    const col = new Set(this.app.profile.data.collected || []), left = DEER.filter((d) => !col.has(deerKey(d.id))), at = left[0] || DEER[0];
+    return `<div class="herd-row">${DEER.map((d) => { const ok = col.has(deerKey(d.id)); return `<button class="herd-c ${ok ? 'ok' : ''} ${d === at ? 'sel' : ''}" data-deer="${d.id}">${ok ? icon('check') : ''}${d.name}</button>`; }).join('')}<p id="herd-hint">${esc(this.herdHint(at))}</p></div>`;
   }
 
   // Snowball School (client/js/ui/tutorial.js): Adventure only, so nobody is pelting you while you learn
@@ -673,7 +682,7 @@ export class UI {
     }
     for (const t of this.npcTags) {
       const n = t.n, d = Math.hypot(n.x - me.m.x, n.z - me.m.z);
-      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
+      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && !(game.sky && game.sky.on) && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
       if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
       t.e.style.display = '';
       t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
@@ -683,8 +692,8 @@ export class UI {
     // bubbles & floats
     const now = performance.now();
     this.bubbles = this.bubbles.filter((b) => {
-      if (now > b.until || !game.players.has(b.p.id)) { b.el.remove(); return false; }
-      const p = b.p, src = p.isMe ? me.m : p;
+      if (now > b.until || (!b.p.talker && !game.players.has(b.p.id))) { b.el.remove(); return false; }
+      const p = b.p, src = p.isMe ? me.m : p.src || p; // (a talker: one of the reindeer, wherever they've got to)
       const scr = cam.project(src.x, src.y + p.view.height + 1.0, src.z, w, hgt, out);
       b.el.style.display = scr ? '' : 'none';
       if (scr) b.el.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
@@ -739,7 +748,8 @@ export class UI {
       }
       // close by and in view, the villager's own tag (with its ! or ?) and an imp's name are enough: the badge
       // sits above a villager's tag without the name, and leaves a nearby Frost Imp or Jack to his own tag
-      if (!edge && v.ref && dist < 14) { hide(e); continue; }
+      // (and while a reindeer's game is on it only shows at the edge, when they're out of view: never over their head)
+      if (!edge && (v.play || (v.ref && dist < 14))) { hide(e); continue; }
       const overTag = !edge && v.npc && dist < 30;
       if (overTag) sy -= 80;
       if (!e.on) { e.el.style.display = ''; e.on = true; }
@@ -756,6 +766,8 @@ export class UI {
   npcMarker(game, id) {
     const npc = game.L.npcs.find((n) => n.id === id);
     if (npc && game.npcShown && !game.npcShown(npc)) return '';
+    // all four scraps of the invitation in hand: Nutmeg wants to see them side by side
+    if (id === 'nutmeg') { const c = game.profile.data.collected || []; if (!c.includes('letter_4') && [1, 2, 3, 4].every((k) => c.includes('scrap_' + k))) return '!'; }
     for (const [qid, st] of Object.entries(game.quests)) {
       const Q = QUESTS[qid]; if (!Q || st.done) continue;
       const step = Q.steps[st.step];

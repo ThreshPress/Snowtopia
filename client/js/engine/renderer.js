@@ -767,7 +767,7 @@ export class Renderer {
   }
 
   // the draw distance after the governor's savings (the far sea and icebergs keep theirs)
-  maxDistOf(n) { return n.maxDist < 1000 ? n.maxDist * (this.distMul || 1) : n.maxDist; }
+  maxDistOf(n) { return n.maxDist < 1000 ? n.maxDist * (this.distMul || 1) * (this.viewMul || 1) : n.maxDist; } // (viewMul: high over the village with Pip you'd see all of it at once)
 
   resize() {
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;

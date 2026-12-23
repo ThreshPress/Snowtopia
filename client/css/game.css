@@ -109,7 +109,7 @@ input[type=range]{width:100%;accent-color:var(--ice);height:32px}
 .xpline{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 .xpline i{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}
 .xpline i b{display:block;height:100%;background:var(--gold)}
-.quest{padding:8px 11px;border-radius:14px;background:rgba(14,24,60,.55);font-size:13.5px}
+.quest:not(.toast){padding:8px 11px;border-radius:14px;background:rgba(14,24,60,.55);font-size:13.5px}
 .quest b{color:var(--gold);display:block;font-size:12px;letter-spacing:.3px}
 .hud-tc{position:absolute;top:calc(10px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
 .scorebox{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:3px 10px;padding:6px 12px 6px;border-radius:16px;background:rgba(14,24,60,.62);font-weight:700;width:min(440px,94vw);box-sizing:border-box}
@@ -344,7 +344,7 @@ body.touch .hud-tl{width:auto;gap:6px}
 body.touch .warmth{width:min(170px,34vw);padding:6px 9px;border-radius:99px;background:rgba(14,24,60,.42)}
 body.touch .warmth .lbl,body.touch .warmth .xpline{display:none}
 body.touch .wbar{height:10px}
-body.touch .quest,body.touch .minimap,body.touch .topbtns,body.touch .ammo,body.touch .rotate-hint{display:none!important}
+body.touch .quest:not(.toast),body.touch .minimap,body.touch .topbtns,body.touch .ammo,body.touch .rotate-hint{display:none!important}
 body.touch #hud:not(.building) .hotbar{display:none}
 body.touch #hud.building .ammo{display:block!important;bottom:calc(60px + var(--safe-b))}
 body.touch #hud.building .t-gear{display:none}
@@ -390,7 +390,7 @@ body.cb .tag.t-peppermint{color:#ffb35c}
   :root{--bs:.86}
   .hud-tl{width:min(220px,36vw);gap:5px}
   .warmth{padding:6px 8px}.warmth .lbl{font-size:12px;margin-bottom:3px}.wbar{height:12px}
-  .quest{font-size:12px;padding:6px 9px;max-height:64px;overflow:hidden}
+  .quest:not(.toast){font-size:12px;padding:6px 9px;max-height:64px;overflow:hidden}
   .minimap{width:96px;height:96px}
   .ibtn{width:40px;height:40px;border-radius:12px}.ibtn svg{width:22px;height:22px}
   .topbtns{gap:6px}
@@ -409,7 +409,7 @@ body.cb .tag.t-peppermint{color:#ffb35c}
 @media (orientation:portrait) and (max-width:600px){
   .hud-tl{width:calc(100vw - 214px)}
   .topbtns .ibtn{width:40px;height:40px}
-  .zonechip,.quest{display:none}
+  .zonechip,.quest:not(.toast){display:none}
   .scorebox{margin-top:46px}
   .hotbar{bottom:calc(8px + var(--safe-b))}
   .slot{width:46px;height:46px}.slot.cons{width:40px;height:40px}
@@ -924,6 +924,7 @@ body.noanim .wp-b{animation:none}
   .side #msgs{display:flex;flex-direction:column;gap:6px;inset:var(--ml,58px) auto auto calc(10px + var(--safe-l));width:min(272px,calc(100vw - 84px))}
   .side .mcol,.side .mcol.l,.side .mcol.r{display:contents}.side .mcol.r .fix{order:1}.side #news{order:2}.side #toasts{order:3}
   .side .pop,.side .pop.dodge,.side .pop.free,.side .pop.secret,.side #hud.teams .pop,.side #hud.boss .pop{top:38%;font-size:clamp(22px,7vw,30px)}
+  .side #hud.boss .hud-tc,.side #hud.racing .hud-tc{margin-top:42px}/* (a boss, a reindeer's game or a race: under the warmth bar, not over it) */
   .side .streakban,.side:has(#hud.teams) .streakban{top:36%}.side .streakban b{font-size:clamp(24px,8vw,34px)}
 }
 .cine #msgs{opacity:0}#msgs{transition:opacity .25s}
@@ -944,3 +945,6 @@ body.noanim .wp-b{animation:none}
 @media (orientation:landscape){.side .racebar{width:min(320px,42vw);padding:4px 10px}.side .racebar b{font-size:19px;min-width:48px}}
 @media (orientation:portrait){.side .racebar{width:min(330px,70vw)}}
 @media (prefers-reduced-motion:reduce){.racebar b{animation:none}}
+
+/* Santa's reindeer in the quest list (v0.32) */
+.herd-row{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.herd-c{font:600 13px/1 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.18);border-radius:99px;padding:9px 13px;min-height:36px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}.herd-c.ok{background:rgba(61,220,132,.2);border-color:rgba(61,220,132,.55)}.herd-c.sel{border-color:var(--gold)}.herd-c svg{width:13px;height:13px}.herd-row p{flex:1 0 100%;margin:2px 2px 0;font-size:14px;color:var(--muted);text-align:left}

@@ -2,10 +2,6 @@
 import { CharacterView } from './CharacterView.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { LAKE } from '../../../shared/world/terrain.js';
-import { Node } from '../engine/scene.js';
-import { buildPet } from '../assets/procedural/items.js';
-import { withQuality } from '../engine/geometry.js';
-import { CHAR_Q } from './CharacterView.js';
 import { ANIM } from '../../../shared/constants.js';
 import { circle } from '../../../shared/world/colliders.js';
 
@@ -15,6 +11,7 @@ export class NPCs {
     const L = getLayout();
     this.list = [];
     for (const n of L.npcs) {
+      if (n.herd) continue; // (Pip has four legs: HerdView draws him)
       const v = new CharacterView(game, { char: n.model === 'snowman' ? 'frosty' : n.model === 'bear' ? 'flurry' : n.model === 'ginger' ? 'gingersnap' : 'jingle' }, { npc: { model: n.model, look: n.look } });
       game.scene.add(v.root);
       this.list.push({ def: n, v, yaw: n.rot, kind: 'npc' });
@@ -32,10 +29,6 @@ export class NPCs {
       v.root.setScale(0.55); game.scene.add(v.root);
       this.penguins.push({ v, t: i * 2.6 });
     }
-    // reindeer in the pen
-    this.deer = [];
-    const deerGeo = game.assets.cached('pet:calf', () => withQuality(CHAR_Q, () => buildPet('calf').smoothNormals(70)));
-    for (let i = 0; i < 2; i++) { const n = new Node(deerGeo, game.mats.flat); n.setScale(2.1); game.scene.add(n); this.deer.push({ n, a: i * 3, t: 0 }); }
   }
 
   // (this.game is the app; the session is this.game.game)
@@ -91,12 +84,6 @@ export class NPCs {
       x += Math.sin(p.t * 0.3 + p.v.phase) * 2;
       p.v.root.visible = Math.hypot(px - x, pz - z) < 80;
       if (p.v.root.visible) p.v.update(dt, { x, y: T.heightAt(x, z), z, yaw, pitch: 0, speed, grounded: true, anim, flags: 0, warmth: 1 });
-    }
-    for (const d of this.deer) {
-      d.t += dt; d.a += dt * 0.25;
-      const x = 32 + Math.cos(d.a) * 3.2, z = -30 + Math.sin(d.a) * 3.2;
-      d.n.setPos(x, T.heightAt(x, z) + Math.abs(Math.sin(d.t * 4)) * 0.05, z);
-      d.n.setRot(0, Math.atan2(-Math.sin(d.a), Math.cos(d.a)), 0);
     }
     void LAKE;
   }

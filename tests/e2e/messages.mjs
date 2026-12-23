@@ -69,6 +69,12 @@ for (const [name, w, h, notch] of SCREENS) {
     for (const [t, q] of [['Snowballs just bounce off him!', 'Get the lamp behind you, then dodge: let HIM crack the ice'], ['The lighthouse shines again!', 'But the foghorn is gone... and there are penguin tracks everywhere'], ['You won back the foghorn!', 'And there\'s something rolled up inside: a scrap of that old invitation!'], ['The igloo is ready!', 'Zzzzz... The ice boat to the lighthouse is yours to borrow'], ['2nd place!', '0:31.4 (best 0:29.0). Torpedo says best of... well, have another go!']]) go(() => ui.banner(t, q));
     go(() => ui.toast('It\'s Captain Grumbleton\'s ice boat. He\'s not letting anyone borrow it... yet.')); go(() => ui.callout('Barrels! Jump them, or burst them with a snowball', 'bad')); go(() => ui.callout('Bop! The seals knock your snowballs on for you', 'good'));
     for (const t of ['Building! Aim with the camera, tap the right side to place, hold to keep placing. Jump and place to build up under your feet', 'Sledding! Push your left thumb to go fast and steer. Swipe down to hop off', "Santa's sleigh is flying over! Look for his gifts, and his golden bell"]) go(() => ui.toast(t, 'tip'));
+    // chapter 4 (v0.32): what the reindeer say, their flying tips, everything said on the way round with Pip
+    const { DEER } = await imp('world/herd.js'), sky = a.game.sky; sky.build();
+    for (const d of DEER) { for (const t of [d.hi, d.win]) go(() => ui.toast(`${d.name}: "${t}"`, 'tip')); go(() => ui.toast(`${d.name}'s flying tip: "${d.tip}"`, 'good')); go(() => ui.reward(d.name + ' is heading home! 8/8', '+80 XP +12 coins')); }
+    for (const c of sky.cues) if (c.text) go(() => ui.toast(`${c.who || c.join}: "${c.text}"`, 'tip'));
+    for (const [t, q] of [['All eight are home!', 'The clearest night of the year. Pip\'s waiting at his springboard'], ['Pip can FLY!', 'Starlight: 208 of 320 · 10 balloons popped'], ['Starlight Night', 'Up, up and AWAY!']]) go(() => ui.banner(t, q));
+    go(() => ui.toast('Something fluttered down in the hay loft over Pip\'s stall...', 'quest')); go(() => ui.toast('Left thumb steers: side to side, up and down. Catch the starlight!', 'tip'));
     for (const z of ZONES) go(() => ui.banner(z.name, (z.sub ? z.sub + ' · ' : '') + 'New place discovered! +50 XP'));
     for (const W of Object.values(X.WONDERS || {})) if (W && W.name) go(() => ui.banner("Today's wonder: " + W.name, W.desc));
     for (const o of a.game.L.hideouts) go(() => ui.discovery(o.name, 'Secret spot 7 of ' + a.game.L.hideouts.length));
@@ -79,6 +85,16 @@ for (const [name, w, h, notch] of SCREENS) {
     window.__clear(); return { n, bad: [...new Set(bad)] };
   });
   ok(`${name} ${w}x${h}: each of the ${one.n} messages is whole, readable and out of the middle`, one.n > 150 && !one.bad.length, JSON.stringify(one.bad.slice(0, 6)));
+  // a reindeer's game on: its bar keeps clear of the warmth bar, the menu button and the messages; then the starlight strip
+  const bars = await p.evaluate(() => {
+    const a = window.__snowtopia, ui = a.ui, bad = [], hit = (x, y) => x.left < y.right - 1 && x.right > y.left + 1 && x.top < y.bottom - 1 && x.bottom > y.top + 1;
+    for (const [n, q, on, off] of [['game', '.bossbar', () => ui.bossBar({ name: 'Cupid', sub: 'catch the cookies 3/8', k: 0.4, warm: true }), () => ui.bossBar(null)], ['flight', '.racebar', () => ui.raceBar({ place: '★ 208', time: '72%', me: 0.7, heads: [] }), () => ui.raceBar(null)]]) {
+      window.__clear(); on(); ui.toast('Cupid: "Oh good, a helper! The oven won\'t stop. CATCH!"', 'tip'); ui.toast('Stand on the gold rings to catch the cookies', 'tip'); ui.banner('Gingerbread Hamlet', 'New place discovered! +50 XP'); bad.push(...window.__check().bad);
+      const r = document.querySelector(q).getBoundingClientRect(); if (r.width < 60 || r.left < 0 || r.right > innerWidth) bad.push(n + ' bar off the screen');
+      for (const e of document.querySelectorAll('.toast,.banner,.hud-tl .warmth,.hud-tr button')) { const o = e.getBoundingClientRect(); if (o.width && hit(r, o)) bad.push(n + ' bar over ' + (e.className || e.id) + ' ' + (e.textContent || '').slice(0, 20)); } off();
+    } window.__clear(); return bad;
+  });
+  ok(`${name}: the bar for a reindeer's game, and the starlight strip, keep clear of everything`, !bars.length, JSON.stringify(bars));
   // a busy moment: a battle call, a room event, the castle panel, notes and news all at once
   const busy = await p.evaluate(async () => {
     const a = window.__snowtopia, ui = a.ui, g = a.game, R = g.transport.room; const { CASTLE_SPOT } = await import('/shared/world/castle.js');

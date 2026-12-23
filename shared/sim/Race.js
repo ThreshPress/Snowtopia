@@ -16,7 +16,7 @@ export class Race {
   message(p, m) {
     if (!this.on || !m || typeof m.a !== 'string') return;
     if (m.a === 'join') this.join(p);
-    else if (m.a === 'leave' && p.race) this.leave(p);
+    else if (m.a === 'leave' && p.race && !p.race.fly) this.leave(p);
   }
   // you can race once the lighthouse is shining (it's Torpedo's next stop after the cellar)
   can(p) { return p.collected.has('delve_lighthouse'); }

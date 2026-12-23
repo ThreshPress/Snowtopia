@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // world spans -150..150 on X and Z
@@ -32,7 +32,7 @@ export const ANIM = { idle: 0, walk: 1, run: 2, air: 3, slide: 4, sled: 5, froze
   // standing stock still, showing off, bumping with a cookie, running in a panic
   under: 12, up: 13, dizzy: 14, tiptoe: 15, statue: 16, taunt: 17, bump: 18, panic: 19 };
 // Bit flags sent with player state.
-export const FLAG = { charging: 1, sprint: 2, grounded: 4, carrying: 8, shield: 16, slowed: 32, frenzy: 64, build: 128, fp: 256, away: 512, crouch: 1024, left: 2048, lean: 4096, block: 8192 };
+export const FLAG = { charging: 1, sprint: 2, grounded: 4, carrying: 8, shield: 16, slowed: 32, frenzy: 64, build: 128, fp: 256, away: 512, crouch: 1024, left: 2048, lean: 4096, block: 8192, ride: 16384 };
 // Stamina: rolls and slides dodge snowballs, blocking soaks them up; both use stamina, which comes back by
 // itself after a short pause. Tuned to be forgiving: three dodges in a row from full, full again in about 3 s.
 export const STAMINA = { max: 100, regen: 34, delay: 0.5, dodge: 26, block: 14, blockHold: 3, parry: 10, perfectDodge: 12, tired: 13 };

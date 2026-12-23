@@ -41,7 +41,7 @@ export const FLATS = [
   { x: 0, z: -56, r: 17, r2: 27, y: 0.4 },
   { x: 0, z: 95, hx: 41, hz: 49.5, r: 0, r2: 10, y: 0.4 }, // Glacier Keep (rectangular)
   { x: -78, z: 84, r: 15, r2: 25, y: 0.3 },
-  { x: 32, z: -30, r: 9, r2: 15, y: 0.3 },
+  { x: 35, z: -32.6, r: 13.5, r2: 19, y: 0.3 }, // the reindeer paddock and the Stables (v0.32)
   { x: -88, z: -32, r: 8, r2: 13 },
   { x: -80, z: 30, r: 9, r2: 14 },
   { x: -112, z: -72, r: 5.5, r2: 8.5 },

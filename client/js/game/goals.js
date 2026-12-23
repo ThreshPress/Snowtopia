@@ -2,6 +2,7 @@
 // height, so the on-screen helper can sit over them). Used by the map's quest marks and by the Guide.
 import { QUESTS } from '../../../shared/content/quests.js';
 import { DELVES } from '../../../shared/world/delves.js';
+import { BARN, LOFT_SCRAP } from '../../../shared/world/herd.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 
 export function questGoals(game, only) {
@@ -25,6 +26,10 @@ export function questGoals(game, only) {
     // the lighthouse (v0.31): Grumbleton's igloo, and Torpedo, who'll race you for the foghorn
     if (step.type === 'pack' && L.igloo) add(L.igloo.x, L.igloo.y + L.igloo.h + 0.8, L.igloo.z, 'ball', 'The igloo', 'star');
     if (step.type === 'race') { const n = L.npcs.find((q) => q.id === 'torpedo'); if (n) add(n.x, n.y + 2.1, n.z, 'flag', 'Torpedo', 'star'); }
+    // Santa's reindeer (v0.32), each where they're hiding; then Pip's springboard, and the loft over his stall
+    if (step.type === 'deer' && g.herd) for (const v of g.herd.places()) { add(v.x, v.y, v.z, 'star', v.name, 'star'); out[out.length - 1].play = v.play; } // (play: you're in the middle of their game)
+    if (step.type === 'fly') { const n = L.npcs.find((q) => q.id === 'pip'); if (n) add(n.x, n.y + n.tagH, n.z, 'star', 'Fly with Pip', 'star', true); }
+    if (step.type === 'collect' && step.kind === 'scrap' && step.item === 4) add(LOFT_SCRAP[0], BARN.y + LOFT_SCRAP[2] + 1.6, LOFT_SCRAP[1], 'star', 'The hay loft', 'star');
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)
     if (step.type === 'home') { const b = L.props.find((q) => q.open === 'cabin'); if (b) add(b.x, b.y + 2.2, b.z, 'star', 'The Family Cabin', 'star', false, 'cabin'); }
     // a delve: its way in (the scrap is waiting down there too: the delve whose scrap it is)

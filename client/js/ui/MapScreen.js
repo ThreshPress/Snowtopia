@@ -1,6 +1,7 @@
 // The overhead map: a painted, shaded relief of the world with drawn trees, buildings and landmarks,
 // live markers (you, friends, quest targets, battle objectives) and touch/mouse pan & zoom.
 // North (up) is -z, matching the minimap. Everything is drawn procedurally; nothing is downloaded.
+import { BARN } from '../../../shared/world/herd.js';
 import { BOWL } from '../../../shared/world/roll.js';
 import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
 import { getLayout } from '../../../shared/world/layout.js';
@@ -130,6 +131,7 @@ function landmarks(L) {
   for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: CAVES[p.id] || 'Cave', small: !!p.small });
   out.push({ x: BOWL.x, z: BOWL.z, icon: 'skate', fill: '#2b3350', name: 'Penguin Bowling' });
   { const c = L.props.find((p) => p.open === 'cabin'); if (c) out.push({ x: c.x, z: c.z, icon: 'house', fill: '#a5563a', name: 'The Family Cabin' }); }
+  out.push({ x: BARN.x, z: BARN.z, icon: 'calf', fill: '#b8323c', name: 'The Stables' });
   if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
@@ -219,6 +221,7 @@ export function paintStatic(ctx, v, opts = {}) {
       case 'giantTree': pine(ctx, x, y, Math.max(7, 6 * s)); ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(x, y - Math.max(7, 6 * s) * 1.25, Math.max(3, 1.1 * s), 0, TAU); ctx.fill(); break;
       case 'rock': if (s > 1) { const r = Math.max(1.5, 1.1 * sc * s); ctx.fillStyle = '#8f9ab0'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r, p.rot || 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#b9c2d3'; ctx.beginPath(); ctx.ellipse(x - r * 0.25, y - r * 0.25, r * 0.6, r * 0.45, p.rot || 0, 0, TAU); ctx.fill(); } break;
       case 'cottage': case 'cabin': house(ctx, x, y, (p.w || 6) * s, (p.d || 5) * s, -p.rot, p.color || '#c94f4f', '#7a3434'); break;
+      case 'stables': house(ctx, x, y, p.w * s, (p.d + 1) * s, -p.rot, '#a3222c', '#5e1620'); break;
       case 'gingerHouse': house(ctx, x, y, (p.w || 5) * s, (p.d || 4.4) * s, -p.rot, '#b86b35', '#7a4220'); break;
       case 'workshop': house(ctx, x, y, (p.w || 22) * s, (p.d || 8) * s, -p.rot, p.color || '#b83a3a', '#6e2222'); break;
       case 'hut': house(ctx, x, y, 4.5 * s, 3.8 * s, -p.rot, p.color || '#8a5a3c', '#5a3a26'); break;

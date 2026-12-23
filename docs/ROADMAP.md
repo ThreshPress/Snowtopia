@@ -12,6 +12,17 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.32: "Starlight Night" (chapter 4 of The Melted Invitation)
+- **The Stables**: a long red barn on the paddock behind the Great Tree, with eight named stalls, Pip's in the middle, a hay loft over it and his springboard out in front. Holly the Herder and her two calves have moved in.
+- **Pip**, Santa's youngest reindeer: the fastest on the ground, and he can't fly. Yet. He runs along with you, hops fences, and has another go at flying (WATCH THIS!) every time somebody gives him a tip.
+- **Round up the Eight**, in any order, each somewhere that suits them and each with a game of their own on the controls you already know: catch Dasher down the sled run, skate beside Dancer, quieten Prancer's hecklers, find Vixen's bush, point the telescope at Comet's stars, catch Cupid's cookies, jump Donder's stomps, tag Blitzen between flashes. Nobody can lose, and family nearby who are looking too share the win. Each flies home to their stall and passes on a flying tip.
+- **Starlight Night**: with all eight home, ride Pip up the path, twice off a springboard (oof), through the shower under the Great Tree and off the third one, up over all of Snowtopia: starlight to catch, star rings for speed, Frost Imps on balloons to pop, the Eight joining in one by one, a palace of ice on the horizon and somebody sitting on a floe all by himself. Then a Pip-landing. He'll take you up again any time, and flies laps of his own.
+- **The fourth scrap** is in the hay loft; with four, Nutmeg lays them side by side and works out what they are. Rewards: Co-Pilot's Goggles (looks only) and a star in a jar for the cabin's trophy shelf.
+- Santa's sleigh was rebuilt: Holly's calves pull it while the Eight are missing, and the Eight once they're home. The calf pet and the lost calves are proper little reindeer too. The penguin chick pet is called Peep now, so there's only one Pip.
+- The quest list shows who's home, with a clue for each one still out.
+- Fixed: on phones and tablets the gold notes (nightfall's moonlight trail, Santa's sleigh, a new quest) had never shown; and held upright, a boss's bar sat on top of the warmth bar.
+- Next: the finale, the Frost Palace: scrap 5, who the invitation was for, and a seat that's been saved for a hundred winters.
+
 ## Done in v0.31: "The Lighthouse Climb" (chapter 3 of The Melted Invitation)
 - **Captain Barnacle Grumbleton**, a huge old walrus, can't nap through the snowball battles next door. Pack his igloo with a dozen snowballs (it grows block by block) and his ice boat is yours to borrow. In any order with chapter 2, once chapter 1 is done.
 - **The Lighthouse Climb** (delve 3): the boathouse cellar, where Bop Seals knock your snowballs on to bells you can't see; the frozen spiral, with imps shoving barrels of confiscated snowballs down at you; the keeper's den (what a lot of tiny scarves); and the lamp gallery, open to the evening sky above a sea of fog.

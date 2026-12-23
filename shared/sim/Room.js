@@ -4,7 +4,7 @@
 import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
-import { QUESTS, NPC_CHATTER, BOT_LINE_GROUPS } from '../content/quests.js';
+import { QUESTS, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
 import { getTerrain } from '../world/terrain.js';
 import { getLayout, inArena, clampArena } from '../world/layout.js';
@@ -20,6 +20,9 @@ import { Mobs } from './Mobs.js';
 import { MOBS } from '../content/mobs.js';
 import { Delves, BOSS } from './delve.js';
 import { Race } from './Race.js';
+import { Herd } from './Herd.js';
+import { Flight, FLY_KEY } from './Flight.js';
+import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
@@ -42,7 +45,7 @@ const WEATHER_LEN = { clear: [90, 80], sparkle: [50, 40], flurries: [80, 70], sn
 const WIGGLE_SEC = 0.3, WIGGLE_FLOOR = 0.45, SLIDE_DODGE = 0.38, SLIDE_DODGE_CD = 0.8;
 
 // messages that wait while someone's in a race on the fjord
-const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv']);
+const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer']);
 
 export class Room {
   constructor(opts = {}) {
@@ -89,7 +92,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -365,6 +368,9 @@ export class Room {
       case 'dlv': return this.delve.message(p, m);
       // the race down the Fjord Run (v0.31): on to the start line, or giving up
       case 'race': return this.race.message(p, m);
+      // the reindeer round-up and the flight on Starlight Night (v0.32)
+      case 'deer': return this.herd.message(p, m);
+      case 'fly': return this.flight.message(p, m);
     }
   }
 
@@ -380,7 +386,7 @@ export class Room {
     const d = Math.hypot(x - p.m.x, z - p.m.z);
     // racing (v0.31): out on the fjord, past the edge of the world, only along the run (Race.moved)
     if (p.race) {
-      if (this.race.moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4; p.blocking = false; }
+      if ((p.race.fly ? this.flight : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly ? FLAG.ride : 0); p.blocking = false; }
       p.lastStateT = this.time;
       return;
     }
@@ -397,7 +403,7 @@ export class Room {
     }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
     if (anim === ANIM.air) p.lastAirT = this.time; // (jumping clears a snow wave)
-    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen || anim > ANIM.zip || anim < 0 ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying);
+    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen || anim > ANIM.zip || anim < 0 ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying | FLAG.ride);
     // crouch only counts on your feet and at crouching speed (otherwise it would just be a smaller hitbox)
     const crouchMax = BASE_SPEED * ch.speed * CROUCH.speed * 1.4 * 1.3 + 1;
     if ((p.flags & FLAG.crouch) && (anim === ANIM.air || anim === ANIM.run || anim === ANIM.slide || anim === ANIM.roll || anim === ANIM.sled || d > crouchMax * dt + 0.6)) p.flags &= ~FLAG.crouch;
@@ -490,7 +496,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick();
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick();
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -575,6 +581,7 @@ export class Room {
       if (this.explore.ev && this.explore.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       if (this.roll.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       if (this.delve.hitBarrel(b, sx, sy, sz, ex, ey, ez)) continue;
+      if (this.herd.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       let victim = null, at = null;
       let head = false;
       for (const p of this.players.values()) {
@@ -1275,6 +1282,8 @@ export class Room {
   questProgressFor(p, step) {
     if (step.type === 'delve') return p.collected.has('delve_' + step.id) ? 1 : 0;
     if (step.type === 'race') return p.collected.has('foghorn') ? 1 : 0;
+    if (step.type === 'deer') return herdCount((k) => p.collected.has(k));
+    if (step.type === 'fly') return p.collected.has(FLY_KEY) ? 1 : 0;
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
     if (step.type === 'rescue') return this.countKind(p, 'calf');
@@ -1283,6 +1292,7 @@ export class Room {
 
   questEvent(p, type, data) {
     if (!this.mode.quests || p.bot) return;
+    if (type === 'freezeImp') this.herd.impFrozen(p); // (Prancer's hecklers)
     let changed = false;
     for (const [qid, st] of Object.entries(p.quests)) {
       const Q = QUESTS[qid];
@@ -1354,6 +1364,12 @@ export class Room {
           }
         }
       }
+      // all four scraps in hand: Nutmeg lays them side by side (v0.32)
+      if (npc.id === 'nutmeg' && !p.collected.has('letter_4') && [1, 2, 3, 4].every((k) => p.collected.has('scrap_' + k))) {
+        p.collected.add('letter_4'); this.send(p.id, { t: 'col', id: 'letter_4' });
+        this.reward(p, { xp: 250, coins: 60 }, 'Four pieces of an old invitation!');
+        return say(LETTER);
+      }
       for (const Q of Object.values(QUESTS)) {
         if (Q.giver !== npc.id || p.quests[Q.id]) continue;
         if (Q.requires && !(p.quests[Q.requires] && p.quests[Q.requires].done)) continue;
@@ -1366,7 +1382,9 @@ export class Room {
     }
     // Flurry is Thunderpaw's grandcub
     if (npc.id === 'thunderpaw' && p.char === 'flurry' && this.rand() < 0.6) return say(['Flurry! My grandcub! Come here, you little fluffball. Hrrrm. Making friends down in the village? Good. Good.']);
-    const chatter = NPC_CHATTER[npc.id] || ['Happy snow day!'];
+    // Sprinkles is Pip's big sister
+    if (npc.id === 'pip' && p.char === 'sprinkles' && this.rand() < 0.6) return say([p.collected.has(FLY_KEY) ? 'SIS! Race you to the lighthouse? In the AIR?' : 'Sis! SIS! Watch this! Were you watching? You weren\'t watching.']);
+    const after = NPC_AFTER[npc.id], chatter = after && p.collected.has(after[0]) && this.rand() < 0.6 ? after[1] : NPC_CHATTER[npc.id] || ['Happy snow day!'];
     say([chatter[Math.floor(this.rand() * chatter.length)]], { shop: npc.shop ? 'toys' : npc.id === 'auntie' ? 'cocoa' : null });
   }
 

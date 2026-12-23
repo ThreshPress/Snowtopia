@@ -21,6 +21,11 @@ function collect(L) {
       // warm light spilling from the front windows onto the snow at night
       const r = p.rot || 0, lz = p.d / 2 + 1.4;
       out.push({ x: p.x + Math.sin(r) * lz, y: T.heightAt(p.x, p.z) + 1.4, z: p.z + Math.cos(r) * lz, r: 7.5, c: [1.0, 0.72, 0.42], k: 1.5, night: true });
+    } else if (p.type === 'stables') { // (a lantern's worth over each row of stalls, and one up in the loft)
+      const c = Math.cos(p.rot), s = Math.sin(p.rot);
+      for (const [lx, y, lz, r] of [[-5.7, 1.9, 1.6, 8], [5.7, 1.9, 1.6, 8], [0, 4.6, 1.2, 6]]) out.push({ x: p.x + lx * c + lz * s, y: T.heightAt(p.x, p.z) + y, z: p.z - lx * s + lz * c, r, c: [1.0, 0.72, 0.42], k: 2.2, night: true });
+    } else if (p.type === 'oven') {
+      out.push({ x: p.x + Math.sin(p.rot) * 1.7, y: T.heightAt(p.x, p.z) + 0.9, z: p.z + Math.cos(p.rot) * 1.7, r: 7, c: [1.0, 0.52, 0.2], k: 2.0, fire: true });
     } else if (p.type === 'campfire') {
       out.push({ x: p.x, y: T.heightAt(p.x, p.z) + 0.75, z: p.z, r: 12, c: [1.0, 0.52, 0.2], k: 3.0, fire: true });
     }
