@@ -460,7 +460,7 @@ export class UI {
     this.renderHotbar(game);
     if (this.isTouch) this.updateTouchHud(game, W);
     // prompt
-    if (game.prompt && !this.dlgEl && !this.modalEl) { h.prompt.classList.remove('hidden'); const lbl = this.isTouch ? `<span class="tap">${icon('talk')}</span>${esc(game.prompt.label)}` : `<kbd>E</kbd>${esc(game.prompt.label)}`; if (h.prompt.dataset.l !== lbl) { h.prompt.dataset.l = lbl; h.prompt.innerHTML = lbl; } }
+    if (game.prompt && !this.dlgEl && !this.modalEl) { h.prompt.classList.remove('hidden'); const lbl = this.isTouch ? `<span class="tap">${icon('talk')}</span>${esc(game.prompt.label)}` : `<kbd>E</kbd>${esc(game.prompt.label)}`; if (h.prompt.dataset.l !== lbl) { h.prompt.dataset.l = lbl; h.prompt.innerHTML = lbl; this.promptR = null; } }
     else h.prompt.classList.add('hidden');
     if (this.touch) this.touch.update(game);
     if (me.frozen) {
@@ -745,6 +745,11 @@ export class UI {
         for (const r of this.msg.rects) if (sx > r.l - 22 && sx < r.r + 22 && sy > r.t - 22 && sy < r.b + 40) sx = r.l > w / 2 ? r.l - 30 : r.r + 30;
         const a = Math.atan2(dy, dx).toFixed(2);
         if (e.a !== a) { e.a = a; e.ar.style.transform = `rotate(${a}rad) translateX(23px)`; }
+      }
+      // the "Talk to..." button keeps its place: a badge that would sit on it waits beside it
+      if (list.length && !this.h.prompt.classList.contains('hidden')) {
+        const r = this.promptR && this.promptR.w === w && this.promptR.h === hgt ? this.promptR.r : (this.promptR = { w, h: hgt, r: this.h.prompt.getBoundingClientRect() }).r; // (measured once per label)
+        if (r.width && sx > r.left - 26 && sx < r.right + 26 && sy > r.top - 26 && sy < r.bottom + 44) sx = sx < (r.left + r.right) / 2 ? r.left - 30 : r.right + 30;
       }
       // close by and in view, the villager's own tag (with its ! or ?) and an imp's name are enough: the badge
       // sits above a villager's tag without the name, and leaves a nearby Frost Imp or Jack to his own tag

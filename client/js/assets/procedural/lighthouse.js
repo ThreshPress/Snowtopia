@@ -4,6 +4,7 @@
 //   main: the building   ice: packed ice   glow: unlit (lamp glass, embers)   sky: the sea of fog and the rooftops
 //   sticking out of it, only drawn while you're up where you can see it
 // The parts that move (seals, bells, barrels, the lamp's ice, the basket) are built by the functions after buildTower.
+import { pole } from './props.js';
 import { GB, EMIT } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
@@ -145,9 +146,9 @@ function cellar(L, D) {
   barrelAt(4.7, 1.0); barrelAt(3.7, 0.8); barrelAt(4.75, 1.95);
   for (const [x, z] of [[-4.9, 26.8], [4.8, 26.6]]) { g.torus(x, 0.1, z, 0.36, 0.1, 14, 6, '#d9c08a', { jitter: 0.02 }); g.torus(x, 0.28, z, 0.32, 0.09, 14, 6, '#cdb27a', { jitter: 0.02 }); }
   // a striped lifebelt and crossed oars on the back wall
-  g.pushT(0.0, 3.4, r.z0 + 0.12, 0, Math.PI / 2); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; g.pushT(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62, -a); g.box(0, -0.09, 0, 0.26, 0.18, 0.5, k % 2 ? REDP : '#ffffff', { jitter: 0.01 }); g.pop(); } g.pop();
-  for (const s of [-1, 1]) { g.pushT(s * 2.6, 3.2, r.z0 + 0.14, 0, 0, s * 0.5); g.box(0, -1.2, 0, 0.08, 2.4, 0.06, PLANK, { jitter: 0.02 }); g.box(0, 0.9, 0, 0.3, 0.7, 0.05, REDP, { jitter: 0.02 }); g.pop(); }
-  for (const z of [6, 14, 22]) lantern(L, 0, r.h - 0.6, z, 0.9);
+  g.pushT(0.0, 3.4, r.z0 + 0.08, 0, Math.PI / 2); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; g.pushT(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62, -a); g.box(0, -0.09, 0, 0.26, 0.18, 0.5, k % 2 ? REDP : '#ffffff', { jitter: 0.01 }); g.pop(); } g.pop();
+  for (const s of [-1, 1]) { g.pushT(s * 2.6, 3.2, r.z0 + 0.03, 0, 0, s * 0.5); g.box(0, -1.2, 0, 0.08, 2.4, 0.06, PLANK, { jitter: 0.02 }); g.box(0, 0.9, 0, 0.3, 0.7, 0.05, REDP, { jitter: 0.02 }); g.pop(); }
+  for (const z of [6, 14, 22]) lantern(L, 0, r.h, z, 1.5);
   for (const z of [6, 13, 20, 26]) for (const s of [-1, 1]) if (!(s < 0 && z === 6)) porthole(L, s * 10.96, 4.6, z, s < 0 ? Math.PI / 2 : -Math.PI / 2);
   for (let z = 1.4; z < 27; z += 2.8) icicleRow(L, -10.6, 10.6, r.h - 0.62, z, 13, z);
 }
@@ -170,10 +171,10 @@ function stair(L, D) {
   for (const l of D.landings) if (l.y > 1) for (const x of [l.x0 + 0.5, l.x1 - 0.5]) g.box(x, l.y - 0.9, l.z0 < 36 ? l.z0 + 0.35 : l.z1 - 0.35, 0.4, 0.5, 0.7, STONED, { jitter: 0.03 });
   rail(g, [5, 0.1, 40.86], [-4.86, 2.6, 40.86], 1.0, 9); rail(g, [-4.86, 2.6, 40.86], [-4.86, 5.2, 31.14], 1.0, 9); rail(g, [-4.86, 5.2, 31.14], [4.86, 7.8, 31.14], 1.0, 9); rail(g, [4.86, 7.8, 31.14], [4.86, 10.4, 40.86], 1.0, 9); rail(g, [4.86, 10.4, 40.86], [-3.34, 10.4, 40.86], 1.0, 8); rail(g, [-3.34, 10.4, 40.86], [-3.34, 10.4, 43.9], 1.0, 3);
   // frozen streams of ice down the inside of the well, and long icicles under the flights
-  for (const [x, z, y, h] of [[-4.7, 34, 5.0, 4.4], [4.7, 36, 8.6, 7.6], [1.5, 31.2, 6.4, 3.4], [-2.4, 40.9, 1.2, 1.2]]) for (let k = 0; k < 4; k++) L.ice.cyl(x + (hsh(k, x) - 0.5) * 0.7, y - h * (0.5 + hsh(x, k) * 0.5), z + (hsh(k, z) - 0.5) * 0.7, 0.16, 0.05, h * (0.5 + hsh(x, k) * 0.5), 6, C.iceLight, { jitter: 0.04 });
-  for (let k = 0; k < 12; k++) L.ice.cyl(-7 + hsh(k, 1) * 14, r.h - 0.6 - 0.9, 29 + hsh(1, k) * 14, 0.08, 0, 0.9 * (0.5 + hsh(k, 2) * 0.5), 5, C.iceLight, { jitter: 0.02 });
+  for (const [x, z, y, h] of [[-4.7, 34, 5.0, 4.4], [4.86, 36, 8.6, 7.6], [1.5, 31.2, 6.4, 3.4], [-2.4, 41.05, 1.6, 1.6]]) for (let k = 0; k < 4; k++) L.ice.cyl(x + (hsh(k, x) - 0.5) * 0.4, y - h * (0.5 + hsh(x, k) * 0.5), z + (hsh(k, z) - 0.5) * 0.4, 0.2, 0.06, h * (0.5 + hsh(x, k) * 0.5), 6, C.iceLight, { jitter: 0.04 });
+  for (let k = 0; k < 12; k++) { const h = 0.7 + hsh(k, 2) * 0.8; L.ice.cyl(-7 + hsh(k, 1) * 14, r.h - h, 29 + hsh(1, k) * 14, 0.09, 0, h, 5, C.iceLight, { jitter: 0.02 }); }
   // a great brass lantern on a long chain down the middle of the well
-  lantern(L, 0, r.h - 0.3, 36, 3.6); lantern(L, 0, r.h - 4.4, 36, 5.2);
+  lantern(L, 0, r.h, 36, 3.9); lantern(L, 0, r.h - 4.4, 36, 5.2);
   // portholes winding up with the stairs, a compass rose on the floor
   for (const [x, y, z, f] of [[-7.96, 6.4, 36, Math.PI / 2], [7.96, 11.4, 36, -Math.PI / 2], [-7.96, 12.6, 36, Math.PI / 2], [0, 9.2, 28.28, 0], [-4.5, 13.0, 28.28, 0], [-5.6, 6.2, 43.72, Math.PI]]) porthole(L, x, y, z, f, 0.5);
   rose(g, 0, 0.012, 36, 2.3);
@@ -269,7 +270,7 @@ function gallery(L, D) {
   for (const yy of [1.14, 2.5, 3.95]) g.torus(l.x, y + yy, l.z, l.r - 0.22, 0.06, 28, 6, BRASS, { jitter: 0 });
   g.lathe(l.x, y + 3.98, l.z, [[l.r + 0.25, 0], [l.r + 0.2, 0.14], [l.r - 0.25, 0.75], [1.1, 1.2], [0.35, 1.5], [0, 1.55]], 24, REDP); g.sphere(l.x, y + 5.6, l.z, 0.24, C.gold, { detail: 1, jitter: 0 }); g.cyl(l.x, y + 5.7, l.z, 0.03, 0.03, 0.7, 5, IRON, J0);
   for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; g.sphere(l.x + Math.sin(a) * 1.3, y + 5.0, l.z + Math.cos(a) * 1.3, 0.55, SNOW, { detail: 1, sy: 0.4, jitter: 0.02 }); }
-  icicleRow(L, l.x - 1.8, l.x + 1.8, y + 4.0, l.z - l.r - 0.12, 9, 3); icicleRow(L, l.x - 1.8, l.x + 1.8, y + 4.0, l.z + l.r + 0.12, 9, 5);
+  for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU, h = 0.25 + hsh(k, 3) * 0.45; L.ice.cyl(l.x + Math.sin(a) * (l.r + 0.19), y + 4.08 - h, l.z + Math.cos(a) * (l.r + 0.19), 0.06, 0, h, 5, C.iceLight, { jitter: 0.02 }); } // (all round the eaves)
 }
 
 // ------------------------------------------------------------------ what you see from up there
@@ -303,7 +304,7 @@ export function buildSeal() { const g = new GB(); sealShape(g); return g; }
 // a ship's bell, hung from its top at the origin
 export function buildBell() {
   const g = new GB();
-  g.torus(0, -0.02, 0, 0.09, 0.03, 10, 5, IRON, { jitter: 0 });
+  g.pushT(0, 0.02, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.09, 0.03, 14, 6, IRON, { jitter: 0 }); g.pop(); g.cyl(0, -0.16, 0, 0.05, 0.07, 0.12, 8, IRON, J0);
   g.lathe(0, -1.14, 0, [[0.62, 0], [0.6, 0.06], [0.47, 0.2], [0.4, 0.55], [0.36, 0.82], [0.2, 1.0], [0.07, 1.04], [0, 1.05]], 20, '#e3ad45'); g.torus(0, -1.08, 0, 0.6, 0.045, 20, 6, '#f6cf74', { jitter: 0 }); g.torus(0, -0.45, 0, 0.39, 0.03, 18, 5, '#b8862f', { jitter: 0 });
   g.cyl(0, -1.2, 0, 0.03, 0.03, 0.5, 5, IRON, J0); g.sphere(0, -1.22, 0, 0.13, IRON, { detail: 1, jitter: 0 });
   return g;
@@ -345,7 +346,7 @@ export function buildLane() {
 export function buildBasket() {
   const g = new GB(), gl = new GB();
   g.cyl(0, 0.05, 0, 0.95, 0.8, 0.85, 16, '#b98a52', { jitter: 0.06 }); g.cyl(0, 0.6, 0, 0.84, 0.84, 0.32, 16, '#6b4a2c', J0); g.torus(0, 0.92, 0, 0.93, 0.08, 20, 6, '#d2a566', { jitter: 0.03 }); for (let k = 0; k < 3; k++) g.torus(0, 0.2 + k * 0.24, 0, 0.84 + k * 0.05, 0.04, 18, 5, '#96683a', { jitter: 0.03 });
-  for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; g.pushT(Math.cos(a) * 0.46, 1.75, Math.sin(a) * 0.46, 0, Math.sin(a) * 0.5, -Math.cos(a) * -0.5); g.cyl(0, -0.95, 0, 0.022, 0.022, 1.9, 5, '#d9c08a', J0); g.pop(); }
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; pole(g, Math.cos(a) * 0.93, 0.9, Math.sin(a) * 0.93, 0, 2.68, 0, 0.022, 0.022, 6, '#d9c08a', J0); }
   g.cyl(0, 2.6, 0, 0.03, 0.03, 1.2, 5, IRON, J0); g.box(0.9, 3.75, 0, 2.3, 0.16, 0.16, REDP, { jitter: 0.02 }); g.box(1.95, 0, 0, 0.2, 3.9, 0.2, REDP, { jitter: 0.02 }); g.cyl(0, 3.55, -0.09, 0.2, 0.2, 0.18, 10, BRASS, J0);
   gl.torus(0, 0.06, 0, 1.12, 0.05, 28, 5, '#ffe08a', { e: EMIT.GLOW, jitter: 0 });
   return { g, gl };

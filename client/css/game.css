@@ -198,7 +198,7 @@ input[type=range]{width:100%;accent-color:var(--ice);height:32px}
 .slot.cons{width:calc(46px*var(--bs));height:calc(46px*var(--bs))}
 .slot .cd{position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.45);transform-origin:bottom;}
 .ammo{position:absolute;bottom:calc(80px*var(--bs) + 14px + var(--safe-b));left:50%;transform:translateX(-50%);font-weight:700;font-size:14px;padding:3px 10px;border-radius:99px;background:rgba(14,24,60,.55);white-space:nowrap}
-.prompt{position:absolute;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);padding:10px 18px;border-radius:16px;background:rgba(255,255,255,.92);color:var(--navy);font-weight:700;display:flex;gap:10px;align-items:center;pointer-events:auto!important;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.prompt{position:absolute;left:50%;width:max-content;max-width:88vw;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);padding:10px 18px;border-radius:16px;background:rgba(255,255,255,.92);color:var(--navy);font-weight:700;display:flex;gap:10px;align-items:center;pointer-events:auto!important;box-shadow:0 8px 20px rgba(0,0,0,.25)}
 .prompt kbd{background:var(--navy);color:#fff;border-radius:8px;padding:2px 8px;font:inherit;font-size:14px}
 .frost{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 50%,rgba(200,235,255,.75) 100%);opacity:0;transition:opacity .4s}
 .hurt{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at var(--hx,50%) 50%,rgba(255,255,255,0) 40%,rgba(255,255,255,.55));}
@@ -894,7 +894,7 @@ body.noanim .wp-b{animation:none}
 .side #msgs .icard .ic-stats,.side #msgs .icard .ic-desc{display:none}
 .side #msgs .icard .ic-perk{grid-column:1/3;margin-top:7px;padding:6px 9px;border-radius:10px}.side #msgs .icard .ic-perk b{font-size:12.5px}.side #msgs .icard .ic-perk span{font-size:12px;line-height:1.25}
 /* things that stay up a while */
-.side #msgs .evcard{padding:7px 11px 8px;border-radius:14px;background:rgba(40,22,78,.78)}.side #msgs .evcard .evtop{font-size:13.5px}.side #msgs .evcard .evt{font-size:12px;white-space:nowrap}
+.side #msgs .evcard{padding:7px 11px 8px;border-radius:14px;background:rgba(40,22,78,.78)}.side #msgs .evcard .evtop{font-size:13.5px;flex-wrap:wrap;gap:1px 7px}.side #msgs .evcard .evtop b{white-space:nowrap;flex:1 0 auto}.side #msgs .evcard .evt{font-size:12px;white-space:nowrap}
 .side #msgs .cpanel{padding:8px 10px 9px;border-radius:14px}.side #msgs .cpanel .cp-h{font-size:13px}.side #msgs .cpanel .cp-teams{justify-content:flex-start;font-size:12.5px;gap:2px 6px}
 .side #msgs .cpanel .cp-modes{justify-content:flex-start;gap:5px;margin-top:6px}.side #msgs .cpanel button{pointer-events:auto;font-size:12px;padding:6px 8px;min-height:32px;min-width:34px;justify-content:center}
 /* (only the mode that's picked is spelled out; the others are their pictures) */

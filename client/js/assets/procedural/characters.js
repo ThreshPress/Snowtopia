@@ -98,7 +98,7 @@ export function buildJingle(pal, o = {}) {
     b.pushT(px, 0.47, pz, a, 0.95);
     blob(b, { c: [0, 0, 0.07], r: [0.06, 0.016, 0.1], seg: 10, rings: 6, col: pal.trim, e: SURF.FABRIC, push: (d) => 1 - 0.45 * Math.max(0, d[2]) * Math.abs(d[0]) * 2 });
     b.pop();
-    if (Math.cos(a) > 0.2 && !lowRes()) bell(b, Math.sin(a) * 0.27, 0.385, Math.cos(a) * 0.27, 0.022);
+    if (Math.cos(a) > 0.2 && !lowRes()) bell(b, Math.sin(a) * 0.226, 0.374, Math.cos(a) * 0.226, 0.024);
   }
   const h = P.head, HY = 0.2;
   const zf = head(h, [0, HY, 0], [0.258, 0.25, 0.248], skin, { push: (d) => 1 + 0.03 * sstep(0.2, 0.6, Math.abs(d[0])) * sstep(0.0, -0.5, d[1]) * Math.max(0, d[2]) });
@@ -132,7 +132,7 @@ export function buildJingle(pal, o = {}) {
   R.mat = { rim: 1, spec: 0.14 };
   // a long, soft, floppy hat; its bell tip swings as you run
   R.defaultHat = (g) => {
-    latheS(g, [[0.25, -0.05], [0.272, -0.035], [0.278, 0.01], [0.27, 0.05], [0.24, 0.07]], { seg: 32, col: pal.trim, e: SURF.FUR });
+    latheS(g, [[0.25, -0.055], [0.284, -0.04], [0.292, 0.01], [0.282, 0.055], [0.236, 0.075]], { seg: 32, col: pal.trim, e: SURF.FUR });
     tube(g, [[0, 0.02, 0], [0, 0.24, -0.03], [0, 0.4, -0.08], [0, 0.48, -0.15]], (t) => 0.24 * Math.pow(1 - t, 0.95) + 0.038, { seg: 26, sub: 6, caps: 'none', col: (t) => mixc(pal.main, mixc(pal.main, '#ffffff', 0.12), t), e: SURF.FABRIC });
   };
   R.hatExtra = { pivot: [0, 0.48, -0.15], amp: 0.5, axis: 'x', build: (g) => { tube(g, [[0, 0, 0], [0, 0.0, -0.07], [0, -0.05, -0.13], [0, -0.11, -0.16]], (t) => 0.038 * (1 - t * 0.6), { seg: 14, col: pal.main, e: SURF.FABRIC, caps: 'end' }); bell(g, 0, -0.14, -0.165, 0.04); } };
@@ -229,13 +229,13 @@ export function buildFlurry(pal, o = {}) {
   for (const s of [-1, 1]) {
     const a = P[s < 0 ? 'armL' : 'armR'];
     // a thick, soft arm with a little bend at the elbow
-    tube(a, [[0, 0.05, -0.01], [s * 0.025, -0.24, 0.0], [0, -0.52, 0.05]], (t) => 0.148 - 0.03 * t, { seg: 18, sub: 4, col: furCol, e: SURF.FUR, caps: 'start' });
+    tube(a, [[0, 0.05, -0.01], [s * 0.025, -0.24, 0.0], [0, -0.59, 0.055]], (t) => 0.148 - 0.034 * t, { seg: 18, sub: 4, col: furCol, e: SURF.FUR, caps: 'start' });
     // big soft paws: a palm, three chunky fingers, a thumb
     blob(a, { c: [0, -0.645, 0.06], r: [0.13, 0.13, 0.11], seg: 18, rings: 12, col: face, e: SURF.SKIN });
     for (let i = -1; i <= 1; i++) blob(a, { c: [i * 0.058, -0.76, 0.1], r: [0.04, 0.052, 0.04], seg: 10, rings: 6, col: face, e: SURF.SKIN });
     blob(a, { c: [-s * 0.1, -0.63, 0.12], r: [0.042, 0.046, 0.042], seg: 10, rings: 6, col: face, e: SURF.SKIN });
   }
-  R.hand = [0, -0.7, 0.1]; R.hatY = 0.6; R.hatR = 0.34; R.height = 1.95; R.scarfY = 0.98; R.scarfR = 0.34;
+  R.hand = [0, -0.7, 0.1]; R.hatY = 0.6; R.hatR = 0.34; R.fit = [0.47, 0.315]; R.height = 1.95; R.scarfY = 0.98; R.scarfR = 0.34;
   R.defaultHat = null;
   R.mat = { rim: 1.1, spec: 0.05 };
   R.ao = { k: 0.55, max: 0.22, r: 0.08, grad: 0.08 };
@@ -278,7 +278,7 @@ export function buildWaddles(pal, o = {}) {
     blob(a, { r: [0.07, 0.27, 0.15], seg: 22, rings: 16, e: SURF.BASE, push: (d) => 1 - 0.35 * Math.max(0, -d[1]) * Math.max(0, -d[1]), col: (d) => mixc(dark, mixc(dark, belly, 0.35), sstep(0.0, 0.6, -d[0] * s)) });
     a.pop();
   }
-  R.hand = [0, -0.45, 0.08]; R.hatY = 0.4; R.hatR = 0.27; R.height = 1.25; R.scarfY = 0.84; R.scarfR = 0.28;
+  R.hand = [0, -0.45, 0.08]; R.hatY = 0.4; R.hatR = 0.27; R.fit = [0.365, 0.262]; R.height = 1.25; R.scarfY = 0.84; R.scarfR = 0.28;
   R.style = { waddle: true };
   R.mat = { rim: 1, spec: 0.35 };
   R.defaultHat = (g) => {
@@ -323,7 +323,7 @@ export function buildGingersnap(pal, o = {}) {
     blob(a, { ...ao, seg: 22, rings: 16, col: dough, e: SURF.SKIN });
     pipe(a, zig(blobZ(ao), 0, -0.3, 0.06, 5, 0.013, 0.004), 0.011);
   }
-  R.hand = [0, -0.42, 0.06]; R.hatY = 0.55; R.hatR = 0.26; R.height = 1.35; R.scarfY = 0.5; R.scarfR = 0.2;
+  R.hand = [0, -0.42, 0.06]; R.hatY = 0.55; R.hatR = 0.26; R.fit = [0.44, 0.262]; R.height = 1.35; R.scarfY = 0.5; R.scarfR = 0.2;
   R.mat = { rim: 0.9, spec: 0.24 };
   R.defaultHat = (g) => {
     // a candy-cane hair clip with twisting stripes
@@ -377,7 +377,7 @@ export function buildSprinkles(pal, o = {}) {
     fluffBand(a, -0.36, 0.06, 0.06, 0.065, 0.024, 7, fluff, { seg: 18 });
     blob(a, { c: [0, -0.48, 0.01], r: [0.058, 0.06, 0.058], seg: 16, rings: 10, col: hoof, e: SURF.GLOSS });
   }
-  R.hand = [0, -0.5, 0.07]; R.hatY = 0.42; R.hatR = 0.22; R.height = 1.6; R.scarfY = 0.5; R.scarfR = 0.18;
+  R.hand = [0, -0.5, 0.07]; R.hatY = 0.42; R.hatR = 0.22; R.fit = [0.385, 0.224]; R.height = 1.6; R.scarfY = 0.5; R.scarfR = 0.18;
   R.defaultHat = null;
   R.mat = { rim: 1.05, spec: 0.12 };
   // floppy ears and a fluffy tail
@@ -385,7 +385,7 @@ export function buildSprinkles(pal, o = {}) {
     blob(g, { c: [0, 0.085, 0], r: [0.048, 0.1, 0.03], seg: 16, rings: 12, e: SURF.FUR, push: (d) => 1 - 0.35 * Math.max(0, d[1]) ** 2, col: (d) => mixc(fur, '#ffb3bd', 0.7 * sstep(0.2, 0.8, d[2]) * sstep(0.9, 0.3, Math.abs(d[1]))) });
   } });
   R.extras.push({ part: 'body', pivot: [0, 0.3, -0.29], axis: 'x', amp: 0.8, stiff: 40, build: (g) => {
-    blob(g, { c: [0, 0.02, -0.03], r: [0.05, 0.065, 0.045], seg: 14, rings: 10, col: fur, e: SURF.FUR });
+    blob(g, { c: [0, 0.01, 0.005], r: [0.052, 0.065, 0.07], seg: 14, rings: 10, col: fur, e: SURF.FUR });
     for (let i = 0; i < 3; i++) blob(g, { c: [(i - 1) * 0.03, 0.05 + (i % 2) * 0.02, -0.07], r: 0.04, seg: 10, rings: 7, col: fluff, e: SURF.FUR });
   } });
   return R;
@@ -588,10 +588,11 @@ export function buildMrsClaus(pal) {
   apronPanel(b, [[0.418, -0.21], [0.388, -0.05], [0.333, 0.12], [0.285, 0.26]], apron, { half: 0.78, scallop: true });
   tube(b, ringPts(0.27, 0.279, 0.279, 32), 0.012, { seg: 6, raw: true, col: apron, e: SURF.FABRIC, caps: 'none' });
   for (const s of [-1, 1]) blob(b, { c: [s * 0.05, 0.27, -0.285], r: [0.05, 0.028, 0.02], seg: 10, rings: 6, col: apron, e: SURF.FABRIC });
-  blob(b, { c: [0, 0.48, 0.0], r: [0.25, 0.2, 0.22], seg: 30, rings: 20, col: red, e: SURF.FABRIC });
+  blob(b, { c: [0, 0.46, 0.0], r: [0.25, 0.23, 0.225], seg: 30, rings: 20, col: red, e: SURF.FABRIC });
   fluffBand(b, 0.69, 0.15, 0.14, 0.09, 0.06, 10, fur);
   const h = P.head, HY = 0.2;
   const zf = head(h, [0, HY, 0], [0.235, 0.235, 0.225], skin);
+  blob(h, { c: [0, -0.01, -0.01], r: [0.095, 0.12, 0.09], seg: 18, rings: 12, col: skin, e: SURF.SKIN }); // (her neck)
   for (const s of [-1, 1]) blob(h, { c: [s * 0.228, HY, -0.01], r: [0.03, 0.05, 0.038], seg: 12, rings: 8, col: skin, e: SURF.SKIN });
   const ex = 0.083, ey = HY + 0.012, er = 0.05;
   for (const s of [-1, 1]) eye(h, s * ex, ey, zf(s * ex, ey) - er * 0.52, er, { side: s, iris: '#5a8a4a', lidCol: skin, lash: '#4a3a34', lid: 1.08, lower: 0.42, lashes: true });
@@ -600,7 +601,7 @@ export function buildMrsClaus(pal) {
   blob(h, { c: [0, HY - 0.035, zf(0, HY - 0.035) - 0.006], r: [0.03, 0.026, 0.028], seg: 12, rings: 8, col: mix(skin, '#e0907a', 0.25), e: SURF.SKIN });
   mouth(h, zf, 0, HY - 0.092, 0.05, 0.032, { open: 0.75 });
   // snowy hair swept up into a round bun, with a sprig of holly
-  blob(h, { c: [0, HY + 0.015, -0.012], r: [0.248, 0.248, 0.24], seg: 32, rings: 22, e: SURF.FUR, col: (d) => mixc(hair, '#c9ced8', 0.3 * sstep(0.3, -0.6, d[1])), keep: (d) => d[1] > 0.36 || (d[2] < 0.32 && d[1] > -0.3) });
+  blob(h, { c: [0, HY + 0.015, -0.012], r: [0.248, 0.248, 0.24], seg: 32, rings: 22, e: SURF.FUR, col: (d) => mixc(hair, '#c9ced8', 0.3 * sstep(0.3, -0.6, d[1])), push: (d) => 0.9 + 0.1 * Math.max(sstep(0.2, 0.36, d[1] - 0.12 * Math.max(0, d[2])), sstep(-0.3, -0.12, -d[2]) * sstep(-0.62, -0.42, d[1])) });
   for (let i = 0; i < 5; i++) { const x0 = -0.14 + i * 0.07, y0 = HY + 0.165 - Math.abs(x0) * 0.3; lock(h, [[x0, y0, zf(x0, y0) - 0.004], [x0 * 1.05, y0 + 0.07, zf(x0, y0 + 0.05) - 0.03], [x0 * 0.9, y0 + 0.12, zf(x0, y0 + 0.08) - 0.09]], 0.03, hair, { e: SURF.FUR }); }
   blob(h, { c: [0, HY + 0.27, -0.08], r: [0.105, 0.09, 0.1], seg: 18, rings: 12, col: hair, e: SURF.FUR });
   tube(h, [[-0.06, HY + 0.3, -0.03], [0, HY + 0.345, -0.05], [0.07, HY + 0.31, -0.07], [0.03, HY + 0.27, -0.0]], 0.02, { seg: 8, col: mix(hair, '#c9ced8', 0.4), e: SURF.FUR });
@@ -713,23 +714,30 @@ export function buildBjorn(pal) {
   // a barrel chest and a big belly in the flannel shirt, tucked into the jeans
   const bo = { c: [0, 0.5, 0.03], r: [0.56, 0.6, 0.48], push: (d) => 1 + 0.06 * Math.max(0, -d[1]) - 0.08 * Math.max(0, d[1]) * Math.max(0, d[1]) };
   blob(b, { ...bo, seg: 40, rings: 28, e: SURF.FABRIC, col: (d, q) => plaid(q[0] + q[2] * 0.4, q[1]) });
-  latheS(b, [[0.44, -0.04], [0.49, 0.02], [0.52, 0.12]], { c: [0, 0, 0.03], seg: 36, col: jean, e: SURF.FABRIC });
-  tube(b, ringPts(0.08, 0.5, 0.47, 34, 0, 0.03), 0.045, { seg: 8, raw: true, col: '#3a2418', e: SURF.GLOSS, caps: 'none' });
-  blob(b, { c: [0, 0.08, 0.51], r: [0.075, 0.06, 0.02], seg: 12, rings: 8, col: '#c9ced8', e: SURF.GLOSS });
+  // (the jeans come up over the bottom of his belly, all the way round, closed underneath)
+  latheS(b, [[0, -0.15], [0.2, -0.145], [0.37, -0.1], [0.455, 0.0], [0.502, 0.11], [0.522, 0.2], [0.515, 0.235]], { c: [0, 0, 0.03], sz: 0.86, seg: 40, col: (t) => mixc(jean, jeanD, 0.45 * (1 - t)), e: SURF.FABRIC });
+  tube(b, ringPts(0.2, 0.527, 0.453, 40, 0, 0.03), 0.034, { seg: 8, raw: true, col: '#3a2418', e: SURF.GLOSS, caps: 'none' });
+  blob(b, { c: [0, 0.2, 0.505], r: [0.085, 0.06, 0.022], seg: 14, rings: 8, col: C.gold, e: SURF.GLOSS });
+  blob(b, { c: [0, 0.2, 0.522], r: [0.05, 0.032, 0.012], seg: 12, rings: 6, col: '#3a2418', e: SURF.GLOSS });
   // broad shoulders, and a pair of braces over them
   blob(b, { c: [0, 0.98, -0.02], r: [0.5, 0.24, 0.36], seg: 32, rings: 20, e: SURF.FABRIC, col: (d, q) => plaid(q[0], q[1] + q[2] * 0.3) });
-  const zb = blobZ(bo);
+  const zb = blobZ(bo), back = (x, y) => Math.min(0.03 - (zb(x, y) > -1 ? zb(x, y) - 0.03 : 0), y > 0.8 ? -0.02 - 0.36 * Math.sqrt(Math.max(0, 1 - (x / 0.5) ** 2 - ((y - 0.98) / 0.24) ** 2)) : 9);
   for (const sx of [-1, 1]) {
-    const pts = []; for (let i = 0; i <= 6; i++) { const y = 0.12 + i * 0.15, x = sx * (0.2 + i * 0.012); pts.push([x, y, Math.max(zb(x, y), y > 0.9 ? 0.3 : -9) + 0.018]); }
-    pts.push([sx * 0.27, 1.17, 0.12], [sx * 0.27, 1.17, -0.18]);
-    tube(b, pts, 0.03, { seg: 6, col: '#b8263c', e: SURF.FABRIC, caps: 'none' });
-    blob(b, { c: [sx * 0.2, 0.15, zb(sx * 0.2, 0.15) + 0.02], r: [0.028, 0.028, 0.012], seg: 10, rings: 6, col: C.gold, e: SURF.GLOSS });
+    const pts = []; for (let i = 0; i <= 5; i++) { const y = 0.21 + i * 0.14, x = sx * (0.2 + i * 0.012); pts.push([x, y, Math.max(zb(x, y), y > 0.85 ? 0.3 : -9) + 0.014]); }
+    // (over the shoulder, and crossing between his shoulder blades)
+    pts.push([sx * 0.27, 1.09, 0.255], [sx * 0.27, 1.182, 0.09], [sx * 0.255, 1.18, -0.12]); for (const [x, y] of [[0.2, 1.06], [0.1, 0.9], [0.0, 0.76], [-0.09, 0.6], [-0.16, 0.42], [-0.2, 0.24]]) pts.push([sx * x, y, back(sx * x, y) - 0.012 - (sx > 0 ? 0.008 : 0)]);
+    tube(b, pts, 0.03, { seg: 6, sub: 4, col: '#b8263c', e: SURF.FABRIC, caps: 'none', sx: 0.7 });
+    blob(b, { c: [sx * 0.2, 0.25, zb(sx * 0.2, 0.25) + 0.026], r: [0.03, 0.03, 0.014], seg: 10, rings: 6, col: C.gold, e: SURF.GLOSS });
   }
-  // the axe slung across his back
-  b.pushT(0, 0.7, -0.5, 0, 0, 0.7);
-  tube(b, [[0, -0.55, 0], [0, 0.55, 0]], 0.03, { seg: 8, col: '#b07c52', e: SURF.BASE, caps: 'both' });
-  b.box(0.08, 0.36, -0.02, 0.22, 0.24, 0.035, '#aab4c4', { jitter: 0 });
-  b.box(-0.03, 0.42, -0.02, 0.08, 0.12, 0.05, '#3a3f4f', { jitter: 0 });
+  // the axe, through a leather loop where his braces cross
+  blob(b, { c: [0, 0.76, back(0, 0.76) - 0.02], r: [0.075, 0.09, 0.022], seg: 14, rings: 8, col: '#6b4228', e: SURF.BASE });
+  b.pushT(0, 0.74, back(0, 0.74) - 0.055, 0, 0.1, 0.7);
+  tube(b, [[0, -0.55, 0], [0, 0.0, 0], [0, 0.5, 0]], 0.03, { seg: 8, col: '#b07c52', e: SURF.BASE, caps: 'both' });
+  for (const y of [-0.05, 0.05]) tube(b, ringPts(y, 0.04, 0.045, 14), 0.014, { seg: 5, raw: true, col: '#4a2c1a', e: SURF.BASE, caps: 'none' });
+  // (a proper axe head: a wedge with a curved bright edge, fitted over the handle)
+  b.box(0, 0.36, 0, 0.13, 0.17, 0.085, '#59657a', { jitter: 0, bevel: 0 });
+  { const e0 = [[0.06, 0.375, 0.036], [0.2, 0.335, 0.014], [0.255, 0.445, 0.004], [0.2, 0.555, 0.014], [0.06, 0.515, 0.036]], St = rgb('#8d99ad'), Ed = rgb('#dfe7f2');
+    for (const f of [1, -1]) { const q = e0.map(([x, y, z]) => [x, y, z * f]); const T = (a, c, d, k) => (f > 0 ? b.tri3(a, c, d, k[0], k[1], k[2], SURF.GLOSS) : b.tri3(a, d, c, k[0], k[2], k[1], SURF.GLOSS)); T(q[0], q[1], q[2], [St, St, Ed]); T(q[0], q[2], q[4], [St, Ed, St]); T(q[4], q[2], q[3], [St, Ed, St]); } }
   b.pop();
   const h = P.head, HY = 0.24;
   const zf = head(h, [0, HY, 0], [0.24, 0.25, 0.235], skin);
@@ -751,15 +759,18 @@ export function buildBjorn(pal) {
   // the moustache over a big grin
   for (const s of [-1, 1]) lock(h, [[s * 0.01, HY - 0.075, zm(s * 0.01, HY - 0.075) + 0.012], [s * 0.08, HY - 0.095, zm(s * 0.08, HY - 0.095) + 0.008], [s * 0.15, HY - 0.08, zm(s * 0.15, HY - 0.08) - 0.006]], 0.045, hair, { e: SURF.FUR });
   mouth(h, zm, 0, HY - 0.125, 0.055, 0.036, { open: 0.75, inside: '#6a2430' });
-  // two chickadees peeking out of the beard: black caps and bibs, white cheeks, little beaks
-  for (const [cx, cy, sd] of [[-0.13, HY - 0.3, -1], [0.11, HY - 0.46, 1]]) {
-    const cz = zm(cx, cy) - 0.02;
-    blob(h, { c: [cx, cy, cz], r: [0.05, 0.045, 0.045], seg: 12, rings: 8, col: '#f4efe6', e: SURF.FUR });
-    blob(h, { c: [cx, cy + 0.025, cz - 0.005], r: [0.052, 0.03, 0.047], seg: 12, rings: 6, col: '#1d1d22', e: SURF.FUR });
-    blob(h, { c: [cx, cy - 0.03, cz + 0.02], r: [0.022, 0.018, 0.02], seg: 8, rings: 5, col: '#1d1d22', e: SURF.FUR });
-    for (const s of [-1, 1]) blob(h, { c: [cx + s * 0.024, cy + 0.008, cz + 0.038], r: 0.009, seg: 8, rings: 5, col: '#0d0d10', e: SURF.GLOSS });
-    tube(h, [[cx, cy - 0.004, cz + 0.042], [cx + sd * 0.004, cy - 0.006, cz + 0.068]], (t) => 0.008 * (1 - t), { seg: 5, col: '#3a3030', caps: 'end' });
-  }
+  // two chickadees live with him: one looks out of the beard, the other rides on his shoulder
+  const bird = (g, k) => { // (faces +z, sitting at y 0)
+    const buff = '#f0d9b4', cap = '#2a2a33', grey = '#8d97a8';
+    blob(g, { c: [0, 0.062 * k, 0], r: [0.052 * k, 0.058 * k, 0.062 * k], seg: 16, rings: 12, col: (d) => mixc(buff, grey, sstep(-0.05, -0.4, d[2] - d[1] * 0.3)), e: SURF.FUR });
+    blob(g, { c: [0, 0.128 * k, 0.022 * k], r: [0.046 * k, 0.043 * k, 0.045 * k], seg: 16, rings: 12, col: (d) => (d[1] > 0.22 - Math.max(0, d[2]) * 0.12 ? rgb(cap) : d[1] < -0.45 && d[2] > 0 ? rgb(cap) : rgb('#fffaf0')), e: SURF.FUR });
+    for (const q of [-1, 1]) { blob(g, { c: [q * 0.021 * k, 0.136 * k, 0.06 * k], r: 0.0085 * k, seg: 8, rings: 6, col: '#0d0d10', e: SURF.GLOSS }); blob(g, { c: [q * 0.047 * k, 0.062 * k, -0.012 * k], r: [0.014 * k, 0.038 * k, 0.05 * k], seg: 12, rings: 8, col: '#6f7a8e', e: SURF.FABRIC }); }
+    tube(g, [[0, 0.123 * k, 0.06 * k], [0, 0.119 * k, 0.09 * k]], (t) => 0.012 * k * (1 - t * 0.85), { seg: 6, col: '#ffb03a', e: SURF.GLOSS, caps: 'end' });
+    tube(g, [[0, 0.06 * k, -0.04 * k], [0, 0.05 * k, -0.115 * k]], 0.016 * k, { seg: 6, col: '#6f7a8e', e: SURF.FABRIC, sx: 1.6 });
+  };
+  { const cx = -0.135, cy = HY - 0.36; h.pushT(cx, cy, zm(cx, cy) - 0.045, -0.35, 0.05); bird(h, 1.15); h.pop(); }
+  for (let i = 0; i < 4; i++) clump(h, -0.21 + i * 0.05, HY - 0.33, zm(-0.13, HY - 0.36) - 0.02, 0.1, -1, 0.15, 0.09, 0.034, i % 2 ? hairD : hair); // (tucked in)
+  b.pushT(0.425, 1.095, 0.02, 0.35); bird(b, 1.35); b.pop();
   // ginger hair at the back, under the toque
   blob(h, { c: [0, HY + 0.02, -0.03], r: [0.25, 0.23, 0.24], seg: 28, rings: 18, col: hair, e: SURF.FUR, keep: (d) => d[2] < 0.2 });
   for (const s of [-1, 1]) {

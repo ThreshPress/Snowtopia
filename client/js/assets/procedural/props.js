@@ -2,6 +2,7 @@
 // Each builder receives layer builders {main, ice, cave} already transformed to the prop's
 // world placement, plus the prop record from shared/world/layout.js.
 import { stables, hay, oven } from './stables.js';
+import { cliff, squarish, dome, boulder, hsh } from './rocks.js';
 import { EMIT, GQ } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { hexToRgb } from '../../engine/math3d.js';
@@ -17,21 +18,34 @@ let lightIdx = 0;
 export function bulb(g, x, y, z, r = 0.075) {
   g.sphere(x, y, z, r, C.lights[lightIdx++ % C.lights.length], { detail: 0, e: EMIT.TWINKLE, jitter: 0 });
 }
+// a thin cord from a to b (three-sided: it's only ever a line)
+export function cord(g, ax, ay, az, bx, by, bz, r = 0.016, col = '#2f4a3c') {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1, ux = dx / l, uy = dy / l, uz = dz / l, h = Math.hypot(ux, uz), s = h > 0.1 ? [uz / h, 0, -ux / h] : [1, 0, 0], t = [uy * s[2] - uz * s[1], uz * s[0] - ux * s[2], ux * s[1] - uy * s[0]], c = hexToRgb(col);
+  const P = (k, x, y, z) => { const a = (k / 3) * TAU, ca = Math.cos(a) * r, sa = Math.sin(a) * r; return [x + s[0] * ca + t[0] * sa, y + s[1] * ca + t[1] * sa, z + s[2] * ca + t[2] * sa]; };
+  for (let k = 0; k < 3; k++) { const p = P(k, ax, ay, az), q = P(k + 1, ax, ay, az), u = P(k + 1, bx, by, bz), v = P(k, bx, by, bz); g.quad(p, q, u, v, c); }
+}
+// string lights on their cord. The two ends are where it's tied: put them on (or in) something
 export function lightsAlong(g, ax, ay, az, bx, by, bz, spacing = 0.5, sag = 0.12, r = 0.075) {
-  const L = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(2, Math.round(L / spacing));
+  const L = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(2, Math.round(L / spacing)), at = (i) => { const t = i / n; return [ax + (bx - ax) * t, ay + (by - ay) * t - Math.sin(Math.PI * t) * sag, az + (bz - az) * t]; };
+  for (let i = 0; i < n; i++) cord(g, ...at(i), ...at(i + 1));
   for (let i = 0; i <= n; i++) {
     const t = i / n, s = Math.sin(Math.PI * t) * sag;
     bulb(g, ax + (bx - ax) * t, ay + (by - ay) * t - s, az + (bz - az) * t, r);
   }
 }
+// a round bar from a to b
+export function pole(g, ax, ay, az, bx, by, bz, r0, r1 = r0, seg = 6, col = C.wood, o = {}) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz);
+  g.pushT(ax, ay, az, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / l)))); g.cyl(0, 0, 0, r1, r0, l, seg, col, { jitter: 0.02, ...o }); g.pop();
+}
 export function stripedPole(g, x, y, z, r, h, a = C.red, b = C.white, band = 0.28) {
   const n = Math.ceil(h / band);
-  for (let i = 0; i < n; i++) g.cyl(x, y + i * band, z, r, r, Math.min(band, h - i * band), 8, i % 2 ? a : b, { jitter: 0.02, caps: i === n - 1 || i === 0 });
+  for (let i = 0; i < n; i++) g.cyl(x, y + i * band, z, r, r, Math.min(band, h - i * band), 8, i % 2 ? a : b, { jitter: 0.02, bevel: 0, caps: i === n - 1 || i === 0 });
 }
-function icicles(g, x0, x1, y, z, seed = 1) {
+function icicles(g, x0, x1, y, z, seed = 1) { // (y, z: the eave's lower edge)
   for (let x = x0; x <= x1; x += 0.32) {
     const h = 0.18 + ((Math.sin(x * 12.9 + seed) * 43758.5) % 1 + 1) % 1 * 0.42;
-    g.cyl(x, y - h, z, 0.055, 0, h, 4, C.iceLight, { jitter: 0.02 });
+    g.cyl(x, y - h, z - Math.sign(z) * 0.07, 0.062, 0, h + 0.09, 5, C.iceLight, { jitter: 0.02 }); // (grown into the eave, not hung in front of it)
   }
 }
 function snowCap(g, x, y, z, sx, sz, h = 0.18) { g.box(x, y, z, sx, h, sz, C.snow, { taper: 0.12, jitter: 0.02, ...(GQ.bevel ? { round: 0.45 } : {}) }); }
@@ -94,8 +108,8 @@ export function cottage(L, p) {
     for (const s of [-1, 1]) g.box(s * (dw / 2 + 0.07), F, fz, 0.14, dh + 0.07, 0.12, C.white, { jitter: 0 });
     g.box(0, F + dh, fz, dw + 0.28, 0.14, 0.12, C.white, { jitter: 0 });
     openDoor(L, p, C.door);
-    g.pushT(0, F + dh + 0.42, fz + 0.1, 0, Math.PI / 2); g.torus(0, 0, 0, 0.22, 0.075, 10, 5, C.pine); g.pop();
-    g.sphere(0, F + dh + 0.22, fz + 0.16, 0.07, C.red, { detail: 0 });
+    g.pushT(0, F + dh + 0.42, fz + 0.055, 0, Math.PI / 2); g.torus(0, 0, 0, 0.22, 0.075, 14, 6, C.pine); g.pop();
+    g.sphere(0, F + dh + 0.22, fz + 0.13, 0.07, C.red, { detail: 0 });
     g.box(0, 0, fz + 0.25, dw + 0.5, F * 0.5, 0.5, C.stone, { top: '#c9c3b8', jitter: 0.04 });
     furnish(L, p);
   } else {
@@ -122,7 +136,7 @@ export function cottage(L, p) {
   // roof (coloured) + snow layer + overhang drips
   g.roof(0, H, 0, w + 0.6, d + 0.9, R, roof, { side: p.old ? C.woodDark : wall });
   g.roof(0, H + 0.16, 0, w + 0.42, d + 1.06, R + 0.1, C.snow, { side: C.snowShade });
-  for (let x = -w / 2; x <= w / 2; x += 0.55) for (const s of [-1, 1]) g.sphere(x, H + 0.1, s * (d / 2 + 0.5), 0.17, C.snow, { detail: 0, sy: 0.6, jitter: 0.02 });
+  for (const s of [-1, 1]) pole(g, -w / 2 - 0.2, H + 0.13, s * (d / 2 + 0.48), w / 2 + 0.2, H + 0.13, s * (d / 2 + 0.48), 0.11, 0.11, 9, C.snow, { jitter: 0.01 });
   icicles(g, -w / 2, w / 2, H + 0.02, fz + 0.48, p.v || 0);
   icicles(g, -w / 2, w / 2, H + 0.02, -fz - 0.48, (p.v || 0) + 3);
   // chimney
@@ -133,11 +147,11 @@ export function cottage(L, p) {
   if (p.lit) lightsAlong(g, -w / 2 - 0.2, H + 0.05, fz + 0.5, w / 2 + 0.2, H + 0.05, fz + 0.5, 0.42, 0.12);
   if (p.shop) {
     // striped awning + sign
-    for (let i = 0; i < 8; i++) g.pushT(-w * 0.42 + i * (w * 0.84 / 7), 2.75, fz + 0.55, 0, -0.45).box(0, 0, 0, w * 0.84 / 7 + 0.02, 0.06, 1.0, i % 2 ? C.white : C.red, { jitter: 0 }).pop();
+    for (let i = 0; i < 8; i++) g.pushT(-w * 0.42 + i * (w * 0.84 / 7), 2.75, fz + 0.45, 0, 0.42).box(0, 0, 0, w * 0.84 / 7 + 0.02, 0.06, 1.05, i % 2 ? C.white : C.red, { jitter: 0, bevel: 0 }).pop();
+    for (const s of [-1, 1]) { pole(g, s * w * 0.45, 2.3, fz, s * w * 0.45, 2.58, fz + 0.88, 0.035, 0.035, 6, C.iron); pole(g, s * w * 0.45, 2.96, fz, s * w * 0.45, 2.58, fz + 0.88, 0.035, 0.035, 6, C.iron); } pole(g, -w * 0.47, 2.59, fz + 0.88, w * 0.47, 2.59, fz + 0.88, 0.03, 0.03, 6, C.iron);
+    for (const s of [-1, 1]) g.box(s * 1.2, H + 0.02, fz + 0.5, 0.12, 0.95, 0.16, C.woodDark, { jitter: 0 }); // (on two posts at the eave)
     g.box(0, H + 0.2, fz + 0.62, 3.2, 0.9, 0.16, C.gold);
     g.box(0, H + 0.28, fz + 0.72, 2.9, 0.7, 0.06, C.red, { e: EMIT.WINDOW });
-    // toy train on sign
-    g.box(-0.7, H + 0.45, fz + 0.8, 0.5, 0.3, 0.06, C.white, { e: EMIT.WINDOW }); g.box(-0.2, H + 0.45, fz + 0.8, 0.4, 0.22, 0.06, C.white, { e: EMIT.WINDOW }); g.box(0.25, H + 0.45, fz + 0.8, 0.4, 0.22, 0.06, C.white, { e: EMIT.WINDOW });
   }
   // snow drifts along walls
   g.sphere(-w / 2 - 0.1, 0.05, d * 0.2, 0.7, C.snow, { detail: 0, sy: 0.35, jitter: 0.02 });
@@ -159,7 +173,7 @@ export function gingerHouse(L, p) {
   // icing drips + gumdrops on the ridge
   for (let x = -w / 2; x <= w / 2; x += 0.42) for (const s of [-1, 1]) g.cyl(x, H - 0.15, s * (d / 2 + 0.48), 0.07, 0.02, 0.25, 4, C.icing);
   for (let x = -w / 2 + 0.3; x <= w / 2 - 0.2; x += 0.6) g.sphere(x, H + R + 0.28, 0, 0.16, C.gumdrops[Math.abs(Math.round(x * 3)) % 5], { detail: 0, sy: 0.8 });
-  for (let x = -w / 2 + 0.3; x <= w / 2; x += 0.7) g.cyl(x, 0.3, fz + 0.3, 0.12, 0.12, 0.06, 8, C.gumdrops[Math.abs(Math.round(x * 5)) % 5], { e: EMIT.TWINKLE });
+  for (let x = -w / 2 + 0.3; x <= w / 2; x += 0.7) g.cyl(x, 0.28, fz + 0.1, 0.1, 0.12, 0.09, 8, C.gumdrops[Math.abs(Math.round(x * 5)) % 5], { e: EMIT.TWINKLE });
   if (p.lit) lightsAlong(g, -w / 2, H + 0.02, fz + 0.48, w / 2, H + 0.02, fz + 0.48, 0.45, 0.1);
 }
 
@@ -196,9 +210,15 @@ export function workshop(L, p) {
   g.roof(0, H, 0, w + 0.8, d + 1.2, R, '#2c5d48');
   g.roof(0, H + 0.2, 0, w + 0.6, d + 1.4, R + 0.12, C.snow, { side: C.snowShade });
   // sign + clock
+  for (const x of [-2.9, 0, 2.9]) { g.box(x, H - 0.05, d / 2 + 0.6, 0.18, 1.9, 0.18, C.woodDark, { jitter: 0 }); pole(g, x, H + 1.6, d / 2 + 0.6, x, H + 1.1, d / 2 - 1.0, 0.05, 0.05, 6, C.iron, { jitter: 0 }); } // (posts and stays)
   g.box(0, H + 0.6, d / 2 + 0.75, 7, 1.3, 0.2, C.gold);
   g.box(0, H + 0.7, d / 2 + 0.87, 6.6, 1.1, 0.06, C.redDark, { e: EMIT.WINDOW });
-  g.pushT(0, H + R - 0.4, d * 0.32, 0, Math.PI / 2); g.cyl(0, 0, 0, 0.9, 0.9, 0.2, 14, C.white, { e: EMIT.WINDOW }); g.pop();
+  // the clock, in a little gabled house of its own standing out of the roof
+  { const cz = d * 0.33, cy = H + R - 0.5; g.box(0, H + R * 0.4, cz / 2, 2.5, cy + 1.05 - H - R * 0.4, cz, p.color, { jitter: 0.02 });
+    g.pushT(0, cy + 1.02, cz / 2 + 0.05, Math.PI / 2); g.roof(0, 0, 0, cz + 0.4, 2.9, 0.8, '#2c5d48', { side: p.color }); g.roof(0, 0.12, 0, cz + 0.55, 3.0, 0.88, C.snow, { side: C.snowShade }); g.pop();
+    g.pushT(0, cy, cz - 0.02, 0, Math.PI / 2); g.cyl(0, 0, 0, 1.02, 1.02, 0.12, 24, C.gold, { jitter: 0 }); g.cyl(0, 0.02, 0, 0.9, 0.9, 0.13, 24, C.white, { e: EMIT.WINDOW }); g.pop();
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.box(Math.sin(a) * 0.76, cy + Math.cos(a) * 0.76 - 0.05, cz + 0.125, i % 3 ? 0.05 : 0.09, i % 3 ? 0.05 : 0.1, 0.03, C.redDark, { jitter: 0, bevel: 0 }); }
+    for (const [a, l, r] of [[-1.05, 0.45, 0.045], [1.05, 0.66, 0.03]]) pole(g, 0, cy, cz + 0.14, Math.sin(a) * l, cy + Math.cos(a) * l, cz + 0.14, r, r * 0.6, 5, C.woodDark, { jitter: 0, bevel: 0 }); g.sphere(0, cy, cz + 0.15, 0.07, C.gold, { detail: 0 }); }
   for (const cx of [-w * 0.3, w * 0.3]) { g.cyl(cx, H + R * 0.4, -d * 0.2, 0.45, 0.45, R * 0.9 + 1.2, 8, C.brick); snowCap(g, cx, H + R * 1.3 + 1.2, -d * 0.2, 1.1, 1.1, 0.2); }
   lightsAlong(g, -w / 2 - 0.3, H + 0.05, d / 2 + 0.6, w / 2 + 0.3, H + 0.05, d / 2 + 0.6, 0.5, 0.14);
   icicles(g, -w / 2, w / 2, H + 0.02, d / 2 + 0.58, 9);
@@ -211,7 +231,7 @@ export function pineTier(g, y, r, h, col, snow, seg = 9, a0 = 0) {
   g.pushT(0, y, 0, a0);
   g.lathe(0, 0, 0, [[r, 0.0], [r * 0.82, h * 0.25], [r * 0.4, h * 0.68], [0, h]], seg, col, { jitter: 0.06 });
   g.lathe(0, 0, 0, [[0, 0.15], [r, 0.0]], seg, col, { jitter: 0.04 });
-  if (snow) g.lathe(0, 0, 0, [[r * 0.72, h * 0.36 + 0.07], [r * 0.38, h * 0.72 + 0.06], [0, h + 0.05]], seg, snow, { jitter: 0.02 });
+  if (snow) g.lathe(0, 0, 0, [[r * 0.705, h * 0.36], [r * 0.4, h * 0.72 + 0.06], [0, h + 0.05]], seg, snow, { jitter: 0.02 });
   g.pop();
 }
 // The soft world's branch tier: a full, rounded skirt whose rim is a ring of drooping branch tips (lobes), with
@@ -238,7 +258,7 @@ function branchTier(g, y, r, h, col, snow, seg, a0) {
   const { n, rim, sho } = tierShape(y, r, h, seg, a0);
   const green = hexToRgb(col), dark = [green[0] * 0.62, green[1] * 0.62, green[2] * 0.66], lite = [green[0] * 1.1, green[1] * 1.1, green[2] * 1.06];
   const white = hexToRgb(C.snow), shade = hexToRgb(C.snowShade);
-  const tip = [0, y + h, 0], under = (k) => { const a = a0 + (k / n) * TAU; return [Math.cos(a) * r * 0.3, y + h * 0.08, Math.sin(a) * r * 0.3]; };
+  const tip = [0, y + h, 0], under = (k) => { const a = a0 + (k / n) * TAU; return [Math.cos(a) * r * 0.07, y + h * 0.2, Math.sin(a) * r * 0.07]; }; // (right in against the trunk: no gap to see up through)
   const mix = (a, bb, t) => [a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t, a[2] + (bb[2] - a[2]) * t];
   // wind every triangle to face away from a point inside the tier (up and out for the top, down for the underside)
   const T = (A, B, Cc, ca, cb, cc, inY) => {
@@ -275,10 +295,9 @@ export function pine(L, p) {
 }
 
 export function rock(L, p) {
-  const g = L.main, s = p.s || 1, v = p.v || 0;
-  const sx = [1.2, 0.9, 1.4][v], sy = [0.8, 1.1, 0.6][v], sz = [1.0, 1.2, 0.8][v];
-  g.sphere(0, 0.2 * s, 0, s, C.rock, { detail: 0, sx, sy, sz, noise: 0.18, jitter: 0.12 });
-  g.sphere(0, (0.2 + sy * 0.55) * s, 0, s * 0.8, C.snow, { detail: 0, sx: sx * 0.95, sy: 0.35, sz: sz * 0.95, cut: -0.1, jitter: 0.03 });
+  const s = p.s || 1, v = p.v || 0, sx = [1.2, 0.9, 1.4][v], sy = [0.8, 1.1, 0.6][v], sz = [1.0, 1.2, 0.8][v], k = (p.x * 7.3 + p.z * 3.1) % 50;
+  boulder(L.main, 0, 0.2 * s, 0, s * sx, s * sy, s * sz, k);
+  if (s > 1.1 && GQ.bevel) boulder(L.main, s * sx * 0.75, 0.05 * s, s * 0.45, s * 0.45, s * 0.4, s * 0.4, k + 5); // (a smaller one leaning on it)
 }
 
 // Plowed snowbank: a long, soft, slightly lumpy mound (along paths).
@@ -388,7 +407,7 @@ export function pebbles(L, p) {
 }
 
 export function crystal(L, p) {
-  const g = L.ice, s = p.s || 1;
+  const g = L.main, s = p.s || 1; // (not the packed-ice layer: that one draws block joints)
   const parts = [[0, 0, 0, 2.4, 0.42, 0], [0.45, 0, 0.2, 1.6, 0.3, 0.35], [-0.4, 0, -0.1, 1.8, 0.3, -0.3], [0.1, 0, -0.45, 1.3, 0.25, 0.2]];
   for (const [x, y, z, h, r, tilt] of parts) {
     g.pushT(x * s, y, z * s, tilt * 2, tilt, -tilt);
@@ -405,10 +424,10 @@ export function lamp(L, p) {
     g.cyl(0, 0, 0, 0.22, 0.26, 0.25, 8, C.iron);
     stripedPole(g, 0, 0.25, 0, 0.1, 3.05);
     g.pushT(0.3, 3.3, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.3, 0.1, 8, 6, C.red, { arc: Math.PI, stripe: C.white, a0: Math.PI }); g.pop();
-    g.cyl(0.6, 2.75, 0, 0.12, 0.2, 0.3, 6, C.iron);
-    g.sphere(0.6, 2.62, 0, 0.17, '#fff2c4', { detail: 1, e: EMIT.GLOW });
+    g.cyl(0.6, 2.99, 0, 0.09, 0.21, 0.32, 8, C.iron);
+    g.sphere(0.6, 2.93, 0, 0.17, '#fff2c4', { detail: 1, e: EMIT.GLOW });
     g.box(0.15, 2.2, 0.0, 0.5, 0.05, 0.05, C.pine);
-    bulb(g, 0.4, 2.15, 0.05, 0.05); bulb(g, 0.1, 2.15, 0.05, 0.05);
+    bulb(g, 0.36, 2.2, 0.045, 0.05); bulb(g, -0.06, 2.2, 0.045, 0.05);
   } else {
     g.cyl(0, 0, 0, 0.2, 0.25, 0.3, 6, C.iron);
     g.cyl(0, 0.3, 0, 0.07, 0.09, 2.7, 6, C.iron);
@@ -430,15 +449,22 @@ export function fence(L, p) {
 export function stand(L, p) {
   const g = L.main;
   g.box(0, 0, 0.2, 3.0, 1.1, 1.2, C.woodLight);
-  g.box(0, 1.1, 0.2, 3.2, 0.1, 1.4, C.woodDark, { top: C.snow });
-  for (const x of [-1.45, 1.45]) g.box(x, 0, -0.6, 0.14, 2.7, 0.14, C.wood);
-  for (let i = 0; i < 7; i++) g.pushT(-1.5 + i * 0.5, 2.55, 0.5, 0, -0.4).box(0, 0, 0, 0.52, 0.06, 1.6, i % 2 ? C.white : C.red, { jitter: 0 }).pop();
-  for (let i = 0; i < 4; i++) { const x = -1 + i * 0.6; g.cyl(x, 1.2, 0.5, 0.11, 0.1, 0.22, 8, [C.red, C.white, C.green, C.gold][i]); g.cyl(x, 1.42, 0.5, 0.09, 0.09, 0.02, 8, '#6b3a1f'); }
-  // giant mug sign
-  g.cyl(0, 2.9, 0.2, 0.42, 0.38, 0.75, 12, C.white, { e: EMIT.WINDOW }); g.cyl(0, 3.65, 0.2, 0.38, 0.38, 0.03, 12, '#7a4122');
-  g.pushT(0.45, 3.25, 0.2, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.18, 0.06, 8, 4, C.white, { arc: Math.PI, a0: -Math.PI / 2 }); g.pop();
-  for (let i = 0; i < 3; i++) g.sphere(-0.15 + i * 0.15, 3.72, 0.2, 0.1, C.snowWarm, { detail: 0 });
-  lightsAlong(g, -1.5, 2.3, 1.25, 1.5, 2.3, 1.25, 0.35, 0.08);
+  for (let i = 0; i < 5; i++) g.box(-1.2 + i * 0.6, 0.06, 0.81, 0.05, 1.0, 0.04, C.woodDark, { jitter: 0, bevel: 0 });
+  g.box(0, 1.08, 0.2, 3.2, 0.1, 1.4, C.woodDark, { top: C.snow });
+  // four posts and two beams hold up the striped awning, which slopes down to the front with a scalloped edge
+  for (const x of [-1.45, 1.45]) { g.box(x, 0, -0.6, 0.14, 2.75, 0.14, C.wood); g.box(x, 1.15, 0.8, 0.12, 1.24, 0.12, C.wood); }
+  g.box(0, 2.66, -0.6, 3.1, 0.12, 0.12, C.wood, { jitter: 0.02 }); g.box(0, 2.31, 0.8, 3.1, 0.1, 0.1, C.wood, { jitter: 0.02 });
+  for (let i = 0; i < 7; i++) {
+    const col = i % 2 ? C.white : C.red, x = -1.5 + i * 0.5;
+    g.pushT(x, 2.6, 0.16, 0, 0.24).box(0, -0.03, 0, 0.51, 0.06, 1.9, col, { jitter: 0, bevel: 0 }).pop();
+    g.pushT(x, 2.4, 1.075, 0, Math.PI / 2).cyl(0, -0.02, 0, 0.25, 0.25, 0.045, 12, col, { jitter: 0, bevel: 0 }).pop();
+  }
+  for (let i = 0; i < 4; i++) { const x = -1 + i * 0.6; g.cyl(x, 1.17, 0.5, 0.11, 0.1, 0.22, 8, [C.red, C.white, C.green, C.gold][i]); g.cyl(x, 1.38, 0.5, 0.09, 0.09, 0.02, 8, '#6b3a1f'); }
+  // giant mug sign, standing on the awning
+  g.cyl(0, 2.52, 0.2, 0.42, 0.38, 0.8, 14, C.white, { e: EMIT.WINDOW }); g.cyl(0, 3.29, 0.2, 0.37, 0.37, 0.04, 14, '#7a4122', { bevel: 0 });
+  g.pushT(0.4, 2.92, 0.2, 0, Math.PI / 2); g.torus(0, 0, 0, 0.2, 0.06, 10, 5, C.white, { arc: Math.PI, a0: -Math.PI / 2 }); g.pop();
+  for (let i = 0; i < 3; i++) g.sphere(-0.15 + i * 0.15, 3.35, 0.2 + (i % 2) * 0.08, 0.1, C.snowWarm, { detail: 0 });
+  lightsAlong(g, -1.5, 2.36, 0.87, 1.5, 2.36, 0.87, 0.35, 0.06);
 }
 
 export function board(L, p) {
@@ -462,9 +488,9 @@ export function bench(L, p) {
 
 export function presentPile(L, p) {
   const g = L.main, v = p.v || 0;
-  const items = [[0, 0, 0.9, '#e8364f', C.gold], [0.7, 0.1, 0.6, '#3d9bff', C.white], [-0.6, 0.3, 0.7, '#2fa45a', C.red], [0.15, 0.9, 0.55, '#b56bff', C.gold], [-0.2, -0.65, 0.5, C.gold, C.red]];
+  const items = [[0, 0, 0.9, '#e8364f', C.gold], [0.7, 0.1, 0.6, '#3d9bff', C.white], [-0.6, 0.3, 0.7, '#2fa45a', C.red], [0.08, 0.04, 0.55, '#b56bff', C.gold], [-0.2, -0.65, 0.5, C.gold, C.red]];
   items.forEach(([x, z, s, c, rib], i) => {
-    const y = i === 3 ? 0.9 : 0;
+    const y = i === 3 ? 0.89 : 0; // (on top of the big one)
     g.pushT(x, y, z, (v + i) * 0.7);
     g.box(0, 0, 0, s, s, s, c);
     g.box(0, 0, 0, s + 0.02, s + 0.01, 0.12, rib, { jitter: 0 }); g.box(0, 0, 0, 0.12, s + 0.01, s + 0.02, rib, { jitter: 0 });
@@ -480,7 +506,7 @@ export function campfire(L, p) {
   g.cyl(0, 0.02, 0, 0.5, 0.55, 0.08, 8, '#3a2a22');
   if (p.imp) g.cyl(0, 0.08, 0, 0.35, 0.4, 0.08, 8, '#7fd4ff', { e: EMIT.GLOW });
   // log seats
-  if (!p.imp) for (const a of [0.6, 2.6, 4.4]) g.pushT(Math.cos(a) * 2.3, 0.24, Math.sin(a) * 2.3, -a, 0, Math.PI / 2).cyl(0, -0.7, 0, 0.22, 0.22, 1.4, 7, C.bark, { top: '#c8925f' }).pop();
+  if (!p.imp) for (const a of [0.6, 2.6, 4.4]) g.pushT(Math.cos(a) * 2.3, 0.17, Math.sin(a) * 2.3, -a, 0, Math.PI / 2).cyl(0, -0.7, 0, 0.22, 0.22, 1.4, 9, C.bark, { top: '#c8925f' }).pop();
 }
 
 export function snowmanDeco(L, p) {
@@ -521,12 +547,13 @@ export function hut(L, p) {
   g.box(0, 0, 0, 2.6, 2.2, 2.4, p.color || C.red);
   g.box(0, 0, 1.22, 0.85, 1.7, 0.08, C.white); g.box(0, 0.05, 1.25, 0.7, 1.55, 0.06, C.woodDark);
   g.pushT(1.31, 0, 0, Math.PI / 2); window_(g, 0, 1.2, 0, 0.6, 0.6); g.pop();
-  g.roof(0, 2.2, 0, 3.0, 2.9, 0.8, C.white); g.roof(0, 2.3, 0, 2.9, 3.0, 0.8, C.snow);
+  g.roof(0, 2.2, 0, 3.0, 2.9, 0.8, C.white, { snow: false, side: p.color || C.red }); g.roof(0, 2.3, 0, 2.9, 3.0, 0.8, C.snow);
   g.cyl(-0.7, 2.4, -0.5, 0.1, 0.1, 1.2, 6, C.iron);
   // fishing hole + rod
   g.cyl(0.4, 0.01, 2.6, 0.55, 0.55, 0.03, 10, '#1d4f7a', { jitter: 0 });
   g.cyl(0.4, 0.0, 2.6, 0.68, 0.7, 0.06, 10, C.snow, { capTop: false });
-  g.pushT(-0.4, 0.4, 2.0, 0.4, 0.9).cyl(0, 0, 0, 0.03, 0.03, 1.8, 4, C.woodDark).pop();
+  pole(g, -0.38, -0.05, 2.02, -0.34, 0.52, 2.06, 0.035, 0.03, 5, C.wood);
+  pole(g, -0.62, 0.36, 1.86, 0.38, 1.12, 2.62, 0.032, 0.014, 5, C.woodDark); cord(g, 0.38, 1.12, 2.62, 0.4, 0.02, 2.6, 0.006, '#e8eef8');
 }
 
 export function tent(L, p) {
@@ -544,7 +571,7 @@ export function flagBase(L, p) {
   g.cyl(0, 0.4, 0, 1.4, 1.4, 0.06, 12, col, { e: p.team ? EMIT.GLOW : 0 });
   g.cyl(-2.0, 0, 0, 0.08, 0.08, 5.5, 6, C.iron);
   g.box(-1.2, 4.3, 0, 1.6, 1.0, 0.06, col, { jitter: 0 });
-  if (p.team) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; bulb(g, Math.cos(a) * 2.25, 0.45, Math.sin(a) * 2.25, 0.07); }
+  if (p.team) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; bulb(g, Math.cos(a) * 2.1, 0.42, Math.sin(a) * 2.1, 0.075); }
 }
 
 export function telescope(L, p) {
@@ -636,7 +663,7 @@ export function lookout(L, p) {
   const rail = (ax, az, bx, bz) => {
     const l = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
     g.pushT((ax + bx) / 2, top, (az + bz) / 2, yaw); g.box(0, 1.0, 0, 0.12, 0.12, l, C.woodLight, { jitter: 0 }); g.box(0, 0.5, 0, 0.08, 0.08, l, C.woodLight, { jitter: 0 }); g.pop();
-    for (let k = 0; k <= Math.round(l / 1.2); k++) { const u = k / Math.max(1, Math.round(l / 1.2)); g.box(ax + (bx - ax) * u, top + 0.5, az + (bz - az) * u, 0.1, 1.05, 0.1, C.wood, { jitter: 0 }); }
+    for (let k = 0; k <= Math.round(l / 1.2); k++) { const u = k / Math.max(1, Math.round(l / 1.2)); g.box(ax + (bx - ax) * u, top - 0.1, az + (bz - az) * u, 0.1, 1.25, 0.1, C.wood, { jitter: 0 }); }
     snowCap(g, (ax + bx) / 2, top + 1.06, (az + bz) / 2, Math.abs(bx - ax) + 0.14, Math.abs(bz - az) + 0.14, 0.05);
   };
   const gS0 = p.gapS[0] - p.x, gS1 = p.gapS[1] - p.x, gE0 = p.gapE[0] - p.z, gE1 = p.gapE[1] - p.z;
@@ -647,14 +674,14 @@ export function lookout(L, p) {
   const gz = p.gz - p.z;
   for (const gx of [-1.1, 1.1]) {
     g.cyl(gx, top, gz, 0.13, 0.15, 3.1, 7, C.woodDark);
-    g.box(gx, top + 3.18, gz, 0.4, 0.42, 0.4, C.iron); g.box(gx, top + 3.18, gz, 0.28, 0.32, 0.28, '#ffe2a0', { e: EMIT.GLOW });
-    snowCap(g, gx, top + 3.42, gz, 0.46, 0.46, 0.08);
+    g.box(gx, top + 3.05, gz, 0.44, 0.07, 0.44, C.iron, { jitter: 0 }); g.box(gx, top + 3.1, gz, 0.32, 0.36, 0.32, '#ffe2a0', { e: EMIT.GLOW }); for (const q of [-1, 1]) for (const w of [-1, 1]) g.box(gx + q * 0.18, top + 3.1, gz + w * 0.18, 0.05, 0.38, 0.05, C.iron, { jitter: 0, bevel: 0 });
+    g.box(gx, top + 3.45, gz, 0.46, 0.07, 0.46, C.iron, { jitter: 0 }); snowCap(g, gx, top + 3.5, gz, 0.46, 0.46, 0.09);
   }
   g.box(0, top + 2.9, gz, 2.5, 0.2, 0.22, C.woodDark, { jitter: 0 });
   g.cyl(0, top + 2.72, gz, 0.11, 0.11, 0.22, 8, C.iron);
   snowCap(g, 0, top + 3.0, gz, 2.5, 0.24, 0.06);
   // a pennant flying from the gantry
-  g.cyl(-1.1, top + 3.4, gz, 0.03, 0.03, 1.2, 4, C.iron);
+  g.cyl(-1.1, top + 3.45, gz, 0.03, 0.03, 1.15, 5, C.iron);
   const red = hexToRgb(C.red);
   g.tri([-1.1, top + 4.55, gz], [-1.1, top + 4.15, gz], [-0.25, top + 4.38, gz + 0.1], red);
   g.tri([-1.1, top + 4.15, gz], [-1.1, top + 4.55, gz], [-0.25, top + 4.38, gz + 0.1], red);
@@ -663,10 +690,10 @@ export function lookout(L, p) {
 export function zipEnd(L, p) {
   const g = L.main;
   g.box(0, 0, 0, 0.62, 0.3, 0.62, C.stone);
-  g.cyl(0, 0.3, 0, 0.2, 0.24, 2.5, 8, C.woodDark);
+  g.cyl(0, 0.22, 0, 0.2, 0.24, 2.6, 8, C.woodDark);
   g.cyl(0, 2.3, 0, 0.11, 0.11, 0.25, 8, C.iron);
   g.sphere(0, 2.0, 0.28, 0.3, C.red, { detail: 1, sy: 0.8 });
-  snowCap(g, 0, 2.82, 0, 0.5, 0.5, 0.1);
+  snowCap(g, 0, 2.79, 0, 0.5, 0.5, 0.12);
 }
 // A tall pole with a hanging banner (a white snowflake on deep blue), either side of the north gate
 export function banner(L, p) {
@@ -711,7 +738,7 @@ export function machine(L, p) {
   const body = ['#d84a5a', '#3f7fd6', '#e0a13a'][v];
   g.box(0, 0, 0, 2.2, 2.2, 2.2, body);
   g.box(0, 2.2, 0, 2.3, 0.2, 2.3, C.white, { top: C.snow });
-  for (let i = 0; i < 3; i++) g.pushT(-0.6 + i * 0.6, 1.4, 1.12, 0, Math.PI / 2).cyl(0, 0, 0, 0.18, 0.18, 0.06, 10, ['#3ddc84', '#ffd23f', '#ff4d6d'][i], { e: EMIT.TWINKLE }).pop();
+  for (let i = 0; i < 3; i++) g.pushT(-0.6 + i * 0.6, 1.4, 1.08, 0, Math.PI / 2).cyl(0, 0, 0, 0.18, 0.18, 0.08, 10, ['#3ddc84', '#ffd23f', '#ff4d6d'][i], { e: EMIT.TWINKLE }).pop();
   g.box(0, 0.4, 1.12, 1.2, 0.6, 0.08, '#20242e');
   g.cyl(0.6, 2.4, -0.5, 0.18, 0.18, 1.0, 8, C.iron); stripedPole(g, -0.6, 2.4, -0.4, 0.14, 0.9, C.red, C.white, 0.18);
   g.pushT(-1.12, 1.3, 0, 0, 0, Math.PI / 2).torus(0, 0, 0, 0.45, 0.1, 12, 4, C.gold).pop();
@@ -763,6 +790,7 @@ export function tower(L, p) {
   if (p.v === 1 || p.v === 2) {
     // (tall enough, with a flag big enough, to pick out from the village and the summit)
     const flag = p.v === 1 ? '#ff4d6d' : '#ffc53d';
+    g.cyl(0, H - 0.05, 0, r * 0.5, r * 0.55, 1.05, 12, C.iceDeep, { top: C.iceLight, jitter: 0.05 }); // (a drum of ice blocks for it to stand on)
     L.main.cone(0, H + 0.9, 0, r * 0.62, 6.2, 12, '#4a5fd8'); L.main.cone(0, H + 5.0, 0, r * 0.23, 2.3, 12, C.snow);
     L.main.cyl(0, H + 7.1, 0, 0.06, 0.06, 2.4, 5, C.iron); L.main.sphere(0, H + 9.6, 0, 0.18, C.gold, { detail: 1, jitter: 0 });
     L.main.box(0.85, H + 8.2, 0, 1.6, 1.05, 0.06, flag, { jitter: 0 }); L.main.box(0.85, H + 8.6, 0, 1.62, 0.2, 0.08, C.white, { jitter: 0 });
@@ -776,12 +804,13 @@ export function keep(L, p) {
   const edge = (gaps, fn) => { for (const [a, b] of solidRuns(w, (gaps || []).map(([u, v]) => [u + hw, v + hw]))) fn(a - hw, b - hw); };
   edge(G.s, (a, b) => battlement(g, L.main, a, b, -hw + PARA_T / 2, H));
   edge(G.n, (a, b) => battlement(g, L.main, a, b, hw - PARA_T / 2, H));
-  for (const [sd, gg] of [[-1, G.w], [1, G.e]]) edge(gg, (a, b) => { g.pushT(sd * (hw - PARA_T / 2), 0, 0, Math.PI / 2); battlement(g, L.main, -b, -a, 0, H); g.pop(); });
+  for (const [sd, gg] of [[-1, G.w], [1, G.e]]) edge(gg, (a, b) => { for (const q of [g, L.main]) q.pushT(sd * (hw - PARA_T / 2), 0, 0, Math.PI / 2); battlement(g, L.main, -b, -a, 0, H); g.pop(); L.main.pop(); }); // (the snow on them is in the other layer: turn both)
   for (const [x, z, ry] of [[0, hw + 0.02, 0], [0, -hw - 0.02, Math.PI], [hw + 0.02, 0, Math.PI / 2], [-hw - 0.02, 0, -Math.PI / 2]]) {
     L.main.pushT(x, 0, z, ry);
     L.main.box(0, 0, 0, 2.4, 3.2, 0.2, '#3b6fb8'); L.main.cyl(0, 3.2, 0.0, 1.2, 1.2, 0.2, 10, '#3b6fb8', { a0: 0 });
-    L.main.box(-2.5, 4.2, 0.05, 1.2, 2.2, 0.06, '#ff4d6d', { jitter: 0 }); L.main.box(2.5, 4.2, 0.05, 1.2, 2.2, 0.06, '#3d9bff', { jitter: 0 });
-    L.main.box(0, 5.4, 0.05, 1.0, 1.0, 0.08, '#bfe9ff', { e: EMIT.SOFT });
+    for (const [x, c] of [[-2.5, '#ff4d6d'], [2.5, '#3d9bff']]) { L.main.box(x, 4.2, 0.02, 1.2, 2.2, 0.07, c, { jitter: 0, bevel: 0 }); L.main.box(x, 6.36, 0.03, 1.4, 0.09, 0.1, C.gold, { jitter: 0 }); }
+    L.main.pushT(0, 5.3, 0, 0, Math.PI / 2); L.main.cyl(0, 0, 0, 0.78, 0.78, 0.1, 22, C.gold, { jitter: 0 }); L.main.cyl(0, 0.05, 0, 0.66, 0.66, 0.08, 22, '#2f6fd0', { jitter: 0, bevel: 0 }); L.main.pop(); // (a round shield with a snowflake on it)
+    for (let k = 0; k < 3; k++) { L.main.pushT(0, 5.3, 0.14, 0, 0, k * Math.PI / 3); L.main.box(0, -0.52, 0, 0.09, 1.04, 0.05, '#ffffff', { jitter: 0, bevel: 0 }); for (const q of [-1, 1]) for (const w of [-1, 1]) { L.main.pushT(0, q * 0.3, 0, 0, 0, q > 0 ? w * 0.8 : Math.PI + w * 0.8); L.main.box(0, 0, 0, 0.06, 0.2, 0.05, '#ffffff', { jitter: 0, bevel: 0 }); L.main.pop(); } L.main.pop(); }
     L.main.pop();
   }
   L.main.box(0, H, 0, w - 2 * PARA_T, 0.07, w - 2 * PARA_T, C.snow, { jitter: 0.01 });
@@ -819,7 +848,7 @@ export function gate(L, p) {
   for (const sd of [-1, 1]) iceBlock(g, sd * (sp / 2 + 0.7), -1.5, 0, 1.4, H + 1.5 + (p.tall ? 1.6 : 0), th + 0.3);
   iceBlock(g, 0, H - 1.7, 0, sp + 2.8, 1.7, th);
   for (const fz of [1, -1]) {
-    L.main.pushT(0, H - 0.85, fz * (th / 2 + 0.05), fz > 0 ? 0 : Math.PI, Math.PI / 2);
+    L.main.pushT(0, H - 0.85, fz * (th / 2 - 0.01), fz > 0 ? 0 : Math.PI, Math.PI / 2);
     for (let i = 0; i < 3; i++) L.main.pushT(0, 0, 0, i * Math.PI / 3).box(0, 0.0, -0.08, 0.14, 0.04, 1.4, '#e6f7ff', { e: EMIT.GLOW }).pop();
     L.main.pop();
   }
@@ -836,7 +865,7 @@ export function bastion(L, p) {
   const g = L.ice, r = p.r, H = p.h, { R, seg, angles } = bastionSegs(p);
   g.cyl(0, -1.5, 0, r, r * 1.05, H + 1.5, 22, C.iceDeep, { top: C.iceLight, jitter: 0.04 });
   L.main.cyl(0, H, 0, r - PARA_T, r - PARA_T, 0.07, 22, C.snow, { jitter: 0 });
-  for (const a of angles) { g.pushT(Math.sin(a) * R, 0, Math.cos(a) * R, a); battlement(g, L.main, -seg / 2, seg / 2, 0, H); g.pop(); }
+  for (const a of angles) { for (const q of [g, L.main]) q.pushT(Math.sin(a) * R, 0, Math.cos(a) * R, a); battlement(g, L.main, -seg / 2, seg / 2, 0, H); g.pop(); L.main.pop(); }
   g.cyl(0, H, 0, 0.6, 0.75, 3.4, 10, C.iceDeep, { top: C.iceLight, jitter: 0.03 });
   g.cone(0, H + 3.4, 0, 0.62, 2.6, 10, C.iceLight, { jitter: 0.02 });
   L.main.sphere(0, H + 6.15, 0, 0.22, '#dff6ff', { detail: 1, e: EMIT.GLOW, jitter: 0 });
@@ -876,6 +905,7 @@ export function fort(L, p) {
 // ---------- outdoors features ----------
 export function bridge(L, p) {
   const g = L.main, len = p.len;
+  for (const x of [-1.2, 1.2]) g.box(x, -0.42, 0, 0.22, 0.27, len, C.woodDark, { jitter: 0.02 }); // (two beams under the planks)
   for (let z = -len / 2; z < len / 2; z += 0.45) g.box(0, -0.18, z + 0.22, 2.9, 0.18, 0.42, (Math.round(z * 2.2) % 2) ? C.plank : C.woodLight, { top: C.snowShade, jitter: 0.05 });
   for (const x of [-1.5, 1.5]) {
     for (let z = -len / 2; z <= len / 2 + 0.01; z += len / 6) { g.box(x, -1.6, z, 0.22, 2.7, 0.22, C.wood); snowCap(g, x, 1.1, z, 0.3, 0.3, 0.1); }
@@ -890,35 +920,30 @@ export function treehouse(L, p) {
   g.box(0, 4.5, 0, 6.4, 0.3, 6.4, C.plank, { top: C.snowShade });
   for (const sx of [-3.1, 3.1]) for (const sz of [-3.1, 3.1]) g.box(sx, 0, sz, 0.2, 4.5, 0.2, C.wood);
   for (const [x, z, w2, d2] of [[0, -3.15, 6.4, 0.12], [-3.15, 0, 0.12, 6.4], [3.15, 1.5, 0.12, 3.4]]) g.box(x, 4.8, z, w2, 0.9, d2, C.woodLight);
+  for (const [x, z] of [[-3.12, 3.12], [3.12, 3.12], [-3.12, -3.12], [3.12, -3.12]]) { g.box(x, 4.5, z, 0.18, 1.45, 0.18, C.wood); snowCap(g, x, 5.93, z, 0.26, 0.26, 0.09); } // (corner posts: rails and lights are tied to them)
   g.pushT(-0.8, 4.8, 0.6, 0);
   g.box(0, 0, 0, 3.4, 2.4, 3.0, '#a8693f'); g.box(0, 0, 1.52, 0.9, 1.7, 0.08, C.woodDark);
   window_(g, -1.0, 1.25, 1.5, 0.6, 0.6);
   g.roof(0, 2.4, 0, 3.9, 3.6, 1.3, C.redDark); g.roof(0, 2.5, 0, 3.8, 3.8, 1.3, C.snow);
   g.pop();
   // foliage crown with snow
-  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; g.sphere(Math.cos(a) * 2.2, 9.0 + (i % 2) * 0.6, Math.sin(a) * 2.2, 1.6, C.pine, { detail: 0, jitter: 0.1 }); g.sphere(Math.cos(a) * 2.1, 9.8 + (i % 2) * 0.6, Math.sin(a) * 2.1, 1.2, C.snow, { detail: 0, sy: 0.5 }); }
+  const leaf = (x, y, z, r, k) => g.sphere(x, y, z, r, (a, b, c) => (b > 0.42 + 0.14 * Math.sin(a * 8 + k) * Math.cos(c * 7) ? C.snow : b > 0 ? C.pineLight : C.pine), { detail: GQ.bevel ? 2 : 1, sy: 0.82, noise: 0.09, jitter: 0.06 });
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; leaf(Math.cos(a) * 2.35, 8.9 + (i % 2) * 0.5, Math.sin(a) * 2.35, 1.75, i); }
+  leaf(0, 10.4, 0, 2.2, 8); leaf(0.9, 11.5, -0.4, 1.35, 9);
   // ramp planks
   g.pushT(2.4, 0, -7.9, 0);
   const n = 18;
   for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, z = -4.8 + t * 9.6, y = t * 4.8; g.box(0, y - 0.15, z, 1.6, 0.12, 9.6 / n - 0.04, i % 2 ? C.plank : C.woodLight); }
+  for (const x of [-0.62, 0.62]) { const a = Math.atan2(4.8, 9.6), l = Math.hypot(4.8, 9.6); g.pushT(x, 2.2, 0, 0, -a); g.box(0, -0.12, 0, 0.14, 0.24, l, C.woodDark, { jitter: 0.02 }); g.pop(); } // (stringers)
   for (const x of [-0.8, 0.8]) for (let i = 0; i <= 4; i++) { const t = i / 4; g.box(x, -0.3 + t * 4.8, -4.8 + t * 9.6, 0.1, 1.3, 0.1, C.wood); }
   g.pop();
-  lightsAlong(g, -3.2, 5.7, 3.2, 3.2, 5.7, 3.2, 0.45, 0.2);
-  lightsAlong(g, -3.2, 5.7, -3.2, -3.2, 5.7, 3.2, 0.45, 0.2);
+  lightsAlong(g, -3.1, 5.82, 3.2, 3.1, 5.82, 3.2, 0.45, 0.2);
+  lightsAlong(g, -3.2, 5.82, -3.1, -3.2, 5.82, 3.1, 0.45, 0.2);
 }
 export function cave(L, p) {
   const g = L.cave, R = p.r + 0.9;
-  // rough hemisphere shell with a doorway towards +Z (double-sided material)
-  const shell = new (g.constructor)();
-  shell.sphere(0, 0, 0, R, (x, y) => (y > 0.75 ? C.snow : y > 0.55 ? C.rockLight : C.rock), { detail: 2, sy: 0.95, noise: 0.07, jitter: 0.1 });
-  const P = shell.p, Cc = shell.c;
-  for (let i = 0; i < P.length; i += 9) {
-    const cx = (P[i] + P[i + 3] + P[i + 6]) / 3, cy = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, cz = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
-    if (cy < -0.2) continue;
-    if (cz > R * 0.55 && Math.abs(cx) < 1.6 && cy < 2.9) continue;
-    const ci = (i / 3) * 4;
-    g.tri([P[i], P[i + 1], P[i + 2]], [P[i + 3], P[i + 4], P[i + 5]], [P[i + 6], P[i + 7], P[i + 8]], [Cc[ci], Cc[ci + 1], Cc[ci + 2]]);
-  }
+  // a hollow dome of boulders with a doorway towards +Z (double-sided material)
+  dome(g, R, 0.95, 1.65, 2.8, p.small ? 4 : 8);
   // inner glow crystals
   const ks = p.small ? p.r / 4.3 : 1;
   for (const [x0, z0, h] of [[-2.2, -1.5, 1.4], [2.0, -2.0, 1.1], [-1.4, 2.0, 0.9], [2.6, 0.8, 1.3], [0.3, -3.0, 1.6]]) {
@@ -926,22 +951,22 @@ export function cave(L, p) {
     L.main.pushT(x, 0, z, x, 0.2 * x, 0.15 * z); L.main.cyl(0, 0, 0, 0.22, 0.28, h, 5, '#7fe0ff', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.22, 0.4, 5, '#c8f6ff', { e: EMIT.GLOW }); L.main.pop();
   }
   // arch rocks framing the doorway
-  for (const s of [-1, 1]) L.main.sphere(s * 1.9, 0.6, R - 0.4, p.small ? 0.6 : 0.8, C.rockDark, { detail: 0, sy: 1.6, noise: 0.15 });
+  for (let i = 0; i <= 8; i++) { const a = -0.25 + (i / 8) * (Math.PI + 0.5), x = Math.cos(a) * 1.95, y = Math.max(0.0, Math.sin(a) * 2.95 + 0.1), q = (p.small ? 0.55 : 0.66) * (i === 0 || i === 8 ? 1.35 : 1), zz = Math.sqrt(Math.max(1, R * R - x * x - (y / 0.95) ** 2)); boulder(L.main, x, y, zz, q, q * (1.05 + (i % 2) * 0.2), q, i + (p.small ? 20 : 30)); }
 }
 export function waterfall(L, p) {
-  const g = L.ice, w = p.w;
-  for (let i = 0; i < 9; i++) {
-    const s = -w / 2 + (i + 0.5) * (w / 9), h = 9.5 + Math.sin(i * 2.3) * 1.5, r = 0.55 + (i % 3) * 0.18;
-    g.cyl(0.2 + (i % 2) * 0.3, 0, s, r * 0.7, r, h, 6, i % 2 ? C.iceDeep : C.ice, { e: EMIT.SOFT, jitter: 0.06 });
-    g.cyl(0.6, h - 0.2, s, 0.5, 0.0, -1.6, 5, C.iceLight);
+  // sheets of water caught in the act: smooth columns running down into each other, splaying at the foot, under a rocky lip
+  const g = L.main, w = p.w, n = GQ.bevel ? 9 : 6;
+  for (let i = 0; i < 15; i++) {
+    const s = -w / 2 + (i + 0.5) * (w / 15), h = 10.1 + hsh(i, 1) * 0.7, r = 0.42 + hsh(i, 2) * 0.32, x = 0.15 + hsh(i, 3) * 0.45, o = { e: EMIT.SOFT, jitter: 0.03, bevel: 0 };
+    g.cyl(x, 1.4, s, r * 0.72, r * 0.85, h - 1.4, n, [C.ice, '#bfe4fa', C.iceLight][i % 3], { ...o, caps: false }); g.cyl(x + 0.05, -0.4, s, r * 0.85, r * 1.45, 1.8, n, [C.ice, '#bfe4fa', C.iceLight][i % 3], { ...o, caps: false });
   }
-  g.box(0.8, -0.3, 0, 1.6, 0.6, w + 1, C.iceLight);
-  g.box(-0.6, 9.8, 0, 2.6, 1.4, w + 2.5, C.rock);
-  for (let i = 0; i < 12; i++) g.cyl(0.9 + (i % 3) * 0.2, 9.4, -w / 2 + i * (w / 11), 0.12, 0, -0.9 - (i % 4) * 0.4, 4, C.iceLight);
+  for (let i = 0; i < 9; i++) g.sphere(0.9 + hsh(i, 7) * 0.7, 0, -w / 2 + i * (w / 8), 0.7 + hsh(i, 8) * 0.4, i % 2 ? C.iceLight : C.snow, { detail: 1, sy: 0.45, jitter: 0.02 }); // (frozen spray heaped at the bottom)
+  for (let i = 0; i < 9; i++) boulder(g, -0.5 + hsh(i, 5) * 0.5, 10.7 + hsh(i, 6) * 0.35, -w / 2 - 0.6 + i * ((w + 1.2) / 8), 1.5, 0.95, 1.05, i + 40);
+  for (let i = 0; i < 14; i++) { const h = 0.9 + hsh(i, 9) * 1.3; g.cyl(0.5 + hsh(i, 4) * 0.2, 10.5 - h, -w / 2 + i * (w / 13), 0.13, 0, h, 6, C.iceLight, { bevel: 0 }); } // (icicles from under the lip)
 }
 export function kicker(L, p) {
   const g = L.main, ya = p.ya - p.y, yb = p.yb - p.y;
-  const hw = 2.1, hl = 2.5, y0 = Math.min(ya, yb) - 1.5;
+  const hw = 2.1, hl = 2.5, y0 = Math.min(ya, yb) - 3.2; // (well down into the hillside)
   const A = [-hw, y0, -hl], B = [hw, y0, -hl], Cc = [hw, y0, hl], D = [-hw, y0, hl];
   const At = [-hw, ya, -hl], Bt = [hw, ya, -hl], Ct = [hw, yb, hl], Dt = [-hw, yb, hl];
   const c = hexToRgb(C.snowShade), t = hexToRgb(C.snow);
@@ -1044,66 +1069,51 @@ export function belfry(L, p) {
   g.box(0, top + 2.4, 0, w + 0.1, 0.22, w + 0.1, C.wood, { jitter: 0.02 });
   g.pushT(0, top + 2.55, 0, Math.PI / 4); g.cone(0, 0, 0, (w + 0.7) * 0.74, 1.55, 4, C.redDark, { jitter: 0.03 }); g.cone(0, 0.12, 0, (w + 0.5) * 0.74, 1.45, 4, C.snow, { jitter: 0.02, caps: false }); g.pop();
   g.sphere(0, top + 4.25, 0, 0.16, C.gold, { detail: 1, e: EMIT.GLOW });
-  for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) lightsAlong(g, ax * (w / 2 + 0.06), top + 2.36, az * (w / 2 + 0.06), bx * (w / 2 + 0.06), top + 2.36, bz * (w / 2 + 0.06), 0.42, 0.16);
+  for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) lightsAlong(g, ax * (w / 2 + 0.05), top + 2.43, az * (w / 2 + 0.05), bx * (w / 2 + 0.05), top + 2.43, bz * (w / 2 + 0.05), 0.42, 0.16);
   // a little stack of snow bricks by the door, a hint for builders
-  for (const [x, y, z] of [[1.9, 0, 1.4], [2.3, 0, 0.6], [2.05, 0.42, 1.0]]) g.box(x, y, z, 0.6, 0.42, 0.42, C.snowShade, { top: C.snow, jitter: 0.06 });
+  for (const [x, y, z] of [[1.98, 0, 1.24], [2.06, 0, 0.76], [2.03, 0.41, 1.0]]) g.box(x, y, z, 0.6, 0.42, 0.42, C.snowShade, { top: C.snow, jitter: 0.06 });
 }
 // Owl's Nook: a tall stack of weathered rocks with a snowy top and an owl who likes the view.
 export function rockPillar(L, p) {
   const g = L.main, r = p.r, H = p.h;
-  const rings = [[0.2, 1.15, 1.0], [1.3, 1.0, 1.1], [2.4, 1.08, 0.95], [3.4, 0.95, 1.05], [4.35, 1.04, 0.9]];
-  rings.forEach(([y, k, sy], i) => g.sphere(Math.sin(i * 2.1) * 0.15, y, Math.cos(i * 1.7) * 0.15, r * k, i % 2 ? C.rock : C.rockDark, { detail: 1, sy: 0.62 * sy, noise: 0.14, jitter: 0.1 }));
-  g.cyl(0, H - 0.7, 0, r * 1.02, r * 0.95, 0.7, 10, C.rockLight, { jitter: 0.08 });
-  g.cyl(0, H - 0.04, 0, r + 0.08, r + 0.1, 0.2, 12, C.snow, { jitter: 0.02 });
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; g.sphere(Math.cos(a) * r * 0.9, H - 0.2 - (i % 2) * 0.3, Math.sin(a) * r * 0.9, 0.32, C.snow, { detail: 0, sy: 0.5 }); }
+  g.cyl(0, -0.6, 0, r * 0.84, r * 0.9, H + 0.6, 12, C.rockDark, { jitter: 0.05, bevel: 0 });
+  cliff(g, r, -0.8, H, 17, { reach: 0.5, flare: 0.45 });
+  g.cyl(0, H - 0.1, 0, r - 0.02, r + 0.08, 0.27, 20, C.snow, { jitter: 0.02 });
   // the owl, on a twig nest at the back
   g.pushT(-0.4, H + 0.12, -0.55, 0.4);
   g.torus(0, 0.06, 0, 0.36, 0.1, 10, 4, C.bark, { jitter: 0.12 });
-  g.sphere(0, 0.42, 0, 0.3, '#e9e4d8', { detail: 1, sy: 1.15 });
+  g.sphere(0, 0.36, 0, 0.3, '#e9e4d8', { detail: 1, sy: 1.25 });
   g.sphere(0, 0.42, 0.18, 0.2, '#fffaf0', { detail: 0, sy: 1.1, sz: 0.5 });
   for (const sx of [-0.1, 0.1]) { g.sphere(sx, 0.62, 0.24, 0.085, '#ffffff', { detail: 0 }); g.sphere(sx, 0.62, 0.31, 0.045, '#ffc93c', { detail: 0, e: EMIT.GLOW }); g.sphere(sx, 0.62, 0.345, 0.022, C.black, { detail: 0 }); }
-  g.cone(0, 0.52, 0.3, 0.035, 0.08, 4, '#f0a030'); for (const sx of [-0.17, 0.17]) g.pushT(sx, 0.74, 0, 0, 0, -sx * 2).cone(0, 0, 0, 0.06, 0.16, 4, '#d8d2c4').pop();
+  g.cone(0, 0.52, 0.3, 0.035, 0.08, 4, '#f0a030'); for (const sx of [-0.17, 0.17]) g.pushT(sx, 0.61, 0, 0, 0, -sx * 2).cone(0, 0, 0, 0.075, 0.24, 5, '#d8d2c4').pop();
   g.pop();
 }
 // Crystal Hollow's base: a broad rock shelf with icicles and boulders round its foot.
 export function plinth(L, p) {
   const g = L.main, w = p.w, d = p.d, H = p.h;
-  g.box(0, -1, 0, w, H + 1, d, C.rock, { top: C.snow, jitter: 0.07 });
-  for (let y = 0.9; y < H - 0.3; y += 1.25) g.box(0, y, 0, w + 0.12, 0.35, d + 0.12, y % 2.5 > 1.2 ? C.rockLight : C.rockDark, { jitter: 0.08 });
-  snowCap(g, 0, H - 0.02, 0, w + 0.2, d + 0.2, 0.2);
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3, rr = Math.max(w, d) * 0.62; g.sphere(Math.cos(a) * rr, 0.25, Math.sin(a) * rr, 0.7 + (i % 3) * 0.25, i % 2 ? C.rock : C.rockDark, { detail: 0, sy: 0.75, noise: 0.15, jitter: 0.1 }); }
-  icicles(L.ice, -w / 2 + 0.3, w / 2 - 0.3, H - 0.1, d / 2 + 0.06, 3);
+  g.box(0, -1, 0, w - 0.7, H + 1, d - 0.7, C.rockDark, { jitter: 0.05, bevel: 0 });
+  cliff(g, squarish(w, d), -1.2, H, 3, { reach: 0.6, flare: 0.6 });
+  g.box(0, H - 0.12, 0, w + 0.1, 0.24, d + 0.1, C.snow, { round: 0.45, jitter: 0.02 });
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3, rr = Math.max(w, d) * 0.64, s = 0.6 + (i % 3) * 0.25; boulder(g, Math.cos(a) * rr, 0.15, Math.sin(a) * rr, s * 1.15, s * 0.8, s, i + 2); }
   // a crystal or two poking out, so you can spot it from the river
-  for (const [x, z, h] of [[w / 2 + 0.1, 1.4, 1.2], [-w / 2 - 0.1, -1.6, 0.9]]) { L.main.pushT(x, 0.3, z, 0, x * 0.08, 0.2); L.main.cyl(0, 0, 0, 0.18, 0.24, h, 5, '#7fe0ff', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.18, 0.35, 5, '#c8f6ff', { e: EMIT.GLOW }); L.main.pop(); }
+  for (const [x, z, h] of [[w / 2 + 0.25, 1.4, 1.2], [-w / 2 - 0.25, -1.6, 0.9]]) { L.main.pushT(x, 0.1, z, 0, 0, -0.35 * Math.sign(x)); L.main.cyl(0, 0, 0, 0.18, 0.24, h, 6, '#7fe0ff', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.18, 0.35, 6, '#c8f6ff', { e: EMIT.GLOW }); L.main.pop(); }
 }
 // Aurora Perch: a tall banded mesa by the lake.
 export function mesa(L, p) {
   const g = L.main, r = p.r, H = p.h;
-  g.cyl(0, -1, 0, r, r * 1.22, H + 1, 11, C.rock, { jitter: 0.1 });
-  g.cyl(0, H - 0.02, 0, r + 0.12, r + 0.16, 0.22, 12, C.snow, { jitter: 0.02 });
-  for (let i = 0; i < 7; i++) { const a = i * 0.9; g.sphere(Math.cos(a) * r * 0.95, H - 0.25, Math.sin(a) * r * 0.95, 0.38, C.snow, { detail: 0, sy: 0.45 }); }
-  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; g.sphere(Math.cos(a) * r * 1.35, 0.2, Math.sin(a) * r * 1.35, 0.8, C.rockDark, { detail: 0, sy: 0.7, noise: 0.15 }); }
-  crags(g, r * 1.05, 0.2, H - 0.5, 3);
-  icicles(L.ice, -r * 0.6, r * 0.6, H - 0.15, r + 0.12, 5);
+  g.cyl(0, -1, 0, r * 0.88, r * 0.95, H + 1, 14, C.rockDark, { jitter: 0.05, bevel: 0 });
+  cliff(g, r, -1.2, H, 5, { reach: 0.6, flare: 0.75 });
+  g.cyl(0, H - 0.1, 0, r + 0.02, r + 0.12, 0.27, 22, C.snow, { jitter: 0.02 });
+  for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.4; boulder(g, Math.cos(a) * r * 1.38, 0.1, Math.sin(a) * r * 1.38, 0.9 - (i % 3) * 0.2, 0.62, 0.75, i + 9); }
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + 0.1, h = 0.25 + ((i * 7) % 5) * 0.09; L.ice.cyl(Math.cos(a) * (r + 0.07), H + 0.03 - h, Math.sin(a) * (r + 0.07), 0.07, 0, h, 5, C.iceLight, { jitter: 0.02 }); } // (all round the rim)
 }
 // rough boulders all round a cliff so it reads as rock, not a barrel (they stay within ~12% of the collider)
-function crags(g, r, y0, y1, seed) {
-  const rows = Math.max(2, Math.round((y1 - y0) / 1.5));
-  for (let k = 0; k < rows; k++) {
-    const y = y0 + ((k + 0.5) / rows) * (y1 - y0), n = 7 + (k % 2);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + k * 0.45 + seed, rr = r * (0.72 + 0.06 * Math.sin(i * 2.7 + k + seed));
-      g.sphere(Math.cos(a) * rr, y, Math.sin(a) * rr, r * (0.36 + 0.06 * Math.cos(i * 1.9 + k)), (i + k) % 3 === 0 ? C.rockDark : (i + k) % 3 === 1 ? C.rock : C.rockLight, { detail: 0, sy: 0.85 + 0.3 * ((i * k) % 2), noise: 0.2, jitter: 0.12 });
-    }
-  }
-}
 // Starfall Plateau: a rock tower below the summit ridge, crowned with little star crystals.
 export function plateau(L, p) {
   const g = L.main, r = p.r, H = p.top - p.y;
-  g.cyl(0, -2.5, 0, r, r * 1.35, H + 2.5, 11, C.rock, { jitter: 0.1 });
-  for (let i = 0; i < 3; i++) { const y = H * (0.25 + i * 0.25); g.cyl(0, y, 0, r * (1.05 + (1 - y / H) * 0.25), r * (1.08 + (1 - y / H) * 0.28), 0.35, 11, i % 2 ? C.rockDark : C.rockLight, { jitter: 0.1 }); }
-  crags(g, r, -1, H - 0.6, 1);
-  g.cyl(0, H - 0.02, 0, r + 0.12, r + 0.16, 0.22, 12, C.snow, { jitter: 0.02 });
+  g.cyl(0, -2.5, 0, r * 0.88, r * 0.95, H + 2.5, 14, C.rockDark, { jitter: 0.05, bevel: 0 });
+  cliff(g, r, -2.6, H, 11, { reach: 0.6, flare: 1.2 });
+  g.cyl(0, H - 0.1, 0, r + 0.02, r + 0.12, 0.27, 24, C.snow, { jitter: 0.02 });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + 0.5, x = Math.cos(a) * (r - 0.5), z = Math.sin(a) * (r - 0.5), h = 0.5 + (i % 3) * 0.25;
     L.main.pushT(x, H, z, a, 0.2, 0.15); L.main.cyl(0, 0, 0, 0.12, 0.16, h, 5, '#ffe9a6', { e: EMIT.GLOW }); L.main.cone(0, h, 0, 0.12, 0.25, 5, '#fff6d0', { e: EMIT.GLOW }); L.main.pop();
@@ -1134,7 +1144,7 @@ export function lakeLantern(L, p) {
   g.box(0, 1.72, 0, 0.42, 0.06, 0.42, C.iron, { jitter: 0 });
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(sx * 0.18, 1.76, sz * 0.18, 0.04, 0.42, 0.04, C.iron, { jitter: 0 });
   g.pushT(0, 2.18, 0, Math.PI / 4); g.cone(0, 0, 0, 0.34, 0.26, 4, C.iron, { jitter: 0 }); g.cone(0, 0.04, 0, 0.3, 0.22, 4, C.snow, { jitter: 0, caps: false }); g.pop();
-  g.torus(0, 2.5, 0, 0.06, 0.02, 8, 4, C.iron, { jitter: 0 });
+  g.pushT(0, 2.46, 0, 0, Math.PI / 2); g.torus(0, 0, 0, 0.06, 0.02, 10, 5, C.iron, { jitter: 0 }); g.pop();
 }
 
 // ---------- Bramblebeard Lumber Camp (v0.24) ----------
@@ -1161,6 +1171,7 @@ export function logCabin(L, p) {
   for (const y of [0.75, 1.6]) g.box(0, y, fz + 0.14, 0.95, 0.08, 0.04, '#3a3f4f', { jitter: 0 });
   g.sphere(0.34, 1.25, fz + 0.18, 0.06, C.gold, { detail: 0 });
   // an axe hung over the door, and antlers
+  for (const x of [-0.35, 0.3]) g.box(x, 2.5 - x * 0.15, fz + 0.1, 0.06, 0.08, 0.2, C.iron, { jitter: 0 }); // (on two pegs)
   g.pushT(0, 2.6, fz + 0.24, 0, 0, Math.PI / 2 - 0.15); g.cyl(0, -0.55, 0, 0.04, 0.04, 1.1, 6, C.woodLight, { jitter: 0 }); g.pop();
   g.pushT(0.5, 2.66, fz + 0.24, 0, 0, -0.15); g.box(0, -0.12, 0, 0.32, 0.24, 0.05, '#aab4c4', { jitter: 0 }); g.pop();
   for (const sx of [-1, 1]) { const x = sx * (w * 0.3); g.box(x, 1.05, fz + 0.03, 1.0, 0.95, 0.1, '#3d2a1c', { jitter: 0 }); glassPane(g, x, 1.1, fz + 0.09, 0.82, 0.8, 1); g.box(x, 1.5, fz + 0.12, 0.84, 0.05, 0.04, '#3d2a1c', { jitter: 0, bevel: 0 }); g.box(x, 1.08, fz + 0.12, 0.05, 0.82, 0.04, '#3d2a1c', { jitter: 0, bevel: 0 }); }
@@ -1173,26 +1184,27 @@ export function logCabin(L, p) {
   for (let i = 0; i < 6; i++) g.box(cx, H + R * 0.3 + i * (R * 0.85 + 0.5) / 6, cz, 0.85 - (i % 2) * 0.06, (R * 0.85 + 0.5) / 6 + 0.02, 0.85 - ((i + 1) % 2) * 0.06, i % 2 ? C.stone : '#8a93a8', { jitter: 0.06 });
   snowCap(g, cx, H + R * 1.15 + 0.5, cz, 0.95, 0.95, 0.16);
   // a lantern by the door and a stack of firewood on the porch
-  g.cyl(w * 0.42, 0.35, fz + 0.3, 0.03, 0.03, 1.9, 5, C.iron, { jitter: 0 });
-  g.sphere(w * 0.42, 2.3, fz + 0.3, 0.13, '#ffd68a', { detail: 1, e: EMIT.GLOW });
-  for (let i = 0; i < 6; i++) log(g, -w * 0.38, 0.4 + Math.floor(i / 3) * 0.24, fz + 0.45 + (i % 3) * 0.0, 0.7, 0.12, 0, i % 2 ? C.bark : '#7a5234');
+  g.cyl(w * 0.42, -0.2, fz + 0.4, 0.035, 0.045, 2.4, 6, C.iron, { jitter: 0 });
+  g.sphere(w * 0.42, 2.28, fz + 0.4, 0.13, '#ffd68a', { detail: 1, e: EMIT.GLOW });
+  for (const x of [-0.25, 0.25]) { g.box(-w * 0.38 + x, 0.43, fz + 0.5, 0.09, 0.09, 0.85, C.woodDark, { jitter: 0 }); pole(g, -w * 0.38 + x, 0.07, fz + 0.12, -w * 0.38 + x, 0.46, fz + 0.72, 0.045, 0.045, 6, C.woodDark, { jitter: 0 }); } // (a bracket shelf for the firewood: the hill drops away under it)
+  for (let i = 0; i < 6; i++) log(g, -w * 0.38, 0.63 + Math.floor(i / 3) * 0.2, fz + 0.26 + (i % 3) * 0.23 + Math.floor(i / 3) * 0.115 - (i === 5 ? 0.345 : 0), 0.7, 0.12, 0, i % 2 ? C.bark : '#7a5234');
 }
 // a stack of logs with snow on top
 export function logPile(L, p) {
   const g = L.main, len = p.len || 3;
-  const rows = [[-0.42, 0.2], [0, 0.2], [0.42, 0.2], [-0.21, 0.55], [0.21, 0.55], [0, 0.9]];
+  const rows = [[-0.39, 0.17], [0, 0.17], [0.39, 0.17], [-0.195, 0.505], [0.195, 0.505], [0, 0.84]];
   rows.forEach(([z, y], i) => log(g, 0, y, z, len - (i % 2) * 0.2, 0.2, 0, i % 3 ? C.bark : '#7a5234'));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * (len / 2 - 0.3), 0, sz * 0.72, 0.06, 0.06, 0.9, 5, C.woodDark, { jitter: 0 });
-  g.sphere(0, 1.08, 0, 0.5, C.snow, { detail: 1, sx: len * 0.9, sy: 0.24, sz: 0.55, jitter: 0.02 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * (len / 2 - 0.3), -0.3, sz * 0.64, 0.06, 0.07, 1.2, 6, C.woodDark, { jitter: 0 });
+  g.sphere(0, 0.98, 0, 0.5, C.snow, { detail: 2, sx: len * 0.9, sy: 0.3, sz: 0.62, jitter: 0.02 });
 }
 // a sawhorse with a log on it and a big two-handled saw leaning against it
 export function sawhorse(L, p) {
   const g = L.main;
-  for (const sx of [-0.8, 0.8]) for (const sz of [-1, 1]) g.pushT(sx, 0, sz * 0.22, 0, sz * 0.32).box(0, 0, 0, 0.1, 1.0, 0.1, C.woodLight, { jitter: 0.04 }).pop();
+  for (const sx of [-0.8, 0.8]) for (const sz of [-1, 1]) g.pushT(sx, -0.1, sz * 0.4, 0, -sz * 0.34).box(0, 0, 0, 0.1, 1.15, 0.1, C.woodLight, { jitter: 0.04 }).pop();
   g.box(0, 0.9, 0, 2.0, 0.1, 0.14, C.wood, { jitter: 0.03 });
-  log(g, 0, 1.18, 0, 2.2, 0.2, 0, C.bark);
-  g.sphere(0, 1.4, 0, 0.24, C.snow, { detail: 1, sx: 4, sy: 0.3, sz: 0.8, jitter: 0.02 });
-  g.pushT(0.3, 0.05, 0.42, 0, -0.25); g.box(0, 0, 0, 1.4, 0.32, 0.02, '#b8c0cc', { jitter: 0 }); for (const sx of [-0.75, 0.75]) g.box(sx, 0.05, 0, 0.12, 0.3, 0.06, C.wood, { jitter: 0 }); g.pop();
+  log(g, 0, 1.17, 0, 2.2, 0.2, 0, C.bark);
+  g.sphere(0, 1.36, 0, 0.24, C.snow, { detail: 2, sx: 4, sy: 0.32, sz: 0.75, jitter: 0.02 });
+  g.pushT(0.3, -0.05, 0.46, 0, -0.25); g.box(0, 0, 0, 1.4, 0.32, 0.02, '#b8c0cc', { jitter: 0 }); for (const sx of [-0.75, 0.75]) g.box(sx, 0.05, 0, 0.12, 0.3, 0.06, C.wood, { jitter: 0 }); g.pop();
 }
 // the chopping block: a big round stump, an axe stuck in the top, chips of wood in the snow
 export function chopBlock(L, p) {
@@ -1201,62 +1213,33 @@ export function chopBlock(L, p) {
   for (let i = 0; i < 4; i++) { const a = i * 1.6; g.cyl(Math.cos(a) * 0.46, 0, Math.sin(a) * 0.46, 0.09, 0.14, 0.18, 5, C.bark, { jitter: 0 }); }
   g.pushT(0.05, 0.72, 0, 0, 0, 0.5); g.cyl(0, 0, 0, 0.04, 0.045, 0.85, 6, C.woodLight, { jitter: 0 }); g.pop();
   g.pushT(0.02, 0.7, 0, 0, 0, 0.5); g.box(-0.02, -0.02, 0, 0.16, 0.2, 0.32, '#aab4c4', { jitter: 0 }); g.box(-0.02, 0.06, 0, 0.12, 0.1, 0.12, C.iron, { jitter: 0 }); g.pop();
-  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.7 + (i % 3) * 0.2; g.box(Math.cos(a) * r, 0.01, Math.sin(a) * r, 0.16, 0.03, 0.08, '#c8925f', { jitter: 0.05, bevel: 0 }); }
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.7 + (i % 3) * 0.2; g.box(Math.cos(a) * r, -0.012, Math.sin(a) * r, 0.16, 0.035, 0.08, '#c8925f', { jitter: 0.05, bevel: 0 }); }
 }
 // where Bjorn and Thunderpaw arm-wrestle every evening: a wide stump table, two log stools (one much bigger)
 export function armStump(L, p) {
   const g = L.main;
-  g.cyl(0, 0, 0, 0.58, 0.66, 0.82, 14, C.bark, { top: '#d8b07a', jitter: 0.05 });
+  g.cyl(0, -0.3, 0, 0.58, 0.68, 1.12, 14, C.bark, { top: '#d8b07a', jitter: 0.05 });
   g.cyl(0, 0.82, 0, 0.5, 0.5, 0.01, 14, '#c49058', { jitter: 0, bevel: 0 });
-  g.cyl(0, 0.0, -1.1, 0.26, 0.28, 0.48, 9, C.bark, { top: '#d8b07a' });
-  g.cyl(0, 0.0, 1.45, 0.6, 0.66, 0.62, 12, C.bark, { top: '#d8b07a' });
+  g.cyl(0, -0.3, -1.1, 0.26, 0.29, 0.78, 9, C.bark, { top: '#d8b07a' });
+  g.cyl(0, -0.35, 1.45, 0.6, 0.68, 0.97, 12, C.bark, { top: '#d8b07a' });
   g.sphere(0, 0.84, 0, 0.18, C.snow, { detail: 1, sx: 1.8, sy: 0.25, sz: 1.2, jitter: 0.02 });
 }
-// Maple's log sled: two long runners curling up at the front, a deck heaped with logs, a harness rope
+// Maple's log sled: two long runners curling up at the front, posts, a deck, five logs held by stakes and a chain, and
+// a bar across the front that her traces are hitched to (Maple herself: assets/procedural/moose.js)
 export function logSled(L, p) {
-  const g = L.main;
-  for (const sx of [-0.62, 0.62]) {
-    g.box(sx, 0.08, 0, 0.1, 0.1, 3.2, '#8a96a8', { jitter: 0 });
-    g.pushT(sx, 0.08, 1.6, 0, -0.9); g.box(0, 0.25, 0, 0.1, 0.5, 0.1, '#8a96a8', { jitter: 0 }); g.pop();
-    for (const z of [-1.1, 0, 1.1]) g.box(sx, 0.18, z, 0.12, 0.28, 0.12, C.woodDark, { jitter: 0 });
+  const g = L.main, iron = '#7d899c';
+  for (const sx of [-0.6, 0.6]) {
+    g.box(sx, 0, -0.15, 0.12, 0.1, 3.1, iron, { jitter: 0 });
+    const c = [[0.05, 1.4], [0.09, 1.62], [0.22, 1.79], [0.4, 1.86], [0.56, 1.8]]; for (let i = 0; i < 4; i++) pole(g, sx, c[i][0], c[i][1], sx, c[i + 1][0], c[i + 1][1], 0.06, 0.06, 7, iron, { jitter: 0, bevel: 0 });
+    for (const z of [-1.2, 0, 1.2]) g.box(sx, 0.07, z, 0.12, 0.33, 0.12, C.woodDark, { jitter: 0 });
   }
-  g.box(0, 0.32, 0, 1.5, 0.1, 3.1, C.wood, { jitter: 0.03 });
-  [[-0.38, 0.62], [0.38, 0.62], [0, 0.98], [-0.2, 1.3], [0.22, 1.3]].forEach(([x, y], i) => { g.pushT(x, y - 0.18, 0, Math.PI / 2); log(g, 0, 0, 0, 2.8 - (i % 2) * 0.3, 0.2, 0, i % 2 ? '#7a5234' : C.bark); g.pop(); });
-  g.sphere(0, 1.5, 0, 0.3, C.snow, { detail: 1, sx: 1.6, sy: 0.4, sz: 4.2, jitter: 0.02 });
-  for (const sx of [-0.55, 0.55]) g.pushT(sx, 0.55, 1.7, 0, -0.08).cyl(0, 0, 0, 0.025, 0.025, 1.4, 4, '#c8a060', { jitter: 0 }).pop();
-}
-// Maple, Bjorn's moose: a gentle giant in a knitted scarf, harnessed to the log sled (faces local +z)
-export function moose(L, p) {
-  const g = L.main, fur = '#6b4a35', furD = '#4e3424', light = '#a07a5a', scarf = '#d8453a', scarf2 = '#f2e6d0';
-  // legs: long and knobbly, darker at the hooves
-  for (const [x, z] of [[-0.3, 0.75], [0.3, 0.75], [-0.3, -0.75], [0.3, -0.75]]) { g.cyl(x, 0.18, z, 0.09, 0.11, 1.05, 8, fur, { jitter: 0.03 }); g.cyl(x, 0, z, 0.1, 0.1, 0.2, 8, '#2a2220', { jitter: 0 }); }
-  // a big deep body with a hump at the shoulders, a pale belly
-  g.sphere(0, 1.55, 0, 0.62, fur, { detail: 2, sx: 0.85, sy: 0.75, sz: 1.55, jitter: 0.02 });
-  g.sphere(0, 1.88, 0.55, 0.45, furD, { detail: 2, sx: 0.95, sy: 0.85, sz: 1.0, jitter: 0.02 });
-  g.sphere(0, 1.3, 0, 0.45, light, { detail: 1, sx: 0.9, sy: 0.4, sz: 1.6, jitter: 0.02 });
-  g.sphere(0, 1.65, -0.95, 0.12, furD, { detail: 1, jitter: 0 }); // (a stubby tail)
-  // neck and the long moose head with its big soft nose, a dewlap, ears
-  g.pushT(0, 2.0, 0.95, 0, 0.55); g.cyl(0, 0, 0, 0.24, 0.3, 0.6, 10, fur, { jitter: 0.02 }); g.pop();
-  g.sphere(0, 2.25, 1.35, 0.3, fur, { detail: 2, sx: 0.85, sy: 0.85, sz: 1.0, jitter: 0.02 });
-  g.sphere(0, 2.05, 1.75, 0.27, light, { detail: 2, sx: 0.8, sy: 0.85, sz: 1.25, jitter: 0.02 });
-  for (const sx of [-0.1, 0.1]) g.sphere(sx, 2.05, 2.05, 0.05, '#2a2220', { detail: 0, jitter: 0 });
-  g.sphere(0, 1.8, 1.45, 0.12, fur, { detail: 1, sy: 1.6, jitter: 0 });
-  for (const sx of [-1, 1]) { g.sphere(sx * 0.2, 2.38, 1.55, 0.05, '#1d2433', { detail: 1, jitter: 0 }); g.sphere(sx * 0.2 + sx * 0.01, 2.4, 1.59, 0.018, '#ffffff', { detail: 0, e: EMIT.GLOW, jitter: 0 }); }
-  for (const sx of [-1, 1]) { g.pushT(sx * 0.27, 2.48, 1.25, 0, -0.3, sx * 1.0); g.sphere(0, 0.12, 0, 0.1, fur, { detail: 1, sx: 0.6, sy: 1.5, sz: 0.4, jitter: 0 }); g.pop(); }
-  // the antlers: wide, flat paddles with points
-  for (const sx of [-1, 1]) {
-    g.pushT(sx * 0.18, 2.52, 1.25, 0, 0, sx * -0.35);
-    g.cyl(0, 0, 0, 0.05, 0.06, 0.28, 6, '#d9c7a4', { jitter: 0 });
-    g.pushT(sx * 0.32, 0.32, -0.05, 0, 0.1, sx * -0.9); g.sphere(0, 0, 0, 0.32, '#d9c7a4', { detail: 1, sx: 1.2, sy: 0.18, sz: 0.8, jitter: 0.02 }); g.pop();
-    for (let k = 0; k < 4; k++) { const a = -0.6 + k * 0.4; g.pushT(sx * (0.32 + Math.cos(a) * 0.34), 0.4 + Math.sin(a) * 0.12 + 0.1, -0.05 + Math.sin(a) * 0.2, 0, 0, sx * -0.4); g.cone(0, 0, 0, 0.05, 0.22, 5, '#d9c7a4', { jitter: 0 }); g.pop(); }
-    g.pop();
-  }
-  // her knitted scarf (stripes), tied with the ends hanging down
-  for (let i = 0; i < 5; i++) { g.pushT(0, 1.95 + i * 0.03, 0.98 + i * 0.05, 0, 0.55); g.torus(0, 0, 0, 0.32, 0.075, 12, 6, i % 2 ? scarf2 : scarf, { jitter: 0 }); g.pop(); }
-  for (const [x, i] of [[-0.18, 0], [0.02, 1]]) { g.pushT(x, 1.6, 1.25, 0, 0.15, 0.1 + i * 0.1); g.box(0, 0, 0, 0.18, 0.5, 0.05, i ? scarf2 : scarf, { jitter: 0.02 }); g.pop(); }
-  // the harness back to the sled
-  g.box(0, 2.0, 0.1, 1.28, 0.1, 0.1, '#7a4a2c', { jitter: 0 });
-  g.sphere(0, 2.4, 0.0, 0.26, C.snow, { detail: 1, sx: 1.6, sy: 0.3, sz: 2.4, jitter: 0.02 }); // (snow on her back)
+  pole(g, -0.66, 0.54, 1.8, 0.66, 0.54, 1.8, 0.05, 0.05, 8, C.wood); // (the hitching bar)
+  for (const z of [-1.2, 0, 1.2]) g.box(0, 0.3, z, 1.5, 0.1, 0.16, C.woodDark, { jitter: 0 });
+  g.box(0, 0.38, 0, 1.45, 0.09, 3.0, C.wood, { jitter: 0.03 });
+  [[-0.41, 0.645], [0, 0.645], [0.41, 0.645], [-0.205, 0.99], [0.205, 0.99]].forEach(([x, y], i) => log(g, x, y, 0, 2.75 - (i % 2) * 0.22, 0.205, Math.PI / 2, i % 2 ? '#7a5234' : C.bark));
+  for (const sx of [-1, 1]) for (const z of [-1.0, 1.0]) pole(g, sx * 0.67, 0.36, z, sx * 0.62, 1.0, z, 0.05, 0.045, 6, C.woodLight);
+  for (const z of [-0.85, 0.85]) for (const [a, b] of [[[-0.62, 0.9], [-0.4, 1.12]], [[-0.4, 1.12], [-0.2, 1.21]], [[-0.2, 1.21], [0.2, 1.21]], [[0.2, 1.21], [0.4, 1.12]], [[0.4, 1.12], [0.62, 0.9]]]) pole(g, a[0], a[1], z, b[0], b[1], z, 0.022, 0.022, 5, '#c8a060', { jitter: 0 }); // (roped down)
+  g.sphere(0, 1.17, -0.1, 0.3, C.snow, { detail: 2, sx: 1.15, sy: 0.36, sz: 3.6, jitter: 0.02 });
 }
 // a yeti footprint the size of a sled, pressed into the snow: a deep heel-and-ball oval and four toes
 export function yetiPrint(L, p) {
@@ -1267,7 +1250,7 @@ export function yetiPrint(L, p) {
   g.cyl(0, 0.008, 0.2, 0.42, 0.42, 0.012, 12, sh2, { jitter: 0, bevel: 0, top: sh2 });
   for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.24 * s, z = 1.0 + Math.cos((k - 1.5) * 0.7) * 0.12; g.cyl(x, 0.006, z, 0.13, 0.13, 0.012, 8, sh2, { jitter: 0, bevel: 0, top: sh2 }); }
   // a ridge of pushed-up snow round the edge
-  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; g.sphere(Math.cos(a) * 0.62, 0.02, 0.2 + Math.sin(a) * 1.05, 0.12, C.snow, { detail: 0, sy: 0.45, jitter: 0.02 }); }
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; g.sphere(Math.cos(a) * 0.6, 0.0, 0.2 + Math.sin(a) * 1.0, 0.17, C.snow, { detail: 0, sy: 0.45, jitter: 0.02 }); }
   g.pop();
 }
 // The mouth of Thunderpaw's Hollow: a great arch of rock set into the hillside, icicles along its brow, steam
@@ -1299,6 +1282,6 @@ export const BUILDERS = {
   bank, drift, lump, burrow, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   stables, hay, oven, // the Stables and Cupid's oven (stables.js)
-  logCabin, logPile, sawhorse, chopBlock, armStump, logSled, moose, yetiPrint, caveMouth,
+  logCabin, logPile, sawhorse, chopBlock, armStump, logSled, yetiPrint, caveMouth,
   igloo, confiscated, iceBoat, raceFlag,
 };

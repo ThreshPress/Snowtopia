@@ -1,6 +1,8 @@
 // Turns the shared layout into renderable chunks, animated set pieces and loot visuals.
 import { GB, EMIT, GQ, withQuality } from '../engine/geometry.js';
 import { Node, Material, Instanced } from '../engine/scene.js';
+import { DECK } from '../assets/procedural/sled.js';
+import { settle } from '../assets/procedural/settle.js';
 import { m4, hexToRgb } from '../engine/math3d.js';
 import { getTerrain, LAKE, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } from '../../../shared/world/terrain.js';
 import { zipPoint } from '../../../shared/world/zipline.js';
@@ -9,16 +11,17 @@ import { getLayout } from '../../../shared/world/layout.js';
 import { WORLD_HALF } from '../../../shared/constants.js';
 import { buildTerrainChunk, CHUNKS, buildOuterTerrain } from './terrainMesh.js';
 import { rng } from '../../../shared/math.js';
-import { BUILDERS, lightsAlong, pineTier, tierShape, stripedPole } from '../assets/procedural/props.js';
+import { pole, BUILDERS, lightsAlong, pineTier, tierShape, stripedPole } from '../assets/procedural/props.js';
 import { tube } from '../assets/procedural/sculpt.js';
 import { buildPresent, buildChest, buildSnowflake, buildShard, buildPet, star } from '../assets/procedural/items.js';
 import { C } from '../assets/palette.js';
 
 const TAU = Math.PI * 2;
 // crease angles: higher = rounder. Boxes (90 deg edges) stay crisp under 80.
-const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, burrow: 60, tuft: 20, pebbles: 40, pine: 80, rock: 70, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 70, rockPillar: 70, mesa: 60, plateau: 60, plinth: 45, geyser: 50, belfry: 40 };
+const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, burrow: 60, tuft: 20, pebbles: 40, pine: 80, rock: 42, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 42, rockPillar: 42, mesa: 42, plateau: 42, plinth: 42, geyser: 50, belfry: 40 };
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
-const DRAPE = new Set(['bank', 'drift', 'lump', 'burrow', 'teamCircle', 'yetiPrint']);
+// how far under the cable somebody on the chairlift is (their feet; the seat is DECK above that)
+export const CHAIR = 1.55 + DECK;
 
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {
@@ -75,7 +78,7 @@ export class WorldView {
       if (ext) Ls.main.merge(ext); else withQuality({ bevel: this.soft }, () => b(Ls, p));
       for (const g of Object.values(Ls)) g.pop();
       // snow piles are height maps above a flat base: drape them onto the real ground so every edge meets it
-      if (DRAPE.has(p.type) && !ext) this.drape(Ls.main, st0, p.y);
+      if (!ext) { settle(Ls.main, st0, p, this.T); settle(Ls.ice, st1, p, this.T); }
       Ls.main.smoothNormals(SMOOTH[p.type] ?? 50, st0); if (Ls.ice.count > st1) Ls.ice.smoothNormals(50, st1); if (Ls.inside.count > st2) Ls.inside.smoothNormals(50, st2);
       if (p.type === 'campfire') this.fires.push(p);
       if ((p.type === 'cottage' || p.type === 'gingerHouse') && p.lit !== false && !p.old) {
@@ -99,7 +102,7 @@ export class WorldView {
         lc.pushT(mid[0], mid[1], mid[2], yaw, pitch); lc.box(0, -0.02, 0, 0.04, 0.04, len, C.iron, { jitter: 0 }); lc.pop();
       }
     }
-    this.liftPts = pts;
+    this.liftPts = pts; this.riders = [];
     for (let k = 0; k < layers.length; k++) {
       const Ls = layers[k];
       const m = this.node(Ls.main, this.mats.props); if (m) m.maxDist = this.quality === 'low' ? 110 : this.quality === 'high' ? 175 : 145;
@@ -373,9 +376,10 @@ export class WorldView {
     this.setTreeLit(false);
   }
   // Move vertices [start..] of g from a flat base at baseY onto the terrain below each vertex.
-  drape(g, start, baseY) {
-    const P = g.p, T = this.T;
-    for (let i = start * 3; i < P.length; i += 3) P[i + 1] += T.heightAt(P[i], P[i + 2]) - baseY;
+  // is that someone sitting on the chairlift? (Everyone else just hears "sitting down", a long way off the ground.)
+  onLift(x, y, z) {
+    const P = this.liftPts; for (let k = 0; k < P.length - 1; k++) { const a = P[k], b = P[k + 1], u = (z - a[2]) / (b[2] - a[2] || 1); if (u >= 0 && u <= 1) return Math.abs(a[0] + (b[0] - a[0]) * u - 1.6 - x) < 1.1 && Math.abs(a[1] + (b[1] - a[1]) * u - CHAIR - y) < 1.1; }
+    return false;
   }
   setTreeLit(on) { this.treeLit = on; this.treeDim.visible = !on; this.treeLitN.visible = on; this.starDim.visible = !on; this.starLit.visible = on; }
 
@@ -406,9 +410,14 @@ export class WorldView {
     this.root.add(this.convey);
     // chairlift chairs
     const cg = new GB();
-    cg.box(-0.02, 0, 0, 0.04, 1.6, 0.04, C.iron, { jitter: 0 });
-    cg.box(0, -1.6, 0, 1.2, 0.08, 0.6, '#d14b4b'); cg.box(0, -1.6, -0.28, 1.2, 0.6, 0.06, '#d14b4b');
-    cg.box(0, -1.48, 0.0, 1.0, 0.06, 0.5, C.snow, { jitter: 0 });
+    // (a grip on the cable, a bar down behind the seat, a slatted bench with a back and arm rests, a bar for your feet)
+    const ir = { jitter: 0, bevel: 0, caps: false }, sl = { jitter: 0.02, bevel: 0 }, bar = (x, y, z, X, Y, Z, r) => pole(cg, x, y, z, X, Y, Z, r, r, 4, C.iron, ir);
+    cg.box(0, -0.1, 0, 0.12, 0.2, 0.26, C.iron, { jitter: 0, bevel: 0 });
+    bar(0, 0, 0, 0, -0.56, -0.36, 0.035); bar(0, -0.54, -0.36, 0, -1.62, -0.36, 0.035);
+    for (let i = 0; i < 4; i++) cg.box(0, -1.6, -0.25 + i * 0.17, 1.3, 0.06, 0.15, '#d14b4b', sl);
+    for (let i = 0; i < 3; i++) cg.box(0, -1.46 + i * 0.19, -0.33, 1.3, 0.16, 0.05, '#d14b4b', sl);
+    for (const s of [-1, 1]) { bar(s * 0.62, -1.0, -0.33, s * 0.62, -1.28, 0.3, 0.03); bar(s * 0.62, -1.27, 0.29, s * 0.62, -1.62, 0.3, 0.03); bar(s * 0.5, -1.58, 0.28, s * 0.42, -2.06, 0.5, 0.026); }
+    bar(-0.55, -2.05, 0.5, 0.55, -2.05, 0.5, 0.032);
     this.chairs = new Instanced(this.geo(cg), this.mats.props, 24);
     this.root.add(this.chairs);
     this.targets = new Map();
@@ -466,6 +475,16 @@ export class WorldView {
       g.quad([1.22, 1.53, 0.015], [-1.22, 1.53, 0.015], [-1.22, 2.15, 0.015], [1.22, 2.15, 0.015], [1, 1, 1], 0, T);
       const n = new Node(this.geo(g), new Material({ tex, castShadow: false, receiveShadow: false, toon: 0, rim: 0, amb: 1.5 })); // (readable with the sun behind it)
       n.setPos(p.x, p.y, p.z); n.setRot(0, p.rot, 0); n.maxDist = 60; this.root.add(n);
+    }
+    // the big painted boards over the Toy Works and the toy shop: gold letters on red, lit up at night
+    for (const p of this.L.props) {
+      const B = p.id === 'workshop' ? ["SANTA'S TOY WORKS", 6.5, 1.05, p.wallH + 1.25, p.d / 2 + 0.915] : p.id === 'shop' ? ['TOY SHOP', 2.8, 0.66, p.wallH + 0.63, p.d / 2 + 0.765] : null; if (!B) continue;
+      const [text, w, h, y, z] = B, cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w); const x = cv.getContext('2d'), H = cv.height;
+      x.fillStyle = '#b3283a'; x.fillRect(0, 0, 1024, H); x.strokeStyle = '#ffd76a'; x.lineWidth = H * 0.04; x.strokeRect(H * 0.08, H * 0.08, 1024 - H * 0.16, H * 0.84);
+      let px = H * 0.74; const F = () => { x.font = `700 ${px}px Fredoka, "Trebuchet MS", system-ui, sans-serif`; }; F(); while (x.measureText(text).width > 1024 - H * 0.6) { px -= 2; F(); }
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = px * 0.16; x.strokeStyle = '#6e1420'; x.strokeText(text, 512, H * 0.54); x.fillStyle = '#ffe6a0'; x.fillText(text, 512, H * 0.54);
+      const g = new GB(); g.quad([-w / 2, y - h / 2, z], [w / 2, y - h / 2, z], [w / 2, y + h / 2, z], [-w / 2, y + h / 2, z], [1, 1, 1], EMIT.WINDOW, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      const n = new Node(this.geo(g), new Material({ tex: this.r.makeTexture(cv), castShadow: false, receiveShadow: false, toon: 0, rim: 0, amb: 1.35 })); n.setPos(p.x, p.y, p.z); n.setRot(0, p.rot || 0, 0); n.maxDist = 110; this.root.add(n);
     }
   }
 
@@ -525,15 +544,17 @@ export class WorldView {
     let total = 0;
     for (let k = 0; k < P.length - 1; k++) { const l = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1], P[k + 1][2] - P[k][2]); segs.push(l); total += l; }
     for (let k = 0; k < 20; k++) {
-      const side = k % 2 ? 1.6 : -1.6, dir = k % 2 ? 1 : -1;
-      let d = (((t * 2.2 * dir + (k / 20) * total) % total) + total) % total;
+      const side = k % 2 ? 1.6 : -1.6, dir = k % 2 ? -1 : 1; // (up on the side you ride, down on the other)
+      let d = (((t * 2.6 * dir + (k / 20) * total) % total) + total) % total;
       let s = 0; while (s < segs.length - 1 && d > segs[s]) { d -= segs[s]; s++; }
       const a = P[s], b = P[s + 1], u = d / segs[s];
-      const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
+      const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), cz = a[2] + (b[2] - a[2]) * u;
+      if (side < 0 && this.riders.some((q) => Math.abs(q[2] - cz) < 2.4)) continue; // (somebody's own chair is there)
       m4.compose(M, a[0] + (b[0] - a[0]) * u + side, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, 0, yaw + (dir < 0 ? Math.PI : 0), Math.sin(t + k) * 0.05, 1, 1, 1);
       this.chairs.set(i++, M);
     }
-    this.chairs.count = i;
+    for (const [x, y, z, yaw] of this.riders) { if (i >= 24) break; m4.compose(M, x, y + CHAIR, z, 0, yaw, 0, 1, 1, 1); this.chairs.set(i++, M); } // (a chair under everyone who's riding)
+    this.chairs.count = i; this.riders.length = 0;
     // fish
     i = 0;
     for (const f of this.fish) {

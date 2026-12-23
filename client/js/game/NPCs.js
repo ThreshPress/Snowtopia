@@ -4,6 +4,7 @@ import { getLayout } from '../../../shared/world/layout.js';
 import { LAKE } from '../../../shared/world/terrain.js';
 import { ANIM } from '../../../shared/constants.js';
 import { circle } from '../../../shared/world/colliders.js';
+import { Maple } from './Maple.js';
 
 export class NPCs {
   constructor(game) {
@@ -22,6 +23,7 @@ export class NPCs {
       game.scene.add(v.root);
       this.list.push({ def: { x: p.x, y: p.y, z: p.z, rot: p.rot, name: null }, v, yaw: p.rot, kind: 'snowman' });
     }
+    const mp = L.props.find((q) => q.type === 'moose'); this.maple = mp ? new Maple(game, mp) : null; // (Bjorn's moose)
     // penguins that waddle up a hill and slide down to the lake
     this.penguins = [];
     for (let i = 0; i < 4; i++) {
@@ -50,6 +52,7 @@ export class NPCs {
   update(dt, player) {
     const T = this.game.world.T;
     const px = player ? player.x : 0, pz = player ? player.z : 0, py = player ? player.y : 0;
+    if (this.maple) this.maple.update(dt, px, py, pz);
     for (const e of this.list) {
       const d = e.def;
       const dx = px - d.x, dz = pz - d.z, dist = Math.hypot(dx, dz);

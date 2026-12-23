@@ -40,6 +40,7 @@ import { getLayout, clampArena } from '../../../shared/world/layout.js';
 import { zipPoint, zipLength, ZIP_HANG } from '../../../shared/world/zipline.js';
 import { CIRCLES } from '../../../shared/world/castle.js';
 import { computeEnv, blendWeather } from '../world/Sky.js';
+import { CHAIR } from '../world/WorldView.js';
 import { pickLights } from '../world/lights.js';
 import { scoreCallouts } from '../ui/battle.js';
 
@@ -1510,6 +1511,7 @@ export class Game {
     const counter = (this.counterUntil || 0) > this.now;
     const myLook = (aiming || me.charge > 0) && this.aimPoint ? this.aimPoint : this.lookFor(me, m.x, m.z, me.yaw);
     const seat = this.sky.on ? this.sky.mySeat() : null; // (up on Pip's back)
+    if (me.riding) this.world_view.riders.push([m.x, m.y, m.z, me.yaw]);
     me.view.update(dt * (this.vs ?? 1), { look: myLook, ride: !!seat, x: seat ? seat[0] : m.x, y: seat ? seat[1] : m.y, z: seat ? seat[2] : m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
     this.frozenFx(me, dt); this.ghostTrail(me, dt * (this.vs ?? 1));
     // a counter ready to go: icy sparkles swirl round you until you throw it
@@ -1561,7 +1563,8 @@ export class Game {
       p.view.root.visible = near;
       // frozen/thawed come straight from the server's messages; the interpolated snapshots lag a moment behind
       const anim = p.frozen ? ANIM.frozen : p.anim === ANIM.frozen ? ANIM.idle : p.anim;
-      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, ride: !!p.ridden, x: p.x, y: p.ridden ? p.y + this.sky.seatOf(p.ridden.size) : p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
+      const lift = p.anim === ANIM.sled && !p.ridden && this.world_view.onLift(p.x, p.y, p.z); if (lift && near) this.world_view.riders.push([p.x, p.y, p.z, p.yaw]);
+      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, ride: !!p.ridden, chair: lift, x: p.x, y: p.ridden ? p.y + this.sky.seatOf(p.ridden.size) : p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
       if (p.anim !== ANIM.air && p.anim !== ANIM.under && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
         const step = Math.floor(p.view.phase / Math.PI);
         if (step !== p.lastStep) { p.lastStep = step; this.effects.footprint(p.x, p.y, p.z, p.yaw, step % 2 ? 1 : -1); }
@@ -1715,7 +1718,7 @@ export class Game {
     }
     let d = R.d, s = 0; while (s < segs.length - 1 && d > segs[s]) { d -= segs[s]; s++; }
     const a = P[s], b = P[s + 1], u = d / segs[s];
-    me.m.x = a[0] + (b[0] - a[0]) * u - 1.6; me.m.y = a[1] + (b[1] - a[1]) * u - 2.1; me.m.z = a[2] + (b[2] - a[2]) * u;
+    me.m.x = a[0] + (b[0] - a[0]) * u - 1.6; me.m.y = a[1] + (b[1] - a[1]) * u - CHAIR; me.m.z = a[2] + (b[2] - a[2]) * u;
     me.m.vx = (b[0] - a[0]) / segs[s] * 2.6; me.m.vz = (b[2] - a[2]) / segs[s] * 2.6; me.m.vy = 0; me.m.grounded = true;
     me.yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
   }

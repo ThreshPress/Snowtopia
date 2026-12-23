@@ -231,7 +231,7 @@ function hall(L, D) {
   }
   // big cogs on the side walls, a clock face on the far wall
   for (const s of [-1, 1]) for (const [z, y, rr] of [[84, 6.5, 2.0], [93, 8.2, 2.8], [102, 6, 1.8]]) { g.pushT(s * (r.x1 - 0.12), y, z, s * Math.PI / 2); gear(g, 0, 0, 0, rr, 0.24, s * z % 2 ? BRASS : '#b08040', 'z'); g.pop(); }
-  g.pushT(0, 7.2, r.z1 - 0.12, Math.PI);
+  g.pushT(0, 7.2, r.z1 + 0.01, Math.PI);
   g.pushT(0, 0, 0, 0, Math.PI / 2).cyl(0, 0, 0, 2.6, 2.6, 0.2, 32, BRASS, { jitter: 0 }).cyl(0, 0.2, 0, 2.3, 2.3, 0.04, 32, '#f4efe2', { jitter: 0, bevel: 0 }).pop();
   for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; g.box(Math.sin(a) * 1.95, Math.cos(a) * 1.95 - 0.15, 0.25, 0.12, 0.3, 0.04, '#3a2e26', { jitter: 0, bevel: 0 }); }
   // its hands: ten to two (as all good clocks in pictures are)
@@ -365,12 +365,12 @@ function dress(L, D) {
       }
       // garlands with fairy lights swagging from post to post, just under the frost
       const gy = r.h - 1.45;
-      for (let k = 0; k + 1 < posts.length; k++) swag(L, [fx - s * 0.17, gy, posts[k]], [fx - s * 0.17, gy, posts[k + 1]], 0.38, k * 2 + i);
+      for (let k = 0; k + 1 < posts.length; k++) swag(L, [fx - s * 0.08, gy, posts[k]], [fx - s * 0.08, gy, posts[k + 1]], 0.38, k * 2 + i);
       // a red bow on each post where two swags meet
       for (const z of posts) { const x = fx - s * 0.2; g.sphere(x, gy - 0.02, z - 0.09, 0.09, '#d62f45', { detail: 0, sx: 0.5, jitter: 0 }); g.sphere(x, gy - 0.02, z + 0.09, 0.09, '#d62f45', { detail: 0, sx: 0.5, jitter: 0 }); g.sphere(x - s * 0.02, gy - 0.02, z, 0.05, '#a81f33', { detail: 0, jitter: 0 }); }
     }
     // garlands along the end walls too, either side of the doorways
-    const ends = [{ z: i === 0 ? r.z0 + 0.17 : r.z0 + WALL / 2 + 0.17, hw: i === 0 ? -1 : r.door / 2 }, { z: i === R.length - 1 ? r.z1 - 0.17 : r.z1 - WALL / 2 - 0.17, hw: i === R.length - 1 ? -1 : R[i + 1].door / 2 }];
+    const ends = [{ z: i === 0 ? r.z0 + 0.08 : r.z0 + WALL / 2 + 0.08, hw: i === 0 ? -1 : r.door / 2 }, { z: i === R.length - 1 ? r.z1 - 0.08 : r.z1 - WALL / 2 - 0.08, hw: i === R.length - 1 ? -1 : R[i + 1].door / 2 }];
     for (const e of ends) {
       const gy = r.h - 1.45, spans = e.hw < 0 ? [[r.x0 + 0.3, r.x1 - 0.3]] : [[r.x0 + 0.3, -e.hw - 0.95], [e.hw + 0.95, r.x1 - 0.3]];
       for (const [a, b] of spans) { const n = Math.ceil((b - a) / 3); if (b - a < 0.8) continue; for (let k = 0; k < n; k++) swag(L, [a + (b - a) * k / n, gy, e.z], [a + (b - a) * (k + 1) / n, gy, e.z], 0.34, k + i * 2); }
@@ -404,10 +404,10 @@ function dress(L, D) {
     }
     // organ pipes on the far wall either side of the clock
     for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
-      const x = s * (3.4 + k * 0.62), top = 10.6 - Math.abs(k - 1.5) * 0.9 - k * 0.25, z = H.z1 - 0.38;
+      const x = s * (3.4 + k * 0.62), top = 10.6 - Math.abs(k - 1.5) * 0.9 - k * 0.25, z = H.z1 - 0.23;
       g.cyl(x, 2.6, z, 0.24, 0.24, top - 2.6, 12, k % 2 ? BRASS : '#c4903c', { jitter: 0.02 });
       g.cyl(x, top, z, 0.27, 0.24, 0.12, 12, '#a87a2e', { jitter: 0 });
-      g.box(x, 3.4 + (k % 3) * 0.3, z + 0.18, 0.18, 0.12, 0.08, '#3a2e26', { jitter: 0, bevel: 0 });
+      g.box(x, 3.4 + (k % 3) * 0.3, z - 0.21, 0.18, 0.12, 0.08, '#3a2e26', { jitter: 0, bevel: 0 });
       g.box(x, 2.4, z + 0.1, 0.3, 0.2, 0.3, WOODD, { jitter: 0.02 });
     }
     // Jack's ice creeping in from the corners
@@ -532,7 +532,7 @@ export function buildRink(D) {
 // a scrap of the old invitation: a curled, torn piece of cream paper with swirly writing (and a soft glow round it)
 export function buildScrap() {
   const g = new GB();
-  for (let k = 0; k < 6; k++) { const u = k / 5, a = (u - 0.5) * 0.9; g.pushT(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35 + 0.35, a).box(0, -0.22, 0, 0.13, 0.44 - (k === 5 ? 0.12 : 0) - (k === 0 ? 0.06 : 0), 0.015, '#f4e6c4', { jitter: 0.03, bevel: 0 }).pop(); }
-  for (let k = 0; k < 4; k++) g.box(-0.05 + (k % 2) * 0.06, 0.08 - k * 0.07, 0.36, 0.22 - (k % 2) * 0.08, 0.015, 0.004, '#8a4a2a', { jitter: 0, bevel: 0 });
+  for (let k = 0; k < 6; k++) { const u = k / 5, a = (u - 0.5) * 0.9; g.pushT(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35 + 0.35, a).box(0, -0.22, 0, 0.16, 0.44 - (k === 5 ? 0.12 : 0) - (k === 0 ? 0.06 : 0), 0.015, '#f4e6c4', { jitter: 0.03, bevel: 0 }).pop(); }
+  for (let k = 0; k < 4; k++) g.box(-0.02 + (k % 2) * 0.03, 0.08 - k * 0.07, 0.012, 0.22 - (k % 2) * 0.08, 0.015, 0.004, '#8a4a2a', { jitter: 0, bevel: 0 });
   return g;
 }

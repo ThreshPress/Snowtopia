@@ -2,7 +2,7 @@
 // Everything inside goes in the `inside` layer (WorldView draws it with the indoor material: less sky light, so
 // the fireplace, stove and lamps make warm pools of light); the outer skin of the walls stays in `main`.
 // Local coordinates as in interiors.js: origin at the building's centre on the ground, +z out of the door.
-import { EMIT } from '../../engine/geometry.js';
+import { EMIT, GQ } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
 import { OPEN } from '../../../../shared/world/interiors.js';
@@ -96,7 +96,7 @@ export const ITEMS = {
     for (const s of [-1, 1]) g.pushT(s * 0.12, 0.08, d / 2 + 0.16, s * 0.3, 0, Math.PI / 2).cyl(0, -0.3, 0, 0.08, 0.08, 0.6, 7, '#5a3a22').pop();
     [[0, 0.42, 0.13, '#ff8a2a'], [-0.16, 0.32, 0.09, '#ffb347'], [0.17, 0.34, 0.09, '#ffb347'], [0, 0.26, 0.07, '#fff1a0']].forEach(([x, hh, r, c]) => g.cone(x, 0.14, d / 2 + 0.16, r, hh, 6, c, { e: EMIT.TWINKLE, jitter: 0 }));
     // stockings, garland, a clock and candles on the mantel
-    [-0.6, 0, 0.6].forEach((x, i) => { g.box(x, h - 0.48, d / 2 + 0.12, 0.2, 0.42, 0.08, [C.red, '#3f7d5a', C.red][i], { jitter: 0, bevel: 0 }); g.box(x + 0.06, h - 0.5, d / 2 + 0.12, 0.26, 0.12, 0.09, [C.red, '#3f7d5a', C.red][i], { jitter: 0, bevel: 0 }); g.box(x, h - 0.14, d / 2 + 0.13, 0.23, 0.09, 0.1, C.white, { jitter: 0, bevel: 0 }); });
+    [-0.6, 0, 0.6].forEach((x, i) => { g.box(x, h - 0.48, d / 2 + 0.12, 0.2, 0.5, 0.08, [C.red, '#3f7d5a', C.red][i], { jitter: 0, bevel: 0 }); g.box(x + 0.06, h - 0.5, d / 2 + 0.12, 0.26, 0.12, 0.09, [C.red, '#3f7d5a', C.red][i], { jitter: 0, bevel: 0 }); g.box(x, h - 0.14, d / 2 + 0.13, 0.23, 0.09, 0.1, C.white, { jitter: 0, bevel: 0 }); });
     for (let i = 0; i < 9; i++) g.sphere(-w / 2 + 0.1 + (i / 8) * (w - 0.2), h + 0.13, d / 2 + 0.06, 0.07, i % 2 ? '#2f7a4a' : '#3f8f5a', { detail: 0, jitter: 0.05 });
     for (const x of [-0.7, 0.7]) { g.cyl(x, h + 0.12, 0.15, 0.04, 0.04, 0.22, 6, '#f5ecd8', { jitter: 0 }); g.sphere(x, h + 0.38, 0.15, 0.035, '#ffd27a', { detail: 0, e: EMIT.TWINKLE, jitter: 0 }); }
     g.box(0, h + 0.12, 0.05, 0.3, 0.36, 0.14, '#7a4a2c', { jitter: 0 }); g.cyl(0, h + 0.3, 0.13, 0.1, 0.1, 0.02, 10, '#f5ecd8', { jitter: 0, bevel: 0 });
@@ -174,27 +174,31 @@ export const ITEMS = {
       const y = 0.05 + k * sh; g.box(0, y, 0, w, 0.05, d, wood, { jitter: 0, bevel: 0 });
       for (let x = -w / 2 + 0.25, i = 0; x < w / 2 - 0.2; x += 0.42, i++) {
         const c = TOYS[(i + k * 2) % TOYS.length], kind = (i * 7 + k * 3) % 5, yy = y + 0.05;
-        if (kind === 0) { g.sphere(x, yy + 0.14, 0, 0.13, '#a8754a', { detail: 0, jitter: 0 }); g.sphere(x, yy + 0.33, 0.02, 0.09, '#a8754a', { detail: 0, jitter: 0 }); for (const s of [-1, 1]) g.sphere(x + s * 0.07, yy + 0.41, 0, 0.035, '#a8754a', { detail: 0, jitter: 0 }); } // teddy
+        if (kind === 0) { g.sphere(x, yy + 0.1, 0, 0.13, '#a8754a', { detail: GQ.bevel, jitter: 0 }); g.sphere(x, yy + 0.29, 0.02, 0.1, '#a8754a', { detail: 0, jitter: 0 }); for (const s of [-1, 1]) g.sphere(x + s * 0.07, yy + 0.365, 0, 0.04, '#a8754a', { detail: 0, jitter: 0 }); } // teddy
         else if (kind === 1) { g.box(x, yy, 0, 0.14, 0.14, 0.14, c, { jitter: 0 }); g.box(x + 0.02, yy + 0.14, 0.01, 0.12, 0.12, 0.12, TOYS[(i + 2) % 6], { jitter: 0 }); } // blocks
         else if (kind === 2) { g.cyl(x, yy, 0, 0.13, 0.13, 0.18, 10, c, { jitter: 0 }); g.cyl(x, yy + 0.18, 0, 0.13, 0.13, 0.02, 10, C.white, { jitter: 0, bevel: 0 }); } // drum
-        else if (kind === 3) g.sphere(x, yy + 0.12, 0, 0.12, c, { detail: 0, jitter: 0 }); // ball
-        else { g.box(x, yy + 0.04, 0, 0.3, 0.12, 0.14, c, { jitter: 0 }); g.box(x - 0.08, yy + 0.16, 0, 0.12, 0.12, 0.14, c, { jitter: 0 }); for (const s of [-1, 1]) g.cyl(x + s * 0.09, yy + 0.04, 0.08, 0.04, 0.04, 0.02, 8, '#333', { jitter: 0, bevel: 0 }); } // train
+        else if (kind === 3) g.sphere(x, yy + 0.1, 0, 0.12, c, { detail: GQ.bevel, jitter: 0 }); // ball
+        else { g.box(x, yy + 0.04, 0, 0.3, 0.12, 0.14, c, { jitter: 0 }); g.box(x - 0.08, yy + 0.16, 0, 0.12, 0.12, 0.14, c, { jitter: 0 }); for (const s of [-1, 1]) g.pushT(x + s * 0.09, yy + 0.045, 0.06, 0, Math.PI / 2).cyl(0, 0, 0, 0.045, 0.045, 0.03, 10, '#333', { jitter: 0, bevel: 0 }).pop(); } // train
       }
     }
   },
   display(g, it) {
     const { w, d, h } = it;
     g.box(0, 0, 0, w, h, d, '#a8754a'); g.box(0, h - 0.04, 0, w + 0.06, 0.05, d + 0.06, '#5a3a22');
-    g.sphere(-0.4, h + 0.25, 0, 0.25, '#c68a4a', { detail: 1, jitter: 0 }); g.sphere(-0.4, h + 0.62, 0.03, 0.17, '#c68a4a', { detail: 1, jitter: 0 }); g.box(-0.4, h + 0.42, 0.15, 0.2, 0.06, 0.05, C.red, { jitter: 0, bevel: 0 }); // big teddy with a bow
+{ const b = '#c68a4a', c = '#ecc48e', at = (x, y, z, r, col, o = {}) => g.sphere(-0.4 + x, h + y, z, r, col, { detail: r > 0.08 ? 2 : 1, jitter: 0, ...o });
+      at(0, 0.23, 0, 0.23, b); at(0, 0.22, 0.09, 0.165, c); at(0, 0.56, 0.02, 0.185, b, { sx: 1.08 }); at(0, 0.51, 0.16, 0.085, c, { sy: 0.8 }); at(0, 0.54, 0.235, 0.028, '#3a2418', { sy: 0.75 });
+      for (const s of [-1, 1]) { at(s * 0.15, 0.71, 0, 0.07, b); at(s * 0.15, 0.71, 0.035, 0.042, c); at(s * 0.07, 0.6, 0.182, 0.022, '#241a18'); at(s * 0.23, 0.3, 0.08, 0.09, b, { sy: 1.5 }); at(s * 0.14, 0.07, 0.2, 0.1, b, { sz: 1.3 }); at(s * 0.14, 0.07, 0.31, 0.055, c, { sz: 0.5 }); at(s * 0.055, 0.41, 0.17, 0.045, C.red, { sx: 1.4, sz: 0.6 }); }
+      at(0, 0.41, 0.185, 0.028, '#a81f33'); } // a big teddy with a bow
     g.box(0.3, h, 0, 0.6, 0.35, 0.4, C.white); for (const x of [0.08, 0.3, 0.52]) g.box(x, h + 0.35, 0, 0.12, 0.18, 0.4, C.white); g.box(0.3, h, 0.205, 0.22, 0.26, 0.02, '#4f5fa8', { jitter: 0, bevel: 0 }); // toy castle
   },
   rockinghorse(g, it) {
-    for (const s of [-1, 1]) g.pushT(s * 0.18, 0.2, 0, Math.PI / 2, 0, Math.PI / 2).torus(0, 0, 0, 0.62, 0.035, 12, 5, '#7a4a2c', { arc: Math.PI * 0.42, jitter: 0 }).pop();
+    for (const s of [-1, 1]) for (let i = -5; i < 5; i++) { const y = (k) => 0.045 + (k * 0.13) ** 2 * 0.5, z = i * 0.13; g.pushT(s * 0.15, (y(i) + y(i + 1)) / 2, z + 0.065, 0, -Math.atan2(y(i + 1) - y(i), 0.13)).box(0, -0.035, 0, 0.06, 0.07, 0.15, '#7a4a2c', { jitter: 0, bevel: 0 }).pop(); } // (two curved runners)
+    for (const z of [-0.25, 0.25]) g.box(0, 0.07, z, 0.36, 0.05, 0.08, '#8a5a3a', { jitter: 0, bevel: 0 });
     g.box(0, 0.5, 0, 0.32, 0.3, 0.75, '#f5ecd8', { round: 0.4 });
     g.pushT(0, 0.68, 0.34, 0, -0.6).box(0, 0, 0, 0.18, 0.42, 0.2, '#f5ecd8', { round: 0.4 }).pop();
     g.box(0, 0.98, 0.44, 0.16, 0.18, 0.3, '#f5ecd8', { round: 0.4 });
     g.box(0, 0.78, 0.25, 0.06, 0.4, 0.22, C.red, { jitter: 0 }); g.box(0, 0.8, -0.05, 0.36, 0.05, 0.3, C.red, { jitter: 0, bevel: 0 });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * 0.12, 0.22, sz * 0.25, 0.035, 0.035, 0.3, 5, '#f5ecd8');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * 0.12, 0.08, sz * 0.25, 0.045, 0.035, 0.5, 6, '#f5ecd8');
   },
   stove(g, it, S, H) {
     const r = it.r;
@@ -211,7 +215,7 @@ export const ITEMS = {
     for (let i = 0; i < 5; i++) {
       const x = -w / 2 + 0.45 + i * ((w - 0.9) / 4), c = TOYS[i % TOYS.length];
       if (i % 3 === 0) { g.box(x, h, 0.1, 0.3, 0.16, 0.18, c, { jitter: 0 }); g.box(x - 0.08, h + 0.16, 0.1, 0.12, 0.12, 0.18, c, { jitter: 0 }); }
-      else if (i % 3 === 1) { g.sphere(x, h + 0.13, -0.05, 0.13, '#c68a4a', { detail: 0, jitter: 0 }); g.sphere(x, h + 0.32, -0.03, 0.09, '#c68a4a', { detail: 0, jitter: 0 }); }
+      else if (i % 3 === 1) { g.sphere(x, h + 0.11, -0.05, 0.13, '#c68a4a', { detail: 1, jitter: 0 }); g.sphere(x, h + 0.29, -0.03, 0.1, '#c68a4a', { detail: 0, jitter: 0 }); }
       else { g.cyl(x, h, 0, 0.12, 0.12, 0.16, 10, c, { jitter: 0 }); }
     }
     g.box(-w / 2 + 0.25, h, -d / 2 + 0.2, 0.3, 0.05, 0.06, '#9aa3b8', { jitter: 0, bevel: 0 }); g.box(-w / 2 + 0.35, h, -d / 2 + 0.2, 0.1, 0.06, 0.05, '#7a4a2c', { jitter: 0, bevel: 0 }); // hammer

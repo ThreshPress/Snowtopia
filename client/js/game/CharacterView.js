@@ -7,6 +7,7 @@ import { MOBS } from '../../../shared/content/mobs.js';
 import { COSMETICS, LAUNCHERS } from '../../../shared/content/items.js';
 import { buildHat, buildScarf, buildPresent, cosmeticColor, buildPet } from '../assets/procedural/items.js';
 import { buildNpcRig } from '../assets/procedural/characters.js';
+import { sled, DECK } from '../assets/procedural/sled.js';
 import { LID_STATES, MOUTH_SHAPES } from '../assets/procedural/sculpt.js';
 import { Spring, smooth, hump, envelope, wrapA, easeOut } from './anim.js';
 import { C } from '../assets/palette.js';
@@ -34,6 +35,15 @@ const FREEZE_POSE = [
   // 6 shivery hug: arms wrapped round, hunched, knees together (and a tiny shiver inside the ice)
   (c, t) => { c.armL.setRot(-1.25, 0, 0.95); c.armR.setRot(-1.25, 0, -0.95); c.body.setRot(0.22, 0, Math.sin(t * 40) * 0.015); c.head.setRot(0.25, 0, 0); c.legL.setRot(0, 0, 0.08); c.legR.setRot(0, 0, -0.08); },
 ];
+// How everybody sits (sled, chairlift, reindeer): body and leg = how far above the seat the body and the hips are,
+// hip = how wide apart the legs are, out = how far in front of the body they start, up = how the legs point (about
+// -1.5 is straight ahead), back = where on the sled. Round ones with little feet sit on their bottoms, soles showing.
+const SITS = {
+  jingle: { body: 0.15, leg: 0.09, hip: 0.12, out: 0.06, up: -1.5, back: -0.2 }, frosty: { body: -0.06, leg: 0.12, hip: 0.19, out: 0.4, up: -1.25, back: -0.22 },
+  flurry: { body: 0.1, leg: 0.17, hip: 0.22, out: 0.16, up: -1.38, back: -0.26 }, waddles: { body: 0.07, leg: 0.12, hip: 0.15, out: 0.2, up: -1.15, back: -0.16 },
+  gingersnap: { body: 0.13, leg: 0.12, hip: 0.15, out: 0.04, up: -1.46, back: -0.12 }, sprinkles: { body: 0.12, leg: 0.11, hip: 0.13, out: 0.06, up: -1.48, back: -0.2 },
+  jack: { body: 0.36, leg: 0.12, hip: 0.11, out: 0.04, up: -1.3, back: -0.1 }, any: { body: 0.14, leg: 0.1, hip: 0.14, out: 0.06, up: -1.46, back: -0.2 },
+};
 const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
 const shared = {};
@@ -210,7 +220,9 @@ export class CharacterView {
     for (const c of [...this.scarfNode.children]) this.scarfNode.remove(c);
     const hat = cos.hat && cos.hat !== 'hat_default' ? cos.hat : null;
     const pal = rig.npcPal || (CHARACTERS[this.char] || CHARACTERS.jingle).palettes[(cos.palette | 0)] || {};
-    if (hat) this.hatNode.add(new Node(assets.cached('hat:' + hat + ':' + rig.hatR.toFixed(2), () => { const g = new GB(); buildHat(g, hat, rig.hatR, pal); if (!HARD_HATS.has(hat)) surf(g, SURF.FABRIC); return g.smoothNormals(70); }), this.mat));
+    // (a hat from the backpack sits lower than the one they came in, where the head is as wide as the hat is: rig.fit)
+    const [fy, fr] = rig.fit || [rig.hatY, rig.hatR]; this.hatNode.setPos(0, hat ? fy : rig.hatY, 0);
+    if (hat) this.hatNode.add(new Node(assets.cached('hat:' + hat + ':' + fr.toFixed(3), () => { const g = new GB(); buildHat(g, hat, fr, pal); if (!HARD_HATS.has(hat)) surf(g, SURF.FABRIC); return g.smoothNormals(70); }), this.mat));
     else if (rig.defaultHat) {
       const dk = 'dhat:' + (this.npcKey ? 'npc:' + this.npcKey : this.char + ':' + (cos.palette | 0));
       this.hatNode.add(new Node(assets.cached(dk, () => { const g = new GB(); rig.defaultHat(g); return g.bakeAO({ grad: 0 }).smoothNormals(70); }), this.mat));
@@ -246,12 +258,7 @@ export class CharacterView {
   setSled(on) {
     if (!!this.sled === on) return;
     if (on) {
-      this.sled = new Node(this.game.assets.cached('sled', () => {
-        const g = new GB();
-        g.box(0, 0.12, 0, 0.75, 0.08, 1.5, '#d84a5a');
-        for (const s of [-1, 1]) { g.box(s * 0.36, 0.12, 0, 0.06, 0.16, 1.5, '#d84a5a'); g.box(s * 0.3, 0, 0, 0.05, 0.05, 1.6, C.gold); g.pushT(s * 0.3, 0.12, 0.8, 0, Math.PI / 2).torus(0, 0, 0, 0.12, 0.025, 6, 3, C.gold, { arc: Math.PI, a0: -Math.PI / 2 }).pop(); }
-        return g;
-      }), this.game.mats.flat);
+      this.sled = new Node(this.game.assets.cached('sled', () => withQuality({ bevel: 0, seg: 1.4, detail: 0, jit: 0 }, () => sled(new GB()).smoothNormals(50))), this.mat);
       this.root.add(this.sled);
     } else { this.root.remove(this.sled); this.sled = null; }
   }
@@ -400,12 +407,13 @@ export class CharacterView {
       if (this.sledYaw !== undefined && dt > 0) { let d = s.yaw - this.sledYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; yr = d / dt; }
       this.sledYaw = s.yaw;
       this.sledLean = (this.sledLean || 0) + (clamp(yr * 0.09 * Math.min(1, sp / 12), -0.3, 0.3) - (this.sledLean || 0)) * Math.min(1, dt * 6);
-      this.legL.setRot(-1.45, 0, 0.1); this.legR.setRot(-1.45, 0, -0.1);
-      this.body.setPos(B.body[0], B.body[1] - 0.25 - 0.06 * e, B.body[2] - 0.1 + 0.08 * e); this.body.setRot(-0.15 + 0.5 * e, 0, -this.sledLean * 0.5);
+      // (sitting on the deck, or the seat: legs out in front from the hips; astride if it's a reindeer)
+      const q = SITS[this.char] || SITS.any, y0 = DECK, zb = q.back + 0.04 * e;
+      for (const [L, n] of [[this.legL, -1], [this.legR, 1]]) { L.setPos(n * q.hip * (s.ride ? 1.15 : 1), y0 + q.leg, zb + q.out); if (s.ride) L.setRot(-0.62, 0, n * 0.5); else L.setRot(q.up, 0, n * 0.05); }
+      this.body.setPos(B.body[0], y0 + q.body - 0.03 * e, zb); this.body.setRot(-0.12 + 0.5 * e, 0, -this.sledLean * 0.5);
       this.head.setRot(-0.38 * e, 0, this.sledLean * 0.3);
       this.armL.setRot(-1.1 + 0.55 * e, 0, -0.2 - 0.35 * e); this.armR.setRot(-1.1 + 0.55 * e, 0, 0.2 + 0.35 * e);
       r.rot[2] -= this.sledLean;
-      r.pos[1] += 0.2;
     } else if (s.anim === ANIM.roll) {
       // dodge roll: tuck and tumble around the middle of the body, in the direction of travel
       if (this.lastAnim !== ANIM.roll) this.rollT = 0;

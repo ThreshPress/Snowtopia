@@ -794,8 +794,8 @@ function buildLayout() {
     add('sawhorse', 37.6, -78.2, { rot: 1.15 });
     add('chopBlock', 47.6, -82.6, { rot: 0.6 });
     add('armStump', 50.2, -78.6, { rot: faceTo(50.2, -78.6, 43.2, -76.4) });
-    add('logSled', 36.4, -88.2, { rot: faceTo(36.4, -88.2, 31, -79), id: 'mapleSled' });
-    add('moose', 35.3, -86.3, { rot: faceTo(36.4, -88.2, 31, -79), id: 'maple' });
+    { const r = faceTo(36.4, -88.2, 31, -79), mx = 35.3, mz = -86.3, back = 3.32; // (Maple, and the sled just behind her on the end of her traces)
+      add('moose', mx, mz, { rot: r, id: 'maple' }); add('logSled', mx - Math.sin(r) * back, mz - Math.cos(r) * back, { rot: r, id: 'mapleSled' }); }
     add('sign', 37.6, -72.2, { text: 'Bramblebeard Lumber Camp', v: 10, rot: faceTo(37.6, -72.2, 27, -70) });
     // the latest avalanche: snow heaped against the cabin, over a woodpile and across the yard
     add('bank', 57.4, -83.4, { s: 2.0, v: 3, rot: 1.2 });

@@ -1,5 +1,7 @@
-# Known issues and limits (v0.32)
+# Known issues and limits (v0.33)
 
+- **The polish pass was checked in desktop Chrome at phone and tablet sizes, not on a real phone or iPad** (v0.33).
+- **Loose parts are measured to two centimetres** (v0.33): smaller gaps can remain, and the checker only knows whether pieces touch, not whether they look right.
 - **Chapter 4 hasn't been tried on a real phone or iPad** (v0.32). Measured in a desktop browser the Stables cost about as much to draw as the village did in v0.31, and the sky much less, but how the flight steers was tuned with a scripted flyer.
 - **Which reindeer you've found is yours alone** (v0.32): everybody sees their own stalls full or empty, and their own Pip. Somebody else riding shows on a Pip of theirs.
 - **On a very slow device the flight slows down with the frames** (v0.32), as the race does; after three and a half minutes Pip gets tired and lands. You can go straight up again.

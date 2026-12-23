@@ -21,20 +21,20 @@ export function buildWalrus(pal) {
   // one enormous belly in a double-breasted coat, wider at the hem
   const bo = { c: [0, 0.58, 0.02], r: [0.74, 0.72, 0.66], push: (d) => 1 + 0.07 * Math.max(0, -d[1]) - 0.1 * Math.max(0, d[1]) * Math.max(0, d[1]) }, zb = blobZ(bo);
   blob(b, { ...bo, seg: 44, rings: 30, e: SURF.FABRIC, col: (d) => mixc(coat, coatD, 0.7 * sstep(0.15, -0.95, d[1])) });
-  latheS(b, [[0.6, 0.0], [0.7, 0.03], [0.755, 0.16], [0.77, 0.34]], { c: [0, 0, 0.02], sz: 0.9, seg: 44, col: coatD, e: SURF.FABRIC });
-  tube(b, ringPts(0.03, 0.69, 0.62, 44, 0, 0.02), 0.028, { seg: 6, raw: true, col: mixc(coat, '#ffffff', 0.12), e: SURF.FABRIC, caps: 'none' });
+  latheS(b, [[0, -0.04], [0.4, -0.035], [0.6, 0.0], [0.685, 0.07], [0.725, 0.17], [0.742, 0.27], [0.728, 0.33]], { c: [0, 0, 0.02], sz: 0.893, seg: 44, col: (t) => mixc(coatD, coat, 0.35 * t), e: SURF.FABRIC });
+  tube(b, ringPts(0.035, 0.655, 0.585, 44, 0, 0.02), 0.03, { seg: 6, raw: true, col: mixc(coat, '#ffffff', 0.12), e: SURF.FABRIC, caps: 'none' });
   blob(b, { c: [0, 1.06, -0.02], r: [0.6, 0.27, 0.45], seg: 34, rings: 20, col: coat, e: SURF.FABRIC });
   // the coat's front: an overlap down one side, two rows of brass buttons with anchors' gleam, a big folded collar
   const zf0 = (x, y) => Math.max(zb(x, y), y > 0.95 ? 0.36 : -9);
   tube(b, [0.12, 0.3, 0.5, 0.7, 0.9, 1.06].map((y) => [0.1, y, zf0(0.1, y) + 0.006]), 0.016, { seg: 6, col: coatD, e: SURF.FABRIC });
-  for (const sx of [-0.14, 0.27]) for (let i = 0; i < 4; i++) { const y = 0.3 + i * 0.2; blob(b, { c: [sx, y, zf0(sx, y) + 0.012], r: [0.05, 0.05, 0.022], seg: 14, rings: 8, col: brass, e: SURF.GLOSS }); }
+  for (const sx of [-0.14, 0.27]) for (let i = 0; i < 4; i++) { const y = 0.38 + i * 0.18; blob(b, { c: [sx, y, zf0(sx, y) + 0.012], r: [0.05, 0.05, 0.022], seg: 14, rings: 8, col: brass, e: SURF.GLOSS }); }
   for (const s of [-1, 1]) {
     tube(b, [[s * 0.05, 0.86, zf0(0.05, 0.86) + 0.035], [s * 0.2, 1.02, zf0(0.2, 0.98) + 0.05], [s * 0.4, 1.2, 0.22], [s * 0.42, 1.28, -0.06], [s * 0.2, 1.33, -0.3]], (t) => 0.085 - 0.02 * t, { seg: 12, col: mixc(coat, '#ffffff', 0.07), e: SURF.FABRIC, sx: 0.55 });
     // pocket flaps
-    patch(b, zb, s < 0 ? -0.52 : 0.3, s < 0 ? -0.3 : 0.52, () => 0.36, () => 0.28, mixc(coat, '#ffffff', 0.1), { off: 0.016, e: SURF.FABRIC });
+    patch(b, zb, s < 0 ? -0.52 : 0.3, s < 0 ? -0.3 : 0.52, () => 0.45, () => 0.36, mixc(coat, '#ffffff', 0.1), { off: 0.009, e: SURF.FABRIC });
   }
   // the end of something knitted, poking out of his pocket (he'd rather you didn't mention it)
-  for (let i = 0; i < 4; i++) blob(b, { c: [0.43 + (i % 2) * 0.02, 0.41 + i * 0.028, zb(0.43, 0.42) + 0.025], r: [0.06, 0.022, 0.03], seg: 10, rings: 6, col: i % 2 ? '#fff3dc' : '#e8364f', e: SURF.FABRIC });
+  for (let i = 0; i < 4; i++) blob(b, { c: [0.43 + (i % 2) * 0.02, 0.45 + i * 0.028, zb(0.43, 0.46) + 0.02], r: [0.06, 0.022, 0.03], seg: 10, rings: 6, col: i % 2 ? '#fff3dc' : '#e8364f', e: SURF.FABRIC });
   const h = P.head;
   // a great wrinkly head sunk in his collar, two huge whisker pads with a moustache of bristles
   const zf1 = head(h, [0, 0.24, 0], [0.4, 0.36, 0.36], hide, { tint: (d, k) => mixc(k, hideD, 0.5 * sstep(0.0, -0.9, d[1]) + 0.12 * Math.max(0, Math.sin(d[1] * 22)) * sstep(0.2, 0.7, d[1])) });
@@ -147,7 +147,7 @@ export function buildGull(pal) {
       blob(a, { c: [0, 0, -len * 0.55], r: [0.022, 0.06, len * 0.62], seg: 10, rings: 9, e: SURF.FABRIC, col: (d) => (u > 0.6 ? mixc(dark, '#ffffff', d[2] < -0.86 ? 1 : 0) : mixc(grey, white, sstep(-0.3, -0.9, d[2]))) });
       a.pop();
     }
-    for (let i = 0; i < 5; i++) tube(a, [[s * 0.03, -0.1 - i * 0.15, 0.13 - i * 0.012], [s * 0.035, -0.16 - i * 0.15, 0.17 - i * 0.012], [s * 0.03, -0.24 - i * 0.15, 0.175 - i * 0.014]], (t) => 0.02 * (1 - t * 0.85), { seg: 5, col: frost, e: SURF.GLOSS });
+    for (let i = 0; i < 5; i++) tube(a, [[s * 0.03, -0.1 - i * 0.15, 0.095 - i * 0.012], [s * 0.035, -0.16 - i * 0.15, 0.145 - i * 0.012], [s * 0.03, -0.24 - i * 0.15, 0.155 - i * 0.014]], (t) => 0.02 * (1 - t * 0.85), { seg: 5, col: frost, e: SURF.GLOSS });
   }
   R.hand = [0, -0.75, 0.04]; R.hatY = 0.38; R.hatR = 0.22; R.height = 1.25; R.scarfY = 0.56; R.scarfR = 0.22;
   R.defaultHat = null; R.scale = 2.5;

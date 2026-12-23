@@ -1,5 +1,6 @@
 // The Stables (v0.32) and the other things reindeer need: hay, Cupid's outdoor oven, Vixen's bushes. The barn's shape
 // is BARN in shared/world/herd.js (its colliders read the same numbers); it faces local +z.
+import { cord } from './props.js';
 import { EMIT } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { BARN, BARN_W, stallX, DEER } from '../../../../shared/world/herd.js';
@@ -40,6 +41,7 @@ export function stables(L, p) {
   for (const s of [-1, 1]) for (let i = 1; i < 4; i++) {
     const x = s * (M + i * BARN.stall);
     for (let k = 0; k < 3; k++) g.box(x, 0.08 + k * 0.38, -0.3, 0.1, 0.34, D - 0.9, k % 2 ? PLANK : PLANKD, { jitter: 0.04, bevel: 0 });
+    for (const z of [-0.3 - (D - 0.9) / 2 + 0.08, -0.3, -0.3 + (D - 0.9) / 2 - 0.08]) g.box(x, 0, z, 0.15, 1.24, 0.12, PLANKD, { jitter: 0.02 }); // (uprights the boards are nailed to)
     g.pushT(x, 1.25, -0.3, 0, Math.PI / 2); g.cyl(0, -(D - 0.8) / 2, 0, 0.075, 0.075, D - 0.8, 8, TRIM, { jitter: 0 }); g.pop();
     g.box(x, 0, fz - 0.06, 0.2, H, 0.2, TRIM, { jitter: 0.01 });
   }
@@ -62,8 +64,8 @@ export function stables(L, p) {
   // its steep roof, snow on top, the ridge beam sticking out with a pulley and a star
   g.pushT(0, F + E, 0.32, Math.PI / 2); g.roof(0, 0, 0, D + 1.4, M * 2 + 1.1, 1.75, PLANKD, { side: RED }); g.roof(0, 0.19, 0, D + 1.6, M * 2 + 1.24, 1.84, C.snow, { side: TRIM }); g.pop();
   g.box(0, F + E - 0.06, fz + 0.99, M * 2 + 0.5, 0.2, 0.1, TRIM, { jitter: 0 });
-  g.box(0, F + 3.8, fz + 1.0, 0.16, 0.16, 1.1, PLANKD, { jitter: 0 }); g.cyl(0, F + 3.62, fz + 1.44, 0.12, 0.12, 0.08, 12, C.iron, { jitter: 0 });
-  g.pushT(0, F + 4.78, 0.5); g.cyl(0, -0.3, 0, 0.03, 0.04, 0.9, 6, C.iron, { jitter: 0 }); for (let i = 0; i < 5; i++) { g.pushT(0, 0.9, 0, 0, 0, (i / 5) * TAU); g.cone(0, 0.08, 0, 0.13, 0.34, 4, C.gold, { e: EMIT.WINDOW, jitter: 0 }); g.pop(); } g.sphere(0, 0.9, 0, 0.17, C.gold, { detail: 1, e: EMIT.WINDOW, jitter: 0 }); g.pop();
+  g.box(0, F + 3.8, fz + 1.0, 0.16, 0.16, 1.1, PLANKD, { jitter: 0 }); g.cyl(0, F + 3.56, fz + 1.44, 0.025, 0.025, 0.26, 6, C.iron, { jitter: 0, bevel: 0 }); g.pushT(-0.04, F + 3.6, fz + 1.44, 0, 0, -Math.PI / 2); g.cyl(0, 0, 0, 0.12, 0.12, 0.08, 14, C.iron, { jitter: 0 }); g.pop();
+  g.pushT(0, F + 4.78, 0.5); g.cyl(0, -0.3, 0, 0.03, 0.04, 1.2, 6, C.iron, { jitter: 0 }); for (let i = 0; i < 5; i++) { g.pushT(0, 0.9, 0, 0, 0, (i / 5) * TAU); g.cone(0, 0.08, 0, 0.13, 0.34, 4, C.gold, { e: EMIT.WINDOW, jitter: 0 }); g.pop(); } g.sphere(0, 0.9, 0, 0.17, C.gold, { detail: 1, e: EMIT.WINDOW, jitter: 0 }); g.pop();
   // (the gables again, from the inside)
   g.tri([-M - 0.5, F + E - 0.05, -fz + 0.08], [M + 0.5, F + E - 0.05, -fz + 0.08], [0, F + E + 1.72, -fz + 0.08], hexToRgb('#9c2430')); g.tri([M + 0.5, F + E - 0.05, fz + 0.9], [-M - 0.5, F + E - 0.05, fz + 0.9], [0, F + E + 1.72, fz + 0.9], hexToRgb('#9c2430'));
   // up in the loft: hay, and the window that's been stuck open for a hundred winters, with snow blown in under it
@@ -81,12 +83,13 @@ export function stables(L, p) {
   }
   // Pip's stall: patched-up boards where he's gone through them, and a very large pile of straw
   g.sphere(0, 0, -1.2, 1.1, HAY, { detail: 2, sy: 0.4, noise: 0.1, cut: 0, jitter: 0.08 });
-  for (const [x, y, r] of [[-0.6, 1.6, 0.5], [0.5, 1.2, -0.4], [0.1, 2.1, 0.15]]) { g.pushT(x, y, -fz + 0.16, 0, 0, r); g.box(0, 0, 0, 0.95, 0.17, 0.05, '#d9b98a', { jitter: 0.04, bevel: 0 }); g.pop(); }
+  for (const [x, y, r] of [[-0.6, 1.6, 0.5], [0.5, 1.2, -0.4], [0.1, 2.1, 0.15]]) { g.pushT(x, y, -fz + 0.135, 0, 0, r); g.box(0, 0, 0, 0.95, 0.17, 0.05, '#d9b98a', { jitter: 0.04, bevel: 0 }); g.pop(); }
   // a garland along the front with fairy lights, a lantern on every other post
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
     const x0 = s * (M + i * BARN.stall), x1 = s * (M + (i + 1) * BARN.stall);
+    const yy = (u) => H - 0.3 - Math.sin(u * Math.PI) * 0.2; for (let k = 0; k < 10; k++) cord(g, x0 + (x1 - x0) * k / 10, yy(k / 10), fz + 0.1, x0 + (x1 - x0) * (k + 1) / 10, yy((k + 1) / 10), fz + 0.1, 0.035, '#2a6a40');
     for (let k = 0; k <= 10; k++) { const u = k / 10, x = x0 + (x1 - x0) * u, y = H - 0.3 - Math.sin(u * Math.PI) * 0.2; g.sphere(x, y, fz + 0.1, 0.085, k % 2 ? '#2f7d4a' : '#3a9058', { detail: 0, noise: 0.25, jitter: 0.06 }); if (k % 3 === 1) g.sphere(x, y - 0.09, fz + 0.16, 0.04, LIGHTS[(k + i) % 4], { detail: 0, e: EMIT.TWINKLE, jitter: 0 }); }
-    if (i % 2 === 1) { g.box(x1, 1.72, fz + 0.16, 0.05, 0.05, 0.3, C.iron, { jitter: 0, bevel: 0 }); g.box(x1, 1.38, fz + 0.28, 0.17, 0.26, 0.17, '#ffd68a', { e: EMIT.GLOW, jitter: 0 }); g.box(x1, 1.63, fz + 0.28, 0.22, 0.05, 0.22, C.iron, { jitter: 0 }); }
+    if (i % 2 === 1) { g.box(x1, 1.7, fz + 0.28, 0.025, 0.05, 0.025, C.iron, { jitter: 0, bevel: 0 }); g.box(x1, 1.72, fz + 0.16, 0.05, 0.05, 0.3, C.iron, { jitter: 0, bevel: 0 }); g.box(x1, 1.38, fz + 0.28, 0.17, 0.26, 0.17, '#ffd68a', { e: EMIT.GLOW, jitter: 0 }); g.box(x1, 1.635, fz + 0.28, 0.22, 0.07, 0.22, C.iron, { jitter: 0 }); }
   }
   // a wreath on the loft's gable
   for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; g.sphere(Math.sin(a) * 0.36, F + 3.1 + Math.cos(a) * 0.36, fz + 1.1, 0.13, i % 2 ? '#2f7d4a' : '#3a9058', { detail: 0, noise: 0.25, jitter: 0.05 }); if (i % 3 === 0) g.sphere(Math.sin(a) * 0.36, F + 3.1 + Math.cos(a) * 0.36, fz + 1.22, 0.045, LIGHTS[(i / 3) % 4 | 0], { detail: 0, e: EMIT.TWINKLE, jitter: 0 }); }

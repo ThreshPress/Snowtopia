@@ -12,6 +12,19 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.33: "Nothing Hanging in the Air" (a polish pass over everything already there)
+- **A checker that finds loose parts** (`tools/loose.mjs`): it takes every model apart, corner by corner, and lists pieces that touch neither the rest of it nor the ground. It started with 86 kinds of scenery on its list, and nothing is left on it; `tests/loose.test.js` keeps it that way, for scenery, hats, launchers, pets and furniture, in the full look and the plain one.
+- **Things stand on the ground**: posts, trunks, stumps, footings and cabins reach down to it on every slope, logs and fires lie along it, and rocks tip with the hillside (`settle.js`).
+- **Maple** is a proper moose now: sculpted, breathing, flicking her ears and turning to watch you, harnessed to a rebuilt log sled. Bjorn's belt, braces, axe and chickadees were refitted; so were Grumbleton's coat, Mrs. Claus' neck and the elves' collars.
+- **Hats fit**: each character has a measured hat size and height, so nothing hovers over Gingersnap or Flurry any more. The earmuffs go over the top, and the Santa hat, Bjorn's trapper hat, the ice crown and the stripes on the bobble hats were remade.
+- **Sledding**: everyone sits on a real sled (slats, runners, a rope), legs out in front, instead of standing through it.
+- **The chairlift** goes up on the side you ride. There's a real chair under you now, and under anybody else who's riding.
+- **Rock**: Crystal Hollow, the Aurora Perch, Starfall Summit, the owl's rock, the caves and every boulder are sculpted stone with snow on the ledges, instead of blocks and barrels. Whisperfall is a smooth frozen waterfall under a rocky lip.
+- **Santa's Toy Works and the Toy Shop** have their names over the door, the Toy Works clock has a little gabled house to live in, and the shop's awning and the cocoa stand were rebuilt.
+- **The delves**: garlands, organ pipes, lanterns and icicles hang from something.
+- **On screen**: a quest badge no longer sits on the "Talk to..." button, and the room event's title stays on one line.
+- Next: the finale, the Frost Palace.
+
 ## Done in v0.32: "Starlight Night" (chapter 4 of The Melted Invitation)
 - **The Stables**: a long red barn on the paddock behind the Great Tree, with eight named stalls, Pip's in the middle, a hay loft over it and his springboard out in front. Holly the Herder and her two calves have moved in.
 - **Pip**, Santa's youngest reindeer: the fastest on the ground, and he can't fly. Yet. He runs along with you, hops fences, and has another go at flying (WATCH THIS!) every time somebody gives him a tip.

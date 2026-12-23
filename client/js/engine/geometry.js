@@ -290,7 +290,7 @@ export class GB {
     const ra = [x - hw, y + h, z], rb = [x + hw, y + h, z];
     this.quad(a, ra, rb, b, c); this.quad(cc, rb, ra, dd, c);
     this.tri(dd, ra, a, side); this.tri(b, rb, cc, side);
-    if (o.bottom) this.quad(a, b, cc, dd, c);
+    if (o.bottom ?? !o.snowy) this.quad(a, b, cc, dd, side); // (closed underneath: no daylight between it and the walls)
     return this;
   }
   // A storybook roof: two thick slopes with softly rounded edges meeting at the ridge (instead of two paper-thin
@@ -314,6 +314,8 @@ export class GB {
       const a = [x - hw, y, z - hd], bb = [x + hw, y, z - hd], cc = [x + hw, y, z + hd], dd = [x - hw, y, z + hd];
       const ra = [x - hw, y + h - t * 0.6, z], rb = [x + hw, y + h - t * 0.6, z];
       this.tri(dd, ra, a, c); this.tri(bb, rb, cc, c);
+      // the boards under the eaves, closing it off: the walls (built up to y) meet these, not a slit of daylight
+      this.box(x, y - 0.07, z, w - 0.06, 0.13, Math.max(0.1, d - 0.46), o.side || color, { jitter: 0, bevel: 0 });
     }
     return this;
   }

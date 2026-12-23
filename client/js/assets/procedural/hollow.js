@@ -3,6 +3,7 @@
 //   main: the cave (rock, snow, wood)   ice: packed ice (icicles, the walkway, frozen falls)   glow: unlit (embers)
 // The parts that change (the pine Bjorn fells, the goats, the ice plugs, the frozen pool, the chute) are built by
 // the functions after buildCave, and DelveView moves them.
+import { hsh, bulge } from './rocks.js';
 import { GB, EMIT, GQ } from '../../engine/geometry.js';
 import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
@@ -12,7 +13,6 @@ const TAU = Math.PI * 2, WALL = 0.5;
 // (warm granite with a touch of lavender, so the cave isn't all one cold blue: the snow, ice and crystals carry the blue)
 const ROCK = '#80778a', ROCKD = '#5f5869', ROCKL = '#a0978f', SNOW = '#eef3fb', SNOWS = '#d8e2f2', STONE = '#8a8290', OCHRE = '#9a7a5c';
 const AMBER = '#ffb45c', BLUE = '#8fd8ff';
-const hsh = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // a slab with a sloping top (a ramp's floor): rises from ya at z0 to yb at z1, down to y0 underneath
 function slab(g, x0, x1, z0, z1, ya, yb, y0, top, side) {
@@ -26,12 +26,6 @@ function lump(g, x, y, z, r, col, o = {}) { g.sphere(x, y, z, r, col, { detail: 
 // A cave wall as one sculpted sheet: big bulging boulders and ledges pushed in and out of a grid, with its light
 // baked in (dark in the cracks, pale on what sticks out, snow lying on the ledges, a rusty seam). at(u, v, d) gives
 // the point d metres out from the wall. Low down it stays shallow, so you can still walk right up to it.
-const ns = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, h = y - j, a = f * f * (3 - 2 * f), b = h * h * (3 - 2 * h); return (hsh(i, j) * (1 - a) + hsh(i + 1, j) * a) * (1 - b) + (hsh(i, j + 1) * (1 - a) + hsh(i + 1, j + 1) * a) * b; };
-function bulge(u, v) { // rounded boulders (nearest of jittered centres), each standing out by its own amount
-  let d1 = 9, d2 = 9, id = 0; const U = u / 2.3, V = v / 1.75, i0 = Math.floor(U), j0 = Math.floor(V);
-  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const d = Math.hypot(U - i - 0.15 - hsh(i, j + 40) * 0.7, V - j - 0.15 - hsh(i + 60, j) * 0.7); if (d < d1) { d2 = d1; d1 = d; id = hsh(i + 7, j + 3); } else if (d < d2) d2 = d; }
-  const edge = Math.min(1, (d2 - d1) * 2.6); return [Math.sqrt(edge) * (0.45 + id * 0.75) + ns(u * 0.9, v * 0.9) * 0.3, edge, id];
-}
 function rockFace(g, u0, u1, v0, v1, at, floorOf, seed = 0) {
   if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
   const nu = Math.max(1, Math.round((u1 - u0) / 0.62)), nv = Math.max(1, Math.round((v1 - v0) / 0.62)), P = [], K = [], c = (h) => hexToRgb(h), cols = [c('#6b6076'), c('#857a88'), c('#a3968f'), c('#a07a58')], dark = c('#403b58'), snow = c(SNOW);
@@ -97,7 +91,7 @@ function rooms(L, D) {
       const fx = s < 0 ? r.x0 : r.x1;
       g.box(fx - s * -WALL / 2, lo, cz, WALL, top - lo, d + 0.02, ROCKD, { jitter: 0.04, bevel: 0 });
       rockFace(g, r.z0 - 0.01, r.z1 + 0.01, lo, top, (u, v, d) => [fx - s * d, v, u], (u) => floorAt(r, fx, Math.max(r.z0 + 0.01, Math.min(r.z1 - 0.01, u))), i * 5 + s + 2);
-      for (let z = r.z0 + 1; z < r.z1 - 0.5; z += 2.2) icicle(L.ice, fx - s * 0.35, top - 0.6, z + hsh(z, s) * 0.6, 0.4 + hsh(s, z) * 0.7, 0.07);
+      for (let z = r.z0 + 1; z < r.z1 - 0.5; z += 2.2) icicle(L.ice, fx - s * 0.35, top + 0.02, z + hsh(z, s) * 0.6, 0.9 + hsh(s, z) * 0.8, 0.09);
     }
     // end walls: solid rock where there's no doorway (the first room's back wall, the last room's far wall)
     const endWall = (z, f) => {
@@ -118,7 +112,7 @@ function rooms(L, D) {
         rockFace(g, q.x0, -hw - 0.1, ql, qt, wz, fl, i * 9 + f + 50); rockFace(g, hw + 0.1, q.x1, ql, qt, wz, fl, i * 9 + f + 70); rockFace(g, -hw - 0.1, hw + 0.1, dy + DOOR_H, qt, wz, fl, i * 9 + f + 90); if (dy > ql + 0.1) rockFace(g, -hw - 0.1, hw + 0.1, ql, dy - 0.05, wz, fl, i * 9 + f + 110);
         for (let yy = dy + 0.4; yy < dy + DOOR_H; yy += 0.95) for (const sx of [-1, 1]) lump(g, sx * (hw + 0.6), yy, fz, 0.55 + hsh(yy, sx + f) * 0.12, yy > dy + 2 ? ROCK : ROCKD, { sz: 0.7 });
         for (let x = -hw - 0.2; x <= hw + 0.21; x += 0.9) lump(g, x, dy + DOOR_H + 0.45, fz, 0.55, ROCKL, { sz: 0.7, sy: 0.8, detail: 0 });
-        for (let k = 0; k < 6; k++) icicle(L.ice, -hw + 0.3 + k * ((r.door - 0.6) / 5), dy + DOOR_H + 0.05, fz + f * 0.15, 0.25 + hsh(k, i + f) * 0.35, 0.05);
+        for (let k = 0; k < 6; k++) icicle(L.ice, -hw + 0.3 + k * ((r.door - 0.6) / 5), dy + DOOR_H + 0.3, fz, 0.5 + hsh(k, i + f) * 0.35, 0.07);
         // a warm glow from the next room's crystals by each doorway
         crystals(L.glow, (f > 0 ? 1 : -1) * (hw + 1.2), (f > 0 ? y : roomY(p)) + 0.05, fz + f * 0.4, i % 2 ? AMBER : BLUE, 3, 0.8, i * 7 + f);
       }
@@ -181,7 +175,7 @@ function gorge(L, D) {
     for (let t = 0; t < 3; t++) g.cone(x, fy + h * 0.3 + t * h * 0.2, z, 1.1 - t * 0.28, h * 0.32, 8, t % 2 ? C.pineDark : C.pine, { top: SNOW });
   }
   // the far ledge's face: a cliff of rock with icicles along its lip
-  for (let x = r.x0 + 0.5; x < r.x1; x += 1.1) { lump(g, x, -1.8, 28.3, 0.7, ROCKD, { sz: 0.5 }); lump(g, x + 0.4, -0.4, 28.35, 0.6, ROCK, { sz: 0.5 }); icicle(L.ice, x, 1.35, 28.3, 0.3 + hsh(x, 5) * 0.5, 0.06); }
+  for (let x = r.x0 + 0.5; x < r.x1; x += 1.1) { lump(g, x, -1.8, 28.3, 0.7, ROCKD, { sz: 0.5 }); lump(g, x + 0.4, -0.4, 28.35, 0.6, ROCK, { sz: 0.5 }); icicle(L.ice, x, 1.35, 28.5, 0.35 + hsh(x, 5) * 0.5, 0.08); }
   for (let x = r.x0 + 0.6; x < 4.4; x += 1.2) lump(g, x, -1.6, 22.2, 0.6, ROCKD, { sz: 0.5 });
 }
 function slopes(L, D) {
@@ -273,7 +267,7 @@ export function buildGoat() {
   g.cone(0, 0.62, 0.48, 0.05, 0.16, 6, fur, { jitter: 0 }); // (beard, pointing down: drawn as a cone below the chin)
   g.pushT(0, 0.7, 0.5, 0, Math.PI); g.cone(0, 0, 0, 0.05, 0.14, 6, fur, { jitter: 0 }); g.pop();
   for (const s of [-1, 1]) {
-    g.pushT(s * 0.07, 1.0, 0.33, 0, -0.5, s * 0.3); for (let k = 0; k < 5; k++) g.sphere(0, k * 0.045, -k * 0.035, 0.035 - k * 0.004, dark, { detail: 0, jitter: 0 }); g.pop();
+    g.pushT(s * 0.07, 1.03, 0.3, 0, -0.5, -s * 0.3); for (let k = 0; k < 5; k++) g.sphere(0, k * 0.045, -k * k * 0.012, 0.043 - k * 0.0045, dark, { detail: 1, jitter: 0 }); g.pop();
     g.pushT(s * 0.15, 0.95, 0.3, 0, 0, s * 1.2); g.sphere(0, 0.05, 0, 0.05, shade, { detail: 1, sy: 1.6, sz: 0.5, jitter: 0 }); g.pop();
   }
   return g;

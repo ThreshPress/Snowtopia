@@ -2,12 +2,14 @@
 import { GB, GQ, EMIT, withQuality } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { COSMETICS, LAUNCHERS, RARITIES } from '../../../../shared/content/items.js';
-import { stripedPole, bulb } from './props.js';
+import { stripedPole, bulb, pole } from './props.js';
 import { panHat, cookieHat, minerHat, towerHat, copilotHat } from './hats.js';
-import { blob, blobZ, eye, mouth, SURF } from './sculpt.js';
+import { blob, blobZ, eye, mouth, tube, SURF } from './sculpt.js';
 import { deerWhole } from './deer.js';
 
 // ---- hats (built at the hat anchor; r = head radius) ----
+// a band from ear to ear over the crown, lying close to the hair
+function headBand(g, r, col) { const n = 14, at = (i) => { const a = (i / n) * Math.PI; return [Math.cos(a) * 0.282, -0.14 + Math.sin(a) ** 0.85 * 0.255]; }; for (let i = 0; i < n; i++) { const [x, y] = at(i), [X, Y] = at(i + 1); pole(g, x, y, 0, X, Y, 0, r, r, 7, col, { jitter: 0, bevel: 0 }); } }
 export function buildHat(g, id, r = 0.25, pal = {}) {
   const k = r / 0.25;
   g.pushT(0, 0, 0, 0, 0, 0, k);
@@ -17,19 +19,20 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       g.cyl(0, -0.08, 0, 0.28, 0.28, 0.09, 12, C.white, { jitter: 0 });
       break;
     case 'hat_pompom':
-      g.sphere(0, -0.06, 0, 0.27, '#3d9bff', { detail: 1, sy: 0.9, cut: 0, smooth: true });
-      for (let i = 0; i < 3; i++) g.cyl(0, 0.0 + i * 0.07, 0, 0.27 - i * 0.03, 0.27 - i * 0.03, 0.03, 12, C.white, { jitter: 0, caps: false });
+      g.sphere(0, -0.06, 0, 0.27, '#3d9bff', { detail: 2, sy: 0.9, cut: 0, smooth: true });
+      for (let i = 0; i < 3; i++) { const y = 0.03 + i * 0.065, r = (h) => 0.276 * Math.sqrt(1 - ((h + 0.06) / 0.25) ** 2); g.cyl(0, y, 0, r(y + 0.03), r(y), 0.03, 24, C.white, { jitter: 0, caps: false, bevel: 0 }); } // (stripes that follow the cap's round top)
       g.cyl(0, -0.08, 0, 0.28, 0.28, 0.09, 12, C.red, { jitter: 0 });
       g.sphere(0, 0.25, 0, 0.11, C.white, { detail: 1, noise: 0.25 });
       break;
     case 'hat_earmuffs':
-      g.torus(0, -0.02, 0, 0.27, 0.025, 12, 4, '#b56bff', { arc: Math.PI, a0: 0 });
-      for (const s of [-1, 1]) g.sphere(s * 0.27, -0.2, 0, 0.11, '#ff8fd8', { detail: 1, noise: 0.15 });
+      headBand(g, 0.026, '#b56bff'); // (it goes over the top of your head)
+      for (const s of [-1, 1]) { g.sphere(s * 0.27, -0.2, 0, 0.115, '#ff8fd8', { detail: 2, sx: 0.8, noise: 0.08 }); }
       break;
     case 'hat_santa':
-      g.cyl(0, -0.08, 0, 0.27, 0.28, 0.1, 12, C.white, { jitter: 0 });
-      g.pushT(0, 0.02, 0, 0, -0.5); g.cone(0, 0, 0, 0.25, 0.5, 10, C.red, { smooth: true }); g.pop();
-      g.sphere(0, 0.42, -0.26, 0.07, C.white, { detail: 1 });
+      g.torus(0, -0.035, 0, 0.255, 0.056, 22, 9, C.white, { jitter: 0.02 });
+      // (one soft shape: up off the band, then flopping over at the back)
+      tube(g, [[0, -0.05, 0], [0, 0.07, -0.005], [0, 0.2, -0.05], [0, 0.29, -0.15], [0, 0.27, -0.28], [0, 0.16, -0.35]], (t) => 0.232 * (1 - t) ** 0.72 + 0.022, { seg: 16, sub: 4, col: C.red, e: SURF.FABRIC, caps: 'none' });
+      g.sphere(0, 0.12, -0.36, 0.075, C.white, { detail: 1 });
       break;
     case 'hat_tophat':
       g.cyl(0, -0.02, 0, 0.36, 0.36, 0.04, 14, '#2a2a3a', { jitter: 0 });
@@ -38,17 +41,18 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       g.sphere(0.15, 0.12, 0.14, 0.05, C.pine, { detail: 0 }); g.sphere(0.18, 0.1, 0.1, 0.03, C.red, { detail: 0 });
       break;
     case 'hat_antlers':
-      g.torus(0, -0.02, 0, 0.26, 0.02, 12, 4, '#8a5a3c', { arc: Math.PI, a0: 0 });
+      headBand(g, 0.02, '#8a5a3c');
       for (const s of [-1, 1]) {
-        g.pushT(s * 0.2, 0.0, 0, 0, 0, -s * 0.4);
+        g.pushT(s * 0.17, 0.02, 0, 0, 0, -s * 0.35);
         g.cyl(0, 0, 0, 0.02, 0.03, 0.3, 5, '#d9b07a');
         g.pushT(0, 0.18, 0, 0, 0, -s * 0.9).cyl(0, 0, 0, 0.015, 0.02, 0.14, 4, '#d9b07a').pop();
         bulb(g, 0, 0.32, 0, 0.035); g.pop();
       }
       break;
     case 'hat_crown':
-      g.cyl(0, -0.04, 0, 0.26, 0.26, 0.08, 10, C.iceLight, { e: EMIT.GLOW, jitter: 0 });
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.cone(Math.cos(a) * 0.23, 0.04, Math.sin(a) * 0.23, 0.05, 0.16 + (i % 2) * 0.1, 4, C.ice, { e: EMIT.GLOW }); }
+      // a band of clear ice, eight points, a glowing tip on every other one, blue stones round the band
+      g.cyl(0, -0.06, 0, 0.285, 0.275, 0.1, 20, '#a9dcf7', { e: SURF.GLOSS, jitter: 0 });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, h = 0.15 + (i % 2) * 0.09; g.cone(Math.cos(a) * 0.245, 0.02, Math.sin(a) * 0.245, 0.062, h, 5, i % 2 ? '#d6f0fd' : '#bfe6fa', { e: SURF.GLOSS, jitter: 0 }); if (i % 2) g.sphere(Math.cos(a) * 0.245, 0.02 + h, Math.sin(a) * 0.245, 0.02, '#e6f8ff', { detail: 1, e: EMIT.GLOW, jitter: 0 }); else g.sphere(Math.cos(a) * 0.272, -0.01, Math.sin(a) * 0.272, 0.028, '#2f7fd8', { detail: 1, e: SURF.GLOSS, jitter: 0 }); }
       break;
     case 'hat_party': {
       g.pushT(0, -0.04, 0, 0, -0.12);
@@ -73,7 +77,7 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       g.cone(0, 0, 0, 0.25, 0.62, 16, '#3a2a7a', { smooth: true });
       g.pop();
       g.cyl(0, -0.01, 0, 0.255, 0.26, 0.07, 18, '#7dffd4', { jitter: 0, caps: false });
-      for (let i = 0; i < 6; i++) { const a = i * 1.7, h = 0.1 + i * 0.07; g.sphere(Math.cos(a) * (0.2 - h * 0.25), h, Math.sin(a) * (0.2 - h * 0.25) - h * 0.2, 0.028, i % 2 ? '#ffd23f' : '#ffffff', { detail: 0, e: EMIT.GLOW }); }
+      for (let i = 0; i < 6; i++) { const a = i * 1.7, h = 0.1 + i * 0.07; g.sphere(Math.cos(a) * (0.235 - h * 0.39), h * 0.94, Math.sin(a) * (0.235 - h * 0.39) - h * 0.34, 0.03, i % 2 ? '#ffd23f' : '#ffffff', { detail: 0, e: EMIT.GLOW }); }
       break;
     }
     case 'hat_champ':
@@ -90,8 +94,8 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       break;
     case 'hat_tiara':
       g.torus(0, 0.0, 0, 0.24, 0.018, 18, 4, '#dff6ff', { arc: Math.PI * 1.1, a0: -0.05, jitter: 0 });
-      g.pushT(0, 0.1, 0.235, 0, Math.PI / 2); star(g, 0.09, 0.03, '#dff6ff', EMIT.GLOW); g.pop();
-      for (const sgn of [-1, 1]) { g.pushT(sgn * 0.13, 0.06, 0.2, 0, Math.PI / 2); star(g, 0.05, 0.02, '#bfe9ff', EMIT.GLOW); g.pop(); }
+      g.pushT(0, 0.1, 0.235, 0, Math.PI / 2); star(g, 0.09, 0.03, '#dff6ff', SURF.GLOSS); g.pop(); g.sphere(0, 0.1, 0.27, 0.022, '#ffffff', { detail: 1, e: EMIT.GLOW, jitter: 0 });
+      for (const sgn of [-1, 1]) { g.pushT(sgn * 0.13, 0.05, 0.205, 0, Math.PI / 2); star(g, 0.05, 0.02, '#bfe9ff', SURF.GLOSS); g.pop(); }
       break;
     case 'hat_bells': // Tinsel's hat: a green felt cap, a red band studded with twelve little gold bells, a pompom
       g.sphere(0, -0.06, 0, 0.27, '#2fa45a', { detail: 1, sy: 0.82, cut: 0, smooth: true });
@@ -103,15 +107,13 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       }
       g.sphere(0, 0.2, 0, 0.075, '#ffd23f', { detail: 1, noise: 0.25 });
       break;
-    case 'hat_trapper': { // Bjorn's spare trapper hat: red-and-black buffalo check, a fleecy brim and ear flaps tied up on top
-      const chk = (x, y, z) => (((Math.floor((x + 1) * 9) + Math.floor((y + 1) * 9)) % 2) ? '#c8283c' : '#7a1622');
-      g.sphere(0, -0.06, 0, 0.275, chk, { detail: 2, sy: 0.85, cut: 0, smooth: true });
-      g.cyl(0, -0.11, 0, 0.29, 0.3, 0.1, 18, '#efe4d0', { jitter: 0.04 });
-      for (const sgn of [-1, 1]) {
-        g.pushT(sgn * 0.24, 0.05, 0, 0, 0, sgn * -2.3); g.sphere(0, 0.06, 0, 0.1, '#efe4d0', { detail: 1, sx: 0.5, sy: 1.25, sz: 0.95, noise: 0.15 }); g.pop();
-      }
-      g.cyl(0, 0.17, 0, 0.02, 0.02, 0.06, 5, '#5a3a24', { jitter: 0 });
-      g.box(0, 0.0, 0.25, 0.5, 0.06, 0.06, '#efe4d0', { jitter: 0.03 }); // (the brim's front fold)
+    case 'hat_trapper': { // Bjorn's spare trapper hat: buffalo check, a rolled fleece brim, a flap turned up in front, two over the ears
+      const red = '#c8283c', dk = '#7a1622', wool = '#f3e8d4', chk = (x, y, z) => ((Math.floor((Math.atan2(z, x) + 4) * 3.2) + Math.floor((y + 1) * 9)) % 2 ? red : dk);
+      g.sphere(0, -0.05, 0, 0.272, chk, { detail: 3, sy: 0.85, cut: 0, smooth: true, jitter: 0 });
+      g.torus(0, -0.045, 0, 0.262, 0.05, 24, 9, wool, { jitter: 0.02 });
+      for (let i = -3; i <= 3; i++) { const a = i * 0.17; g.pushT(Math.sin(a) * 0.268, 0.045, Math.cos(a) * 0.268, a); blob(g, { r: [0.05, 0.085 - Math.abs(i) * 0.008, 0.034], seg: 12, rings: 8, col: wool, e: SURF.FABRIC }); g.pop(); }
+      for (const s of [-1, 1]) { blob(g, { c: [s * 0.274, -0.16, -0.01], r: [0.036, 0.13, 0.1], seg: 16, rings: 12, col: red, e: SURF.FABRIC }); blob(g, { c: [s * 0.258, -0.165, -0.01], r: [0.036, 0.145, 0.113], seg: 16, rings: 12, col: wool, e: SURF.FABRIC }); }
+      g.sphere(0, 0.185, 0, 0.03, wool, { detail: 1, jitter: 0 });
       break;
     }
     case 'hat_pan': panHat(g); break;
@@ -120,14 +122,15 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
     case 'hat_copilot': copilotHat(g); break;
     case 'hat_tower': towerHat(g); break;
     case 'hat_bobble':
-      g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 1, sy: 1.05, cut: 0, smooth: true });
-      for (let i = 0; i < 3; i++) g.cyl(0, 0.02 + i * 0.07, 0, 0.275 - i * 0.03, 0.28 - i * 0.03, 0.03, 14, C.white, { jitter: 0, caps: false });
+      g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 2, sy: 1.05, cut: 0, smooth: true });
+      for (let i = 0; i < 3; i++) { const y = 0.04 + i * 0.07, r = (h) => 0.287 * Math.sqrt(1 - ((h + 0.06) / 0.302) ** 2); g.cyl(0, y, 0, r(y + 0.03), r(y), 0.03, 24, C.white, { jitter: 0, caps: false, bevel: 0 }); }
       g.cyl(0, -0.08, 0, 0.29, 0.29, 0.1, 14, '#e8364f', { jitter: 0 });
       g.sphere(0, 0.36, 0, 0.17, C.white, { detail: 1, noise: 0.3 });
       break;
     case 'hat_star':
       g.cyl(0, -0.03, 0, 0.26, 0.26, 0.05, 12, C.gold, { jitter: 0 });
-      g.pushT(0, 0.32, 0, 0, Math.PI / 2); star(g, 0.17, 0.07, C.gold, EMIT.GLOW); g.pop();
+      g.sphere(0, 0.0, 0, 0.255, '#3d9bff', { detail: 1, sy: 0.75, cut: 0, smooth: true }); g.cyl(0, 0.15, 0, 0.018, 0.022, 0.2, 6, C.gold, { jitter: 0 }); // (a cap for it to stand on)
+      g.pushT(0, 0.36, 0, 0, Math.PI / 2); star(g, 0.17, 0.07, C.gold, EMIT.GLOW); g.pop();
       break;
   }
   g.pop();
@@ -173,11 +176,11 @@ export function buildLauncher(id) {
       g.box(0, -0.1, -0.02, 0.06, 0.16, 0.08, C.redDark);
       g.box(0, 0.02, 0.05, 0.12, 0.12, 0.3, C.red);
       for (let i = 0; i < 3; i++) g.box(0, 0.08, -0.06 + i * 0.1, 0.125, 0.03, 0.04, C.white, { jitter: 0 });
-      g.pushT(0, 0.07, 0.22, 0, Math.PI / 2).cyl(0, 0, 0, 0.035, 0.04, 0.14, 8, C.iceLight).pop();
+      g.pushT(0, 0.07, 0.17, 0, Math.PI / 2).cyl(0, 0, 0, 0.035, 0.04, 0.19, 8, C.iceLight).pop();
       break;
     case 'candycane':
       g.pushT(0, 0.05, -0.1, 0, Math.PI / 2); stripedPole(g, 0, 0, 0, 0.055, 0.5, C.red, C.white, 0.07); g.pop();
-      g.pushT(0, -0.02, -0.02, 0, 0.2).cyl(0, -0.14, 0, 0.03, 0.035, 0.14, 5, C.white).pop();
+      g.pushT(0, 0.02, -0.02, 0, 0.2).cyl(0, -0.18, 0, 0.03, 0.035, 0.18, 6, C.white).pop();
       break;
     case 'blizzard':
       g.box(0, -0.1, -0.02, 0.07, 0.16, 0.09, '#2a4f8a');
@@ -211,7 +214,7 @@ export function buildLauncher(id) {
     case 'goo': // a candy blaster with a little dome full of gumdrops
       g.box(0, -0.1, -0.03, 0.06, 0.16, 0.08, '#7a3fa0');
       g.box(0, 0.02, 0.04, 0.13, 0.12, 0.3, '#ff6fa8');
-      g.pushT(0, 0.04, 0.22, 0, Math.PI / 2).cyl(0, 0, 0, 0.04, 0.05, 0.12, 8, '#6fd65a').pop();
+      g.pushT(0, 0.06, 0.17, 0, Math.PI / 2).cyl(0, 0, 0, 0.04, 0.05, 0.17, 10, '#6fd65a').pop();
       g.sphere(0, 0.13, 0.0, 0.085, '#e9f6ff', { detail: 1, smooth: true });
       [['#6fd65a', -0.03, 0.02], ['#ff5c8a', 0.03, -0.01], ['#ffb43a', 0, 0.04], ['#a06bff', 0.01, -0.04]].forEach(([c, x, z]) => g.sphere(x, 0.12, z, 0.028, c, { detail: 0 }));
       break;
@@ -226,7 +229,7 @@ export function buildLauncher(id) {
       g.cyl(0, 0.035, 0.07, 0.05, 0.05, 0.045, 6, '#ffffff', { e: EMIT.SOFT, jitter: 0 });
       break;
     case 'fan': // a folding fan, open, facing forward
-      g.box(0, -0.12, 0.02, 0.05, 0.16, 0.05, C.wood);
+      g.box(0, -0.12, 0.045, 0.05, 0.18, 0.05, C.wood); g.sphere(0, 0.06, 0.06, 0.04, C.gold, { detail: 1, jitter: 0 });
       for (let i = 0; i < 7; i++) g.pushT(0, -0.04, 0.06, 0, 0, (i - 3) * 0.26).box(0, 0.13, 0, 0.055, 0.28, 0.015, i % 2 ? '#bfe9ff' : '#ffffff', { jitter: 0 }).pop();
       break;
     case 'roller': // a big packed snowball with a red carrying strap
@@ -370,8 +373,8 @@ export function buildPet(id) {
       g.sphere(0, 0.42, 0.26, 0.13, '#f3f6ff', { detail: 1, smooth: true }); g.pushT(0, 0.38, 0.36, 0, Math.PI / 2).cone(0, 0, 0, 0.06, 0.12, 5, '#f3f6ff').pop();
       g.sphere(0, 0.38, 0.47, 0.025, C.black, { detail: 0 });
       for (const s of [-1, 1]) { g.cone(s * 0.07, 0.5, 0.24, 0.045, 0.12, 4, '#f3f6ff'); g.sphere(s * 0.05, 0.45, 0.35, 0.022, '#3a2a55', { detail: 0 }); }
-      g.pushT(0, 0.3, -0.25, 0, -0.8).sphere(0, 0, -0.12, 0.1, '#f3f6ff', { detail: 1, sz: 2.0 }).pop();
-      g.sphere(0, 0.42, -0.42, 0.06, '#ff8f5c', { detail: 0, e: EMIT.WINDOW });
+      g.pushT(0, 0.3, -0.25, 0, 0.6).sphere(0, 0, -0.12, 0.1, '#f3f6ff', { detail: 1, sz: 2.0, smooth: true }).pop();
+      g.sphere(0, 0.46, -0.48, 0.075, '#ff8f5c', { detail: 0, e: EMIT.WINDOW });
       break;
   }
   return g;

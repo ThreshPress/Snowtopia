@@ -17,7 +17,8 @@ const R = Math.random, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.
 const GOLD = [1, 0.9, 0.5], CONF = [[1, 0.36, 0.5], [0.24, 0.86, 0.52], [1, 0.79, 0.24], [0.24, 0.6, 1]];
 // where each of the eight flies once they've joined you: [ahead (m), right, up]
 const PLACE = { dancer: [4.5, 4.0, 0.5], cupid: [4.5, -4.0, 0.3], donder: [1.5, 7.6, -0.9], dasher: [12, 5.2, 1.8], comet: [12, -5.2, 2.0], vixen: [1.5, -7.2, -0.6], prancer: [17, 6.6, 3.4], blitzen: [17, -6.6, 3.2] };
-export const SIT = 0.33; // (how far under the seat a sitting character's feet are)
+import { DECK as SIT } from '../assets/procedural/sled.js'; // (how far under the seat a sitting character's feet are)
+export { SIT };
 
 export class SkyView {
   constructor(game) { this.g = game; this.on = false; this.root = new Node(); this.root.visible = false; game.scene.add(this.root); this.m = m4.create(); this.t = 0; this.night = 0; this.r = null; this.team = {}; this.others = new Map(); this.cp = null; }
