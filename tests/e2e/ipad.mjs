@@ -155,12 +155,12 @@ await p.evaluate(async () => {
 });
 await wait(2500);
 const lay = await p.evaluate(() => {
-  const r = (q) => { const e = document.querySelector(q); if (!e || e.classList.contains('hidden') || !e.isConnected) return null; const b = e.getBoundingClientRect(); return b.height ? { top: Math.round(b.top), bottom: Math.round(b.bottom) } : null; };
+  const r = (q) => { const e = document.querySelector(q); if (!e || e.classList.contains('hidden') || !e.isConnected) return null; const b = e.getBoundingClientRect(); return b.height ? { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) } : null; };
   return { school: r('.school'), cpanel: r('#cpanel'), zone: r('#zone') };
 });
 await p.screenshot({ path: path.join(OUT, 'ipad-portrait.png') });
 ok('the castle panel shows near the castle', !!lay.cpanel, JSON.stringify(lay));
-ok('the Snowball School banner and the castle panel don\'t overlap in portrait', !!lay.school && !!lay.cpanel && lay.cpanel.top >= lay.school.bottom, JSON.stringify(lay));
+ok('the Snowball School banner and the castle panel don\'t overlap in portrait', !!lay.school && !!lay.cpanel && (lay.cpanel.top >= lay.school.bottom || lay.cpanel.left >= lay.school.right || lay.school.left >= lay.cpanel.right), JSON.stringify(lay));
 
 ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 await b.close(); srv.kill();

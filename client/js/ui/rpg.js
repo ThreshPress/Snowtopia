@@ -69,7 +69,7 @@ export function achievementBanner(ui, a) {
   b.querySelector('b').textContent = a.name;
   b.querySelector('span').textContent = rw ? 'Reward: ' + rw.name + slotWord(rw.slot) : a.reward.xp ? '+' + a.reward.xp + ' XP' : a.desc;
   ui.achQ = (ui.achQ || Promise.resolve()).then(() => new Promise((res) => {
-    document.body.appendChild(b); ui.app.audio.play('achieve');
+    if (ui.side) ui.msg.news.prepend(b); else document.body.appendChild(b); ui.app.audio.play('achieve');
     setTimeout(() => { b.classList.add('out'); setTimeout(() => { b.remove(); res(); }, 400); }, 3200);
   }));
 }

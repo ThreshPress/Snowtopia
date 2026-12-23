@@ -1,5 +1,6 @@
-# Known issues and limits (v0.29)
+# Known issues and limits (v0.30)
 
+- **When a lot happens at once on a small phone, the oldest message goes early** (v0.30) to make room for the newest, and the room event's card or the castle panel can step aside for a few seconds while a big card is up. On screens under 800 px wide the score bar leaves out "You ·" and "First to 12".
 - **The Hat Bandit** (v0.29) turns up on his own timer: one in the whole world at a time, first after about two minutes with somebody out in the wilds, then every three and a half to five and a half minutes. Never in the village, indoors, in a delve, on a sled, in a battle, or for a brand new player (until the Mayor's first quest is done, or four minutes in). He can't take anything you own: the hat is only ever hidden from your head for up to half a minute.
 - **A Cookie Knight's cookie only guards the front**, and splashes (a cannonball bursting beside him, a slam, a giant snowball) go round it. That's on purpose: launchers that never helped much against imps are the answer here.
 - **Snow Moles keep to Molehill Meadow** and eight metres round it. Walk away and they lose interest.

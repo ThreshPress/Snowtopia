@@ -35,7 +35,8 @@ export class Coach {
     this.hint = el('<div class="school-hint"><i class="dot"></i><i class="ring"></i></div>');
     this.mark = el(`<div class="school-mark">${icon('star', 'style="width:16px;height:16px"')}<span>Target</span></div>`);
     this.card.querySelector('.school-skip').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.skip(); });
-    document.body.append(this.card, this.hint, this.mark);
+    if (ui.side) ui.msg.fixL.prepend(this.card); else document.body.append(this.card); // (a phone: with the messages, down the side)
+    document.body.append(this.hint, this.mark);
     this.show();
   }
   get step() { return SCHOOL_STEPS[this.i]; }
@@ -155,7 +156,7 @@ export class Coach {
   // In portrait the banner sits across the top, where the place name, the event card and the castle's battle
   // panel also go: while it shows, that stack moves down below it (v0.20.2; they used to overlap on iPads).
   fitHud() {
-    const tc = document.querySelector('#hud .hud-tc'); if (!tc) return;
+    const tc = document.querySelector('#hud .hud-tc'); if (!tc || this.ui.side) return; // (on a phone the card is down the side, out of its way)
     const portrait = innerHeight > innerWidth * 1.05;
     let m = 0;
     if (portrait && this.card.isConnected) {

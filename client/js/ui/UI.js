@@ -41,6 +41,9 @@ export class UI {
     this.app = app; this.root = document.getElementById('ui');
     this.tagsEl = document.getElementById('tags');
     this.toastsEl = document.getElementById('toasts');
+    // phones and tablets: messages live down the sides of the screen, so the middle stays clear (v0.30, see sideOn)
+    const mc = (q) => document.querySelector('#msgs .mcol' + q);
+    this.msg = { l: mc('.l'), r: mc('.r'), fixL: mc('.l .fix'), fixR: mc('.r .fix'), news: document.getElementById('news'), rects: [] };
     this.tags = new Map(); this.floats = []; this.bubbles = [];
     this.modalEl = null; this.dlgEl = null; this.hudT = 0; this.mapT = 0;
     this.last = {};
@@ -333,13 +336,13 @@ export class UI {
     this.mapImg = this.isTouch ? null : this.makeMapImage(660);
     // phones have no minimap: prepare the map's relief while idle so opening the map is instant
     if (this.isTouch) (window.requestIdleCallback || ((f) => setTimeout(f, 3000)))(() => bakeRelief(), { timeout: 8000 });
-    if (touch) this.touch = setupTouch(this, game);
+    if (touch) { this.touch = setupTouch(this, game); this.sideOn(); }
     this.fpsT = 0; // the frame-rate pill (Settings → Show frame rate) is added and removed live in the HUD update
     this.hotbarKey = '';
     this.lastZone = null;
   }
   hideHud() {
-    document.body.classList.remove('has-ev');
+    document.body.classList.remove('has-ev'); this.sideOff();
     if (this.hud) this.hud.remove(); this.hud = null;
     if (this.touch) { this.touch.remove(); this.touch = null; }
     if (this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
@@ -729,6 +732,8 @@ export class UI {
         if (qw <= 0.05) { if (Math.abs(qx) < 0.25 * Math.abs(qw) + 0.3) { dx = 0; dy = 1; } else dy = 0; } // behind: to the side you'd turn, or straight back
         const k = 1 / Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) || 1);
         sx = cxs + dx * k; sy = ecy + dy * k; edge = true;
+        // a message is up where it would wait: it moves over, just inside the message
+        for (const r of this.msg.rects) if (sx > r.l - 22 && sx < r.r + 22 && sy > r.t - 22 && sy < r.b + 40) sx = r.l > w / 2 ? r.l - 30 : r.r + 30;
         const a = Math.atan2(dy, dx).toFixed(2);
         if (e.a !== a) { e.a = a; e.ar.style.transform = `rotate(${a}rad) translateX(23px)`; }
       }
@@ -818,6 +823,56 @@ export class UI {
     return `<div style="height:6px"></div><div><b class="bt">BOUNTY · ${esc(B.name).toUpperCase()}</b>${esc(B.desc)} (${Math.min(B.goal, (b.prog || {})[k] | 0)}/${B.goal})</div>`;
   }
 
+  // ---------------- where messages go on phones and tablets (v0.30) ----------------
+  // Two columns down the sides, over the thumb pads: quick notes (tips, rewards, pickups) on the left under the
+  // warmth bar; news (new places, secrets, trophies, launchers) on the right under the menu button. Things that stay
+  // up a while (a room event, the castle panel, "Frozen solid!") sit at the top of their column, so nothing ever lands
+  // on top of anything else. A narrow phone held upright has one column. Computers keep messages in the middle.
+  get side() { return document.body.classList.contains('side'); }
+  sideOn() {
+    const M = this.msg, h = this.h, tc = this.hud.querySelector('.hud-tc'), tl = this.hud.querySelector('.hud-tl');
+    M.fixL.append(h.pows, h.frz); M.fixR.append(h.cpanel, h.evcard, h.kfeed, h.feed);
+    document.body.classList.add('side');
+    const fit = () => this.sideFit(tc, tl);
+    M.fit = fit; M.obs = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (M.obs) for (const e of [M.fixL, M.fixR, M.news, this.toastsEl, tc, tl]) M.obs.observe(e);
+    addEventListener('resize', fit); fit();
+  }
+  sideOff() {
+    const M = this.msg; if (!this.side) return;
+    if (M.obs) M.obs.disconnect(); removeEventListener('resize', M.fit); M.obs = null;
+    document.body.classList.remove('side'); M.fixL.innerHTML = M.fixR.innerHTML = M.news.innerHTML = ''; M.rects = [];
+  }
+  // Keep the columns below what's above them and clear of the pads. When one runs out of room its oldest message goes;
+  // and if a card still wouldn't fit on the screen, what's up for a while above it (the castle panel, a room event)
+  // makes way until it's gone. Nothing is ever cut off.
+  sideFit(tc, tl) {
+    const M = this.msg, box = M.l.parentNode, W = innerWidth, H = innerHeight, one = W < 600 && H > W, T = this.toastsEl, N = M.news;
+    // under the warmth bar and the menu button; and under the score or a boss's bar if that reaches over a column
+    const c = tc.getBoundingClientRect(), under = Math.round(c.bottom) + 7, L = M.l.getBoundingClientRect(), Rr = M.r.getBoundingClientRect(), st = document.body.style;
+    const top = Math.round(tl.getBoundingClientRect().bottom) + 7, on = c.height > 1;
+    st.setProperty('--ml', (on && (one || c.left < L.right + 4) ? Math.max(top, under) : top) + 'px');
+    st.setProperty('--mr', (on && !one && c.right > Rr.left - 4 ? under : 0) + 'px');
+    const pad = one ? H * 0.35 : H > W * 1.05 ? H * 0.6 : H - Math.max(72, Math.min(H * 0.3, 130)) - 54; // (the pads' upper edge: touch.js)
+    const low = (e) => e.getBoundingClientRect().bottom;
+    box.classList.remove('tight', 'tight2');
+    for (let i = 0; i < 8; i++) {
+      const t = T.children, n = N.children;
+      if (one) { if (low(box) <= pad || t.length + n.length < 2) break; (t.length > 1 || (t.length && n.length && low(box) > H * 0.5) ? t[0] : n.length > 1 ? n[n.length - 1] : t[0] || n[0]).remove(); }
+      else if (low(M.l) > pad && (t.length > 1 || (t.length && M.fixL.querySelector('.school')))) t[0].remove(); // (the school's finger is on that pad)
+      else if (low(M.r) > pad && n.length > 1) n[n.length - 1].remove();
+      else break;
+    }
+    for (const k of ['tight', 'tight2']) if (low(one ? box : M.r) > (one ? H * 0.5 : H - 8)) box.classList.add(k); // (the room event first, then the castle panel)
+    // (the quest marker at the edge of the screen steps aside for them: waypoints)
+    M.rects = (one ? [box] : [M.l, M.r]).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 4 && r.width > 4).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }));
+  }
+  // a piece of news: the right-hand column on a phone, its own place in the middle on a computer
+  news(e, ms, msSide = ms + 1400) {
+    if (this.side) this.msg.news.prepend(e); else document.body.appendChild(e);
+    setTimeout(() => e.remove(), this.side ? msSide : ms);
+  }
+
   // ---------------- feedback ----------------
   toast(text, kind = '', onceKey) {
     // during Snowball School only what matters right now gets through (world news and tips wait)
@@ -825,14 +880,14 @@ export class UI {
     if (onceKey) { const t = this.app.profile.data.tips; if (t[onceKey]) return; t[onceKey] = 1; this.app.profile.save(); }
     const t = el(`<div class="toast ${kind}"></div>`); t.textContent = text;
     this.toastsEl.appendChild(t);
-    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    while (this.toastsEl.children.length > (this.side ? 3 : 4)) this.toastsEl.firstChild.remove();
     setTimeout(() => t.remove(), 4600);
   }
   reward(why, bits) {
     const t = el(`<div class="toast good"></div>`);
     t.innerHTML = esc(why) + (bits ? ' <b>' + esc(bits) + '</b>' : '');
     this.toastsEl.appendChild(t);
-    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    while (this.toastsEl.children.length > (this.side ? 3 : 4)) this.toastsEl.firstChild.remove();
     setTimeout(() => t.remove(), 4600);
   }
   // The iris: the screen closes to a circle on you and opens again somewhere else (doors, delves, joining a world).
@@ -882,6 +937,11 @@ export class UI {
   callout(text, kind = '') {
     const c = this.h && this.h.callout; if (!c) return;
     c.textContent = text; c.className = 'callout show ' + kind;
+    if (this.side) { // (a phone: with the quick notes, one at a time)
+      this.toastsEl.querySelectorAll('.co').forEach((e) => e.remove());
+      const t = el(`<div class="toast co ${{ up: 'good', down: 'bad', good: 'good' }[kind] || 'tip'}"></div>`); t.textContent = text;
+      this.toastsEl.appendChild(t); setTimeout(() => t.remove(), 3600);
+    }
     clearTimeout(this.calloutT); this.calloutT = setTimeout(() => { c.className = 'callout ' + kind; }, 2600);
     this.app.audio.play(kind === 'down' ? 'whistle' : 'quest', { vol: 0.5 });
   }
@@ -899,13 +959,13 @@ export class UI {
     setTimeout(() => line.remove(), 4000);
   }
   banner(title, sub) {
-    document.querySelectorAll('.banner').forEach((b) => b.remove());
+    if (!this.side) document.querySelectorAll('.banner').forEach((b) => b.remove());
     const b = el(`<div class="banner"><h2></h2><p></p></div>`);
     // (the title lands a letter at a time, each with a little bounce; words stay whole when it wraps)
     let i = 0; const h = b.querySelector('h2'); h.setAttribute('aria-label', title);
     String(title).split(' ').forEach((w, k) => { if (k) h.append(' '); const s = document.createElement('span'); for (const c of w) { const l = document.createElement('i'); l.textContent = c; l.style.setProperty('--i', Math.min(i++, 26)); s.append(l); } h.append(s); });
     if (sub) b.querySelector('p').textContent = sub; else b.querySelector('p').remove();
-    document.body.appendChild(b); setTimeout(() => b.remove(), 3500);
+    this.news(b, 3500);
   }
   feed(text, cls = '') {
     if (!this.h) return;
@@ -936,12 +996,12 @@ export class UI {
     if (this.app.settings.get('reducedMotion')) return;
     const f = el(`<div class="edgeflash ${kind}"></div>`); document.body.appendChild(f); setTimeout(() => f.remove(), kind === 'speed' ? 800 : 700);
   }
-  // a secret spot found: a big card in the middle of the screen
+  // a secret spot found: a big card in the middle of the screen (down the side on a phone)
   discovery(name, sub) {
     document.querySelectorAll('.discovery').forEach((d) => d.remove());
     const d = el(`<div class="discovery"><i></i><small>Secret spot found!</small><h2></h2><p></p></div>`);
     d.querySelector('h2').textContent = name; d.querySelector('p').textContent = sub || '';
-    document.body.appendChild(d); setTimeout(() => d.remove(), 3300);
+    this.news(d, 3300, 5200);
   }
   // Big centred word ("Frozen!", "Double freeze!", "Dodged!")
   pop(text, kind = '') {
@@ -1004,11 +1064,10 @@ export class UI {
       const tag = temp ? 'For this match' : it.star ? (max ? 'Maxed! +25 coins' : 'Powered up!') : 'New!';
       document.querySelectorAll('.loot').forEach((l) => l.remove());
       const l = el(`<div class="loot cardpop" style="--c:${RARITIES[LAUNCHERS[it.launcher].rarity].color}">${itemCardHtml(it.launcher, temp ? 0 : (it.star ?? prof.stars?.[it.launcher] ?? 0), { tag, noStars: temp })}</div>`);
-      document.body.appendChild(l);
+      this.news(l, 3400, 5600);
       this.app.audio.play(RARITIES[LAUNCHERS[it.launcher].rarity].rank >= 3 ? 'fanfare' : 'collect');
       if (this.app.game) this.app.game.celebrate(RARITIES[LAUNCHERS[it.launcher].rarity].color);
       l.onclick = () => l.remove();
-      setTimeout(() => l.remove(), 3400);
       return;
     }
     let name = '', rar = 'common', desc = '', ic = 'star';
@@ -1023,10 +1082,9 @@ export class UI {
     if (this.app.game) this.app.game.celebrate(col);
     const l = el(`<div class="loot panel" style="--c:${col}"><div class="burst">${icon(ic)}</div><div class="rr" style="color:${col}">${RARITIES[rar].name.toUpperCase()}</div><h3></h3><p></p></div>`);
     l.querySelector('h3').textContent = name; l.querySelector('p').textContent = desc;
-    document.body.appendChild(l);
+    this.news(l, 2600, 4600);
     this.app.audio.play(RARITIES[rar].rank >= 3 ? 'fanfare' : 'collect');
     l.onclick = () => l.remove();
-    setTimeout(() => l.remove(), 2600);
   }
 
   // A small note near the bottom of the screen for a launcher you already know: its icon, name and what
@@ -1037,7 +1095,7 @@ export class UI {
     document.querySelectorAll('.lootchip').forEach((l) => l.remove());
     const l = el(`<div class="lootchip" style="--c:${R.color}" role="status"><span class="lc-ic">${icon(it.launcher)}</span><span class="lc-t"><b></b><small></small></span></div>`);
     l.querySelector('b').textContent = W.name; l.querySelector('small').textContent = tag;
-    document.body.appendChild(l);
+    (this.side ? this.toastsEl : document.body).appendChild(l);
     this.app.audio.play('collect', { vol: 0.45 });
     setTimeout(() => l.classList.add('out'), 1700); setTimeout(() => l.remove(), 2100);
   }
@@ -1157,7 +1215,7 @@ export class UI {
       : 'Stand in the <span style="color:#ff6b81">red</span> or <span style="color:#6fb6ff">blue</span> circle to start a battle';
     el2.innerHTML = `<div class="cp-h">${head}</div>
       ${cb.n > 0 ? `<div class="cp-teams"><span class="r">${red.length ? red.map(esc).join(', ') : '<em>bots</em>'}</span><i>vs</i><span class="b">${blue.length ? blue.map(esc).join(', ') : '<em>bots</em>'}</span><small>· bots fill the rest</small></div>` : ''}
-      ${cb.live ? '' : `<div class="cp-modes">${BATTLE_MODES.map((id) => { const a = MODE_ART[id]; return `<button data-cm="${id}" aria-pressed="${cb.mode === id}" style="--a:${a[0]};--b:${a[1]}">${icon(a[2])}<span>${MODES[id].short}</span></button>`; }).join('')}<button class="cp-horn" id="cp-horn">${icon('horn')}Call everyone</button></div>`}
+      ${cb.live ? '' : `<div class="cp-modes">${BATTLE_MODES.map((id) => { const a = MODE_ART[id]; return `<button data-cm="${id}" aria-label="${MODES[id].name}" aria-pressed="${cb.mode === id}" style="--a:${a[0]};--b:${a[1]}">${icon(a[2])}<span>${MODES[id].short}</span></button>`; }).join('')}<button class="cp-horn" id="cp-horn" aria-label="Call everyone">${icon('horn')}<span>Call everyone</span></button></div>`}
       ${cb.live ? `<div class="cp-modes"><button class="cp-horn" id="cp-horn">${icon('horn')}Call everyone</button></div>` : ''}`;
     el2.querySelectorAll('[data-cm]').forEach((b) => (b.onclick = () => { game.send({ t: 'cmode', mode: b.dataset.cm }); this.app.audio.play('click', { vol: 0.5 }); }));
     el2.querySelector('#cp-horn').onclick = () => game.send({ t: 'horn' });
@@ -1170,7 +1228,7 @@ export class UI {
     document.querySelectorAll('.horncard').forEach((e) => e.remove());
     const c = el(`<div class="horncard"><div>${icon('horn')}<span><b></b> is calling everyone to a battle at Glacier Keep!<small></small></span></div><div class="row"><button class="btn small" id="hc-go">Go!</button><button class="btn ghost small" id="hc-no">Not now</button></div></div>`);
     c.querySelector('b').textContent = m.by; c.querySelector('small').textContent = MODES[m.mode] ? MODES[m.mode].name : '';
-    document.body.appendChild(c);
+    if (this.side) this.msg.fixR.prepend(c); else document.body.appendChild(c);
     const close = () => { c.remove(); };
     c.querySelector('#hc-go').onclick = () => { game.send({ t: 'goto', to: 'castle' }); close(); };
     c.querySelector('#hc-no').onclick = close;

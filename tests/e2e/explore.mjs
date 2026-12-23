@@ -140,9 +140,9 @@ for (let k = 0; k < 3; k++) {
 }
 const prog = await ev(() => { const g = window.__snowtopia.game; return { p: g.explore.ev.p, card: document.querySelector('#evcard .evt').textContent }; });
 ok('snowballs that hit the star count (packed ones double)', prog.p >= 4 && prog.card.startsWith(prog.p + '/'), JSON.stringify(prog));
-await ev(() => { const ex = window.__snowtopia.game.transport.room.explore; ex.ev.prog = ex.ev.goal; });
+await ev(() => { const ui = window.__snowtopia.ui, o = ui.banner.bind(ui); window.__ban = []; ui.banner = (t, q) => { o(t, q); window.__ban.push([...document.querySelectorAll('.banner h2')].map((e) => e.textContent).join(' + ')); }; const ex = window.__snowtopia.game.transport.room.explore; ex.ev.prog = ex.ev.goal; }); // (what's up each time one appears)
 await step(4);
-const fin = await ev(() => ({ banner: document.querySelector('.banner h2') && document.querySelector('.banner h2').textContent, card: document.querySelector('#evcard').classList.contains('hidden') }));
+const fin = await ev(() => ({ banner: window.__ban.join(' | '), card: document.querySelector('#evcard').classList.contains('hidden') }));
 await step(60);
 const party = await ev(() => [...window.__snowtopia.game.ents.values()].filter((r) => r.e.k === 'gift' && r.e.tr === 'party').length);
 ok('finale: "We did it!" for the room, card gone, party gifts rain down', /We did it/.test(fin.banner || '') && fin.card && party >= 3, JSON.stringify({ ...fin, party }));

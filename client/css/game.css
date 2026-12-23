@@ -844,3 +844,88 @@ body.noanim .wp-b{animation:none}
 .hi{display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-radius:16px;padding:12px 13px;font:inherit;color:#fff;background:rgba(255,255,255,.09);transition:transform .12s}.hi:active{transform:scale(.96)}.hi small{color:var(--muted);min-height:2.4em}.hi em{font-style:normal;font-weight:800;color:var(--gold)}.hi.here{box-shadow:inset 0 0 0 3px var(--gold)}.hi.poor em{color:#ffb3b3}
 .savebox{width:100%;box-sizing:border-box;border-radius:12px;border:0;padding:10px;font:12px ui-monospace,monospace;background:rgba(0,0,0,.28);color:#fff;resize:none}
 .savecmp{display:flex;flex-direction:column;padding:10px 13px;margin-top:8px;border-radius:14px;background:rgba(255,255,255,.08)}.savecmp small{color:var(--muted)}
+
+/* ---- v0.30 messages down the sides on phones and tablets (UI.sideOn). Computers: these wrappers don't exist. ---- */
+#msgs,.mcol,.mcol .fix{display:contents}
+#news:empty{display:none}
+.side #msgs{display:block;position:fixed;inset:0;z-index:6;pointer-events:none}
+.side .mcol{position:absolute;display:flex;flex-direction:column;gap:6px}
+/* (27% of the screen each; a little less beside a notch, so they never reach into the middle) */
+.side .mcol.l{left:calc(10px + var(--safe-l));top:var(--ml,48px);width:clamp(150px,min(27vw,calc(33vw - 10px - var(--safe-l))),276px)}
+.side .mcol.r{right:calc(10px + var(--safe-r));top:max(calc(58px + var(--safe-t)),var(--mr,0px));width:clamp(150px,min(27vw,calc(33vw - 10px - var(--safe-r))),276px)}
+.side .mcol .fix,.side #news,.side #toasts{display:flex;flex-direction:column;gap:6px;min-width:0}
+.side .mcol .fix:not(:has(>:not(.hidden,:empty))),.side #toasts:empty,.side #news:empty{display:none}
+.side #toasts,.side.has-ev #toasts,.side.has-cp #toasts{position:static;transform:none;width:auto;align-items:stretch}
+.side #msgs :is(.toast,.banner,.discovery,.achbanner,.lootchip,.loot,.evcard,.cpanel,.horncard,.frozenmsg,.school,.powchips,.kfeed,.feed){position:static;transform:none;width:auto;min-width:0;max-width:none;margin:0;box-sizing:border-box;overflow-wrap:anywhere;text-align:left}
+.side #msgs .hidden,.side #msgs .fix>:empty,.side #msgs.tight .fix>:is(.evcard,.kfeed,.feed),.side #msgs.tight2 .fix>.cpanel{display:none}
+.side #msgs .toast b{display:inline-block}
+/* a new message pushes in from its edge, waits, and slips back out */
+@keyframes sideL{0%{opacity:0;transform:translateX(-28px)}5%{opacity:1;transform:translateX(3px)}8%,92%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-16px)}}
+@keyframes sideR{0%{opacity:0;transform:translateX(28px)}5%{opacity:1;transform:translateX(-3px)}8%,93%{opacity:1;transform:none}100%{opacity:0;transform:translateX(16px)}}
+/* left: quick notes */
+.side #msgs .toast{padding:7px 11px;border-radius:12px;font-size:13px;line-height:1.28;box-shadow:0 3px 12px rgba(10,20,60,.28);animation:sideL 4.6s both}
+.side #msgs .toast.co{animation-duration:3.6s;font-weight:800}
+.side #msgs .lootchip{padding:5px 12px 5px 6px;border-radius:12px;gap:8px;animation:sideL 2.1s both}
+.side #msgs .lootchip.out{opacity:1;transform:none}
+.side #msgs .lootchip b,.side #msgs .lootchip small{white-space:normal}.side #msgs .lootchip b{font-size:13.5px}.side #msgs .lootchip small{font-size:11.5px}
+.side #msgs .lootchip .lc-ic{flex:none;width:30px;height:30px}
+.side #msgs .frozenmsg{padding:9px 12px;border-radius:14px;font-size:17px;line-height:1.2;background:rgba(34,92,164,.86);box-shadow:inset 0 0 0 2px rgba(191,233,255,.6)}.side #msgs .frozenmsg.thawing{background:rgba(196,104,30,.88)}
+.side #msgs .frozenmsg small{font-size:13px;margin-top:2px}
+.side #msgs .powchips{flex-wrap:wrap}.side #msgs .powchips span{background:rgba(14,24,60,.72);font-size:12px}
+/* right: news */
+.side #msgs .banner{padding:9px 13px 10px;border-radius:14px;background:linear-gradient(120deg,rgba(38,78,168,.92),rgba(20,36,90,.9));box-shadow:inset -4px 0 0 var(--gold),0 4px 16px rgba(10,20,60,.32);animation:sideR 4.9s both}
+.side #msgs .banner h2{font-size:18px;line-height:1.12;text-shadow:0 2px 0 rgba(20,40,110,.7)}
+.side #msgs .banner p{display:block;margin:3px 0 0;padding:0;background:none;box-shadow:none;font-size:12.5px;line-height:1.28;animation:none;color:#dfe9ff}
+.side #msgs .discovery{padding:9px 13px 10px;border-radius:14px;box-shadow:inset 0 0 0 2px rgba(255,214,110,.75),0 0 22px rgba(214,150,255,.5);background:linear-gradient(120deg,rgba(104,52,172,.94),rgba(56,24,108,.92));animation:sideR 5.2s both}
+.side #msgs .discovery i{display:none}.side #msgs .discovery small{font-size:10.5px;letter-spacing:1px}
+.side #msgs .discovery h2{margin:1px 0;font-size:18px;line-height:1.12;text-shadow:0 2px 0 #5a2a94}.side #msgs .discovery p{font-size:12.5px}
+.side #msgs .achbanner{padding:8px 11px 8px 8px;gap:9px;border-radius:14px;animation:sideR 3.7s both}
+.side #msgs .achbanner.out{opacity:1;transform:none}
+.side #msgs .achbanner .ai{width:36px;height:36px}.side #msgs .achbanner .ai svg{width:22px;height:22px}
+.side #msgs .achbanner small{font-size:9.5px;letter-spacing:1px}.side #msgs .achbanner b{font-size:15px;line-height:1.15}.side #msgs .achbanner span{font-size:12px;line-height:1.25}
+.side #msgs .loot.panel{display:grid;grid-template-columns:44px 1fr;column-gap:10px;padding:9px 12px;border-radius:14px;background:rgba(20,32,74,.93);box-shadow:inset 0 0 0 2px var(--c),0 4px 16px rgba(10,20,60,.32);animation:sideR 4.6s both}
+.side #msgs .loot .burst{grid-row:1/4;align-self:center;width:44px;height:44px;margin:0}.side #msgs .loot .burst svg{width:28px;height:28px}
+.side #msgs .loot .rr{font-size:10px;letter-spacing:1.2px}.side #msgs .loot h3{font-size:15.5px;line-height:1.15;margin:0}.side #msgs .loot p{font-size:12px;line-height:1.25;margin:2px 0 0}
+.side #msgs .loot.cardpop{padding:9px 0 0;animation:sideR 5.6s both}
+.side #msgs .icard{display:grid;grid-template-columns:44px 1fr;column-gap:10px;align-items:center;width:auto;padding:12px 11px 10px;border-radius:14px;text-align:left;box-shadow:0 0 0 2px var(--c),0 6px 18px rgba(0,0,0,.35)}
+.side #msgs .icard .ic-tag{top:-9px;left:12px;transform:none;padding:2px 10px;font-size:11.5px}
+.side #msgs .icard .ic-art{grid-row:1/4;grid-column:1;width:44px;height:44px;margin:0}.side #msgs .icard .ic-art svg{width:30px;height:30px}
+.side #msgs .icard .ic-rar{grid-column:2;font-size:10px;letter-spacing:1.2px}.side #msgs .icard h3{grid-column:2;font-size:15.5px;line-height:1.15;margin:0}.side #msgs .icard .stars{grid-column:2}.side #msgs .icard .stars i{font-size:12px}
+.side #msgs .icard .ic-stats,.side #msgs .icard .ic-desc{display:none}
+.side #msgs .icard .ic-perk{grid-column:1/3;margin-top:7px;padding:6px 9px;border-radius:10px}.side #msgs .icard .ic-perk b{font-size:12.5px}.side #msgs .icard .ic-perk span{font-size:12px;line-height:1.25}
+/* things that stay up a while */
+.side #msgs .evcard{padding:7px 11px 8px;border-radius:14px;background:rgba(40,22,78,.78)}.side #msgs .evcard .evtop{font-size:13.5px}.side #msgs .evcard .evt{font-size:12px;white-space:nowrap}
+.side #msgs .cpanel{padding:8px 10px 9px;border-radius:14px}.side #msgs .cpanel .cp-h{font-size:13px}.side #msgs .cpanel .cp-teams{justify-content:flex-start;font-size:12.5px;gap:2px 6px}
+.side #msgs .cpanel .cp-modes{justify-content:flex-start;gap:5px;margin-top:6px}.side #msgs .cpanel button{pointer-events:auto;font-size:12px;padding:6px 8px;min-height:32px;min-width:34px;justify-content:center}
+/* (only the mode that's picked is spelled out; the others are their pictures) */
+.side #msgs .cpanel .cp-modes button[aria-pressed=false] span,.side #msgs .cpanel .cp-modes button[data-cm]~.cp-horn span{display:none}
+.side #msgs .horncard{padding:9px 11px;border-radius:14px}.side #msgs .horncard>div:first-child{font-size:13px;line-height:1.25}.side #msgs .horncard>div:first-child svg{width:24px;height:24px}
+.side #msgs .horncard small{font-size:12px}.side #msgs .horncard .row{justify-content:flex-start;gap:8px;margin-top:8px}.side #msgs .horncard button{pointer-events:auto;min-height:38px;padding:6px 13px;font-size:14px;white-space:nowrap}
+.side #msgs .school{padding:8px 11px 9px;border-radius:14px}.side #msgs .school.ok{transform:none}
+.side #msgs .school-h{font-size:10.5px;gap:6px;letter-spacing:0;white-space:nowrap}.side #msgs .school-h svg{display:none}.side #msgs .school-t{margin-top:4px;font-size:14.5px;line-height:1.25}.side #msgs .school-sub{font-size:12px;margin-top:2px}.side #msgs .school-dots{margin-top:7px;gap:4px}.side #msgs .school-dots i{height:4px}
+.side #msgs .school-skip{padding:5px 11px;white-space:nowrap}
+.side #msgs .kfeed,.side #msgs .feed{align-items:flex-end}.side:has(#hud.teams) #msgs .feed{display:none}/* (the freeze feed says it) */
+.side .hud-tc .callout{display:none}
+/* the middle: only short shout-outs, small and high up, and the score a little narrower to leave the sides free */
+.side .pop,.side .pop.dodge,.side .pop.free,.side .pop.secret{top:calc(62px + var(--safe-t));font-size:clamp(20px,3.3vw,30px)}
+.side .streakban{top:calc(46px + var(--safe-t))}.side .streakban b{font-size:clamp(22px,3.7vw,34px)}.side .streakban span{font-size:13px}
+.side #hud.teams .pop{top:calc(100px + var(--safe-t))}.side:has(#hud.teams) .streakban{top:calc(82px + var(--safe-t))}
+.side:has(#hud.boss) .pop,.side #hud.boss .pop{top:calc(92px + var(--safe-t))}
+.sb-name i{font-style:normal}.side .sb-name{letter-spacing:0}
+@media (orientation:landscape){.side .scorebox{width:min(420px,43vw)}.side .bossbar{width:min(300px,42vw)}}
+@media (orientation:landscape) and (max-width:800px){.side .scorebox{column-gap:7px;padding-left:9px;padding-right:9px}.side .sb-name{font-size:9.5px}.side .sb-name i,.side .sb-goal{display:none}}
+/* a really short screen (a phone inside another app) */
+@media (max-width:800px){.side #msgs .cpanel .cp-modes button{padding:6px 7px;min-width:32px}.side #msgs .cpanel .cp-modes button[aria-pressed=true] svg{display:none}}
+@media (max-height:340px){.side #msgs .toast{font-size:12.5px;padding:5px 10px}.side #msgs .banner,.side #msgs .discovery{padding:7px 11px 8px}.side #msgs .banner h2,.side #msgs .discovery h2{font-size:16px}.side #msgs .banner p,.side #msgs .discovery p{font-size:12px}
+  .side #msgs .icard .ic-perk{margin-top:5px;padding:5px 8px}.side #msgs .frozenmsg{font-size:15px;padding:7px 10px}.side #msgs .horncard .row{margin-top:6px}
+  .side .mcol.r{top:max(calc(54px + var(--safe-t)),var(--mr,0px))}.side .pop,.side .pop.dodge,.side .pop.free{top:calc(50px + var(--safe-t))}.side #hud.teams .pop{top:calc(86px + var(--safe-t))}}
+/* a phone held upright: one column under the warmth bar; what stays up first, then news, then notes */
+@media (orientation:portrait) and (max-width:599px){
+  .side #msgs{display:flex;flex-direction:column;gap:6px;inset:var(--ml,58px) auto auto calc(10px + var(--safe-l));width:min(272px,calc(100vw - 84px))}
+  .side .mcol,.side .mcol.l,.side .mcol.r{display:contents}.side .mcol.r .fix{order:1}.side #news{order:2}.side #toasts{order:3}
+  .side .pop,.side .pop.dodge,.side .pop.free,.side .pop.secret,.side #hud.teams .pop,.side #hud.boss .pop{top:38%;font-size:clamp(22px,7vw,30px)}
+  .side .streakban,.side:has(#hud.teams) .streakban{top:36%}.side .streakban b{font-size:clamp(24px,8vw,34px)}
+}
+.cine #msgs{opacity:0}#msgs{transition:opacity .25s}
+/* a menu is open: answers to what you tap there show over it; the rest waits */
+.side:has(.modal) #msgs{z-index:25}.side:has(.modal) #msgs .fix{visibility:hidden}

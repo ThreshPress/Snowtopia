@@ -38,7 +38,7 @@ export class ScoreBar {
     this.key = key;
     const e = this.e;
     e.mine.style.setProperty('--tc', TEAMS[mine].color); e.theirs.style.setProperty('--tc', TEAMS[theirs].color);
-    e.mn.textContent = 'You · ' + short(mine); e.tn.textContent = short(theirs);
+    e.mn.innerHTML = '<i>You · </i>' + short(mine); e.tn.textContent = short(theirs);
     e.mv.textContent = a; e.tv.textContent = b;
     e.mb.style.width = Math.min(100, (a / lim) * 100) + '%'; e.tb.style.width = Math.min(100, (b / lim) * 100) + '%';
     e.time.textContent = ot ? 'Overtime' : clock;

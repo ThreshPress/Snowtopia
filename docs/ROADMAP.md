@@ -12,13 +12,20 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.30: "Clear view"
+- **Messages live at the sides on phones and tablets**, so the middle of the screen stays clear for playing. Quick notes (tips, rewards, quest news, pickups, "Your team takes the lead!") slide in on the left under the warmth bar. News (new places, today's wonder, secret spots, trophies, new launchers and outfits) slides in on the right under the menu button. A phone held upright has one column at the top left.
+- What used to sit in the middle for a while moved too: the room event, the castle's battle panel, the battle call, Snowball School and "Frozen solid!".
+- Nothing lands on top of anything else any more: messages stack, the oldest makes way when a side is full, they keep off the score and clear of a notch, and the quest marker steps aside for them.
+- Combat shout-outs (damage numbers, BONK!, "Perfect dodge!") stay where the action is; the big words are smaller and higher up on phones.
+- Computers are unchanged.
+- Next: things that take two people, a helper mode for the littlest players, then scraps 3 to 5 of the story.
+
 ## Done in v0.29: "New faces in the snow"
 - **Cookie Knights** guard Glacier Keep, the forest camp and two rooms of the Icebound Workshop. A giant gingerbread cookie takes everything thrown at the front of them (it has a face, and gets more worried with every bite). They turn slowly, so run round behind and aim for the peppermint on their back; or wait for the cookie to come down as they throw; or crumble it with packed snowballs. Hug one and he shoves you.
 - **Snow Moles** live in the new **Molehill Meadow**, between the Keep and the lake. They swim about under the snow as a moving heap with a little orange flag. Jump on the heap, slide into it or pack a big one at it and out he pops, dizzy; or wait for him to come up and throw three at once.
 - **The Hat Bandit** finds you in the wilds every few minutes. He tiptoes up behind you, giggling; look round and he's a bush; look away and your hat's gone. One snowball and he drops it. The quest helper points at him, anyone in the family can save your hat (you both get something), and it always comes back, whatever happens.
 - Quest **New Faces in the Snow** (Sergeant Sleet), two bounties, three achievements and four hats to earn: the Saucepan Helmet, the Cookie Beret, the Mole Miner's Lamp (it glows) and the Tower of Hats. Looks only, like every outfit.
 - **No more stutter when an imp comes back.** Sculpting a character took 40 to 140 ms and was done again for every one that respawned; it's now done once (`AssetManager.rigOnce`), so a respawn takes well under a millisecond.
-- Next: things that take two people (hold a gate while the other runs through), a helper mode for the littlest players, then scraps 3 to 5 of the story.
 
 ## Done in v0.28: "It's still there"
 - **Your world remembers.** Everything built in a family's world stays built, and so does the cabin. The free server has no database, so the family's own devices hold the memory: the Room hands each one a small copy when something changes, and when a world opens empty, whoever arrives with the newest copy gives it back. The Room puts every piece through the ordinary building rules first, and never builds over what people have just made. Up to 48 pieces a person at a time and 120 in a world (the oldest crumbles past that). Playing on this device only works the same way.
