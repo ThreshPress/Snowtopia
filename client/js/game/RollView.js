@@ -19,7 +19,7 @@ function ballGeo() {
   }
   return g.smoothNormals(75);
 }
-function penguinGeo() {
+export function penguinGeo() {
   const g = new GB(), dark = '#2b3350', white = '#f8fafd', beak = '#ffab3d';
   g.sphere(0, 0.42, 0, 0.32, dark, { detail: 2, sx: 0.95, sy: 1.3, sz: 0.92, jitter: 0 });
   g.sphere(0, 0.38, 0.075, 0.27, white, { detail: 1, sx: 0.92, sy: 1.27, sz: 0.97, jitter: 0 });

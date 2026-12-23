@@ -16,7 +16,11 @@
 // thirds he starts pounding the floor (rolling waves of snow: jump them); at a third he's worn out, and the three
 // ice plugs on the steam vents glow: two packed throws crack each one. With all three gone the Steamspring bursts
 // back to life, he sinks into it with a happy sigh, hugs everyone and laughs, and the scrap floats up.
-import { DELVES, delveAt, dw, roomOf, ownDelveTiles, deepestZ, floorAt, roomY, roomTop } from '../world/delves.js';
+//
+// The boss of the lighthouse (v0.31) is Gullible, a seagull: see gull.js. His delve's own moving parts are here: the
+// ship's bells in the cellar, and the barrels the imps shove down the spiral stairs.
+import { DELVES, delveAt, dw, roomOf, ownDelveTiles, deepestZ, floorAt, roomY, roomTop, alongPath, POCKET_MIN_Y } from '../world/delves.js';
+import { GULL, GULL_LINES, startGull, gullTick, tickPlops, lampLit } from './gull.js';
 import { newMover, moveCharacter } from '../world/physics.js';
 import { ANIM } from '../constants.js';
 import { ballistic } from '../math.js';
@@ -41,6 +45,7 @@ export const BOSS = {
     boulder: { speed: 21, g: 14 }, chunkTtl: 14, chunksMax: 6,
     plugHits: 2, packed: 0.8,                          // packed throws (charged this far) or Giant Snowballs crack a plug
   },
+  gull: GULL,
 };
 // what the bosses say (shown over their heads and along the bottom of the screen); keys go over the network
 export const BOSS_LINES = {
@@ -64,7 +69,9 @@ export const BOSS_LINES = {
   p_ahh: 'Hrrrrmmm... AHHHHH. Warm toes.',
   p_hug: 'C\'mere, little friends!',
   p_laugh: 'HROO-HO-HO-HOOO!',
+  ...GULL_LINES,
 };
+export const BARREL = { hit: 0.95, chill: 6, kick: 6, pop: 0.45 }; // the barrels on the spiral stairs: how close is a hit, how cold, how hard; (pop: a little more reach for a snowball)
 const TAUNTS = { jack: ['taunt1', 'taunt2', 'taunt3'], thunderpaw: ['p_taunt1', 'p_taunt2', 'p_taunt3'] };
 
 export class Delves {
@@ -85,6 +92,8 @@ export class Delves {
       active: false, emptyT: 0, open: {}, cannon: 0, boilers: (D.boilers || []).map(() => false), imps: (D.imps || []).map(() => new Set()), boss: null, decoys: [], phase: 0, won: false, rink: false, scrap: null, wonT: 0,
       // Thunderpaw's Hollow: plug hits, the goats (scared off until), snowslides and snow waves on their way, boulder chunks
       plugs: (D.plugs || []).map(() => 0), goats: (D.goats || []).map((g) => ({ scared: 0, next: g.phase })), slides: [], waves: [], chunks: [], slideN: 0,
+      // the lighthouse: bells rung (bits), barrels on their way down, cracks in the lamp's ice, snow plops falling
+      bells: 0, barrels: [], barrelN: 0, barrelT: 1.5, lh: 0, plops: [],
     };
   }
   // every gate of a delve shut again: its blockers in the world, a bridge's log not
@@ -120,7 +129,10 @@ export class Delves {
   // Hollow's steam vents once their ice plugs are gone
   ventNear(p) {
     const at = delveAt(p.m.x, p.m.y, p.m.z);
-    if (!at || !at.D.arena || at.room.id !== at.D.arena.room) return false;
+    if (!at || !at.D.arena) return false;
+    // (the keeper's stove warms you too, once it's lit)
+    if ((at.D.boilers || []).some((b, i) => b.warm && this.st[at.D.id].boilers[i] && Math.hypot(at.lx - b.x, at.lz - b.z) < b.warm)) return true;
+    if (at.room.id !== at.D.arena.room) return false;
     if (at.D.vents) return at.D.vents.some((v) => Math.hypot(at.lx - v.x, at.lz - v.z) < 2.3);
     const s = this.st[at.D.id], B = BOSS[at.D.boss];
     return !!at.D.plugs && at.D.plugs.some((v, i) => s.plugs[i] >= B.plugHits && Math.hypot(at.lx - v.x, at.lz - v.z) < at.D.ventR);
@@ -139,6 +151,8 @@ export class Delves {
     const s = this.st[D.id];
     const o = { t: 'dv', d: D.id, a: s.active ? 1 : 0, o: Object.keys(s.open).filter((k) => s.open[k]), c: Math.round(s.cannon), b: s.boilers.reduce((m, on, i) => m | (on ? 1 << i : 0), 0), ph: s.phase, w: s.won ? 1 : 0, rk: s.rink ? 1 : 0, bs: s.boss || 0 };
     if (D.plugs) o.pl = [...s.plugs];
+    if (D.bells) o.bl = s.bells;
+    if (D.lamp) o.lh = s.lh;
     if (D.goats) o.gs = s.goats.reduce((m, g, i) => m | (g.scared > this.room.time ? 1 << i : 0), 0);
     return o;
   }
@@ -162,7 +176,9 @@ export class Delves {
     if (!D || p.frozen || p.carrying || p.bot) return;
     const R = this.room, door = R.L.delves[D.id].door;
     if (Math.hypot(p.m.x - door.x, p.m.z - door.z) > 3.2 || Math.abs(p.m.y - door.y) > 2) return;
-    if (!(p.quests[D.quest] || p.collected.has('delve_' + D.id))) { R.send(p.id, { t: 'toast', text: D.text.shut }); return; }
+    // (some doors want the first part of the quest done, too: Grumbleton's boat, his igloo)
+    const q = p.quests[D.quest];
+    if (!((q && (q.done || q.step >= (D.needStep || 0))) || p.collected.has('delve_' + D.id))) { R.send(p.id, { t: 'toast', text: D.text.shut }); return; }
     const s = this.st[D.id];
     if (!s.active) this.activate(D);
     p.delveCp = { d: D.id, cp: D.rooms[0].cp, i: 0 };
@@ -184,7 +200,7 @@ export class Delves {
     if (Math.hypot(at.lx - b.x, at.lz - b.z) > b.r + 2.0) return;
     s.boilers[i] = true;
     this.fx(D, 'boiler', { i, by: p.id });
-    this.room.reward(p, { xp: 20 }, 'Lit a boiler!');
+    this.room.reward(p, { xp: 20 }, D.text.lit || 'Lit a boiler!');
     if (s.boilers.every(Boolean)) this.openGate(D, D.boilerGate);
     else this.sync(D);
   }
@@ -193,6 +209,7 @@ export class Delves {
   // scampers off for a while; a steam vent's ice plug cracks (packed throws only, once Thunderpaw is worn out)
   ballHit(b, c) {
     if (!this.on || !c.dtarget) return;
+    if (c.dtarget === 'igloo') return this.room.packIgloo(b);
     const D = DELVES[c.delve], s = this.st[D.id], owner = this.room.players.get(b.owner);
     if (!s || !s.active || !owner || owner.bot) return;
     if (c.dtarget === 'cannon') {
@@ -203,6 +220,65 @@ export class Delves {
       else this.sync(D);
     } else if (c.dtarget === 'goat') this.goatHit(D, c.i, owner);
     else if (c.dtarget === 'plug') this.plugHit(D, c.i, owner, b);
+    else if (c.dtarget === 'bell') this.ring(D, c.i, owner, b);
+  }
+
+  // the ship's bells in the boathouse cellar: ring all three and the way up thaws
+  ring(D, i, owner, b) {
+    const s = this.st[D.id], n = D.bells.length, was = !!(s.bells & (1 << i));
+    s.bells |= 1 << i;
+    this.fx(D, 'bell', { i, by: owner.id, n: s.bells.toString(2).replace(/0/g, '').length, again: was ? 1 : 0 });
+    if (was) return;
+    this.room.reward(owner, { xp: b.bops ? 25 : 10 }, b.bops > 1 ? 'Double bop! Ding!' : b.bops ? 'Bop! Ding!' : 'Ding!');
+    if (s.bells === (1 << n) - 1) this.openGate(D, D.bellGate);
+    this.sync(D);
+  }
+
+  // The barrels on the spiral stairs: while the imps at the top are still up, they shove one down every few seconds.
+  // One that rolls into you bursts and bowls you back down a few steps; a snowball bursts it first; or jump it, or
+  // squeeze past.
+  tickBarrels(D, inside) {
+    const R = this.room, s = this.st[D.id], S = D.barrels, room = roomOf(D, S.room), [ox, oy, oz] = D.origin;
+    const people = inside.filter(({ at }) => at.room === room), gate = D.imps[S.zone].gate;
+    if (people.length && !s.open[gate] && s.imps[S.zone].size) {
+      s.barrelT -= this.dt;
+      if (s.barrelT <= 0) { s.barrelT = S.every; s.barrels.push({ n: ++s.barrelN, t0: R.time }); this.fx(D, 'barrel', { n: s.barrelN }); }
+    }
+    s.barrels = s.barrels.filter((q) => {
+      const at = alongPath(S.path, (R.time - q.t0) * S.speed);
+      if (!at) return false; // (it burst at the bottom: every client saw that coming)
+      const x = ox + at[0], y = oy + at[1], z = oz + at[2];
+      for (const { p } of people) {
+        if (p.frozen || p.invuln > 0 || Math.hypot(p.m.x - x, p.m.z - z) > BARREL.hit || Math.abs(p.m.y - y) > 1.1) continue;
+        if (p.m.y > y + S.r * 1.5 || R.time - (p.lastAirT ?? -9) < 0.2 || p.dodgeT > 0) continue; // (jumped it)
+        const chill = Math.max(0, Math.min(BARREL.chill, p.warmth - 10));
+        if (chill > 0) R.damage(p, chill, null, null, { x: p.m.x, y: p.m.y + 0.6, z: p.m.z });
+        R.knock(p, at[3] * BARREL.kick, 4.2, at[4] * BARREL.kick);
+        this.burst(D, q, x, y, z, null);
+        return false;
+      }
+      return true;
+    });
+  }
+  burst(D, q, x, y, z, by) { this.fx(D, 'burst', { n: q.n, x: r2(x), y: r2(y + 0.5), z: r2(z), by }); }
+  // a snowball on its way past a barrel: it bursts, and the snowball with it
+  hitBarrel(b, sx, sy, sz, ex, ey, ez) {
+    if (!this.on || ey < POCKET_MIN_Y) return false;
+    const D = DELVES.lighthouse, s = this.st.lighthouse, by = this.room.players.get(b.owner);
+    if (!s.barrels.length || !by || by.bot) return false;
+    const S = D.barrels, [ox, oy, oz] = D.origin;
+    for (const q of s.barrels) {
+      const at = alongPath(S.path, (this.room.time - q.t0) * S.speed); if (!at) continue;
+      const x = ox + at[0], y = oy + at[1] + S.r, z = oz + at[2], dx = ex - sx, dy = ey - sy, dz = ez - sz, l2 = dx * dx + dy * dy + dz * dz;
+      const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - sx) * dx + (y - sy) * dy + (z - sz) * dz) / l2)) : 0;
+      if (Math.hypot(sx + dx * u - x, sy + dy * u - y, sz + dz * u - z) > S.r + BARREL.pop + b.r) continue;
+      s.barrels = s.barrels.filter((k) => k !== q);
+      this.burst(D, q, x, y - S.r, z, by.id);
+      this.room.broadcast({ t: 'rh', b: b.key, x: r2(ex), y: r2(ey), z: r2(ez) });
+      this.room.reward(by, { xp: 5 }, 'Burst a barrel!');
+      return true;
+    }
+    return false;
   }
 
   // a Frost Imp of a delve was frozen and poofed (they don't come back by themselves in here)
@@ -259,7 +335,7 @@ export class Delves {
 
   tick(dt) {
     if (!this.on) return;
-    const R = this.room;
+    const R = this.room; this.dt = dt;
     for (const D of Object.values(DELVES)) {
       const s = this.st[D.id], inside = this.humansIn(D);
       if (inside.length) {
@@ -277,6 +353,8 @@ export class Delves {
         }
         if (D.goats) this.tickSlides(D, inside, dt);
         if (D.boss === 'thunderpaw') { this.tickWaves(D, inside); this.tickChunks(D, inside); }
+        if (D.barrels) this.tickBarrels(D, inside);
+        if (D.boss === 'gull') tickPlops(this, D, inside);
       } else if (s.active) {
         s.emptyT += dt;
         if (s.emptyT >= EMPTY_RESET) this.reset(D);
@@ -296,7 +374,7 @@ export class Delves {
     p.boss = D.boss; p.delve = D.id;
     const [x, y, z] = dw(D, D.arena.cx, this.arenaY(D), D.arena.cz);
     p.home = { x, z, y, r: Math.max(D.arena.rx, D.arena.rz), delve: D.id, boss: true };
-    const w = D.boss === 'thunderpaw' ? 'boulder' : 'icicle';
+    const w = D.boss === 'thunderpaw' ? 'boulder' : D.boss === 'gull' ? 'snowball' : 'icicle';
     p.weapons = new Set([w]); p.weapon = w; p.ammo = { [w]: 999 };
     p.brain = { ang: 0, dir: 1, throwT: 2.2, volleyT: 5, poseT: 0, tauntT: 12, shuffleT: B.shuffle, regrowT: 0, escape: false, ...extra };
     return p;
@@ -305,7 +383,8 @@ export class Delves {
     const R = this.room, s = this.st[D.id], B = BOSS[D.boss];
     const p = this.bossPlayer(D, B, {});
     p.maxWarmth = p.warmth = B.warmth + B.perExtra * (Math.min(4, n) - 1);
-    if (D.boss === 'thunderpaw') {
+    if (D.boss === 'gull') startGull(D, p, R);
+    else if (D.boss === 'thunderpaw') {
       // he's already there, at the back of his cavern, and turns round with a roar
       const [x, y, z] = dw(D, D.paw[0], this.arenaY(D), D.paw[1]);
       p.m = newMover(x, y, z); p.yaw = Math.PI; p.invuln = 2.2;
@@ -317,7 +396,7 @@ export class Delves {
     R.players.set(p.id, p);
     R.broadcast({ t: 'pj', p: R.pub(p) });
     s.boss = p.id; s.phase = 1;
-    this.say(p, D.boss === 'thunderpaw' ? 'p_intro' : 'intro');
+    this.say(p, { thunderpaw: 'p_intro', gull: 'g_intro' }[D.boss] || 'intro');
     this.sync(D);
   }
   spawnDecoys(D, jack) {
@@ -363,7 +442,7 @@ export class Delves {
   bossTick(p, dt) {
     const D = DELVES[p.delve];
     if (!D || !this.st[D.id]) return;
-    if (p.boss === 'thunderpaw') this.pawTick(D, p, dt); else this.jackTick(D, p, dt);
+    if (p.boss === 'thunderpaw') this.pawTick(D, p, dt); else if (p.boss === 'gull') gullTick(this, D, p, dt); else this.jackTick(D, p, dt);
   }
   // the people in a delve who could be aimed at
   targetsIn(D) { return this.humansIn(D).map((h) => h.p).filter((q) => !q.frozen && q.invuln <= 0.8); }
@@ -655,6 +734,8 @@ export class Delves {
 
   // the most a snowball may take off a boss's bar: Thunderpaw's stops at "worn out" (the plugs finish it)
   bossCap(v, dmg) {
+    // (Gullible: half as much again while his beak's stuck; and once he's cross, only the lamp stops him)
+    if (v.boss === 'gull') return Math.max(0, Math.min(Math.round(dmg * (v.brain.mode === 'stuck' ? GULL.soft : 1)), Math.ceil(v.warmth - v.maxWarmth * GULL.cross)));
     if (v.boss !== 'thunderpaw') return dmg;
     return Math.max(0, Math.min(dmg, v.warmth - v.maxWarmth * BOSS.thunderpaw.tired));
   }
@@ -663,6 +744,7 @@ export class Delves {
   bossBeaten(v) {
     const R = this.room, D = DELVES[v.delve], s = this.st[D.id];
     if (!s || v.brain.escape) return;
+    if (v.boss === 'gull') { v.warmth = Math.max(1, v.warmth); return; }
     if (v.boss === 'thunderpaw') { v.warmth = Math.max(1, v.maxWarmth * BOSS.thunderpaw.tired); return; } // (never: see bossCap)
     v.brain.escape = true; v.invuln = 99; v.warmth = 0; v.anim = ANIM.air;
     for (const id of s.decoys) this.removePlayer(id);
@@ -683,10 +765,12 @@ export class Delves {
     for (const { p } of this.humansIn(D)) {
       const first = !p.collected.has('delve_' + D.id);
       if (first) { p.collected.add('delve_' + D.id); R.send(p.id, { t: 'col', id: 'delve_' + D.id }); }
-      R.reward(p, { xp: first ? 400 : 120, coins: first ? 80 : 25 }, D.boss === 'thunderpaw' ? 'You cheered up Thunderpaw!' : 'You beat ' + BOSS[D.boss].name + '!');
+      R.reward(p, { xp: first ? 400 : 120, coins: first ? 80 : 25 }, D.boss === 'thunderpaw' ? 'You cheered up Thunderpaw!' : D.boss === 'gull' ? 'You lit the lighthouse!' : 'You beat ' + BOSS[D.boss].name + '!');
       R.questEvent(p, 'delve', { id: D.id });
     }
   }
+
+  lampLit(D) { lampLit(this, D, this.room.players.get(this.st[D.id].boss)); } // (for tests)
 
   // picking up the scrap
   takeScrap(p, e) {

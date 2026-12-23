@@ -1,5 +1,9 @@
-# Known issues and limits (v0.30)
+# Known issues and limits (v0.31)
 
+- **The race hasn't been tried on a real phone or iPad** (v0.31). It draws less than half of what the village does, but the feel of the steering was only tuned with a scripted driver.
+- **The Fjord Run is only for racing** (v0.31): you can look at it from the Overlook, not walk out to it.
+- **On a very slow device a race can fall behind the clock** (v0.31): below about 10 frames a second your racer slows down with the frames, while the gang keeps to time.
+- **What other people have packed on Grumbleton's igloo doesn't show on yours** (v0.31): it follows your own quest.
 - **When a lot happens at once on a small phone, the oldest message goes early** (v0.30) to make room for the newest, and the room event's card or the castle panel can step aside for a few seconds while a big card is up. On screens under 800 px wide the score bar leaves out "You ·" and "First to 12".
 - **The Hat Bandit** (v0.29) turns up on his own timer: one in the whole world at a time, first after about two minutes with somebody out in the wilds, then every three and a half to five and a half minutes. Never in the village, indoors, in a delve, on a sled, in a battle, or for a brand new player (until the Mayor's first quest is done, or four minutes in). He can't take anything you own: the hat is only ever hidden from your head for up to half a minute.
 - **A Cookie Knight's cookie only guards the front**, and splashes (a cannonball bursting beside him, a slam, a giant snowball) go round it. That's on purpose: launchers that never helped much against imps are the answer here.

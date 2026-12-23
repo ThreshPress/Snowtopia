@@ -12,6 +12,14 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.31: "The Lighthouse Climb" (chapter 3 of The Melted Invitation)
+- **Captain Barnacle Grumbleton**, a huge old walrus, can't nap through the snowball battles next door. Pack his igloo with a dozen snowballs (it grows block by block) and his ice boat is yours to borrow. In any order with chapter 2, once chapter 1 is done.
+- **The Lighthouse Climb** (delve 3): the boathouse cellar, where Bop Seals knock your snowballs on to bells you can't see; the frozen spiral, with imps shoving barrels of confiscated snowballs down at you; the keeper's den (what a lot of tiny scarves); and the lamp gallery, open to the evening sky above a sea of fog.
+- **Gullible**, a seagull who believed Jack Frost when he said the frozen lamp was the biggest fish in the North. Step out of his dive and his beak sticks in the deck. Once he's cross, snowballs do nothing: get the lamp behind you and let him crack the ice himself, three times.
+- **The Fjord Run**: a real course out on the fjord, seen from the Overlook's railing. Race Torpedo's Waddle Gang (and anyone in your world who joins in) for the foghorn, with the third scrap rolled up inside. Arrows, kickers and tricks, heaps of snow, coins, a best time to beat. The gang goes a little easier each time you lose.
+- The lighthouse beam sweeps the fjord at night once you've lit it. Rewards: Grumbleton's Knitted Scarf (looks only) and a little lighthouse on the cabin's trophy shelf.
+- Next: scrap 4 (Pip and the eight reindeer, Starlight Night), then the Frost Palace. On hold: things that take two people, a helper mode for the littlest players.
+
 ## Done in v0.30: "Clear view"
 - **Messages live at the sides on phones and tablets**, so the middle of the screen stays clear for playing. Quick notes (tips, rewards, quest news, pickups, "Your team takes the lead!") slide in on the left under the warmth bar. News (new places, today's wonder, secret spots, trophies, new launchers and outfits) slides in on the right under the menu button. A phone held upright has one column at the top left.
 - What used to sit in the middle for a while moved too: the room event, the castle's battle panel, the battle call, Snowball School and "Frozen solid!".

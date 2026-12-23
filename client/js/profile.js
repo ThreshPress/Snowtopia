@@ -35,7 +35,11 @@ export class Profile {
     if (!PLAYABLE.includes(this.data.char)) this.data.char = 'jingle';
     this.isNew = !d;
     // a new player starts as a random character (change it any time from the title screen)
-    if (this.isNew) { this.data.char = PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)]; this.save(); }
+    // (test pages always start as Jingle, or `&char=<id>`: how high and fast you go depends on who you are)
+    if (this.isNew) {
+      const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search), c = q.get('char');
+      this.data.char = q.has('test') ? (PLAYABLE.includes(c) ? c : 'jingle') : PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)]; this.save();
+    }
   }
   defaults() {
     return {

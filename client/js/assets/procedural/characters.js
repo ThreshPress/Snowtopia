@@ -13,6 +13,7 @@
 import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { MOB_BUILDERS } from './mobs.js';
+import { buildWalrus, buildGull, racerKit } from './harbour.js';
 import { CHARACTERS } from '../../../../shared/content/characters.js';
 import { SURF, EMIT as SEMIT, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, maxZ, faceBegin, faceEnd } from './sculpt.js';
 
@@ -414,7 +415,7 @@ export function buildImp(pal) {
   return R;
 }
 
-export const RIG_BUILDERS = { ...MOB_BUILDERS, jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
+export const RIG_BUILDERS = { ...MOB_BUILDERS, gull: buildGull, jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;
@@ -448,6 +449,12 @@ const NPC_LOOKS = {
   // the mountain (v0.24)
   bjorn: [{ main: '#c8283c', trim: '#1d1a1f', skin: '#e9b48f', accent: '#3a5a8a', hair: '#b05a26' }],
   thunderpaw: [CHARACTERS.thunderpaw.palettes[0]],
+  // the harbour (v0.31): Captain Grumbleton; Torpedo, Zip, Splash and Pebble of the Waddle Gang
+  walrus: [{ main: '#24427c', trim: '#ffd166', skin: '#a9806f', accent: '#e8364f' }],
+  penguin: [
+    { main: '#2a3350', skin: '#ffffff', trim: '#ff9a2e', accent: '#e8364f', band: '#e8364f', num: 1, lens: '#ffb03a' }, { main: '#2f4a5c', skin: '#fffdf4', trim: '#ffab3d', accent: '#2fa45a', band: '#2fa45a', num: 2, lens: '#8dffb0' },
+    { main: '#3a3a6a', skin: '#ffffff', trim: '#ff8f3a', accent: '#3d9bff', band: '#3d9bff', num: 3, lens: '#8fd4ff' }, { main: '#4a4458', skin: '#fff6ea', trim: '#ffb84a', accent: '#b56bff', band: '#b56bff', num: 4, lens: '#e6b8ff' },
+  ],
 };
 export function buildNpcRig(model, look = 0, opts = {}) {
   const pal = (NPC_LOOKS[model] || NPC_LOOKS.elf)[look] || NPC_LOOKS[model][0];
@@ -460,6 +467,8 @@ export function buildNpcRig(model, look = 0, opts = {}) {
   else if (model === 'ginger') R = buildGingersnap(pal, { v: 2 });
   else if (model === 'bjorn') R = buildBjorn(pal);
   else if (model === 'thunderpaw') R = buildThunderpaw(pal);
+  else if (model === 'walrus') R = buildWalrus(pal);
+  else if (model === 'penguin') { R = buildWaddles(pal); racerKit(R, pal); }
   else R = buildJingle(pal, { hair: pal.hair });
   if (opts.face) R.face = faceEnd();
   R.npcHat = pal.hat || null;

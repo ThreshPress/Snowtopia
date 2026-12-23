@@ -75,7 +75,7 @@ async function gestures(p, vp) {
   await p.evaluate(([x, y]) => window.__gesture(27, x, y, [[30, x, y + 25], [30, x, y + 55], [30, x, y + 85]], 10), R);
   // look for it over the next frames (on a slow software renderer one frame can take longer than the old 80 ms wait)
   const sl = await p.waitForFunction(() => { const g = window.__snowtopia.game, rp = [...g.transport.room.players.values()].find((q) => !q.bot && !q.imp); return g.me.m.slideT > 0 && rp.dodgeT > 0 ? { slide: true, dodge: true } : null; }, null, { timeout: 2000, polling: 'raf' }).then((h) => h.jsonValue()).catch(async () => p.evaluate(() => { const g = window.__snowtopia.game, rp = [...g.transport.room.players.values()].find((q) => !q.bot && !q.imp); return { slide: g.me.m.slideT > 0, dodge: rp.dodgeT > 0 }; }));
-  check(sl.slide && sl.dodge, 'gesture: swipe down slides, and the server opens a dodge window');
+  check(sl.slide && sl.dodge, 'gesture: swipe down slides, and the server opens a dodge window ' + JSON.stringify(sl));
   await p.waitForTimeout(1300);
   await p.evaluate(([x, y]) => window.__gesture(30, x, y, [[30, x - 22, y], [30, x - 50, y], [30, x - 80, y]], 10), R); await p.waitForTimeout(80);
   const rl = await p.evaluate(() => { const g = window.__snowtopia.game, rp = [...g.transport.room.players.values()].find((q) => !q.bot && !q.imp); return { roll: g.me.m.rollT > 0, dodge: rp.dodgeT > 0, anim: rp.anim }; });

@@ -19,6 +19,8 @@ export const POCKET_Y = 1200;
 export const POCKET_MIN_Y = 900;   // anyone above this is inside a delve
 export const DOOR_H = 3.8;         // height of the doorways between rooms
 const WALL = 0.5;
+export const SEAL = { r: 1.1, h: 2.2, speed: 15 }; // Bop Seals: how big (generous: small thumbs), and how fast a bopped snowball goes
+export const BELL_R = 0.75;
 
 export const DELVES = {
   // Chapter 1 of The Melted Invitation: Jack Frost froze the toy machines under Santa's Toy Works.
@@ -155,6 +157,87 @@ export const DELVES = {
       { x: 10.5, y: 16.6, z: 99, r: 6, c: [1.0, 0.62, 0.3], k: 1.8, fire: true, dyn: 'plug2' },
     ],
   },
+  // Chapter 3 (v0.31): the Frostwatch lighthouse. Jack froze its lamp, and told a very gullible seagull that it was the
+  // biggest frozen fish in the North, his to guard. Up from the boathouse cellar (Bop Seals knock your snowballs on
+  // to bells you can't see), round the spiral stairs (Frost Imps shove Grumbleton's barrels of confiscated
+  // snowballs down at you), through the keeper's den (light the stove and the last ice wall melts) and out on top.
+  lighthouse: {
+    id: 'lighthouse', name: 'The Lighthouse Climb', boss: 'gull', scrap: 3, quest: 'beacon', needStep: 1, style: 'tower',
+    origin: [112, POCKET_Y, -110],
+    bossGate: 'g3', boilerGate: 'g3', bellGate: 'g1',
+    // the way in: Grumbleton's ice boat, hanging at the railing of Frostwatch Overlook (world x, z; you face the sea)
+    door: { kind: 'boat', x: 22.9, z: 147.6, face: Math.PI, out: [22.9, 146.3] },
+    text: {
+      enter: 'Take the ice boat to the lighthouse', locked: 'Look at the ice boat', shut: 'It\'s Captain Grumbleton\'s ice boat. He\'s not letting anyone borrow it... yet.',
+      exit: 'Row back to the Overlook', lift: 'Ride the basket down', escaped: ['The lighthouse shines again!', 'But the foghorn is gone... and there are penguin tracks everywhere'],
+      boiler: 'Light the stove', lit: 'Lit the stove!',
+    },
+    spawn: [0, 3.5], spawnYaw: 0,
+    rooms: [
+      { id: 'cellar', name: 'The Boathouse Cellar', sub: 'The Bop Seals have moved in', x0: -11, x1: 11, z0: 0, z1: 28, h: 7, cp: [0, 4] },
+      { id: 'stair', name: 'The Frozen Spiral', sub: 'Mind the runaway barrels!', x0: -8, x1: 8, z0: 28, z1: 44, h: 16, door: 3.4, cp: [0, 31.5] },
+      { id: 'den', name: "The Keeper's Den", sub: 'Somebody has been knitting...', x0: -7, x1: 7, z0: 44, z1: 56, y: 10.4, h: 6, door: 3, cp: [0, 46] },
+      { id: 'steps', name: 'The Last Steps', sub: 'You can hear flapping', x0: -2.2, x1: 2.2, z0: 56, z1: 65, y: 10.4, h: 9.2, door: 3, cp: [0, 57],
+        floors: [{ z0: 56, z1: 57.5, y: 10.4 }, { z0: 57.5, z1: 64, ramp: [10.4, 15.4] }, { z0: 64, z1: 65, y: 15.4 }] },
+      // open to the sky: a round deck (deck: its middle and radius) with a railing, and a walkway from the stairs
+      { id: 'gallery', name: 'The Lamp Gallery', sub: 'The top of the lighthouse', x0: -17, x1: 17, z0: 65, z1: 99, y: 15.4, h: 24, door: 3, cp: [0, 67.6], open: true, deck: { x: 0, z: 82, r: 14.2, gap: 1.9 } },
+    ],
+    gates: {
+      g1: { kind: 'ice', z: 28, w: 3.4 },
+      g2: { kind: 'ice', z: 44, y: 10.4, w: 3 },
+      g3: { kind: 'ice', z: 56, y: 10.4, w: 3 },
+    },
+    // the spiral: flights of stairs round the walls (dir: which way they climb) with landings between
+    flights: [
+      { x0: -5, x1: 5, z0: 41, z1: 44, dir: 'x-', y: [0, 2.6] }, { x0: -8, x1: -5, z0: 31, z1: 41, dir: 'z-', y: [2.6, 5.2] },
+      { x0: -5, x1: 5, z0: 28, z1: 31, dir: 'x+', y: [5.2, 7.8] }, { x0: 5, x1: 8, z0: 31, z1: 41, dir: 'z+', y: [7.8, 10.4] },
+    ],
+    landings: [
+      { x0: -8, x1: -5, z0: 41, z1: 44, y: 2.6 }, { x0: -8, x1: -5, z0: 28, z1: 31, y: 5.2 }, { x0: 5, x1: 8, z0: 28, z1: 31, y: 7.8 },
+      { x0: -3.2, x1: 8, z0: 41, z1: 44, y: 10.4 },
+    ],
+    // railings and rope: they stop people (never snowballs, never the camera)
+    fences: [
+      { x0: -5.9, x1: -5.5, z0: 2, z1: 28, y0: 0, y1: 5 }, { x0: 5.5, x1: 5.9, z0: 2, z1: 28, y0: 0, y1: 5 }, // the cellar's water
+      { x0: -11, x1: -5.5, z0: 1.8, z1: 2.2, y0: 0, y1: 5 }, { x0: 5.5, x1: 11, z0: 1.8, z1: 2.2, y0: 0, y1: 5 },
+      { x0: -5, x1: 5, z0: 40.7, z1: 41, y0: 0, y1: 5.4 }, { x0: -5, x1: -4.7, z0: 31, z1: 41, y0: 2.7, y1: 8 }, // the spiral's inner edge
+      { x0: -5, x1: 5, z0: 31, z1: 31.3, y0: 5.4, y1: 10.8 }, { x0: 4.7, x1: 5, z0: 31, z1: 41, y0: 8, y1: 13.2 },
+      { x0: -3.5, x1: 5, z0: 40.7, z1: 41, y0: 10.5, y1: 13.6 }, { x0: -3.5, x1: -3.2, z0: 41, z1: 44, y0: 10.5, y1: 13.6 },
+    ],
+    // stone screens in the cellar's water: what's behind them you can't hit from the walkway
+    screens: [{ x0: -6.7, x1: -6.2, z0: 4, z1: 13.4, h: 5 }, { x0: -7.8, x1: -6.7, z0: 13, z1: 13.4, h: 5 }, { x0: 6.2, x1: 6.7, z0: 14, z1: 28, h: 5 }, { x0: 6.7, x1: 7.9, z0: 14, z1: 14.4, h: 5 }],
+    // Bop Seals: a snowball that hits one is bopped on to `to` (local x, y, z). Ship's bells: ring all three
+    seals: [{ x: -8.4, z: 17.5, to: [-8.6, 2.7, 8] }, { x: 8.5, z: 9.6, to: [8.8, 1.2, 21.4] }, { x: 8.8, z: 21.4, to: [7.6, 3.3, 16] }],
+    bells: [{ x: 0, y: 5.2, z: 27.0 }, { x: -8.6, y: 2.7, z: 8 }, { x: 7.6, y: 3.3, z: 16 }],
+    imps: [
+      { room: 'stair', x: 0, z: 36.5, y: 0, r: 3.4, n: 2 },
+      { room: 'stair', x: 2.4, z: 42.5, y: 10.4, r: 1.8, n: 3, knights: 1, gate: 'g2' },
+    ],
+    // barrels of confiscated snowballs, shoved down the spiral by the imps at the top (until they're beaten)
+    barrels: {
+      room: 'stair', every: 4.6, speed: 5, r: 0.55, zone: 1,
+      path: [[2, 10.4, 42.5], [6.5, 10.4, 42.5], [6.5, 10.4, 41], [6.5, 7.8, 31], [6.5, 7.8, 29.5], [5, 7.8, 29.5], [-5, 5.2, 29.5], [-6.5, 5.2, 29.5], [-6.5, 5.2, 31], [-6.5, 2.6, 41], [-6.5, 2.6, 42.5], [-5, 2.6, 42.5], [5, 0, 42.5], [6.6, 0, 42.4], [6.6, 0, 37]],
+    },
+    boilers: [{ x: -5.4, z: 52.6, y: 10.4, r: 0.85, h: 2.2, warm: 3.4 }],
+    props: [
+      { k: 'chair', x: -4.6, z: 48.6, y: 10.4, w: 1.5, d: 1.4, h: 1.0 }, { k: 'yarn', x: 5.4, z: 47.2, y: 10.4, w: 2.2, d: 1.1, h: 0.9 },
+      { k: 'bed', x: 5.5, z: 53.2, y: 10.4, w: 2.4, d: 3.6, h: 0.75 },
+    ],
+    arena: { room: 'gallery', cx: 0, cz: 82, rx: 14, rz: 14 },
+    lamp: { x: 0, z: 82, r: 2.35, h: 5.4 },
+    lift: [10.2, 74.4],
+    exits: [{ x: 0, z: 1.4 }],
+    lights: [
+      { x: 0, y: 4.6, z: 6, r: 15, c: [1.0, 0.78, 0.48], k: 2.9 }, { x: 0, y: 4.6, z: 14, r: 14, c: [1.0, 0.78, 0.48], k: 2.6 }, { x: 0, y: 4.6, z: 22, r: 15, c: [1.0, 0.78, 0.48], k: 2.9 },
+      { x: -7.6, y: 3.0, z: 16, r: 8, c: [0.95, 0.92, 0.85], k: 1.9 }, { x: 7.6, y: 3.0, z: 9.4, r: 8, c: [0.95, 0.92, 0.85], k: 1.9 },
+      { x: 0, y: 4.0, z: 36, r: 14, c: [1.0, 0.8, 0.52], k: 2.6 }, { x: 0, y: 11.5, z: 36, r: 14, c: [1.0, 0.82, 0.58], k: 2.4 },
+      { x: 0, y: 14.6, z: 49, r: 12, c: [1.0, 0.78, 0.5], k: 1.6 }, { x: -5.0, y: 11.4, z: 51.4, r: 7, c: [1.0, 0.52, 0.2], k: 2.4, fire: true, dyn: 'boiler0' },
+      { x: 0, y: 17.6, z: 61, r: 9, c: [0.8, 0.9, 1.0], k: 1.5 },
+      { x: 0, y: 19.2, z: 82, r: 24, c: [1.0, 0.86, 0.55], k: 2.4, dyn: 'lamp' },
+      { x: -10, y: 17.6, z: 72.4, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 }, { x: 10, y: 17.6, z: 91.6, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 },
+      { x: -10, y: 17.6, z: 91.6, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 }, { x: 10, y: 17.6, z: 72.4, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 },
+    ],
+  },
 };
 
 // local → world
@@ -223,23 +306,37 @@ export function delveColliders(D) {
       if (f.ramp) col.push(rp(x0, x1, f.z0, f.z1, f.ramp[0], f.ramp[1]));
       else bx(x0, x1, f.z0, f.z1, lo - 1, f.y);
     }
+    else if (r.deck) {
+      // a round deck under the open sky: its boards, the walkway onto it, and a railing round the edge that only
+      // stops people (gap: half the way in)
+      const d = r.deck, n = 24, a0 = Math.asin(d.gap / d.r);
+      col.push(circle(ox + d.x, oz + d.z, d.r + 0.2, oy + y - 1, oy + y, { delve: D.id }));
+      bx(-d.gap, d.gap, r.z0, d.z - d.r * 0.8, y - 1, y);
+      for (let k = 0; k < n; k++) {
+        const w = (Math.PI * 2 - a0 * 2) / n, a = Math.PI + a0 + (k + 0.5) * w; // (from one side of the way in round to the other)
+        col.push(box(ox + d.x + Math.sin(a) * d.r, oz + d.z + Math.cos(a) * d.r, 2 * d.r * Math.tan(w / 2) + 0.1, 0.3, oy + y, oy + y + 8, a, { delve: D.id, soft: 1 }));
+      }
+      for (const s of [-1, 1]) bx(s < 0 ? -d.gap - 0.3 : d.gap, s < 0 ? -d.gap : d.gap + 0.3, r.z0, d.z - Math.cos(a0) * d.r + 0.2, y, y + 8, { soft: 1 });
+    }
     else bx(r.x0, r.x1, r.z0, r.z1, y - 1, y);
-    bx(r.x0, r.x1, r.z0, r.z1, top - 0.3, top + 0.3, { ceiling: 1 });
-    bx(r.x0 - WALL, r.x0, r.z0, r.z1, lo, top);
-    bx(r.x1, r.x1 + WALL, r.z0, r.z1, lo, top);
+    if (!r.open) {
+      bx(r.x0, r.x1, r.z0, r.z1, top - 0.3, top + 0.3, { ceiling: 1 });
+      bx(r.x0 - WALL, r.x0, r.z0, r.z1, lo, top);
+      bx(r.x1, r.x1 + WALL, r.z0, r.z1, lo, top);
+    }
     // the wall at its start: solid for the first room, a doorway into it otherwise (starting at this room's floor)
     if (i === 0) bx(r.x0 - WALL, r.x1 + WALL, r.z0 - WALL, r.z0, lo, top);
     else {
-      const p = R[i - 1], X0 = Math.min(p.x0, r.x0) - WALL, X1 = Math.max(p.x1, r.x1) + WALL, H = Math.max(roomTop(p), top), L0 = Math.min(roomLo(p), lo), hw = r.door / 2, z = r.z0;
+      const p = R[i - 1], X0 = (r.open ? p.x0 : Math.min(p.x0, r.x0)) - WALL, X1 = (r.open ? p.x1 : Math.max(p.x1, r.x1)) + WALL, H = r.open ? roomTop(p) : Math.max(roomTop(p), top), L0 = Math.min(roomLo(p), lo), hw = r.door / 2, z = r.z0;
       bx(X0, -hw, z - WALL / 2, z + WALL / 2, L0, H); bx(hw, X1, z - WALL / 2, z + WALL / 2, L0, H);
       bx(-hw, hw, z - WALL / 2, z + WALL / 2, y + DOOR_H, H);
       if (y > L0 + 0.01) bx(-hw, hw, z - WALL / 2, z + WALL / 2, L0, y);
     }
-    if (i === R.length - 1) bx(r.x0 - WALL, r.x1 + WALL, r.z1, r.z1 + WALL, lo, top);
+    if (i === R.length - 1 && !r.open) bx(r.x0 - WALL, r.x1 + WALL, r.z1, r.z1 + WALL, lo, top);
   });
   for (const c of D.conveyors || []) col.push(box(ox + c.x, oz + (c.z0 + c.z1) / 2, c.w, c.z1 - c.z0, oy - 1, oy + c.h, c.dir < 0 ? Math.PI : 0, { delve: D.id, conveyor: c.speed }));
   if (D.stair) { const s = D.stair; bx(s.x - s.w / 2, s.x + s.w / 2, R[0].z0, R[0].z0 + s.d, -1, R[0].h); }
-  for (const p of D.props || []) bx(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2, -1, p.h);
+  for (const p of D.props || []) bx(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2, (p.y || 0) - 1, (p.y || 0) + p.h);
   for (const p of D.pillars || []) col.push(circle(ox + p.x, oz + p.z, p.r, oy - 1, oy + roomTop(roomAt(D, p.z)), { delve: D.id }));
   for (const l of D.ledges || []) { const r = roomAt(D, (l.z0 + l.z1) / 2); bx(l.x0, l.x1, l.z0, l.z1, roomLo(r) - 1, l.y); }
   for (const w of D.walks || []) bx(w.x0, w.x1, w.z0, w.z1, w.y - 0.4, w.y, w.ice ? { ice: true } : null);
@@ -247,7 +344,20 @@ export function delveColliders(D) {
   for (const [i, g] of (D.goats || []).entries()) col.push(circle(ox + g.x, oz + g.z, 0.75, oy + g.y, oy + g.y + 1.5, { delve: D.id, dtarget: 'goat', i }));
   for (const [i, pl] of (D.plugs || []).entries()) { const y = roomY(roomOf(D, D.arena.room)); col.push(circle(ox + pl.x, oz + pl.z, 0.85, oy + y, oy + y + 1.1, { delve: D.id, dtarget: 'plug', i })); }
   if (D.cannon) { const c = D.cannon; col.push(circle(ox + c.x, oz + c.z, c.r, oy - 1, oy + c.h, { delve: D.id, dtarget: 'cannon' })); }
-  for (const [i, b] of (D.boilers || []).entries()) col.push(circle(ox + b.x, oz + b.z, b.r, oy - 1, oy + b.h, { delve: D.id, boiler: i }));
+  // the lighthouse: the spiral's flights and landings, railings, screens, the seals (bop: where they knock a ball to),
+  // the bells, and the lamp in the middle of the gallery
+  const TURN = { 'z+': 0, 'x+': Math.PI / 2, 'z-': Math.PI, 'x-': -Math.PI / 2 };
+  for (const f of D.flights || []) {
+    const alongX = f.dir[0] === 'x', w = f.x1 - f.x0, d = f.z1 - f.z0;
+    col.push(ramp(ox + (f.x0 + f.x1) / 2, oz + (f.z0 + f.z1) / 2, alongX ? d : w, alongX ? w : d, oy + f.y[0] - 0.5, oy + f.y[0], oy + f.y[1], TURN[f.dir], { delve: D.id }));
+  }
+  for (const l of D.landings || []) bx(l.x0, l.x1, l.z0, l.z1, l.y - 0.5, l.y);
+  for (const f of D.fences || []) bx(f.x0, f.x1, f.z0, f.z1, f.y0, f.y1, { soft: 1 });
+  for (const w of D.screens || []) bx(w.x0, w.x1, w.z0, w.z1, -1, w.h);
+  for (const [i, q] of (D.seals || []).entries()) col.push(circle(ox + q.x, oz + q.z, SEAL.r, oy, oy + SEAL.h, { delve: D.id, dtarget: 'seal', i, bop: [ox + q.to[0], oy + q.to[1], oz + q.to[2]] }));
+  for (const [i, q] of (D.bells || []).entries()) col.push(circle(ox + q.x, oz + q.z, BELL_R, oy + q.y - 0.6, oy + q.y + 0.6, { delve: D.id, dtarget: 'bell', i }));
+  if (D.lamp) { const l = D.lamp, y = roomY(roomOf(D, D.arena.room)); col.push(circle(ox + l.x, oz + l.z, l.r, oy + y - 1, oy + y + l.h, { delve: D.id })); }
+  for (const [i, b] of (D.boilers || []).entries()) col.push(circle(ox + b.x, oz + b.z, b.r, oy + (b.y || 0) - 1, oy + (b.y || 0) + b.h, { delve: D.id, boiler: i }));
   for (const [id, g] of Object.entries(D.gates || {})) {
     const more = { delve: D.id, gate: id }, gy = g.y || 0;
     if (g.kind === 'ice') gates[id] = box(ox, oz + g.z, g.w + 0.2, WALL + 0.3, oy + gy - 0.5, oy + gy + DOOR_H + 0.05, 0, more);
@@ -282,6 +392,17 @@ export function ownDelveTiles(world, L) {
 export function deepestZ(D, open) {
   for (const [id, g] of Object.entries(D.gates || {})) if (!open[id]) return (g.kind === 'ice' || g.kind === 'bridge' ? g.z : g.z1 + 0.4) - 0.2;
   return Infinity;
+}
+
+// Somewhere along a path of [x, y, z] points, d metres from its start: [x, y, z, dx, dz] (dx, dz: which way it's
+// heading there), or null past its end. The barrels rolling down the lighthouse's spiral.
+export function alongPath(path, d) {
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (d <= l) { const k = d / l, h = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, (b[0] - a[0]) / h, (b[2] - a[2]) / h]; }
+    d -= l;
+  }
+  return null;
 }
 
 export function roomAt(D, lz) { return D.rooms.find((r) => lz >= r.z0 && lz <= r.z1) || D.rooms[0]; }

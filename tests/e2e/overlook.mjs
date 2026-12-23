@@ -103,6 +103,7 @@ ok('the server keeps up with the ride (no corrections)', s6.cors === 0, JSON.str
 // ---- night: the lighthouse lights up and its beam sweeps round
 await p.evaluate(() => { const g = window.__snowtopia.game, r = g.transport.room, off = 0.93 * 720 - r.time; r.dayOffset = off; g.dayOffset = off; });
 await place(4, null, 146.4, 0.45, 0.0); await step(10);
+await p.evaluate(() => { window.__snowtopia.game.on_col({ id: 'delve_lighthouse' }); window.__snowtopia.stepFrames(2, 1 / 30); }); // (you've lit it: chapter 3)
 const beam = await p.evaluate(() => { const w = window.__snowtopia.game.world_view; const r0 = w.beam.rot[1]; window.__snowtopia.stepFrames(10, 1 / 30); return { on: w.beam.visible, turned: Math.abs(w.beam.rot[1] - r0) > 0.1 }; });
 ok('after dark the lighthouse beam sweeps round', beam.on && beam.turned, JSON.stringify(beam));
 await p.screenshot({ path: path.join(OUT, 'overlook-night.png') });

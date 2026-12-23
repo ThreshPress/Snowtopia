@@ -12,6 +12,7 @@ import { Spring, smooth, hump, envelope, wrapA, easeOut } from './anim.js';
 import { C } from '../assets/palette.js';
 import { clamp } from '../../../shared/math.js';
 import { MobRig } from './MobRig.js';
+import { GullRig } from './GullRig.js';
 import { ZIP_HANG } from '../../../shared/world/zipline.js';
 
 // Funny ice-block poses (the server picks one per freeze). Each sets the limbs and a small tip of the whole
@@ -171,7 +172,7 @@ export class CharacterView {
     // the Imp Chief is a giant imp; Thunderpaw is as tall as a cottage (rig.scale)
     if (info.chief) { this.root.setScale(1.65); this.height *= 1.65; }
     else if (rig.scale) { this.root.setScale(rig.scale); this.height *= rig.scale; }
-    this.mob = !opts.npc && MOBS[info.char] ? new MobRig(this, info) : null; // (the creatures with tricks of their own)
+    this.mob = opts.npc ? null : MOBS[info.char] ? new MobRig(this, info) : info.char === 'gull' ? new GullRig(this) : null; // (the creatures with tricks of their own)
   }
 
   // The face (v0.21): each eyeball is its own node (it turns to look around), the two upper lids share a node

@@ -1,6 +1,8 @@
 // Quests are data-driven. Step types understood by the Room's quest engine:
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
 //  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
+//  pack(count): snowballs packed on to Grumbleton's igloo · race(id): beat the Waddle Gang down the Fjord Run
+//  (a step's `nag`: what the quest's giver says if you ask again before it's done)
 //
 // v0.22: The Melted Invitation. Long ago Jack Frost's invitation to the very first festival rode north in a sleigh
 // driver's mitten, right beside the cocoa urn, and arrived as a soggy blob. Nobody ever knew. He tore it into five
@@ -149,8 +151,30 @@ export const QUESTS = {
       'He\'s REAL? And he HUGGED you? TIMBERRR-RIFIC! (The chickadees in his beard pop out and cheer.)',
       'Another scrap of that old letter, eh? "...the very first Snowball Fest..." A party invitation! Nutmeg will want to pin this one up next to the first.',
       'Here, my spare trapper hat. Warm as a hug from a yeti. Well. Nearly.',
+      'And if you\'re off exploring: the old lighthouse has gone dark. Captain Grumbleton\'s stamping about on the Overlook behind Glacier Keep. Louder than ME, he is!',
     ],
     reward: { xp: 600, coins: 150, cosmetic: 'hat_trapper' },
+  },
+  // Chapter 3 (v0.31): the Frostwatch lighthouse
+  beacon: {
+    id: 'beacon', name: 'The Lighthouse Keeper', giver: 'grumbleton', requires: 'icebound',
+    intro: [
+      'Keep it DOWN out there! Hmph. Four snowball battles before lunch, and not one wink of sleep. Captain Barnacle Grumbleton. I keep the lighthouse. Or I did.',
+      'Jack Frost froze my lamp solid. No light, no foghorn, and Santa\'s sleigh flies home through this fog on Christmas Eve! I\'d row out and see to it myself, if I weren\'t so TIRED.',
+      'You want to help? Then help me nap. There\'s the frame of an igloo. Pack it thick with snowballs, so thick I can\'t hear that racket, and you can borrow my ice boat.',
+    ],
+    steps: [
+      { type: 'pack', count: 12, text: 'Throw snowballs at the igloo frame to pack it thick', nag: ['Hmph. I can still hear them. Thicker! Throw your snowballs right at the frame.'] },
+      { type: 'delve', id: 'lighthouse', count: 1, text: 'Take the ice boat to the lighthouse and thaw the lamp', nag: ['Lovely and quiet in there. The ice boat\'s hanging at the railing. Mind the seals in my cellar. And don\'t touch my knit... my TOOLS. Don\'t touch my tools.'] },
+      { type: 'race', id: 'fjord', count: 1, text: 'Beat the Waddle Gang down the frozen fjord and win back the foghorn', nag: ['You lit my lamp! Hmph. Good. But where\'s my foghorn? Torpedo\'s got it. That penguin by the telescope with the goggles. The only thing that lot respects is SPEED.'] },
+      { type: 'talk', npc: 'grumbleton', text: 'Bring Captain Grumbleton his foghorn' },
+    ],
+    outro: [
+      'My foghorn! HWOOOOOONK! Ahh. Still works. Wait, what\'s this rolled up inside? "...we saved you the best seat..." An old invitation. Saved WHO the best seat?',
+      'Take it to Nutmeg, she\'s collecting those. As for you... hmph. ...Thank you.',
+      'Here. It\'s a scarf. I didn\'t KNIT it. I found it. In my knitting basket. Which isn\'t mine. Keep it DOWN about that, would you?',
+    ],
+    reward: { xp: 700, coins: 180, cosmetic: 'scarf_keeper' },
   },
 };
 
@@ -176,6 +200,9 @@ export const NPC_CHATTER = {
   bjorn: ['TIMBERRR-RIFIC!', 'I once out-snored a blizzard. True story. Ask Maple.', 'Yodel-ay-ee-HOOOO! (Snow slides off every tree in the camp.)', 'Maple pulls my log sled. Strongest moose in the North, and the gentlest. She knitted that scarf herself. Well. I knitted it. She chose the colour.', 'The chickadees in my beard? Family. They pay rent in songs.'],
   bjorn_gorge: ['Freeze those pesky Frost Imps across the gap, and I\'ll fell this old pine for a bridge!', 'Stand back when I yell TIMBER. I mean it. TIMBERRR!', 'Thirty years I\'ve waited for this. Go on, I\'m right behind you!'],
   bjorn_spring: ['He\'s REAL! I KNEW it! Thirty years, and he\'s real!', 'Look at him in that hot spring. Happy as a moose in a mud puddle.', 'Arm-wrestle? Me and HIM? ...Tonight. At the camp. You\'re all invited.'],
+  // the lighthouse (v0.31)
+  grumbleton: ['Keep it DOWN out there!', 'Zzz... wha? I wasn\'t asleep. I was LISTENING. With my eyes shut.', 'Every loose snowball I find goes in the barrel. It says CONFISCATED on it. Can\'t you read?', 'Tiny scarves? What tiny scarves? I know nothing about any tiny scarves.', 'Ah... ah... HWOOOONK! Excuse me. That\'s just my sneeze.'],
+  torpedo: ['Name\'s Torpedo. Fastest belly on the fjord. Fancy a race?'],
   thunderpaw: ['Hrrrm. Warm spring, warm toes, warm heart.', 'Bjorn says he won the arm-wrestle last night. Hrrm. I let him.', 'Sorry about the stomping. Cold toes make a yeti very cranky.', 'My grandcub Flurry came down to the village to make friends. Have you met?'],
 };
 

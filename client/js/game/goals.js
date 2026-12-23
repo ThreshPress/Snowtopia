@@ -22,13 +22,16 @@ export function questGoals(game, only) {
     if (step.type === 'freezeImp') for (const zz of L.impZones || []) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', 'Snow imps', 'bolt');
     // Cookie Knights and Snow Moles: where they live
     if (step.type === 'mob') for (const zz of L.impZones || []) if (zz[step.kind + 's']) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', step.kind === 'knight' ? 'Cookie Knights' : 'Molehill Meadow', 'bolt');
+    // the lighthouse (v0.31): Grumbleton's igloo, and Torpedo, who'll race you for the foghorn
+    if (step.type === 'pack' && L.igloo) add(L.igloo.x, L.igloo.y + L.igloo.h + 0.8, L.igloo.z, 'ball', 'The igloo', 'star');
+    if (step.type === 'race') { const n = L.npcs.find((q) => q.id === 'torpedo'); if (n) add(n.x, n.y + 2.1, n.z, 'flag', 'Torpedo', 'star'); }
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)
     if (step.type === 'home') { const b = L.props.find((q) => q.open === 'cabin'); if (b) add(b.x, b.y + 2.2, b.z, 'star', 'The Family Cabin', 'star', false, 'cabin'); }
     // a delve: its way in (the scrap is waiting down there too: the delve whose scrap it is)
     if (step.type === 'delve' || (step.type === 'collect' && step.kind === 'scrap')) {
       const D = step.type === 'delve' ? DELVES[step.id] : Object.values(DELVES).find((q) => q.scrap === (step.item || 1));
       const d = D && L.delves && L.delves[D.id];
-      if (d) add(d.door.x, d.door.y + 2.4, d.door.z, 'star', step.type === 'delve' ? (D.door.open ? 'The frosted door' : 'The cave') : 'Back down for the scrap', 'star', false, D.door.open);
+      if (d) add(d.door.x, d.door.y + 2.4, d.door.z, 'star', step.type === 'delve' ? (D.door.open ? 'The frosted door' : D.door.kind === 'boat' ? 'The ice boat' : 'The cave') : 'Back down for the scrap', 'star', false, D.door.open);
     }
   }
   return out.map((v) => (v.inside ? viaDoor(g, v) : v));

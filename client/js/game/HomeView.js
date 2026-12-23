@@ -55,8 +55,8 @@ export class HomeView {
     const d = this.g.profile.data, col = new Set(d.collected || []), F = this.F, sig = [...col].filter((c) => /^(delve|scrap)_/.test(c)).join() + (d.life.strikes ? 's' : '') + (d.pets || []).join() + d.pet + (this.g.ui.flakeCount ? this.g.ui.flakeCount() : '');
     if (sig === this.sig) return; this.sig = sig; for (const n of this.mine) this.root.remove(n); this.mine = [];
     for (let k = 1; k <= 5; k++) if (col.has('scrap_' + k)) this.mine.push(this.node('scrap' + k, (g) => scrap(g, k), 0, F + 2.12, -3.2));
-    const won = [col.has('delve_workshop') && 'delve_workshop', col.has('delve_hollow') && 'delve_hollow', d.life.strikes && 'strike', this.g.ui.flakeCount && this.g.ui.flakeCount() >= 10 && 'flakes'].filter(Boolean);
-    won.forEach((id, i) => this.mine.push(this.node('trophy:' + id, TROPHIES[id], 4.66, F + (i < 2 ? 1.3 : 0.68), -0.6 + (i % 2 ? 0.4 : -0.4), -Math.PI / 2)));
+    const won = [col.has('delve_workshop') && 'delve_workshop', col.has('delve_hollow') && 'delve_hollow', col.has('delve_lighthouse') && 'delve_lighthouse', d.life.strikes && 'strike', this.g.ui.flakeCount && this.g.ui.flakeCount() >= 10 && 'flakes'].filter(Boolean);
+    won.forEach((id, i) => this.mine.push(this.node('trophy:' + id, TROPHIES[id], 4.66, F + (i < 3 ? 1.3 : 0.68), -0.6 + ((i % 3) - 1) * 0.42, -Math.PI / 2)));
     (d.pets || []).filter((p) => p !== d.pet).slice(0, PET_BEDS.length).forEach((id, i) => { const [x, z, r] = PET_BEDS[i], n = new Node(this.g.assets.cached('home:pet:' + id, () => buildPet(id).smoothNormals(70)), this.g.mats.flat); n.setPos(x, F + 0.02, z); n.setRot(0, r, 0); n.maxDist = 22; n.nap = i; this.root.add(n); this.mine.push(n); });
   }
   update(dt) {

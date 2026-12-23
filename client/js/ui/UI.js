@@ -287,7 +287,7 @@ export class UI {
           <div class="xpline" style="margin-top:6px"><span id="lvl">Lv 1</span><i><b id="xpb"></b></i><span id="coins"></span></div></div>
         <div class="quest hidden" id="quest"></div>
       </div>
-      <div class="hud-tc"><div class="scorebox hidden" id="score"></div><div class="callout" id="callout"></div><div class="kfeed" id="kfeed"></div><div class="zonechip" id="zone"></div><div class="evcard hidden" id="evcard"></div><div class="cpanel hidden" id="cpanel"></div><div class="bossbar hidden" id="bossbar"><b></b><div class="bb"><i></i><u style="left:66%"></u><u style="left:33%"></u></div><small></small></div></div>
+      <div class="hud-tc"><div class="scorebox hidden" id="score"></div><div class="callout" id="callout"></div><div class="kfeed" id="kfeed"></div><div class="zonechip" id="zone"></div><div class="evcard hidden" id="evcard"></div><div class="cpanel hidden" id="cpanel"></div><div class="bossbar hidden" id="bossbar"><b></b><div class="bb"><i></i><u style="left:66%"></u><u style="left:33%"></u></div><small></small></div><div class="racebar hidden" id="racebar"><b></b><div class="rb"></div><span></span></div></div>
       <div class="hud-tr">
         <div class="topbtns"><button class="ibtn" id="h-emote" aria-label="Emotes and messages">${icon('emote')}</button><button class="ibtn" id="h-bag" aria-label="Inventory">${icon('bag')}</button><button class="ibtn" id="h-board" aria-label="Scores">${icon('trophy')}</button><button class="ibtn" id="h-menu" aria-label="Menu">${icon('menu')}</button></div>
         <div class="minimap" id="mm"><canvas width="220" height="220"></canvas></div>
@@ -928,6 +928,17 @@ export class UI {
     if (h.bossName.textContent !== name) h.bossName.textContent = name;
     if (h.boss.classList.contains('warm') !== !!info.warm) h.boss.classList.toggle('warm', !!info.warm);
   }
+  // the race strip (v0.31): your place, everyone's heads along the run, the clock. null puts it away
+  raceBar(info) {
+    const e = document.getElementById('racebar'); if (!e) return;
+    const on = !!info; if (on !== !e.classList.contains('hidden')) { e.classList.toggle('hidden', !on); this.hud && this.hud.classList.toggle('racing', on); e.querySelector('.rb').innerHTML = ''; }
+    if (!on) return;
+    const [b, rb, sp] = e.children; if (b.textContent !== info.place) { b.textContent = info.place; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
+    if (sp.textContent !== info.time) sp.textContent = info.time;
+    while (rb.children.length < info.heads.length + 1) rb.appendChild(document.createElement('i'));
+    info.heads.forEach((q, i) => { const n = rb.children[i]; n.style.background = q.c; n.style.left = (q.k * 100).toFixed(1) + '%'; });
+    const n = rb.children[info.heads.length]; n.className = 'me'; n.style.left = (info.me * 100).toFixed(1) + '%';
+  }
   bossLine(name, line) {
     const h = this.h; if (!h || !h.bossLine) return;
     h.bossLine.textContent = line; h.bossLine.classList.add('on');
@@ -977,6 +988,7 @@ export class UI {
   float(text, x, y, z, color, big) {
     const e = el(`<div class="float${big ? ' big' : ''}${big === 'crit' ? ' crit' : ''}"></div>`); e.textContent = text; e.style.color = color || '#fff';
     this.tagsEl.appendChild(e); this.floats.push({ el: e, x, y, z, until: performance.now() + (big === 'crit' ? 1400 : 1000) });
+    return e;
   }
   bubble(p, idx, text) {
     const e = el(`<div class="bubble"></div>`); e.textContent = text || PHRASES[idx] || '...';

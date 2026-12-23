@@ -7,6 +7,7 @@
 //   Thunderpaw's Hollow (v0.24): the pine Bjorn fells across the gorge, the Cliff Kickers and their snowslides,
 //   where Thunderpaw's boulders will land, his snow waves, the ice plugs cracking, the Steamspring thawing, steam,
 //   his hug and his laugh, the ice chute out.
+//   The Lighthouse Climb (v0.31): TowerView.js.
 import { Node } from '../engine/scene.js';
 import { GB, withQuality, EMIT } from '../engine/geometry.js';
 import { DELVES, POCKET_MIN_Y, delveAt, dw, ownDelveTiles, roomOf, roomY, floorAt } from '../../../shared/world/delves.js';
@@ -16,6 +17,7 @@ import { buildPine, buildStump, buildGoat, buildPlug, buildPlugCracks, buildPool
 import { CHARACTERS } from '../../../shared/content/characters.js';
 import { setDelveLights } from '../world/lights.js';
 import { C } from '../assets/palette.js';
+import { TowerView, EVENING } from './TowerView.js';
 
 const R = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STATIC = {}; // the static builds, kept only until they're on the GPU
@@ -36,7 +38,7 @@ export class DelveView {
   }
   ensure(D) {
     if (!this.on) return null;
-    if (!this.v[D.id]) { this.build(D); this.apply(D, null, true); }
+    if (!this.v[D.id]) { this.build(D); this.apply(D, null, true); this.v[D.id].node.visible = !this.curShown || D.id === this.curShown; } // (one built while you're down in another stays hidden)
     return this.v[D.id];
   }
   fresh() { return { a: 0, o: [], c: 0, b: 0, ph: 0, w: 0, rk: 0, bs: 0, pl: [], gs: 0 }; }
@@ -67,7 +69,7 @@ export class DelveView {
         continue;
       }
       const n = new Node(geo('gate:' + id, () => (g0.kind === 'ice' ? buildIceGate(D, g0) : buildRolls(D, g0))), g0.kind === 'ice' ? M.ice : this.mat);
-      n.setPos(g0.kind === 'ice' ? 0 : (g0.x0 + g0.x1) / 2, 0, g0.kind === 'ice' ? g0.z : (g0.z0 + g0.z1) / 2);
+      n.setPos(g0.kind === 'ice' ? 0 : (g0.x0 + g0.x1) / 2, g0.y || 0, g0.kind === 'ice' ? g0.z : (g0.z0 + g0.z1) / 2);
       node.add(n); V.gates[id] = { n, g0, open: false, k: 1 };
     }
     // the ribbon cannon, pointing at the heap of rolls, in its block of ice
@@ -80,12 +82,12 @@ export class DelveView {
     }
     // boilers: a frost crust while cold, a fire in the firebox once lit
     (D.boilers || []).forEach((b, i) => {
-      const face = Math.atan2(0 - b.x, 69 - b.z);
-      const ice = new Node(a.cached(key('bice'), () => buildBoilerIce(b).smoothNormals(50)), M.ice); ice.setPos(b.x, 0, b.z); node.add(ice);
+      const by = b.y || 0, br = roomOf(D, D.rooms.find((r) => b.z > r.z0 && b.z < r.z1).id), face = Math.atan2((br.x0 + br.x1) / 2 - b.x, (br.z0 + br.z1) / 2 - b.z); // (its firebox faces the middle of its room)
+      const ice = new Node(a.cached(key('bice'), () => buildBoilerIce(b).smoothNormals(50)), M.ice); ice.setPos(b.x, by, b.z); node.add(ice);
       const fire = new Node(a.cached('delve:fire', () => buildFire()), M.flame);
       const fx = b.x + Math.sin(face) * (b.r + 0.02), fz = b.z + Math.cos(face) * (b.r + 0.02);
-      fire.setPos(fx, 0.45, fz); fire.setRot(0, face, 0); fire.visible = false; node.add(fire);
-      V.boilers.push({ ice, fire, b, at: dw(D, fx, 0.75, fz), top: dw(D, b.x, b.h + 0.1, b.z), lit: false, k: 0 });
+      fire.setPos(fx, by + 0.45, fz); fire.setRot(0, face, 0); fire.visible = false; node.add(fire);
+      V.boilers.push({ ice, fire, b, at: dw(D, fx, by + 0.75, fz), top: dw(D, b.x, by + b.h + 0.1, b.z), lit: false, k: 0 });
     });
     if (D.arena) {
       if (D.rooms.some((r) => r.tiles)) { V.rink = sn(a.cached(key('rink'), () => buildRink(D)), M.ice); V.rink.visible = false; V.rinkK = 0; }
@@ -95,7 +97,7 @@ export class DelveView {
         const ch = buildChute(), r = roomOf(D, D.arena.room);
         V.lift.add(new Node(a.cached(key('chute'), () => ch.g.smoothNormals(50)), this.mat), new Node(a.cached(key('chuteGlow'), () => ch.gl), M.flame));
         V.lift.setPos(D.lift[0], ay, r.z1 - 0.3); V.lift.setRot(0, Math.PI, 0); V.liftSpin = false;
-      } else {
+      } else if (D.style !== 'tower') {
         const lift = buildLift(); V.liftSpin = true;
         V.lift.add(new Node(a.cached(key('lift'), () => lift.g.smoothNormals(50)), this.mat), new Node(a.cached(key('liftGlow'), () => lift.gl), M.flame));
       }
@@ -124,6 +126,7 @@ export class DelveView {
     V.ringGeo = a.cached('delve:ring', () => { const q = new GB(); q.torus(0, 0, 0, 1, 0.02, 64, 6, '#f4f8ff', { jitter: 0 }); return q; });
     // where a boulder will land: a soft blue shadow on the snow inside a glowing ring, closing in as it falls
     V.markGeo = a.cached('delve:mark', () => { const q = new GB(); q.cyl(0, 0, 0, 0.92, 0.92, 0.015, 24, '#a9b8d4', { jitter: 0, bevel: 0 }); q.cyl(0, 0.004, 0, 0.5, 0.5, 0.015, 20, '#93a4c4', { jitter: 0, bevel: 0 }); q.torus(0, 0.02, 0, 1, 0.06, 28, 4, '#ff8a5c', { e: EMIT.GLOW, jitter: 0 }); return q; });
+    if (D.style === 'tower') V.tower = new TowerView(this, D, V, S);
     // the door in the world: the Workshop's frosted door in the Toy Works (the Hollow's cave mouth is scenery)
     const d = L.door;
     if (!D.door.open) { V.mouth = d; return; }
@@ -193,6 +196,7 @@ export class DelveView {
     }
     if (V.rink && instant) V.rinkK = s.rk ? 1 : 0;
     if (V.lift) V.lift.visible = !!s.w;
+    if (V.tower) V.tower.apply(s, prev, instant);
     V.boilers.forEach((B, i) => { const lit = !!(s.b & (1 << i)); if (lit && !B.lit && !instant && prev) this.lightFx(B); B.lit = lit; if (instant) B.k = lit ? 1 : 0; });
     if (V.cannonIce && instant) V.thaw = s.c / D.cannon.need;
     // the Hollow: plugs, goats, the pool
@@ -229,6 +233,8 @@ export class DelveView {
     if (Math.hypot(x - c[0], y - c[1], z - c[2]) < 3.5) return;
     this.g.effects.soft.add(x, y, z, vx, vy, vz, life, size, STEAM, { grav: -0.2, drag: 0.6, grow, a });
   }
+  // a snowball bounced off a Bop Seal's nose (which one: the collider it remembers)
+  onBop(b) { const V = this.v.lighthouse; if (!V || !V.tower) return; const L = this.L.colliders.find((c) => c.id === b.bopped); if (L) V.tower.onBop(b, L); }
   callout(D, text, k = 'good') { if (this.inside(D)) this.g.ui.callout(text, k); }
   once(k) { if (this.told[k]) return false; this.told[k] = 1; return true; }
 
@@ -237,6 +243,7 @@ export class DelveView {
     const D = DELVES[m.d]; if (!D) return;
     const V = this.v[D.id] || (this.inside(D) ? this.ensure(D) : null); if (!V) return; // (a delve nobody here has seen yet)
     const g = this.g, E = g.effects, A = g.audio, here = this.inside(D), ay = D.arena ? roomY(roomOf(D, D.arena.room)) : 0;
+    if (V.tower && V.tower.fx(m, here)) return;
     if (m.k === 'gate') {
       const g0 = D.gates[m.g]; if (!g0) return;
       if (g0.kind === 'bridge') {
@@ -335,7 +342,7 @@ export class DelveView {
     const line = BOSS_LINES[m.k]; if (!line) return;
     const g = this.g, p = g.players.get(m.id);
     if (!p || !delveAt(g.me.m.x, g.me.m.y, g.me.m.z)) return;
-    g.ui.bubble(p, null, line);
+    if (!(p.info.boss === 'gull' && p.view.height > 2)) g.ui.bubble(p, null, line); // (Gullible's up where the boss bar is: his line shows there, till he's his own size again)
     g.ui.bossLine && g.ui.bossLine((p.info && p.info.name) || 'Jack Frost', line);
   }
 
@@ -374,7 +381,7 @@ export class DelveView {
       for (const [id, k0] of Object.entries(V.melt)) {
         const G = V.gates[id], k = Math.max(0, k0 - dt * (G.g0.kind === 'ice' ? 1.3 : 3));
         V.melt[id] = k; G.n.setScale(1, Math.max(0.01, k), 1);
-        if (vis && G.g0.kind === 'ice' && R() < 0.6) { const [x, y, z] = dw(D, (R() - 0.5) * G.g0.w, DOOR_Y * k, G.g0.z); g.effects.glow.add(x, y, z, 0, -1, 0, 0.6, 0.07, ICE, { grav: 4, drag: 1 }); }
+        if (vis && G.g0.kind === 'ice' && R() < 0.6) { const [x, y, z] = dw(D, (R() - 0.5) * G.g0.w, (G.g0.y || 0) + DOOR_Y * k, G.g0.z); g.effects.glow.add(x, y, z, 0, -1, 0, 0.6, 0.07, ICE, { grav: 4, drag: 1 }); }
         if (k <= 0) { G.n.visible = false; delete V.melt[id]; }
       }
       // the pine falling across the gorge
@@ -409,6 +416,7 @@ export class DelveView {
       }
       if (V.lift && V.lift.visible && V.liftSpin) V.lift.setRot(0, this.t * 0.4, 0);
       if (D.style === 'cave') this.updateHollow(D, V, s, dt, vis, lit);
+      if (V.tower) V.tower.update(dt, s, vis, lit);
     }
     setDelveLights(lit);
     // the doors in the world: the frosted door twinkles in the Toy Works; steam curls out of the cave mouth
@@ -416,7 +424,7 @@ export class DelveView {
       const d = this.L.delves[D.id].door;
       if (Math.hypot(me.m.x - d.x, me.m.z - d.z) > 26 || Math.abs(me.m.y - d.y) > 8) continue;
       if (!D.door.open) {
-        if (R() < dt * 5) { const u = (R() - 0.5) * 1.8; g.effects.soft.add(d.x + u, d.y + 1.6 + R() * 1.2, d.z - 0.8, (R() - 0.5) * 0.3, 0.5 + R() * 0.4, 0.5 + R() * 0.3, 2.2, 0.4 + R() * 0.3, STEAM, { grav: -0.15, drag: 0.6, grow: 1.6, a: 0.28 }); }
+        if (D.door.kind === 'cave' && R() < dt * 5) { const u = (R() - 0.5) * 1.8; g.effects.soft.add(d.x + u, d.y + 1.6 + R() * 1.2, d.z - 0.8, (R() - 0.5) * 0.3, 0.5 + R() * 0.4, 0.5 + R() * 0.3, 2.2, 0.4 + R() * 0.3, STEAM, { grav: -0.15, drag: 0.6, grow: 1.6, a: 0.28 }); }
         continue;
       }
       if (Math.abs(me.m.y - d.y) < 4 && Math.hypot(me.m.x - d.x, me.m.z - d.z) < 22 && R() < dt * 9) {
@@ -509,6 +517,9 @@ export class DelveView {
       }
     }
   }
+  // the time of day in a delve: lamplight at noon, except out on the lighthouse's gallery, where it's always evening
+  phase() { const V = this.v.lighthouse; return V && V.tower && V.tower.out && V.node.visible ? EVENING : 0.42; }
+  outdoors() { return this.phase() !== 0.42; }
   bossInfo() {
     const g = this.g, me = g.me;
     if (!me || !me.m || me.m.y < POCKET_MIN_Y) return null;
@@ -522,6 +533,7 @@ export class DelveView {
         if (s.ph === 3) { const need = BOSS.thunderpaw.plugHits, n = (s.pl || []).filter((h) => h >= need).length; info.sub = 'Break the ice plugs: ' + n + '/' + D.plugs.length; }
         else info.sub = 'Grumpy';
       }
+      if (D.boss === 'gull' && s.ph === 3) info.sub = 'Lure him into the lamp: ' + (s.lh || 0) + '/' + BOSS.gull.bonks;
       return info;
     }
     return null;
@@ -549,7 +561,7 @@ export class DelveView {
     (D.boilers || []).forEach((b, i) => {
       if (s.b & (1 << i)) return;
       const d = Math.hypot(at.lx - b.x, at.lz - b.z) - b.r;
-      if (d < 1.6) opts.push({ d, label: 'Light the boiler', icon: 'fire', act: () => send('boiler', { i }) });
+      if (d < 1.6) opts.push({ d, label: D.text.boiler || 'Light the boiler', icon: 'fire', act: () => send('boiler', { i }) });
     });
     for (const r of g.ents.values()) {
       if (r.e.k !== 'scrap' || col.has('scrap_' + r.e.it)) continue;

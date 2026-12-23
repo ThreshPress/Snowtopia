@@ -148,7 +148,8 @@ export class Snowballs {
     const n = {}; for (const s in this.meshes) n[s] = 0;
     for (const b of this.balls.values()) {
       b.age += dt;
-      const hit = stepBall(b, dt, world, (c) => !c.npc || true);
+      const bops = b.bops | 0, hit = stepBall(b, dt, world, (c) => !c.npc || true);
+      if ((b.bops | 0) > bops) this.game.delve && this.game.delve.onBop(b);
       if (b.bounced) { b.bounced = false; bounceFx(this.game, b); }
       // the Jolly Star and the lake lanterns catch snowballs during room events
       if (!hit && this.game.explore && this.game.explore.catches(b)) { this.pop(b.key, b.x, b.y, b.z, false); continue; }

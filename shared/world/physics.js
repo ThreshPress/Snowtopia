@@ -3,7 +3,7 @@
 import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
 import { topAt, pushCircle, sphereOverlaps, surfaceNormal } from './colliders.js';
 import { clamp } from '../math.js';
-import { POCKET_Y, POCKET_MIN_Y } from './delves.js';
+import { POCKET_Y, POCKET_MIN_Y, SEAL } from './delves.js';
 
 const CELL = 8;
 
@@ -85,7 +85,7 @@ export class PhysicsWorld {
   pushOut(x, y, z, r) {
     const q = this._q3 || (this._q3 = []);
     for (let k = 0; k < 2; k++) for (const c of this.query(x, z, r + 0.1, q)) {
-      if (c.npc || c.ceiling || y < c.y0 - 0.25 || y > (c.t === 'r' ? Math.max(c.y1a, c.y1b) : c.y1) + 0.25) continue;
+      if (c.npc || c.ceiling || c.soft || y < c.y0 - 0.25 || y > (c.t === 'r' ? Math.max(c.y1a, c.y1b) : c.y1) + 0.25) continue;
       // (a point already inside something stays put: pushing it out could take it through a wall to the far side)
       if (c.t === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r : insideBox(c, x, z)) continue;
       const p = pushCircle(c, x, z, r);
@@ -106,7 +106,7 @@ export class PhysicsWorld {
         return { t: lo, hit: 'ground' };
       }
       for (const c of this.query(x, z, 0.05, q)) {
-        if (skipNpc && c.npc) continue;
+        if (c.soft || (skipNpc && c.npc)) continue; // (soft: a railing that only stops people)
         if (sphereOverlaps(c, x, y, z, 0.05)) return { t: Math.max(0, t - step * 0.5), hit: 'col', col: c };
       }
       if (t > 25) step = Math.max(step, 0.6);
@@ -330,7 +330,7 @@ export function confine(s, cx, cz, r) {
 function pocketFloor(world, x, z, y) {
   let best = -Infinity;
   for (const c of world.query(x, z, 0.05, pocketFloor.q || (pocketFloor.q = []))) {
-    if (!c.delve || c.ceiling || c.dtarget || c.boiler !== undefined) continue;
+    if (!c.delve || c.ceiling || c.soft || c.dtarget || c.boiler !== undefined) continue;
     const t = topAt(c, x, z, 0);
     if (t > best && t <= y + 0.05) best = t;
   }
@@ -414,7 +414,8 @@ export function stepBall(b, dt, world, onCollider) {
     }
     if (Math.abs(b.x) > WORLD_HALF + 70 || Math.abs(b.z) > WORLD_HALF + 70 || b.y > top || (pocket && b.y < POCKET_MIN_Y)) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
     for (const c of world.query(b.x, b.z, b.r, q)) {
-      if (!sphereOverlaps(c, b.x, b.y, b.z, b.r)) continue;
+      if (c.soft || !sphereOverlaps(c, b.x, b.y, b.z, b.r)) continue;
+      if (c.bop && b.bopped !== c.id) { if ((b.bops | 0) >= 4) return { kind: 'gone', x: b.x, y: b.y, z: b.z }; bopBall(b, c); break; }
       if (onCollider && onCollider(c, b) === false) continue;
       // walkable tops (roofs, wall-walks, snow blocks) boing a candy cane (and skip a puck) just like the ground
       if (b.bounce > 0 && (b.hop || b.skim) && c.y1 !== undefined && b.py - b.r >= c.y1 - 0.15 && b.vy < 0) {
@@ -433,6 +434,17 @@ export function stepBall(b, dt, world, onCollider) {
   return null;
 }
 
+// A Bop Seal knocks a snowball on with its nose: whatever kind it is, it leaves from just above the nose as a plain
+// ball on an arc that comes down on the seal's target (the Room and every client do the same sum).
+function bopBall(b, c) {
+  const [tx, ty, tz] = c.bop, d = Math.hypot(tx - c.x, tz - c.z), ux = (tx - c.x) / d, uz = (tz - c.z) / d;
+  b.boom = null; b.wob = null; b.rolling = false; b.roll = null; b.hop = null; b.skim = null; b.bounce = 0; b.life = 0;
+  b.g = 12; b.r = Math.min(b.r, 0.3);
+  b.x = c.x + ux * (c.r + b.r + 0.05); b.z = c.z + uz * (c.r + b.r + 0.05); b.y = c.y0 + 1.5; b.px = b.x; b.py = b.y; b.pz = b.z;
+  const t = Math.hypot(tx - b.x, tz - b.z) / SEAL.speed;
+  b.vx = (tx - b.x) / t; b.vz = (tz - b.z) / t; b.vy = (ty - b.y) / t + (b.g * t) / 2;
+  b.bopped = c.id; b.bops = (b.bops | 0) + 1; b.age = Math.min(b.age || 0, 1);
+}
 function reflect(b, n, damp) {
   const d = b.vx * n[0] + b.vy * n[1] + b.vz * n[2];
   b.vx = (b.vx - 2 * d * n[0]) * damp; b.vy = (b.vy - 2 * d * n[1]) * damp; b.vz = (b.vz - 2 * d * n[2]) * damp;

@@ -300,7 +300,7 @@ export class Mobs {
     this.thiefT -= dt;
     if (this.thiefT > 0) return;
     this.thiefT = H.retry;
-    const ok = people.filter((q) => q.outT > 14 && R.time - q.lastHit > 6 && !q.frozen && q.warmth > q.maxWarmth * 0.45 && this.settled(q) && !(q.anim === ANIM.sled || q.anim === ANIM.zip));
+    const ok = people.filter((q) => !q.race && q.outT > 14 && R.time - q.lastHit > 6 && !q.frozen && q.warmth > q.maxWarmth * 0.45 && this.settled(q) && !(q.anim === ANIM.sled || q.anim === ANIM.zip));
     if (ok.length && this.callBandit(ok[Math.floor(R.rand() * ok.length)])) this.thiefT = this.span(H.again);
   }
   outdoors(q) {

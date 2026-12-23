@@ -490,7 +490,8 @@ export class WorldView {
     this.time += dt;
     const t = this.time;
     // the lighthouse beam sweeps round after dark
-    if (this.beam) { const on = env && env.glow > 0.25; this.beam.visible = on; if (on) this.beam.setRot(0, t * 0.55, 0); }
+    if (this.beam) { const on = env && env.glow > 0.25 && !!this.lampLit; this.beam.visible = on; // (once you've lit it: chapter 3)
+      if (on) this.beam.setRot(0, t * 0.55, 0); }
     // snow geysers puff a little plume so you can spot them
     if (effects && effects.soft && effects.game && effects.game.cam) {
       const cp = effects.game.cam.pos;

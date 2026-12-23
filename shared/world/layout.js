@@ -661,6 +661,14 @@ function buildLayout() {
     for (const x of [-4.7, 4.7]) add('banner', x, 145.0, { y: TY });
     add('zipEnd', ZIP.b[0], ZIP.b[2], { y: 7.8 });
   }
+  // Captain Grumbleton's corner of the Overlook (v0.31): the igloo he wants to nap in, his barrel of confiscated
+  // snowballs, the ice boat hanging at the railing, and Torpedo's start flag
+  const igloo = { x: 30.4, z: 146.05, r: 1.5, h: 1.75, y: OVERLOOK.y };
+  add('igloo', igloo.x, igloo.z, { y: OVERLOOK.y, rot: -Math.PI / 2, id: 'igloo' });
+  colliders.push(circle(igloo.x, igloo.z, igloo.r, OVERLOOK.y - 1, OVERLOOK.y + igloo.h, { dtarget: 'igloo' }));
+  add('confiscated', 28.7, 144.7, { y: OVERLOOK.y, rot: 0.2 }); colliders.push(circle(28.7, 144.7, 0.5, OVERLOOK.y - 1, OVERLOOK.y + 1.1));
+  add('iceBoat', DELVES.lighthouse.door.x, 149.7, { y: OVERLOOK.y });
+  add('raceFlag', 18.9, 144.75, { y: OVERLOOK.y }); colliders.push(circle(18.9, 144.75, 0.2, OVERLOOK.y - 1, OVERLOOK.y + 3));
   const zip = { ...ZIP, deckY: OVERLOOK.y + 10, board: zipPoint(ZIP, ZIP.t0) };
   // ===== the castle battle circles (v0.18): stand in one to start a battle (shared/sim/castle.js) =====
   for (const team of ['peppermint', 'frost']) add('teamCircle', CIRCLES[team].x, CIRCLES[team].z, { team, r: CIRCLES.r });
@@ -815,8 +823,11 @@ function buildLayout() {
     npcs.push({ id: 'bjorn_gorge', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 5.4, z: oz + 18.6, y: oy, rot: 0, delve: 'hollow', big: 1, tagH: 2.85 });
     npcs.push({ id: 'bjorn_spring', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 7.0, z: oz + 87.4, y: oy + 15.4, rot: 0, delve: 'hollow', show: 'won', noCol: true, tagH: 2.85 });
   }
+  // the lighthouse (v0.31): Captain Grumbleton by his igloo, and (once the lamp's lit) Torpedo, who has his foghorn
+  npcs.push({ id: 'grumbleton', name: 'Captain Grumbleton', model: 'walrus', look: 0, x: 28.2, z: 147.35, y: OVERLOOK.y, rot: 0, big: 1, tagH: 2.6 });
+  npcs.push({ id: 'torpedo', name: 'Torpedo', model: 'penguin', look: 0, x: 18.9, z: 146.0, y: OVERLOOK.y, rot: 0, show: 'lighthouse', noCol: true, tagH: 1.75, race: true });
   const H0 = DELVES.hollow.origin;
-  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99] };
+  const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99], grumbleton: [22, 144], torpedo: [24, 145] };
   for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
   for (const n of npcs) if (!n.noCol) colliders.push(circle(n.x, n.z, n.big ? 0.75 : 0.55, n.y - 1, n.y + (n.big ? 2.3 : 1.8), { npc: n.id }));
 
@@ -862,7 +873,7 @@ function buildLayout() {
       ...Object.values(DELVES).flatMap(delveInteriors),
     ],
     delves,
-    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip,
+    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip, igloo,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
     camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),

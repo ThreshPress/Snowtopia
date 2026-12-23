@@ -19,6 +19,7 @@ import { Castle } from './castle.js';
 import { Mobs } from './Mobs.js';
 import { MOBS } from '../content/mobs.js';
 import { Delves, BOSS } from './delve.js';
+import { Race } from './Race.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
@@ -39,6 +40,9 @@ const BOT_NAMES = ['Bot Biscuit', 'Bot Pudding', 'Bot Sprocket', 'Bot Noodle', '
 
 const WEATHER_LEN = { clear: [90, 80], sparkle: [50, 40], flurries: [80, 70], snow: [100, 70], windy: [60, 40], blizzard: [40, 15] };
 const WIGGLE_SEC = 0.3, WIGGLE_FLOOR = 0.45, SLIDE_DODGE = 0.38, SLIDE_DODGE_CD = 0.8;
+
+// messages that wait while someone's in a race on the fjord
+const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv']);
 
 export class Room {
   constructor(opts = {}) {
@@ -85,7 +89,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this);
+    this.delve = new Delves(this); this.race = new Race(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -326,6 +330,7 @@ export class Room {
   message(id, m) {
     const p = this.players.get(id);
     if (!p || !m || typeof m.t !== 'string') return;
+    if (p.race && NOT_RACING.has(m.t)) return; // (out on the Fjord Run there's only the race)
     switch (m.t) {
       case 'st': return this.onState(p, m.s);
       case 'throw': return this.onThrow(p, m);
@@ -358,6 +363,8 @@ export class Room {
       case 'goto': return this.castle.teleport(p, typeof m.to === 'string' ? m.to : '');
       // delves (v0.22): in through a door, out up the stairs, lighting a boiler
       case 'dlv': return this.delve.message(p, m);
+      // the race down the Fjord Run (v0.31): on to the start line, or giving up
+      case 'race': return this.race.message(p, m);
     }
   }
 
@@ -371,6 +378,12 @@ export class Room {
     if (flags & FLAG.carrying) maxV *= 1;
     if (anim === ANIM.sled || anim === ANIM.slide || anim === ANIM.roll || p.allowT > 0 || p.eff.speed > 0) maxV = 32;
     const d = Math.hypot(x - p.m.x, z - p.m.z);
+    // racing (v0.31): out on the fjord, past the edge of the world, only along the run (Race.moved)
+    if (p.race) {
+      if (this.race.moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4; p.blocking = false; }
+      p.lastStateT = this.time;
+      return;
+    }
     if (d > maxV * dt + 2.5 || Math.abs(x) > 152 || Math.abs(z) > 152 || y < this.T.heightAt(x, z) - 3) {
       this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] });
       p.lastStateT = this.time;
@@ -397,7 +410,7 @@ export class Room {
   }
 
   canThrow(p, w) {
-    if (p.frozen || this.state !== 'playing' || !p.weapons.has(w) || p.blocking) return false;
+    if (p.frozen || p.race || this.state !== 'playing' || !p.weapons.has(w) || p.blocking) return false;
     if (p.reloadT > 0 && !(p.eff.frenzy > 0)) return false;
     const cd = throwCooldown(p.char, w, p.eff.frenzy > 0);
     if (this.time - p.lastThrow < cd * 0.7) return false;
@@ -477,7 +490,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt);
+    this.delve.tick(dt); this.race.tick();
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -561,6 +574,7 @@ export class Room {
       const ex = hit ? hit.x : b.x, ey = hit ? hit.y : b.y, ez = hit ? hit.z : b.z;
       if (this.explore.ev && this.explore.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       if (this.roll.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
+      if (this.delve.hitBarrel(b, sx, sy, sz, ex, ey, ez)) continue;
       let victim = null, at = null;
       let head = false;
       for (const p of this.players.values()) {
@@ -1260,6 +1274,7 @@ export class Room {
 
   questProgressFor(p, step) {
     if (step.type === 'delve') return p.collected.has('delve_' + step.id) ? 1 : 0;
+    if (step.type === 'race') return p.collected.has('foghorn') ? 1 : 0;
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
     if (step.type === 'rescue') return this.countKind(p, 'calf');
@@ -1275,7 +1290,7 @@ export class Room {
       const step = Q.steps[st.step];
       if (!step || step.type !== type) continue;
       if (type === 'collect' && (step.kind !== data.kind || (step.item && step.item !== data.item))) continue;
-      if (type === 'delve' && step.id !== data.id) continue;
+      if ((type === 'delve' || type === 'race') && step.id !== data.id) continue;
       if (type === 'mob' && step.kind !== data.kind) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
@@ -1284,6 +1299,19 @@ export class Room {
       if (step.count && st.n >= step.count) this.advanceQuest(p, qid);
     }
     if (changed) this.syncQuests(p);
+  }
+
+  // a snowball landed on the frame of Captain Grumbleton's igloo (v0.31): if you're helping him, it sticks
+  packIgloo(b) {
+    const p = this.players.get(b.owner); if (!p || p.bot) return;
+    const st = p.quests.beacon, on = st && !st.done && st.step === 0;
+    // (a spray counts now and then, not every puff)
+    if (LAUNCHERS[b.w].stream && this.time - (p.packT ?? -9) < 0.5) return;
+    p.packT = this.time;
+    this.broadcast({ t: 'igloo', id: p.id, n: on ? st.n + 1 : 0, x: r2(b.x), y: r2(b.y), z: r2(b.z) });
+    if (!on) return;
+    this.questEvent(p, 'pack', {});
+    if (st.step > 0) this.reward(p, { xp: 60 }, 'The igloo is ready!');
   }
 
   advanceQuest(p, qid) {
@@ -1333,7 +1361,7 @@ export class Room {
       }
       for (const [qid, st] of Object.entries(p.quests)) {
         const Q = QUESTS[qid];
-        if (Q && !st.done && Q.giver === npc.id) return say([Q.steps[st.step]?.text ? 'Still working on it? ' + Q.steps[st.step].text + '.' : 'Good luck out there!']);
+        if (Q && !st.done && Q.giver === npc.id) return say(Q.steps[st.step]?.nag || [Q.steps[st.step]?.text ? 'Still working on it? ' + Q.steps[st.step].text + '.' : 'Good luck out there!']);
       }
     }
     // Flurry is Thunderpaw's grandcub

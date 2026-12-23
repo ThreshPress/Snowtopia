@@ -110,7 +110,7 @@ export class Castle {
   // you (it's the authority) and tells your game where you are now.
   teleport(p, to) {
     const R = this.room, W = R.world;
-    if (!this.active || p.frozen || p.carrying) return false;
+    if (!this.active || p.frozen || p.carrying || p.race) return false;
     if (R.time - (p.lastTp ?? -99) < TP_CD) return false;
     let x, z, yaw;
     if (to === 'castle') {
@@ -120,7 +120,7 @@ export class Castle {
       const c = R.L.props.find((q) => q.open === 'cabin'); [x, z] = toWorld(c, (R.rand() - 0.5) * 0.8, 2.7); yaw = (c.rot || 0) + Math.PI;
     } else {
       const q = R.players.get(to);
-      if (!q || q === p || q.bot || q.imp || !q.connected) return false;
+      if (!q || q === p || q.bot || q.imp || !q.connected || q.race) return false;
       let best = null;
       for (let k = 0; k < 8 && !best; k++) {
         const a = Math.atan2(-Math.sin(q.yaw), -Math.cos(q.yaw)) + k * (TAU / 8), cx = q.m.x + Math.sin(a) * 1.6, cz = q.m.z + Math.cos(a) * 1.6;

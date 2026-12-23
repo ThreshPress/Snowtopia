@@ -103,7 +103,7 @@ const fireAt = (sel) => p.evaluate((sel) => {
 }, sel);
 await place(0, 27.2, 0); await step(10); // (clear of the crates between the belts)
 let shots = [], flewFor = 0, impHit = false;
-for (let i = 0; i < 12 && !impHit; i++) {
+for (let i = 0; i < 12 && !(impHit && flewFor); i++) { // (an imp right next to you can be hit before we get to look, so throw again)
   const s0 = await fireAt('imp'); if (!s0) break;
   await step(3); const mid = await p.evaluate(() => window.__snowtopia.game.snowballs.balls.size); if (mid > 0) flewFor++;
   await step(25);

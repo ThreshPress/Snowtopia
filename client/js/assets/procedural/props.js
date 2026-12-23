@@ -9,6 +9,7 @@ import { OPEN } from '../../../../shared/world/interiors.js';
 import { star as goldStar } from './items.js';
 import { hollowShell, openDoor, furnish } from './interiors.js';
 import { solidRuns, bastionSegs, PARA_T } from '../../../../shared/world/layout.js';
+import { igloo, confiscated, iceBoat, raceFlag } from './fjordrun.js';
 
 const TAU = Math.PI * 2;
 let lightIdx = 0;
@@ -1297,4 +1298,5 @@ export const BUILDERS = {
   bank, drift, lump, burrow, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, moose, yetiPrint, caveMouth,
+  igloo, confiscated, iceBoat, raceFlag,
 };

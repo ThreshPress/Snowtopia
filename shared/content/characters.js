@@ -114,6 +114,13 @@ export const CHARACTERS = {
     ability: null,
     palettes: [{ main: '#ccd6e6', trim: '#7b8ba8', skin: '#a3b3d2', accent: '#e6f5ff', iris: '#ffb347' }],
   },
+  // the boss at the top of the lighthouse (v0.31): a very gullible seagull, frost-painted as big as a sleigh
+  gull: {
+    id: 'gull', name: 'Gullible', kind: 'Guardian of the Biggest Fish', hidden: true,
+    stats: { speed: 1.0, jump: 1.0, warmth: 380, throwRate: 1, ballSize: 1, damage: 1 },
+    ability: null,
+    palettes: [{ main: '#f6f9fd', trim: '#93a9cc', skin: '#ffb52e', accent: '#1c2947', iris: '#3aa7d8' }],
+  },
 };
 
 export const PLAYABLE = Object.values(CHARACTERS).filter((c) => !c.hidden).map((c) => c.id);

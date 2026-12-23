@@ -5,7 +5,7 @@
 // Your own map marker (hold a spot on the map) is a second, blue marker, cleared when you get there.
 // Settings → "Quest helper" turns the gold one off; Adventure only.
 import { questGoals, questGivers } from './goals.js';
-import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf } from '../../../shared/world/delves.js';
+import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf, alongPath } from '../../../shared/world/delves.js';
 import { BOSS } from '../../../shared/sim/delve.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 
@@ -37,6 +37,7 @@ export class Guide {
   // ---------------------------------------------------------------- what to head for
   pick(m) {
     const g = this.g;
+    if (g.harbour && g.harbour.race) return null; // (out on the Fjord Run: the way is down)
     if (m.y > POCKET_MIN_Y) return this.inDelve(m);
     // first things first: somebody's running off with your hat
     const thief = g.mobs.myThief(); if (thief) return { ref: thief, dy: 2.3, icon: 'crown', label: 'Your hat!', x: thief.x, y: thief.y, z: thief.z };
@@ -60,10 +61,12 @@ export class Guide {
     if (s.w) {
       const sc = [...g.ents.values()].find((r) => r.e.k === 'scrap' && r.e.it === D.scrap);
       if (sc && col.has('delve_' + D.id) && !col.has('scrap_' + sc.e.it)) { this.line = D.id === 'hollow' ? 'Pick up the paper scrap that floated up in the spring' : 'Pick up the paper scrap Jack dropped'; return { x: sc.e.x, y: sc.e.y + 0.9, z: sc.e.z, icon: 'star', label: 'Paper scrap', delve: true }; }
+      if (D.id === 'lighthouse') return P(D.lift[0], roomY(roomOf(D, D.arena.room)) + 2.6, D.lift[1], 'lift', 'The basket', 'Ride the basket down. Somebody\'s got the foghorn...');
       if (D.id === 'hollow') { const ay = roomY(roomOf(D, D.arena.room)); return P(D.lift[0], ay + 2.4, D.lift[1], 'lift', 'The ice chute', 'Slide down the ice chute back out to the camp'); }
       return P(D.lift[0], 2.4, D.lift[1], 'lift', 'The lift', 'Ride the lift back up to the Toy Works');
     }
     if (D.id === 'hollow') return this.inHollow(D, s, open, at, P);
+    if (D.id === 'lighthouse') return this.inTower(D, s, open, at, P);
     if (s.bs) {
       const J = g.players.get(s.bs);
       if (s.ph === 2) return P(D.arena.cx, 1.6, D.arena.cz, 'snowflake', 'Jack Frost', 'Find the real Jack: only he leaves sparkly footprints!');
@@ -126,6 +129,37 @@ export class Guide {
       return P(0, 17.6, 82.6, 'star', 'The Steamspring', 'On into the Steamspring');
     }
     return P(D.pool.x, ay + 3, D.pool.z - D.pool.r - 1, 'snowflake', 'The Steamspring', 'The frozen Steamspring... something very big lives here');
+  }
+
+  // The Lighthouse Climb: the bells in the cellar (one you can hit, two only the seals can), up the spiral past the
+  // barrels, the stove in the den, up the last steps, and Gullible
+  inTower(D, s, open, at, P) {
+    const g = this.g, m = g.me.m, room = at.room.id, [ox, oy, oz] = D.origin;
+    if (s.bs) {
+      const G = g.players.get(s.bs);
+      if (s.ph === 3) return P(D.lamp.x, 15.4 + 4.6, D.lamp.z, 'lantern', 'The lamp', `Get the lamp behind you, then dodge: let him crack the ice (${s.lh || 0}/${BOSS.gull.bonks})`);
+      if (G) { this.line = 'Step out of his way when he dives. Pelt him while his beak is stuck!'; return { ref: G, dy: 3.7, icon: 'snowflake', label: 'Gullible', delve: true }; }
+    }
+    if (!open.has('g1')) {
+      const n = D.bells.filter((_, i) => (s.bl || 0) & (1 << i)).length, on = (i) => (s.bl || 0) & (1 << i), line = (t) => `Ring the three ship's bells (${n}/3). ${t}`;
+      if (!on(0)) return P(D.bells[0].x, D.bells[0].y + 0.9, D.bells[0].z, 'ball', 'A bell', line('Hit the one over the door!'));
+      const k = !on(1) ? 0 : 1; // (which seal to throw at)
+      return P(D.seals[k].x, 2.6, D.seals[k].z, 'ball', 'Bop Seal', line('Throw a snowball at a Bop Seal!'));
+    }
+    if (room === 'cellar') return P(0, 2.6, 28.6, 'star', 'The stairs', 'On up the spiral stairs');
+    if (room === 'stair' && !open.has('g2')) {
+      const imps = [...g.players.values()].filter((p) => p.info.imp && !p.info.boss && !p.frozen && p.y - oy > 9 && p.z - oz < 46 && p.z - oz > 27 && Math.abs(p.x - ox) < 9);
+      if (at.ly > 8.6 && imps.length) { const best = imps.reduce((a, b) => (Math.hypot(b.x - m.x, b.z - m.z) < Math.hypot(a.x - m.x, a.z - m.z) ? b : a)); this.line = `Freeze the imps at the top (${imps.length} left)`; return { ref: best, dy: 1.9, icon: 'ball', label: best.info.name || 'Frost Imp', delve: true }; }
+      // a few steps further up the spiral than you are (the way up is the barrels' way down)
+      const path = [...D.barrels.path].reverse(); let bd = Infinity, bs = 0;
+      for (let d = 0; d < 80; d += 1) { const q = alongPath(path, d); if (!q) break; const e = Math.hypot(q[0] - at.lx, (q[1] - at.ly) * 2.5, q[2] - at.lz); if (e < bd) { bd = e; bs = d; } }
+      const q = alongPath(path, Math.max(8, bs + 6)) || path[path.length - 1];
+      return P(q[0], q[1] + 1.8, q[2], 'star', 'Up the stairs', 'Climb the spiral. Jump the barrels, or burst them with a snowball!');
+    }
+    if (room === 'stair') return P(0, 12.8, 44.6, 'star', "The keeper's den", "Into the keeper's den");
+    if (!open.has('g3')) { const b = D.boilers[0]; return P(b.x, b.y + b.h + 0.9, b.z, 'lantern', 'The stove', 'Light the stove to melt the ice'); }
+    if (room === 'den' || room === 'steps') return P(0, 18.0, 65.6, 'star', 'The lamp gallery', 'Up the last steps. What IS that flapping?');
+    return P(D.lamp.x, 20.4, D.lamp.z, 'lantern', 'The lamp', 'The lamp, frozen solid. And something is guarding it...');
   }
 
   // ---------------------------------------------------------------- your map marker

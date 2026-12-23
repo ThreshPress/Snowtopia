@@ -81,7 +81,7 @@ const climb = await ev(async (bf) => {
   window.__go(x, z, Math.atan2(-bf.ux, -bf.uz), g.world.groundAt(x, z, 30).y);
   window.__snowtopia.stepFrames(3, 1 / 30);
   g.input.keys.add('KeyW');
-  for (let i = 0; i < 40; i++) { if (i === 2 || i === 13) g.input.press('jump'); window.__snowtopia.stepFrames(1, 1 / 30); if (i > 16 && g.me.m.grounded && g.me.m.y > bf.y + bf.h - 0.3) break; }
+  for (let i = 0; i < 40; i++) { if (i === 2 || i === 13) g.input.press('jump'); if (Math.hypot(g.me.m.x - bf.x, g.me.m.z - bf.z) < 1) g.input.keys.delete('KeyW'); /* (let go over the top, or you run off the far side) */ window.__snowtopia.stepFrames(1, 1 / 30); if (i > 16 && g.me.m.grounded && g.me.m.y > bf.y + bf.h - 0.3) break; }
   g.input.keys.delete('KeyW');
   for (let i = 0; i < 8; i++) window.__snowtopia.stepFrames(1, 1 / 30);
   return { y: g.me.m.y, top: bf.y + bf.h, prompt: g.prompt && g.prompt.label, card: !!document.querySelector('.discovery'), stash: g.world_view.chests.get('h_belfry').open };
