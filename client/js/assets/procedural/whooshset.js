@@ -36,8 +36,8 @@ export function buildArch() {
 }
 // a sheet of thin ice right across the tunnel, in big flat splinters (glacier shader: packed with its uv)
 export function buildCurtain() {
-  const S = new Sheets(), rings = [0, 0.7, 1.6, 2.7, 4.3], seg = 18, rows = rings.map((r, i) => { const p = [], c = [], v = []; for (let j = 0; j <= seg; j++) { const a = TAU * (j % seg) / seg + (i % 2) * 0.17, k = r * (1 + 0.16 * (hsh(i, j % seg) - 0.5)); p.push([Math.sin(a) * k, -Math.cos(a) * k, (hsh(i + 7, j % seg) - 0.5) * 0.34]); c.push([0.66, 0.88, 1, r > 3.5 ? 0.3 : 0.05 + 0.12 * hsh(i, j)]); v.push(a * 2); } return { p, c, u: r, v, wrap: true }; });
-  return S.add(rows).pack();
+  const S = new Sheets(), rings = [0, 0.7, 1.6, 2.7, 4.3], seg = 18, rows = rings.map((r, i) => { const p = [], c = [], v = []; for (let j = 0; j <= seg; j++) { const a = TAU * (j % seg) / seg + (i % 2) * 0.17, k = r * (1 + 0.16 * (hsh(i, j % seg) - 0.5)); p.push([Math.sin(a) * k, -Math.cos(a) * k, (hsh(i + 7, j % seg) - 0.5) * 0.34]); c.push([0.7, 0.92, 1, r > 3.5 ? 0.4 : 0.1 + 0.26 * hsh(i, j % seg)]); v.push(a * 2); } return { p, c, u: r, v, wrap: true }; });
+  return S.add(rows, false, true).pack();
 }
 
 // ---------------------------------------------------------------- the lost things, about a metre high to be easy to spot

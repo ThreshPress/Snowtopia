@@ -161,7 +161,7 @@ export function setupTouch(ui, game) {
       place(padM, [p.ax, p.ay]); padM.classList.add('on'); knobM.style.transform = '';
       // a thumb held still on the move pad crouches you
       p.crouchTimer = setTimeout(() => {
-        if (ptrs.get(p.id) === p && p.moved < MOVE_PX && !(game.me && game.me.frozen)) { p.crouch = true; input.hold('crouch', true); padM.classList.add('crouch'); flash('Crouch', p.ax, p.ay - 70); }
+        if (ptrs.get(p.id) === p && p.moved < MOVE_PX && !(game.me && game.me.frozen) && !game.rails) { p.crouch = true; input.hold('crouch', true); padM.classList.add('crouch'); flash('Crouch', p.ax, p.ay - 70); }
       }, CROUCH_MS);
     } else if (side === 'R') {
       actId = e.pointerId; padA.classList.add('on');

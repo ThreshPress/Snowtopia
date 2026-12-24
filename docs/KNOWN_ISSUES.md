@@ -1,5 +1,9 @@
-# Known issues and limits (v0.36)
+# Known issues and limits (v0.37)
 
+- **The Whoosh hasn't been tried on a real phone or iPad** (v0.37). In a desktop browser at phone size it costs a third to a half of what the village does to draw, but the steering was tuned with a scripted thumb. The ice is made just ahead of you while you slide; on a slow phone that could show as a tiny hitch.
+- **The slides aren't really under the places they're named after** (v0.37), they're near enough to look right on the map. They're in a space of their own, so nothing up top can be seen or heard from inside.
+- **No turning back** (v0.37): once you're in, the only way is down (the whole ride is under a minute). On a very slow device a ride slows down with the frames.
+- **Penguins down the Whoosh are only on your own screen** (v0.37). Other people sliding are real.
 - **Chests are shared** (v0.36): in a family world, one that somebody else has just opened is empty for everybody for four minutes (it says so).
 - **Two-thumb buttons were checked with Chrome's own touch events**, not on a real iPhone or iPad (v0.36).
 - **Nobody has listened to the new score on a phone speaker yet** (v0.35). It was balanced by measuring (loudness of every piece and part, tuning of every instrument, notes that rub), not by ear.

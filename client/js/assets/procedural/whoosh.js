@@ -17,34 +17,42 @@ export const PALS = {
   lost: P('#8fa8ee', '#7f7ee0', '#ffb8d8'), carousel: P('#b79af2', '#e08fd0', '#ffd0f0'), ship: P('#5fa4d8', '#5b84c8', '#ffcf8a'),
 };
 export function palAt(N, q, s) {
-  if (q.run) return PALS[q.run]; const to = q.next && N.segs[q.next[0][0]].run, from = q.way === 'in' ? null : q.id.startsWith('out:') ? N.list.find((c) => c.run && c.next.some(([t]) => t === q.id)).run : q.id.split('-')[0], a = PALS[from] || PALS.plain, b = PALS[to] || PALS.plain, k = sm((s / q.L - 0.25) / 0.5);
+  if (q.run) return PALS[q.run];
+  if (!q.pals) { const to = q.next && N.segs[q.next[0][0]].run, from = q.way === 'in' ? null : q.way === 'out' ? N.list.find((c) => c.run && c.next.some(([t]) => t === q.id)).run : q.id.split('-')[0]; q.pals = [PALS[from] || PALS.plain, PALS[to] || PALS.plain]; }
+  const [a, b] = q.pals, k = sm((s / q.L - 0.25) / 0.5);
   return a.map((c, i) => mix(c, b[i], k));
 }
 
 // ---------------------------------------------------------------- sheets of ice
-const norm3 = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
-const face2 = (rows, q) => { const a = rows[q[0]].p[q[1]], b = rows[q[2]].p[q[3]], c = rows[q[4]].p[q[5]], u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
-let FL = null;
 // A sheet is rows of points; each row has the same number. The front is the side you see going along a row (left to
-// right) with the next row above it.
+// right) with the next row above it. (Written for speed: a phone makes these while you're sliding.)
 class Sheets {
-  constructor() { this.pos = []; this.nrm = []; this.col = []; this.uv = []; }
-  // rows: [{ p: [[x, y, z]...], c: [[r, g, b, a]...], u, v: [...] }]. flip: seen from the other side
+  constructor() { this.n = 0; this.grow(1536); }
+  grow(n) { const old = this.pos ? this : null, cap = Math.max(n, old ? this.cap * 2 : 0), P = new Float64Array(cap * 3), M = new Float32Array(cap * 3), C = new Float32Array(cap * 4), U = new Float32Array(cap * 2); if (old) { P.set(this.pos); M.set(this.nrm); C.set(this.col); U.set(this.uv); } this.cap = cap; this.pos = P; this.nrm = M; this.col = C; this.uv = U; }
+  // rows: [{ p: [[x, y, z]...], c: [[r, g, b, a]...], u, v: [...] }]. flip: seen from the other side; flat: in facets
   add(rows, flip = false, flat = false) {
-    const m = rows[0].p.length, n = rows.length, N = new Float64Array(n * m * 3), P2 = (i, j) => rows[i].p[j];
-    const face = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; return flip ? [uz * vy - uy * vz, ux * vz - uz * vx, uy * vx - ux * vy] : [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; };
-    const tris = [], t = (i0, j0, i1, j1, i2, j2) => { const f = face(P2(i0, j0), P2(i1, j1), P2(i2, j2)); if (f[0] * f[0] + f[1] * f[1] + f[2] * f[2] < 1e-9) return; for (const [i, j] of [[i0, j0], [i1, j1], [i2, j2]]) { const k = (i * m + j) * 3; N[k] += f[0]; N[k + 1] += f[1]; N[k + 2] += f[2]; } tris.push(flip ? [i0, j0, i2, j2, i1, j1] : [i0, j0, i1, j1, i2, j2]); };
-    for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { if (rows[i].cut && rows[i].cut(j)) continue; t(i, j, i, j + 1, i + 1, j + 1); t(i, j, i + 1, j + 1, i + 1, j); }
-    if (rows[0].wrap) for (let i = 0; i < n; i++) { const a = i * m * 3, b = (i * m + m - 1) * 3; for (let k = 0; k < 3; k++) N[a + k] = N[b + k] = N[a + k] + N[b + k]; }
-    for (const q of tris) for (let k = 0; k < 6; k += 2) { const r = rows[q[k]], j = q[k + 1], o = (q[k] * m + j) * 3, l = Math.hypot(N[o], N[o + 1], N[o + 2]) || 1; this.pos.push(...r.p[j]); if (flat) { if (!k) FL = norm3(face2(rows, q)); this.nrm.push(...FL); } else this.nrm.push(N[o] / l, N[o + 1] / l, N[o + 2] / l); this.col.push(...r.c[j]); this.uv.push(r.u ?? r.us[j], r.v[j]); }
-    return this;
+    const m = rows[0].p.length, n = rows.length, N = new Float64Array(n * m * 3), T = new Int32Array((n - 1) * (m - 1) * 6), F = new Float32Array((n - 1) * (m - 1) * 6), X = new Float64Array(n * m * 3); let t = 0;
+    for (let i = 0, k = 0; i < n; i++) for (const q of rows[i].p) { X[k++] = q[0]; X[k++] = q[1]; X[k++] = q[2]; }
+    const tri = (a, b, c) => {
+      const i = a * 3, j = b * 3, k = c * 3, ux = X[j] - X[i], uy = X[j + 1] - X[i + 1], uz = X[j + 2] - X[i + 2], vx = X[k] - X[i], vy = X[k + 1] - X[i + 1], vz = X[k + 2] - X[i + 2], s = flip ? -1 : 1, x = (uy * vz - uz * vy) * s, y = (uz * vx - ux * vz) * s, z = (ux * vy - uy * vx) * s; if (x * x + y * y + z * z < 1e-9) return;
+      N[i] += x; N[i + 1] += y; N[i + 2] += z; N[j] += x; N[j + 1] += y; N[j + 2] += z; N[k] += x; N[k + 1] += y; N[k + 2] += z; F[t] = x; F[t + 1] = y; F[t + 2] = z; T[t] = a; T[t + 1] = flip ? c : b; T[t + 2] = flip ? b : c; t += 3;
+    };
+    for (let i = 0; i < n - 1; i++) { const cut = rows[i].cut; for (let j = 0; j < m - 1; j++) { if (cut && cut(j)) continue; const a = i * m + j; tri(a, a + 1, a + m + 1); tri(a, a + m + 1, a + m); } }
+    if (rows[0].wrap) for (let i = 0; i < n; i++) { const a = i * m * 3, b = a + (m - 1) * 3; for (let k = 0; k < 3; k++) N[a + k] = N[b + k] = N[a + k] + N[b + k]; }
+    if (this.n + t > this.cap) this.grow(this.n + t);
+    const { pos, nrm, col, uv } = this; let o = this.n;
+    for (let q = 0; q < t; q++, o++) {
+      const v = T[q], i = v * 3, f = q - q % 3, x = flat ? F[f] : N[i], y = flat ? F[f + 1] : N[i + 1], z = flat ? F[f + 2] : N[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1, r = rows[(v / m) | 0], j = v % m, c = r.c[j];
+      pos[o * 3] = X[i]; pos[o * 3 + 1] = X[i + 1]; pos[o * 3 + 2] = X[i + 2]; nrm[o * 3] = x / l; nrm[o * 3 + 1] = y / l; nrm[o * 3 + 2] = z / l; col[o * 4] = c[0]; col[o * 4 + 1] = c[1]; col[o * 4 + 2] = c[2]; col[o * 4 + 3] = c[3]; uv[o * 2] = r.u ?? r.us[j]; uv[o * 2 + 1] = r.v[j];
+    }
+    this.n = o; return this;
   }
-  get empty() { return !this.pos.length; }
+  get empty() { return !this.n; }
   // the same 20 bytes a corner as GB.pack (geometry.js). at: where it's measured from
   pack(at = [0, 0, 0]) {
-    const n = this.pos.length / 3, buf = new ArrayBuffer(n * 20), f = new Float32Array(buf), i8 = new Int8Array(buf), u8 = new Uint8Array(buf), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const v = this.pos[i * 3 + k] - at[k]; f[i * 5 + k] = v; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; i8[i * 20 + 12 + k] = Math.round(this.nrm[i * 3 + k] * 127); } for (let k = 0; k < 4; k++) u8[i * 20 + 16 + k] = clamp(Math.round(this.col[i * 4 + k] * 255), 0, 255); }
-    const c = lo.map((v, k) => (v + hi[k]) / 2); return { buf, count: n, bounds: { c, r: Math.hypot(hi[0] - c[0], hi[1] - c[1], hi[2] - c[2]) }, uv: new Float32Array(this.uv) };
+    const n = this.n, { pos, nrm, col } = this, buf = new ArrayBuffer(n * 20), f = new Float32Array(buf), i8 = new Int8Array(buf), u8 = new Uint8ClampedArray(buf), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const v = pos[i * 3 + k] - at[k]; f[i * 5 + k] = v; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; i8[i * 20 + 12 + k] = Math.round(nrm[i * 3 + k] * 127); } for (let k = 0; k < 4; k++) u8[i * 20 + 16 + k] = col[i * 4 + k] * 255; }
+    const c = lo.map((v, k) => (v + hi[k]) / 2); return { buf, count: n, bounds: { c, r: Math.hypot(hi[0] - c[0], hi[1] - c[1], hi[2] - c[2]) }, uv: this.uv.slice(0, n * 2) };
   }
 }
 export { Sheets };
@@ -83,6 +91,8 @@ export function tunnelChunk(N, q, s0, s1, fine = 1) {
     }
     S.add(rows, side < 0);
   }
+  // the top of a steam shaft: daylight
+  if (q.way === 'out' && s1 > q.L - 0.01) { const F = frameAt(q, q.L, F1), rows = [0, 1.6, 3.2, 5.2].map((r, i) => { const p = [], c = [], v = []; for (let j = 0; j <= 20; j++) { const a = TAU * j / 20, u = Math.sin(a) * r, w = -Math.cos(a) * r; p.push([0, 1, 2].map((k) => F.P[k] + F.R[k] * u + F.U[k] * w - F.T[k] * 0.1)); c.push([...[[1, 1, 1], [0.95, 0.99, 1], [0.8, 0.94, 1], [0.6, 0.86, 1]][i], 0.75]); v.push(a); } return { p, c, u: r, v, wrap: true }; }); S.add(rows, true); }
   // icicles along the roof, wherever it's the right way up
   if (!two) for (let s = s0 + 1; s < s1; s += fine ? 1.5 : 4) { const F = frameAt(q, s, F1); if (F.U[1] < 0.6) continue; for (let k = 0; k < 2; k++) { const h = hsh(s * 3.1, k + q.L); if (h > 0.55) continue; const a = PI + (hsh(k, s) - 0.5) * 1.7, r = rho(Math.atan2(Math.sin(a), Math.cos(a)), -0.1) + 0.25, u = Math.sin(a) * r, v = -Math.cos(a) * r, pal = palAt(N, q, s); spike(S, [0, 1, 2].map((m) => F.P[m] + F.R[m] * u + F.U[m] * v), [0, -1, 0], 0.1 + h * 0.16, 0.5 + h * 1.1, 5, mix(pal[0], [1, 1, 1], 0.4), 0.12); } }
   return S;

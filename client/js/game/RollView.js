@@ -144,7 +144,7 @@ export class RollView {
         if (b.snd <= 0) { b.snd = 0.55; g.audio.play('rollrum', { pos: [b.x, y, b.z], vol: clamp(sp / 14, 0.08, 0.6), pitch: 1.5 - b.r * 0.35 }); }
       }
       if (close && b.mine > 0 && !b.full && b.r > ROLL_BALL.rMax - 0.01) { b.full = true; g.ui.callout('That is one GIANT snowball!', 'good'); }
-      if (M && Math.hypot(M.x - b.x, M.z - b.z) < 8) b.h.bowl ? g.ui.toast('Penguin Bowling! Push the giant snowball onto the ice and knock them all over. They love it.', 'tip', 'bowlTip') : g.ui.toast('Run into the giant snowball to roll it. It grows as it goes!', 'tip', 'rollTip');
+      if (M && Math.abs(M.y - y) < 9 && Math.hypot(M.x - b.x, M.z - b.z) < 8) b.h.bowl ? g.ui.toast('Penguin Bowling! Push the giant snowball onto the ice and knock them all over. They love it.', 'tip', 'bowlTip') : g.ui.toast('Run into the giant snowball to roll it. It grows as it goes!', 'tip', 'rollTip');
       // everyone pushing puts both hands on it
       for (const p of g.players.values()) {
         const v = p.view, px = p === me ? M && M.x : p.x, pz = p === me ? M && M.z : p.z, ps = p === me ? M && Math.hypot(M.vx, M.vz) : p.speed;

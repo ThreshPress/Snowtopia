@@ -12,6 +12,15 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.37: "Mind the Gap" (the Whoosh)
+- **The Whoosh, the penguins' underground**: a hole in the ice in six places (the Village, the Summit, Aurora Lake, the Forest, the Hamlet and the Keep), all joined up underneath by five and a half kilometres of ice slides. Hop in at any of them, slide on your behind (penguins go on their bellies), and the steam at the bottom blows you out of another one. A ride is about forty seconds.
+- **You choose the way**: every ride splits twice, and you lean left or right where it does; signs say what's down each. Any hole leads to any of four others.
+- **Loops, corkscrews, spirals and jumps**: you slide up the walls on the bends, right over in the loops, and across the gaps (you always land). Swipe up in the air for a trick and a push. Arrows, starlight to follow, sheets of ice to smash through, and a colony of penguins on their way to work.
+- **Six caverns**, each under the place it belongs to: a waterfall frozen in mid-fall, the Great Tree's biggest root (somebody lives in it), the underside of Aurora Lake with somebody very large swimming along overhead, Lost Property (so THAT'S where your mittens went), a whole carousel, and the Good Ship Marmalade.
+- **Lost Property**, a quest from Stationmaster Flapjack: one lost thing is stuck to the wall in each cavern. The reward is the only other Whoosh Crew Cap in the world.
+- Slide with your family: everybody down there sees everybody else, the right way up or not. A new tune of its own. With Reduce motion you watch the loops from the side.
+- Fixed: the castle's battle panel and the giant snowball's hint could show when you were nowhere near the ground.
+
 ## Done in v0.36: "Try the Lid" (fixes, hints and names)
 - **Timber Gorge works**: an invisible wall that keeps you from walking over the gap was stopping snowballs too, so the imps on the other side couldn't be hit (nor hit you). Snowballs fly through it now, both ways. The goats on Kicker Slope are fairer targets as well: half of the good throws used to thump into the rock under their hooves.
 - **Chests**: they open by themselves when you walk right up to them, like presents and hideout boxes. An opened one looks empty and says when it fills up again. Every shut chest had its lid on crossways, since the very beginning; it's a proper rounded lid now. Castle battles have no chests standing about that never open. The box on the Toy Works roof opens from anywhere on the ridge.

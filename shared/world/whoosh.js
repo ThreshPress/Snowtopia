@@ -81,9 +81,9 @@ const OUT = { lost: ['summit', 'village'], carousel: ['hamlet', 'forest'], ship:
 // where everything goes, so that nothing runs into anything else (worked out by tools/whoosh-layout.mjs; tests check it)
 // runs: [x, z, yaw, mirrored]; holes: which way each way in sets off, and each way out arrives
 export const PLACE = {
-  runs: { falls: [-106.91, -134.76, 0.59, -1], roots: [-40.34, 150.09, -2.36, -1], lake: [159.47, -25.3, -0.84, -1], lost: [84.71, 119.07, -2.69, 1], carousel: [14.43, -87.45, -1.74, 1], ship: [-109.66, 37.03, 1.16, -1] },
-  in: { summit: -2.26, forest: -2.55, hamlet: -1.04, keep: -0.05, lake: 1.48, village: 1.63 },
-  out: { summit: -1.36, forest: 1.02, hamlet: 0.95, keep: -2.25, lake: -2.45, village: -0.17 },
+  runs: { falls: [-87.91, -128.4, 0.51, -1], roots: [-85.93, 132.06, -2.47, -1], lake: [149.3, 10.97, -0.96, -1], lost: [58.7, 114.11, -2.77, 1], carousel: [2.7, -84.28, -1.84, 1], ship: [-142.8, 53.5, 1.24, -1] },
+  in: { summit: -2.28, forest: -2.33, hamlet: -0.16, keep: -2.11, lake: 0.48, village: 2.25 },
+  out: { summit: -0.82, forest: 0.88, hamlet: -0.12, keep: -2.88, lake: -2.4, village: -0.23 },
 };
 
 // ---------------------------------------------------------------- building the lines

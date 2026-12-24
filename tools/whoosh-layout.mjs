@@ -30,8 +30,8 @@ export function score(N, why) {
   for (const q of rooms) for (const p of pts) { if (p[4] === q) { if ((p[5] < q.room.s0 - 9 || p[5] > q.room.s1 + 9) && inRoom(q.room, p[0], p[1], p[2]) < 1.2) bad += 8; continue; } const f = inRoom(q.room, p[0], p[1], p[2]), m = 1 + (p[3] + 4) / Math.min(...q.room.R); if (f < m) { bad += 10 + (m - f) * 60; if (why) hit['room ' + q.id + ' x ' + p[4].id] = f; } }
   for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const a = rooms[i].room, b = rooms[j].room; for (let u = -1; u <= 1; u += 0.5) for (let w = -1; w <= 1; w += 0.5) for (const v of [-1, 0, 1]) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw), X = u * a.R[0], Z = w * a.R[2]; if (inRoom(b, a.c[0] - X * c + Z * s, a.c[1] + v * a.R[1], a.c[2] + X * s + Z * c) < 1.15) bad += 40; } }
   for (const p of pts) { const o = Math.max(Math.abs(p[0]), Math.abs(p[2])) - 215; if (o > 0) bad += o * 0.6; }
-  if (why) console.error(hit);
-  return { bad, len, cost: bad * 10 + len * 0.35 };
+  if (why === true) console.error(hit);
+  return { hit, bad, len, cost: bad * 10 + len * 0.35 };
 }
 if (process.argv[1] && process.argv[1].endsWith('whoosh-layout.mjs')) {
   const cp = () => JSON.parse(JSON.stringify(PLACE)), put = (o) => { for (const k of ['runs', 'in', 'out']) Object.assign(PLACE[k], JSON.parse(JSON.stringify(o[k]))); }, run = () => { resetWhoosh(); return score(getWhoosh(true)); };

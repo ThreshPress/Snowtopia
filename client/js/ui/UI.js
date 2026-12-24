@@ -1278,7 +1278,7 @@ export class UI {
   castlePanel(game) {
     const el2 = this.h && this.h.cpanel; if (!el2) return;
     const me = game.me, cb = game.castle;
-    const near = !game.mode.teams && Math.hypot(me.m.x - CASTLE_SPOT.x, me.m.z - CASTLE_SPOT.z) < 16;
+    const near = !game.mode.teams && me.m.y < 900 && Math.hypot(me.m.x - CASTLE_SPOT.x, me.m.z - CASTLE_SPOT.z) < 16; // (not when you're sliding along underneath it)
     const mine = cb && cb.on ? (cb.on.find((e) => e[0] === me.id) || [])[1] : null;
     if (!cb || (!near && !mine)) { if (el2.dataset.k !== 'off') { el2.dataset.k = 'off'; el2.classList.add('hidden'); document.body.classList.remove('has-cp'); } return; }
     const name = (id) => { const p = game.players.get(id); return p ? (p.isMe ? 'You' : p.info.name) : '?'; };

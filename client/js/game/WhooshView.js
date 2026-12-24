@@ -33,7 +33,7 @@ export class WhooshView {
   build() {
     if (this.built) return; this.built = true; const g = this.g, a = g.assets;
     this.ice = new Material({ glacier: true, snow: 1, spec: 0.7, castShadow: false, receiveShadow: false }); this.rock = new Material({ glacier: true, snow: 0.35, spec: 0.8, castShadow: false, receiveShadow: false }); this.out = new Material({ glacier: true, snow: 0.8, spec: 0.7, cull: false, castShadow: false, receiveShadow: false });
-    this.glow = new Material({ unlit: true, castShadow: false, receiveShadow: false }); this.solid = new Material({ toon: 0, rim: 0.4, spec: 0.25, castShadow: false, receiveShadow: false }); this.clear = new Material({ glacier: true, snow: 0.6, spec: 1, transparent: true, alpha: 0.34, cull: false, castShadow: false, receiveShadow: false, depthWrite: false });
+    this.glow = new Material({ unlit: true, castShadow: false, receiveShadow: false }); this.solid = new Material({ toon: 0, rim: 0.4, spec: 0.25, castShadow: false, receiveShadow: false }); this.clear = new Material({ glacier: true, snow: 0.6, spec: 1, transparent: true, alpha: 0.6, cull: false, castShadow: false, receiveShadow: false, depthWrite: false });
     const c = (k, fn, sn = 0) => a.cached('whoosh:' + k, () => withQuality({ bevel: 0 }, () => (sn ? fn().smoothNormals(sn) : fn())));
     this.glints = new Instanced(c('glint', buildGlint), this.glow, 90); this.pads = new Instanced(c('pad', buildPad), this.glow, 14); this.lamps = new Instanced(c('lamp', buildLantern, 40), this.solid, 24); this.arches = new Instanced(c('arch', buildArch, 40), this.solid, 10);
     this.pengs = new Instanced(a.cached('roll:penguin', () => withQuality({ bevel: 0, detail: 0 }, penguinGeo)), new Material({ toon: 0, rim: 0.7, spec: 0.25, castShadow: false, receiveShadow: false }), 14);
@@ -69,7 +69,7 @@ export class WhooshView {
   want(seg, s, far, n = 1) {
     const need = []; for (const [q, a, b] of this.ahead(seg, s, far)) this.cuts(q).forEach(([c0, c1], i) => { if (c1 > a - (q.id === seg ? BEHIND : 0) && c0 < b) need.push([q, i]); });
     let made = 0; for (const [q, i] of need) { if (!this.chunks.has(q.id + ':' + i)) { if (made >= n) break; this.chunk(q, i); made++; } }
-    if (!made) for (const [q, a, b] of this.ahead(seg, s, far + 60)) if (q.room && q.room.s0 < b && q.room.s1 > a) { const H = this.halls[q.id]; if (!H || !H.ready) { this.hall(q); break; } }
+    if (!made) for (const [q, a, b] of this.ahead(seg, s, far + 60)) if (q.room && q.room.s0 < b && q.room.s1 > a) { const H = this.halls[q.id]; if (!H || !H.ready) { if (this.t > (this.jobT || 0) || (this.on && this.r && this.r.seg === q.id)) { this.jobT = this.t + 0.12; this.hall(q); } return 1; } }
     return made;
   }
 
@@ -182,7 +182,7 @@ export class WhooshView {
     const r = this.r, N = this.N, now = g.now, q = N.segs[r.seg], M = this.m;
     this.want(r.seg, r.s, AHEAD, r.v > 24 ? 2 : 1); this.show(); this.penguins(dt);
     // starlight, arrows, lamps, sheets of ice, all in one walk down every branch
-    let gi = 0, pi = 0, li = 0, ci = 0, ai = 0; const lit = this.lit = []; const see = this.ahead(r.seg, Math.max(0, r.s - 8), AHEAD); if (this.prev && r.s < 14) { const c = N.segs[this.prev.seg]; see.push([c, c.L - (14 - r.s), c.L]); }
+    let gi = 0, pi = 0, li = 0, ci = 0, ai = 0; const lit = this.lit = []; if (q.way === 'out' && r.s > q.L - 60) { const F = frameAt(q, q.L, this.F2); lit.push({ ds: 1, x: F.P[0] - F.T[0] * 3, y: F.P[1] - F.T[1] * 3, z: F.P[2] - F.T[2] * 3, c: [1.1, 1.25, 1.35], k: 4.5, r: 34 }); } const see = this.ahead(r.seg, Math.max(0, r.s - 8), AHEAD); if (this.prev && r.s < 14) { const c = N.segs[this.prev.seg]; see.push([c, c.L - (14 - r.s), c.L]); }
     let base = -r.s; const B = this.B || (this.B = m4.create());
     see.forEach(([c, a, b], n) => {
       const d0 = c === q ? -r.s : c.id === (this.prev && this.prev.seg) ? -r.s - c.L : this.before(q, c) - r.s;
@@ -242,6 +242,8 @@ export class WhooshView {
     const bend = this.F.K ? clamp(dot(this.F.K, this.F.R) * 62, -3.4, 3.4) * this.op * (this.F.stick ? 0 : 1) : 0; this.bd = (this.bd || 0) + (bend - (this.bd || 0)) * Math.min(1, dt * 2.5); const hi = 2.05 + this.op * 1.9 + tall * 0.35 + this.ch * 0.85, p = at(A, this.ca * 0.72, hi, -this.bd * 0.35), t = at(B, this.ca * 0.42, 0.95 + this.op * 1.5 + this.ch * 0.7, this.bd);
     const n = (F, a) => [0, 1, 2].map((k) => F.U[k] * Math.cos(a) - F.R[k] * Math.sin(a)), u0 = n(A, this.ca * 0.5), u1 = n(this.F, this.ca * 0.5); const hug = this.F.stick ? clamp((kk - 0.02) * 14, 0.45, 0.88) : Math.max(this.op * 0.28, clamp((kk - 0.045) * 14, 0, 0.8)); this.hug = (this.hug || 0) + (hug - (this.hug || 0)) * Math.min(1, dt * 6); const me = g.me.m, mm = [me.x, me.y, me.z]; for (let k = 0; k < 3; k++) { t[k] += (mm[k] + u1[k] * 1.3 + this.F.T[k] * 1.5 - t[k]) * this.hug; cam.pos[k] = p[k]; cam.target[k] = t[k]; } cam.up = u0.map((v, k) => v * 0.5 + u1[k] * 0.5);
     const fov = ((calm ? 66 : 68 + clamp(this.cs - 17, 0, 18) * 0.6 + (r.boost > 0 ? 3 : 0)) + tall * 6) * PI / 180; this.fv = (this.fv || fov) + (fov - (this.fv || fov)) * Math.min(1, dt * 3); cam.fov = this.fv; cam.roll = 0;
+    // Reduce motion: a loop or a corkscrew is something you watch from the side, right way up, instead of going round
+    if (calm) { const q = this.N.segs[r.seg], k = q.marks.find((c) => (c.kind === 'loop' || c.kind === 'cork') && r.s > c.s0 - 1 && r.s < c.s1 + 1); if (k) { if (!k.see) { const c = [0, 0, 0], F0 = frameAt(q, k.s0, {}), n = 12; for (let i = 0; i < n; i++) { const F = frameAt(q, k.s0 + (k.s1 - k.s0) * i / n, {}); for (let m = 0; m < 3; m++) c[m] += F.P[m] / n; } const at = (sd) => c.map((v, m) => v + F0.R[m] * sd * 11 + (m === 1 ? 1.5 : 0)), far = (v) => -Math.min(...Array.from({ length: 40 }, (_, i) => { const F = frameAt(q, q.room.s0 + (q.room.s1 - q.room.s0) * i / 40, {}); return Math.hypot(F.P[0] - v[0], F.P[1] - v[1], F.P[2] - v[2]); })); k.see = far(at(1)) < far(at(-1)) ? at(1) : at(-1); } for (let m = 0; m < 3; m++) { cam.pos[m] = k.see[m]; cam.target[m] = mm[m]; } cam.up = [0, 1, 0]; cam.fov = 48 * PI / 180; } }
     const dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2]; g.rig.yaw = Math.atan2(dx, dz); g.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)); g.rig.curDist = back;
   }
 
@@ -260,7 +262,7 @@ export class WhooshView {
     // jumping in counts too
     if (bd < 1.35 && !m.grounded && m.y > best.y + 0.5 && m.vy < 1 && !this.popT && !me.frozen && !g.rails && !me.zip && !me.riding) this.enter(best.id);
     // get the first stretch ready while you're close by, so there's no wait when you jump
-    if (bd < 26 && this.readyT !== best.id) { this.build(); if (!this.want('in:' + best.id, 0, 60, 1)) this.readyT = best.id; }
+    if (bd < 26 && this.readyT !== best.id && this.t > (this.buildT || 0)) { this.buildT = this.t + 0.1; this.build(); if (!this.want('in:' + best.id, 0, bd < 14 ? 190 : 60, 1)) this.readyT = bd < 14 ? best.id : null; }
   }
   dispose() { this.stop(); for (const c of [...this.chunks.values()]) this.drop(c); this.g.scene.remove(this.root); }
 }

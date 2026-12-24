@@ -32,7 +32,7 @@ test('the slides: six ways in, twelve to choose from, six ways out, and each pie
 });
 
 test('nothing runs into anything else, and no bend is tighter than you could slide', () => {
-  const s = score(N); assert.ok(s.bad <= 60, 'something is too close to something: ' + s.bad.toFixed(0));
+  const s = score(N, 'quiet'); assert.deepEqual(s.hit, {}, 'something is too close to something');
   for (const q of N.list) { for (let i = 2; i < q.n - 2; i++) { const F = [at(q, 'T', i), at(q, 'U', i), at(q, 'R', i)]; for (const v of F) assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-6); assert.ok(Math.abs(F[0][0] * F[1][0] + F[0][1] * F[1][1] + F[0][2] * F[1][2]) < 1e-6, 'up leans'); const k = Math.hypot(...at(q, 'K', i)); assert.ok(1 / k > (q.stick[i] ? 5 : 11), `${q.id} at ${i}: a bend of ${(1 / k).toFixed(1)} m`); if (i > 2) { const u = at(q, 'U', i), w = at(q, 'U', i - 1); assert.ok(u[0] * w[0] + u[1] * w[1] + u[2] * w[2] > 0.93, q.id + ': it twists too fast at ' + i); } } }
   for (const q of N.list) for (let i = 0; i < q.n; i++) assert.ok(q.P[i * 3 + 1] > WHOOSH_Y + 5 && WHOOSH_Y > POCKET_Y + 150, 'too near the delves');
 });
