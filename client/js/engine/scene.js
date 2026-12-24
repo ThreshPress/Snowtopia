@@ -6,6 +6,7 @@ export class Material {
     this.tint = [1, 1, 1]; this.emissive = [0, 0, 0]; this.alpha = 1; this.spec = 0; this.sparkle = 0; this.snow = 0; this.blocks = 0;
     this.unlit = false; this.cull = true; this.transparent = false; this.additive = false; this.depthWrite = true;
     this.castShadow = true; this.receiveShadow = true; this.tex = null; this.toon = 1; this.rim = 1;
+    this.glacier = false; // the Whoosh's ice (v0.37): its own shader, needs uv; snow: how scratched it is
     this.ice = null; // lake and sea ice: [cracks per metre, surface frost, detail (0: no deep layer)], drawn in the shader
     Object.assign(this, o);
   }
@@ -14,8 +15,10 @@ export class Material {
 
 export const DEFAULT_MAT = new Material();
 
+const FR = m4.create();
 export class Node {
   constructor(geo = null, mat = null) {
+    this.frame = null;
     this.geo = geo; this.mat = mat || (geo ? DEFAULT_MAT : null);
     this.pos = [0, 0, 0]; this.rot = [0, 0, 0]; this.scale = [1, 1, 1];
     this.children = []; this.parent = null; this.visible = true;
@@ -30,7 +33,9 @@ export class Node {
   find(name) { if (this.name === name) return this; for (const c of this.children) { const f = c.find(name); if (f) return f; } return null; }
   updateWorld(parent, force) {
     if (!this.static || this.dirty || force) {
-      m4.compose(this.local, this.pos[0], this.pos[1], this.pos[2], this.rot[0], this.rot[1], this.rot[2], this.scale[0], this.scale[1], this.scale[2]);
+      // (frame: a whole placement of its own, any way up, that rot and scale go on top of: sliding through a loop)
+      if (this.frame) { m4.compose(FR, 0, 0, 0, this.rot[0], this.rot[1], this.rot[2], this.scale[0], this.scale[1], this.scale[2]); m4.mul(this.local, this.frame, FR); }
+      else m4.compose(this.local, this.pos[0], this.pos[1], this.pos[2], this.rot[0], this.rot[1], this.rot[2], this.scale[0], this.scale[1], this.scale[2]);
       if (parent) m4.mul(this.world, parent, this.local); else m4.copy(this.world, this.local);
       force = true; this.dirty = false;
     }
@@ -67,7 +72,8 @@ export class Camera {
     this.view = m4.create(); this.proj = m4.create(); this.vp = m4.create(); this.inv = m4.create(); this.planes = new Float32Array(24);
   }
   update() {
-    if (this.roll) { // (leaning into a bend: the up of the view tips towards the right)
+    if (this.up) m4.lookAt(this.view, ...this.pos, ...this.target, ...this.up); // (any way up: in the Whoosh)
+    else if (this.roll) { // (leaning into a bend: the up of the view tips towards the right)
       const dx = this.target[0] - this.pos[0], dz = this.target[2] - this.pos[2], l = Math.hypot(dx, dz) || 1, s = Math.sin(this.roll), c = Math.cos(this.roll);
       m4.lookAt(this.view, ...this.pos, ...this.target, (-dz / l) * s, c, (dx / l) * s);
     } else m4.lookAt(this.view, ...this.pos, ...this.target);

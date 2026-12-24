@@ -344,6 +344,61 @@ void main(){
   o = vec4(col, aOut < 0.999 ? aOut : glowOut * (1.0 - f) * uGlowK);
 }`;
 
+// ---- the ice of the Whoosh (v0.37, Material.glacier): walls you slide past at sixty miles an hour ----
+// A small shader of its own: no shadows, no snow, no sun to speak of, just ice with depth in it. The uv runs along the
+// slide and round it (metres), so scratches streak the way you're going; two layers under the surface slide against it
+// as you move (looking into ice), and lamps shine a little way through. Vertex alpha: frost (0 to 0.4), or a glow code.
+const GLACIER_FS = `
+precision highp float;
+in vec3 vN; in vec4 vC; in vec3 vW; in vec4 vS; in vec2 vUV;
+uniform vec3 uSky, uGround, uFog, uCam, uTint, uEmis; uniform float uFogD, uTime, uAlpha, uExpo, uSpec, uGlowK, uSnow;
+uniform vec4 uPL[6]; uniform vec3 uPLC[6]; uniform int uPLN; uniform sampler2D uNoise;
+out vec4 o;
+vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec4 gt(vec2 q){ vec4 t = texture(uNoise, q * (1.0 / 32.0)) - 0.5; return vec4(t.x * 1.5, t.yz * 4.0, t.w * 1.5); }
+void main(){
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  vec3 e = uCam - vW; float d = length(e); vec3 v = e / d;
+  // which way the uv runs across the surface here
+  vec3 dp1 = dFdx(vW), dp2 = dFdy(vW); vec2 du1 = dFdx(vUV), du2 = dFdy(vUV);
+  vec3 a1 = cross(dp2, n), a2 = cross(n, dp1), T = a1 * du1.x + a2 * du2.x, B = a1 * du1.y + a2 * du2.y;
+  float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); T *= im; B *= im;
+  float nv = max(dot(n, v), 0.0); vec2 vt = vec2(dot(v, T), dot(v, B)), par = -vt * 0.76 / sqrt(1.0 - 0.58 * min(dot(vt, vt), 1.0)); // (bent on the way in, as ice does)
+  float far = smoothstep(70.0, 16.0, d), glow = vC.a > 0.44 ? 1.0 : 0.0, frost = glow > 0.5 ? 0.0 : clamp(vC.a * 2.5, 0.0, 1.0);
+  // the surface: long scratches along it (uSnow: how strongly), and gentle dents
+  vec4 s1 = gt(vUV * vec2(0.55, 7.0)), s2 = gt(vUV * vec2(1.1, 1.3) + 3.7);
+  vec3 nb = normalize(n - (B * s1.z * 0.11 * uSnow + (T * s2.y + B * s2.z) * (0.10 + frost * 0.16)) * (0.35 + 0.65 * far));
+  // under it: big soft clouds of milk and blue, and thin white cracks nearer the top
+  float deep = gt((vUV + par * 0.8) * 0.21 + 9.0).x + gt((vUV + par * 0.5) * 0.55 + 1.7).x * 0.5;
+  // (cracks: long fracture planes, nearly straight, that come and go)
+  vec2 q = vUV + par * 0.18; vec4 c1 = gt(q * 0.42 + 21.0); vec2 l = vec2(dot(q, vec2(0.165, 0.085)) + c1.x * 0.13, dot(q, vec2(-0.06, 0.19)) + c1.x * 0.16 + 0.3), fw = fwidth(l) * 0.9 + 0.0010, k2 = abs(fract(l) - 0.5);
+  float crack = max((1.0 - smoothstep(fw.x * 0.5, fw.x * 1.6, k2.x)) * smoothstep(0.02, 0.2, c1.w), (1.0 - smoothstep(fw.y * 0.5, fw.y * 1.6, k2.y)) * smoothstep(0.0, -0.2, c1.w)) * far;
+  vec3 base = vC.rgb * vC.rgb * uTint, ice = mix(base * vec3(0.22, 0.42, 0.72), base * vec3(1.35, 1.35, 1.24) + 0.012, smoothstep(-0.4, 0.55, deep * min(1.0, 0.25 + uSnow * 0.75)));
+  ice = mix(ice, vec3(0.62, 0.86, 1.0) * (0.35 + 0.65 * max(base.b, max(base.r, base.g))), crack * 0.34 * (1.0 - frost));
+  vec3 snow = mix(vec3(0.66, 0.78, 0.95), base, 0.22); float fk = smoothstep(0.12, 0.75, frost + s2.x * 0.45 * step(0.02, frost)); vec3 alb = mix(ice, snow, fk);
+  vec3 hemi = mix(uGround, uSky, nb.y * 0.5 + 0.5); hemi *= hemi;
+  vec3 col = alb * hemi * 1.2;
+  // (a soft light from high up, so lumps, columns and crystals have a bright side and a dark one)
+  float key = dot(nb, vec3(0.52, 0.66, 0.54)); col += alb * uSky * (max(key, 0.0) * 0.75 + max(-key, 0.0) * 0.12);
+  float gloss = mix(90.0, 9.0, fk), ks = mix(0.75 + uSpec, 0.06, fk);
+  for (int i = 0; i < 6; i++) {
+    if (i >= uPLN) break;
+    vec3 lv = uPL[i].xyz - vW; float dl = length(lv), rr = uPL[i].w; if (dl > rr) continue; lv /= dl;
+    float at = 1.0 - dl / rr; at = at * at / (1.0 + dl * dl * 0.03);
+    // (some of a lamp's light goes into the ice and comes out all round: that's the 0.42 however it's facing)
+    col += alb * uPLC[i] * at * (max(dot(nb, lv), 0.0) * 0.85 + mix(0.42, 0.12, fk) * (0.6 + 0.8 * max(deep, 0.0)));
+    col += uPLC[i] * at * pow(max(dot(nb, normalize(lv + v)), 0.0), gloss) * ks * 0.55;
+  }
+  // looking along it, ice turns into a mirror: here, a cool sheen
+  float fr = pow(1.0 - max(dot(nb, v), 0.0), 4.0); col += uSky * uSky * fr * mix(0.9, 0.25, fk);
+  if (glow > 0.5) col = mix(col, base * (2.1 + 0.5 * sin(uTime * 1.7 + vUV.x * 0.4)), 0.85);
+  col += uEmis * uEmis * 2.0 * base; col *= uExpo;
+  float hot = clamp((dot(col, vec3(0.21, 0.72, 0.07)) - 1.1) * 0.5, 0.0, 0.6);
+  col = sqrt(aces(col));
+  float f = 1.0 - exp(-d * d * uFogD * uFogD); col = mix(col, uFog, f);
+  o = vec4(col, uAlpha < 0.999 ? mix(uAlpha, 1.0, max(fk * 0.8, fr * 0.6)) : max(glow * 0.8, hot) * (1.0 - f) * uGlowK);
+}`;
+
 const DEPTH_VS = `
 layout(location=0) in vec3 aPos;
 #ifdef INST
@@ -709,8 +764,9 @@ export class Renderer {
       sets.push(defs);
     }
     for (const defs of sets) { try { this.prog('lit', LIT_VS, LIT_FS, defs); } catch (e) { console.warn(e.message); } }
+    try { this.prog('glacier', LIT_VS, GLACIER_FS, ['TEX']); } catch (e) { console.warn(e.message); }
     this.prog('sky', SKY_VS, SKY_FS);
-    return { programs: sets.length, ms: Math.round(performance.now() - t0) };
+    return { programs: sets.length + 1, ms: Math.round(performance.now() - t0) };
   }
 
   // the baked snow noise (engine/noise.js): 8-bit RGBA with its own mip levels, repeating
@@ -864,11 +920,15 @@ export class Renderer {
       // groups with a draw distance that reach into its last quarter dissolve there (FAR variant)
       n._far = !n._near && !this.noDistFade && n.maxDist > 0 && n.maxDist < 1000 && c ? Math.hypot(c[0] - cp0[0], c[2] - cp0[2]) + c[3] > this.maxDistOf(n) * 0.75 : false;
     }
-    const feat = (m) => (m.ice ? 2 : m.char ? 1 : 0);
+    const feat = (m) => (m.glacier ? 3 : m.ice ? 2 : m.char ? 1 : 0);
     list.opaque.sort((a, b) => (a.order - b.order) || ((a.instanced ? 1 : 0) - (b.instanced ? 1 : 0)) || ((a._near ? 1 : 0) - (b._near ? 1 : 0)) || ((a._far ? 1 : 0) - (b._far ? 1 : 0)) || (feat(a.mat) - feat(b.mat)));
     let lastKey = null, P = null;
     const setup = (n) => {
       const defs = [];
+      if (n.mat.glacier) { // (the Whoosh's ice: a shader of its own)
+        if (lastKey !== 'glacier') { P = this.prog('glacier', LIT_VS, GLACIER_FS, ['TEX']); gl.useProgram(P.p); this.litUniforms(P, cam, env, shadowsOn); lastKey = 'glacier'; }
+        return P;
+      }
       if (n.instanced) defs.push('INST');
       if (n.geo.hasUV && n.mat.tex) defs.push('TEX');
       if (n._near && !n.mat.transparent) defs.push('NEAR');

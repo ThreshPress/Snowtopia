@@ -22,6 +22,7 @@ import { Delves, BOSS } from './delve.js';
 import { Race } from './Race.js';
 import { Herd } from './Herd.js';
 import { Flight, FLY_KEY } from './Flight.js';
+import { Whoosh, lostCount } from './Whoosh.js';
 import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
@@ -92,7 +93,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.whoosh = new Whoosh(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -372,6 +373,8 @@ export class Room {
       // the reindeer round-up and the flight on Starlight Night (v0.32)
       case 'deer': return this.herd.message(p, m);
       case 'fly': return this.flight.message(p, m);
+      // the Whoosh, the penguins' underground (v0.37): in at a hole
+      case 'whoosh': return this.whoosh.message(p, m);
     }
   }
 
@@ -387,7 +390,7 @@ export class Room {
     const d = Math.hypot(x - p.m.x, z - p.m.z);
     // racing (v0.31): out on the fjord, past the edge of the world, only along the run (Race.moved)
     if (p.race) {
-      if ((p.race.fly ? this.flight : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly ? FLAG.ride : 0); p.blocking = false; }
+      if ((p.race.fly ? this.flight : p.race.whoosh ? this.whoosh : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly ? FLAG.ride : 0); p.blocking = false; }
       p.lastStateT = this.time;
       return;
     }
@@ -497,7 +500,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick();
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.whoosh.tick();
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -1295,6 +1298,7 @@ export class Room {
     if (step.type === 'race') return p.collected.has('foghorn') ? 1 : 0;
     if (step.type === 'deer') return herdCount((k) => p.collected.has(k));
     if (step.type === 'fly') return p.collected.has(FLY_KEY) ? 1 : 0;
+    if (step.type === 'lost') return lostCount((k) => p.collected.has(k));
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
     if (step.type === 'rescue') return this.countKind(p, 'calf');
