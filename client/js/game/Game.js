@@ -618,7 +618,7 @@ export class Game {
   on_opened(m) { if (m.k === 'chest') this.track('chests'); if (m.k === 'moon') this.track('moons'); }
   on_quests(m) { this.quests = m.q || {}; this.profile.data.quests = JSON.parse(JSON.stringify(this.quests)); this.profile.save(); this.ui.quests(this); }
   on_qstart(m) { this.ui.toast('New quest: ' + QUESTS[m.q].name, 'quest'); this.audio.play('quest'); }
-  on_qdone(m) { this.ui.toast('Quest complete: ' + QUESTS[m.q].name + '!', 'good'); this.audio.play('fanfare'); }
+  on_qdone() { this.audio.play('fanfare'); }
   on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); this.score.meet(m.npc); }
   // Is a villager there for you? Some only turn up once you've done something: Thunderpaw comes down to the
   // lumber camp after you've cheered him up; Bjorn waits by the Steamspring once it's flowing again (v0.24)

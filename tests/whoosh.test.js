@@ -64,6 +64,11 @@ test('jumps: you always come down on the far side; a trick in the air is a push 
   for (const id of RUN_IDS) for (const k of N.segs[id].kicks) for (const v of [14, 20, 28, 38]) { const r = newSlider(id, k.s - 1); r.v = v; let tr = 0; for (let i = 0; i < 400 && r.seg === id && !(r.s > k.s + k.gap + 1 && r.h === 0); i++) { stepSlider(r, { x: 0, y: 0, jump: r.h > 0.45 && !tr++ }, 1 / 60, N); if (r.s > k.s + 0.6 && r.s < k.s + k.gap) assert.ok(r.h > 0.15, `${id}: on the ice over the gap at ${v} m/s`); } assert.ok(r.boost > 0 && r.flips === 1, `${id} at ${v} m/s: no trick`); }
 });
 
+test('a swipe a little too early still does the trick, but a hop on its own is only a hop', () => {
+  for (const id of RUN_IDS) for (const k of N.segs[id].kicks) for (const early of [-3, -1, 0.3, 1]) { const r = newSlider(id, k.s - 6); r.v = 20; let tr = 0; for (let i = 0; i < 400 && r.seg === id && !(r.s > k.s + k.gap + 1 && r.h === 0); i++) stepSlider(r, { x: 0, y: 0, jump: r.s > k.s + early && !tr++ }, 1 / 60, N); assert.equal(r.flips, 1, `${id}: swiped ${early} m from the edge`); }
+  const r = newSlider('in:village', 12); let n = 0; for (let i = 0; i < 90; i++) stepSlider(r, { x: 0, y: 0, jump: !n++ }, 1 / 60, N); assert.equal(r.flips, 0); assert.equal(r.h, 0);
+});
+
 test('the starlight is where you can get at it, and following it gets you most of it', () => {
   let n = 0; for (const q of N.list) { n += q.glints.length; for (const g of q.glints) { assert.ok(Math.abs(g.a) < 1.2 && g.s > 0 && g.s < q.L); assert.equal(laneAt(q, g.s), 0, q.id + ': starlight where the slides part'); } for (const c of q.curtains) assert.ok(!isOpen(q, c.s) && laneAt(q, c.s) === 0); }
   assert.ok(n > 500, 'only ' + n);

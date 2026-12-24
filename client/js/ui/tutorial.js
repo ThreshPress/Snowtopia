@@ -65,9 +65,9 @@ export class Coach {
   }
 
   // ---- what the game reports
-  look(dx, dy) { if (!this.finished && !this.doneT && this.step.id === 'look') { this.looked += Math.abs(dx) + Math.abs(dy) * 0.5; if (this.looked >= LOOK_RAD) this.pass(); } }
+  look(dx, dy) { if (!this.finished && !this.away && !this.doneT && this.step.id === 'look') { this.looked += Math.abs(dx) + Math.abs(dy) * 0.5; if (this.looked >= LOOK_RAD) this.pass(); } }
   event(name, v) {
-    if (this.doneT || this.finished) return;
+    if (this.doneT || this.finished || this.away) return;
     const id = this.step.id;
     if (name === 'sled' && id === 'slide' && !this.sledTold) { this.sledTold = true; this.sub(this.touch ? "That's your sled! Swipe down again to hop off, then walk and swipe down." : "That's your sled! Press G to hop off, then walk and press Ctrl."); return; }
     if (id === 'throw' && name === 'throw') return this.pass();
@@ -88,6 +88,9 @@ export class Coach {
     if (this.finished) { this.endT -= dt; if (this.endT <= 0) this.remove(); return; }
     const g = this.game, me = g.me;
     if (!me || !me.m) return;
+    // recess: down the Whoosh, in a race or up in the sky there's nothing to practise, so the card waits till you're back on your feet
+    if (!!g.rails !== !!this.away) { this.away = !!g.rails; for (const e of [this.card, this.hint, this.mark]) e.style.display = this.away ? 'none' : ''; this.fitHud(); }
+    if (this.away) { this.last = null; return; }
     if (this.doneT > 0) { this.doneT -= dt; if (this.doneT <= 0) { this.doneT = 0; this.i++; if (this.i >= SCHOOL_STEPS.length) this.graduate(); else this.show(); } return; }
     const s = this.step, m = me.m;
     if (s.id === 'walk') {

@@ -290,12 +290,15 @@ export function stepSlider(r, inp, dt, N = getWhoosh()) {
   }
   // up in the air: over a gap you always come down on the far side of it
   const was = r.h > 0;
-  if (inp.jump) { if (!was && !F.stick) { r.vh = W.hop; r.h = 0.02; r.ev = 'hop'; } else if (was && !r.trick && r.h > 0.4) { r.trick = 1; r.ev = 'trick'; } }
+  // (a swipe a little early still counts: in the first moments of a jump, or just before the edge of one)
+  r.tap = inp.jump ? 0 : (r.tap ?? 9) + dt;
+  if (inp.jump) { if (!was && !F.stick) { r.vh = W.hop; r.h = 0.02; r.ev = 'hop'; } else if (was && !r.trick) r.want = 1; }
   const past = (s) => s0 < s && r.s >= s;
-  for (const k of q.kicks) if (past(k.s)) { const T = (k.gap + W.over) / r.v; r.vh = W.fall * T / 2; r.h = Math.max(r.h, 0.03); r.ev = 'kick'; r.over = k.s + k.gap; }
+  for (const k of q.kicks) if (past(k.s)) { const T = (k.gap + W.over) / r.v; r.vh = W.fall * T / 2; r.h = Math.max(r.h, 0.03); r.ev = 'kick'; r.over = k.s + k.gap; if (r.tap < 0.3 && !r.trick) r.want = 1; }
+  if (r.want && r.h > 0.4 && !r.trick && r.ev !== 'kick') { r.want = 0; r.trick = 1; r.ev = 'trick'; }
   if (r.h > 0) {
     r.vh -= W.fall * dt; r.h += r.vh * dt; if (r.over && r.s < r.over + 1 && r.h < 0.3 && r.vh < 0) { r.h = 0.3; r.vh = 0; } if (r.s > (r.over || 0) + 1) r.over = 0;
-    if (r.h <= 0) { r.h = 0; r.vh = 0; r.ev = 'land'; if (r.trick) { r.boost = Math.max(r.boost, W.trickT); r.flips++; r.trick = 0; r.ev = 'tricked'; } }
+    if (r.h <= 0) { r.h = 0; r.vh = 0; r.want = 0; r.ev = 'land'; if (r.trick) { r.boost = Math.max(r.boost, W.trickT); r.flips++; r.trick = 0; r.ev = 'tricked'; } }
   }
   for (const p of q.pads) if (r.h < 0.7 && past(p.s) && Math.abs(p.a - r.a) < p.w) { r.boost = W.boostT; r.ev = 'boost'; }
   q.curtains.forEach((c, i) => { if (past(c.s)) { r.smash = i; r.crash = i; } });

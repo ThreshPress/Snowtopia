@@ -915,7 +915,7 @@ export class UI {
   // ---------------- feedback ----------------
   toast(text, kind = '', onceKey) {
     // during Snowball School only what matters right now gets through (world news and tips wait)
-    if (this.coach && !this.coach.finished && (kind === '' || kind === 'tip' || kind === 'quest')) return;
+    if (this.coach && !this.coach.finished && !this.coach.away && (kind === '' || kind === 'tip' || kind === 'quest')) return;
     if (onceKey) { const t = this.app.profile.data.tips; if (t[onceKey]) return; t[onceKey] = 1; this.app.profile.save(); }
     const t = el(`<div class="toast ${kind}"></div>`); t.textContent = text;
     this.toastsEl.appendChild(t);
