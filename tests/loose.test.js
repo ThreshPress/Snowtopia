@@ -1,5 +1,7 @@
 // Nothing hangs in the air (v0.33): every piece of every model touches the rest of it, and everything in the world
 // touches the ground it stands on. tools/loose.mjs does the looking; run a failing builder through it to see where.
+import * as Palace from '../client/js/assets/procedural/palace.js';
+import { DELVES } from '../shared/world/delves.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loose, pieces } from '../tools/loose.mjs';
@@ -65,4 +67,13 @@ test('hats, launchers, chests, pets, furniture, the sled and Maple hold together
 test('the checker itself: it finds a gap, and lets things touch', () => {
   const g = new GB(); g.box(0, 0, 0, 1, 1, 1, '#fff'); g.box(0, 1, 0, 0.5, 0.5, 0.5, '#f00'); assert.equal(loose(g).length, 0);
   g.box(0, 1.55, 0, 0.2, 0.2, 0.2, '#0f0'); const F = loose(g); assert.equal(F.length, 1); assert.ok(Math.abs(F[0].gap - 0.05) < 0.01, 'gap ' + F[0].gap);
+});
+
+test('the Frost Palace joins up: rooms, chandeliers, buntings, the palace outside, and every part that moves', () => {
+  const D = DELVES.palace;
+  for (const bevel of [1, 0]) withQuality({ bevel }, () => {
+    const L = Palace.buildPalaceRooms(D), g = new GB(); g.merge(L.walls); g.merge(L.face); g.merge(L.sky); for (const r of Object.values(L.rooms)) { g.merge(r.main); g.merge(r.glow); }
+    assert.deepEqual(loose(g, { ground: () => -4.6, eps: 0.03 }).map((f) => `${f.at.map((v) => v.toFixed(1))} gap ${f.gap.toFixed(2)} (${f.col})`), [], 'rooms' + (bevel ? '' : ' (low)'));
+    for (const [n, f] of Object.entries({ door: () => Palace.buildDoor(1), mirror: Palace.buildMirror, prism: Palace.buildPrism, box: Palace.buildMusicBox, crank: Palace.buildCrank, twirler: Palace.buildTwirler, heap: Palace.buildHeap, base: Palace.buildBase, fist: () => Palace.buildFist(1), cuff: Palace.buildCuff, dancers: () => Palace.buildDancers(0), swan: Palace.swanBird })) assert.equal(loose(f(), { eps: 0.03 }).length, 0, n);
+  });
 });

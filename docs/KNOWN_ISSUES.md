@@ -1,5 +1,9 @@
-# Known issues and limits (v0.33)
+# Known issues and limits (v0.34)
 
+- **Chapter 5 hasn't been tried on a real phone or iPad** (v0.34). In a desktop browser at phone size every room of the palace costs a quarter to a half of what the village does to draw, the last fight with everybody in it included.
+- **One show at a time** (v0.34): everybody in a world shares the palace, its mirrors and its giant. Anybody who's had the last chapter's quest can fly up and join in; whoever gives Jack the letter gives it for everyone inside.
+- **The flight is only for whoever's flying** (v0.34): family already on the steps just see you arrive.
+- **The guests go home** (v0.34): Santa, Mrs. Claus, Bjorn, Grumbleton and Thunderpaw stay at the festival table until about ten minutes after The End, on your own screen. Jack stays for good.
 - **The polish pass was checked in desktop Chrome at phone and tablet sizes, not on a real phone or iPad** (v0.33).
 - **Loose parts are measured to two centimetres** (v0.33): smaller gaps can remain, and the checker only knows whether pieces touch, not whether they look right.
 - **Chapter 4 hasn't been tried on a real phone or iPad** (v0.32). Measured in a desktop browser the Stables cost about as much to draw as the village did in v0.31, and the sky much less, but how the flight steers was tuned with a scripted flyer.

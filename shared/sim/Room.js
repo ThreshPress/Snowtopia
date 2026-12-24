@@ -4,7 +4,7 @@
 import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
-import { QUESTS, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
+import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
 import { getTerrain } from '../world/terrain.js';
 import { getLayout, inArena, clampArena } from '../world/layout.js';
@@ -115,7 +115,8 @@ export class Room {
 
   join(id, hello = {}) {
     if (this.isFull()) { this.send(id, { t: 'err', msg: 'Room is full' }); return null; }
-    const char = PLAYABLE.includes(hello.char) ? hello.char : 'jingle';
+    // (Jack Frost only for someone who's made friends with him)
+    const C0 = PLAYABLE.includes(hello.char) ? CHARACTERS[hello.char] : null, char = C0 && (!C0.unlock || (Array.isArray(hello.collected) && hello.collected.includes(C0.unlock))) ? hello.char : 'jingle';
     // in a battle from the castle circles you're on the team of the circle you stood on
     const team = this.mode.teams ? (hello.team === 'peppermint' || hello.team === 'frost' ? hello.team : this.pickTeam()) : 'explorers';
     const p = this.makePlayer(id, { name: safeName(hello.name, this.rand), char, team, bot: false });
@@ -244,7 +245,7 @@ export class Room {
       for (const p of this.players.values()) { if (p.imp) continue; if (p.team === 'peppermint') a++; else if (p.team === 'frost') b++; }
       team = a <= b ? 'peppermint' : 'frost';
     }
-    const char = PLAYABLE[Math.floor(this.rand() * PLAYABLE.length)];
+    const cast = PLAYABLE.filter((c) => !CHARACTERS[c].unlock), char = cast[Math.floor(this.rand() * cast.length)];
     const p = this.makePlayer(id, { name, char, team, bot: true });
     p.brain = makeBrain(this, p, this.rand);
     p.cos = { palette: Math.floor(this.rand() * 3), scarf: ['scarf_red', 'scarf_green', 'scarf_blue'][Math.floor(this.rand() * 3)] };
@@ -464,7 +465,7 @@ export class Room {
         key: p.id + ':' + seq + ':' + b.k, owner: p.id, team: p.team, imp: p.imp, w,
         x: o[0], y: o[1], z: o[2], vx: b.vx, vy: b.vy, vz: b.vz, r, g: bs.g, bounce: bs.bounce, dmg: bs.dmg, splash: bs.splash, knock: bs.knock, age: 0,
         c, ox: o[0], oz: o[2], b0: bs.bounce, ctr, wob: b.wob || null, ...ballInit(w, b.vx, b.vz, r, bs.dmg, bs.splash, bs.knock),
-        ...(stream ? { bu: p.burst } : null),
+        ...(stream ? { bu: p.burst } : null), ...(pw ? { pw } : null),
       });
     }
     const th = { t: 'th', id: p.id, s: seq, w, c: r2(c), o: o.map(r2), v: v.map(r2) };
@@ -992,6 +993,16 @@ export class Room {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     switch (ab.id) {
       case 'frenzy': p.eff.frenzy = ab.dur; p.reloadT = 0; break;
+      case 'icefan': { // Jack Frost's own trick: icicles, five of them, all at once
+        const up = Math.max(-0.5, Math.min(0.7, typeof m?.pitch === 'number' && isFinite(m.pitch) ? m.pitch : 0)) + 0.05, W = LAUNCHERS.icicle, o = [p.m.x + fx * 0.5, p.m.y + 1.45, p.m.z + fz * 0.5], was = p.ammo.icicle;
+        for (let i = 0; i < ab.n; i++) {
+          const a = yaw + (i - (ab.n - 1) / 2) * ab.spread, v = [Math.sin(a) * Math.cos(up) * W.speed, Math.sin(up) * W.speed, Math.cos(a) * Math.cos(up) * W.speed], seq = 500000 + (p.fanN = ((p.fanN | 0) + 1) % 400000);
+          p.ammo.icicle = 99; const n0 = this.balls.length, s0 = p.seq; this.doThrow(p, 'icicle', o, v, 0, seq); p.seq = s0;
+          for (const b of this.balls.slice(n0)) b.dmg *= 1.6;
+          if (!p.bot) this.send(p.id, { t: 'th', id: p.id, s: seq, w: 'icicle', c: 0, o: o.map(r2), v: v.map(r2) }); // (these are the Room's snowballs: your own screen hasn't drawn them)
+        }
+        p.ammo.icicle = was; break;
+      }
       case 'fort':
         for (const a of [-0.75, 0, 0.75]) {
           const ang = yaw + a, x = p.m.x + Math.sin(ang) * 2.8, z = p.m.z + Math.cos(ang) * 2.8;
@@ -1338,6 +1349,9 @@ export class Room {
     const Q = QUESTS[qid], st = p.quests[qid];
     st.done = true;
     this.reward(p, { ...Q.reward }, 'Quest complete: ' + Q.name);
+    // the last page of the story: Jack Frost's a friend now (and he'll play as one of you), and the tree puts on a show
+    if (Q.unlock && !p.collected.has(Q.unlock)) { p.collected.add(Q.unlock); this.send(p.id, { t: 'col', id: Q.unlock }); }
+    if (qid === 'palace') { this.broadcast({ t: 'theend', id: p.id }); this.explore.treeFinale(); }
     this.send(p.id, { t: 'qdone', q: qid });
   }
 
@@ -1372,7 +1386,7 @@ export class Room {
       }
       for (const Q of Object.values(QUESTS)) {
         if (Q.giver !== npc.id || p.quests[Q.id]) continue;
-        if (Q.requires && !(p.quests[Q.requires] && p.quests[Q.requires].done)) continue;
+        if (!questReady(Q, p.quests, p.collected)) continue;
         return say(Q.intro, { offer: Q.id });
       }
       for (const [qid, st] of Object.entries(p.quests)) {
@@ -1391,7 +1405,7 @@ export class Room {
   onAccept(p, qid) {
     const Q = QUESTS[qid];
     if (!Q || !this.mode.quests || p.quests[qid]) return;
-    if (Q.requires && !(p.quests[Q.requires] && p.quests[Q.requires].done)) return;
+    if (!questReady(Q, p.quests, p.collected)) return;
     const npc = this.L.npcs.find((n) => n.id === Q.giver);
     if (!npc || !this.near(p, npc.x, npc.z, 6)) return;
     p.quests[qid] = { step: 0, n: 0, done: false, got: [] };

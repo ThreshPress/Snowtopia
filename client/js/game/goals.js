@@ -36,7 +36,7 @@ export function questGoals(game, only) {
     if (step.type === 'delve' || (step.type === 'collect' && step.kind === 'scrap')) {
       const D = step.type === 'delve' ? DELVES[step.id] : Object.values(DELVES).find((q) => q.scrap === (step.item || 1));
       const d = D && L.delves && L.delves[D.id];
-      if (d) add(d.door.x, d.door.y + 2.4, d.door.z, 'star', step.type === 'delve' ? (D.door.open ? 'The frosted door' : D.door.kind === 'boat' ? 'The ice boat' : 'The cave') : 'Back down for the scrap', 'star', false, D.door.open);
+      if (d) add(d.door.x, d.door.y + 2.4, d.door.z, 'star', D.door.kind === 'sleigh' ? "Santa's sleigh" : step.type === 'delve' ? (D.door.open ? 'The frosted door' : D.door.kind === 'boat' ? 'The ice boat' : 'The cave') : 'Back down for the scrap', 'star', false, D.door.open);
     }
   }
   return out.map((v) => (v.inside ? viaDoor(g, v) : v));

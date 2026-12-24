@@ -24,6 +24,9 @@ function collect(L) {
     } else if (p.type === 'stables') { // (a lantern's worth over each row of stalls, and one up in the loft)
       const c = Math.cos(p.rot), s = Math.sin(p.rot);
       for (const [lx, y, lz, r] of [[-5.7, 1.9, 1.6, 8], [5.7, 1.9, 1.6, 8], [0, 4.6, 1.2, 6]]) out.push({ x: p.x + lx * c + lz * s, y: T.heightAt(p.x, p.z) + y, z: p.z - lx * s + lz * c, r, c: [1.0, 0.72, 0.42], k: 2.2, night: true });
+    } else if (p.type === 'feast') { // (the string of lights over the festival table)
+      const c = Math.cos(p.rot), s = Math.sin(p.rot);
+      for (const lx of [-2.2, 2.2]) out.push({ x: p.x + lx * c + 0.9 * s, y: T.heightAt(p.x, p.z) + 3.0, z: p.z - lx * s + 0.9 * c, r: 8.5, c: [1.0, 0.74, 0.44], k: 2.3, night: true });
     } else if (p.type === 'oven') {
       out.push({ x: p.x + Math.sin(p.rot) * 1.7, y: T.heightAt(p.x, p.z) + 0.9, z: p.z + Math.cos(p.rot) * 1.7, r: 7, c: [1.0, 0.52, 0.2], k: 2.0, fire: true });
     } else if (p.type === 'campfire') {

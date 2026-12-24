@@ -146,6 +146,7 @@ export const COSMETICS = {
   title_secret: { id: 'title_secret', slot: 'title', name: 'Secret Keeper', unlock: 'Find all 6 secret spots' },
   title_bounce: { id: 'title_bounce', slot: 'title', name: 'Sky Bouncer', unlock: 'Achievement: Sky High' },
   title_star: { id: 'title_star', slot: 'title', name: 'Star Catcher', unlock: 'Achievement: Magic Together' },
+  title_guest: { id: 'title_guest', slot: 'title', name: 'Guest of Honour', unlock: 'Quest: The Last Guest' },
   title_night: { id: 'title_night', slot: 'title', name: 'Night Owl', unlock: 'Achievement: Moonlit Wanderer' },
 };
 // Character mastery rewards: an Aurora colour set and two titles per character.

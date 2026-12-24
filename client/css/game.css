@@ -234,7 +234,8 @@ input[type=range]{width:100%;accent-color:var(--ice);height:32px}
 .tag .wb b{display:block;height:100%;background:#7fd4ff}
 .tag.bot::before{content:'BOT ';font-size:10px;padding:1px 4px;border-radius:5px;background:rgba(255,255,255,.25);margin-right:3px}
 .tag .mk{display:block;font-size:22px;color:var(--gold);text-shadow:0 2px 0 #9a5b00}
-.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:var(--navy);font-weight:700;font-size:14px;padding:6px 12px;border-radius:14px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:var(--navy);font-weight:700;font-size:14px;padding:6px 12px;border-radius:14px;width:max-content;max-width:min(300px,42vw);text-align:center;line-height:1.25;box-sizing:border-box;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+@media (max-width:480px){.bubble{max-width:min(300px,70vw)}}
 .float{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-weight:700;font-size:18px;text-shadow:0 2px 3px rgba(0,0,0,.6);animation:floatup 1s forwards;white-space:nowrap}
 @keyframes floatup{to{margin-top:-46px;opacity:0}}
 #toasts{position:fixed;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(560px,92vw)}
@@ -948,3 +949,28 @@ body.noanim .wp-b{animation:none}
 
 /* Santa's reindeer in the quest list (v0.32) */
 .herd-row{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.herd-c{font:600 13px/1 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.18);border-radius:99px;padding:9px 13px;min-height:36px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}.herd-c.ok{background:rgba(61,220,132,.2);border-color:rgba(61,220,132,.55)}.herd-c.sel{border-color:var(--gold)}.herd-c svg{width:13px;height:13px}.herd-row p{flex:1 0 100%;margin:2px 2px 0;font-size:14px;color:var(--muted);text-align:left}
+
+/* ---- the end of the story (v0.34): the letter, and the last card (client/js/ui/ending.js) ---- */
+.bosscard.fly em{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));font-style:normal;font-size:13px;color:#cfe0ff;opacity:.75}
+.bigletter{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 45%,rgba(24,38,92,.72),rgba(8,12,36,.9));animation:lfade .4s both;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));box-sizing:border-box;overflow:hidden}
+.bigletter .ltr{position:relative;width:min(92vw,calc((100vh - 84px)*1.528),860px);width:min(92vw,calc((100dvh - 84px)*1.528),860px);aspect-ratio:1100/720;flex:none}
+.bigletter .piece{position:absolute;inset:0;will-change:transform}
+.bigletter .piece b,.bigletter .piece i{position:absolute;inset:0;background-size:100% 100%}
+.bigletter .piece i{transition:opacity 1.9s ease .5s}
+.bigletter.whole .piece i{opacity:0}
+.bigletter .ltr::after{content:'';position:absolute;inset:-6px;border-radius:10px;opacity:0;pointer-events:none;box-shadow:0 0 34px 10px rgba(255,212,106,.85),inset 0 0 60px rgba(255,222,140,.7)}
+.bigletter.whole .ltr::after{animation:lglow 2.2s both}
+.bigletter .btn{opacity:0;pointer-events:none;transition:opacity .5s}
+.bigletter.whole .btn{opacity:1;pointer-events:auto;transition-delay:1.6s}
+.bigletter.bye,.theend.bye{animation:lfade .35s reverse both}
+@keyframes lfade{from{opacity:0}to{opacity:1}}
+@keyframes lglow{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+.theend{position:fixed;inset:0;z-index:62;display:flex;align-items:flex-end;justify-content:center;text-align:center;color:#fff;background:linear-gradient(to top,rgba(10,16,48,.88),rgba(10,16,48,.35) 55%,rgba(10,16,48,0) 80%);padding:0 calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));box-sizing:border-box;animation:lfade .8s both}
+.theend small{display:inline-block;padding:3px 14px;border-radius:99px;background:#c8283c;font-weight:700;font-size:clamp(12px,2.2vmin,16px)}
+.theend h1{margin:2px 0;font-size:clamp(44px,15vmin,104px);line-height:1;color:#fff3c9;text-shadow:0 4px 0 #b3541e,0 12px 30px rgba(0,0,0,.5);animation:tepop .7s cubic-bezier(.2,1.6,.4,1) .5s both}
+.theend p{margin:4px auto;font-size:clamp(14px,3.6vmin,20px);max-width:36em;animation:lfade .8s both}
+.theend .a{animation-delay:1.3s}.theend .b{animation-delay:2.4s}.theend .c{animation-delay:3.5s;color:#bfe6ff;font-weight:600}
+.theend .btn{margin-top:6px;animation:lfade .6s 4.3s both}
+@keyframes tepop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.theend.calm *,.theend.calm{animation:none}
+.char.locked .dot{filter:brightness(.45) saturate(.5)}.char.locked b{opacity:.75}

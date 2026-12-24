@@ -12,6 +12,7 @@ import { star as goldStar } from './items.js';
 import { hollowShell, openDoor, furnish } from './interiors.js';
 import { solidRuns, bastionSegs, PARA_T } from '../../../../shared/world/layout.js';
 import { igloo, confiscated, iceBoat, raceFlag } from './fjordrun.js';
+import { feast } from './palace.js';
 
 const TAU = Math.PI * 2;
 let lightIdx = 0;
@@ -1283,5 +1284,5 @@ export const BUILDERS = {
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   stables, hay, oven, // the Stables and Cupid's oven (stables.js)
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, yetiPrint, caveMouth,
-  igloo, confiscated, iceBoat, raceFlag,
+  igloo, confiscated, iceBoat, raceFlag, feast,
 };

@@ -5,6 +5,7 @@ import { LAKE } from '../../../shared/world/terrain.js';
 import { ANIM } from '../../../shared/constants.js';
 import { circle } from '../../../shared/world/colliders.js';
 import { Maple } from './Maple.js';
+import { DECK } from '../assets/procedural/sled.js';
 
 export class NPCs {
   constructor(game) {
@@ -13,7 +14,7 @@ export class NPCs {
     this.list = [];
     for (const n of L.npcs) {
       if (n.herd) continue; // (Pip has four legs: HerdView draws him)
-      const v = new CharacterView(game, { char: n.model === 'snowman' ? 'frosty' : n.model === 'bear' ? 'flurry' : n.model === 'ginger' ? 'gingersnap' : 'jingle' }, { npc: { model: n.model, look: n.look } });
+      const v = new CharacterView(game, { char: n.model === 'snowman' ? 'frosty' : n.model === 'bear' ? 'flurry' : n.model === 'ginger' ? 'gingersnap' : n.model === 'jack' ? 'jack' : 'jingle' }, { npc: { model: n.model, look: n.look } });
       game.scene.add(v.root);
       this.list.push({ def: n, v, yaw: n.rot, kind: 'npc' });
     }
@@ -74,7 +75,8 @@ export class NPCs {
       if (e.kind === 'snowman' && dist < 6 && !e.waved) { e.v.playEmote(0); e.waved = true; }
       if (dist > 10) e.waved = false;
       // (they watch you go by: head and eyes follow you while you're close)
-      e.v.update(dt, { look: dist < 10 && player ? [px, (player.y || d.y) + 1.3, pz] : null, x: d.x, y: d.y, z: d.z, yaw: e.yaw, pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
+      if (d.sit) { let o = e.yaw - d.rot; while (o > Math.PI) o -= Math.PI * 2; while (o < -Math.PI) o += Math.PI * 2; e.yaw = d.rot + Math.max(-0.5, Math.min(0.5, o)); } // (Jack, in his chair: he can't turn right round)
+      e.v.update(dt, { look: dist < 10 && player ? [px, (player.y || d.y) + 1.3, pz] : null, x: d.x, y: d.y + (d.sit ? d.sit - DECK : 0), z: d.z, yaw: e.yaw, pitch: 0, speed: 0, grounded: true, chair: !!d.sit, anim: d.sit ? ANIM.sled : ANIM.idle, flags: 0, warmth: 1 });
     }
     // penguins: path from hill top to lake
     const top = [130, -16], bottom = [108, -6];

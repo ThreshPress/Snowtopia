@@ -8,6 +8,7 @@ import { questGoals, questGivers } from './goals.js';
 import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf, alongPath } from '../../../shared/world/delves.js';
 import { BOSS } from '../../../shared/sim/delve.js';
 import { QUESTS } from '../../../shared/content/quests.js';
+import { traceLight, PALACE_Y, GIANT } from '../../../shared/world/palace.js';
 
 const near = (m, g) => Math.hypot(g.x - m.x, (g.y - 1.5) - m.y, g.z - m.z);
 
@@ -58,6 +59,7 @@ export class Guide {
     const D = at.D, s = g.delve.st[D.id] || {}, open = new Set(s.o || []);
     const col = new Set(g.profile.data.collected || []);
     const P = (lx, ly, lz, icon, label, line) => { const [x, y, z] = dw(D, lx, ly, lz); this.line = line; return { x, y, z, icon, label, delve: true }; };
+    if (D.id === 'palace') return this.inPalace(D, s, open, at, P);
     if (s.w) {
       const sc = [...g.ents.values()].find((r) => r.e.k === 'scrap' && r.e.it === D.scrap);
       if (sc && col.has('delve_' + D.id) && !col.has('scrap_' + sc.e.it)) { this.line = D.id === 'hollow' ? 'Pick up the paper scrap that floated up in the spring' : 'Pick up the paper scrap Jack dropped'; return { x: sc.e.x, y: sc.e.y + 0.9, z: sc.e.z, icon: 'star', label: 'Paper scrap', delve: true }; }
@@ -160,6 +162,37 @@ export class Guide {
     if (!open.has('g3')) { const b = D.boilers[0]; return P(b.x, b.y + b.h + 0.9, b.z, 'lantern', 'The stove', 'Light the stove to melt the ice'); }
     if (room === 'den' || room === 'steps') return P(0, 18.0, 65.6, 'star', 'The lamp gallery', 'Up the last steps. What IS that flapping?');
     return P(D.lamp.x, 20.4, D.lamp.z, 'lantern', 'The lamp', 'The lamp, frozen solid. And something is guarding it...');
+  }
+
+  // The Frost Palace: the imps on the steps, the mirrors (the one the light's waiting on), the dance floor, the golden
+  // frame, the giant's hands and then the middle of him, the letter, and the sleigh home
+  inPalace(D, s, open, at, P) {
+    const g = this.g, m = g.me.m, Y = PALACE_Y, room = at.room.id, V = g.delve.v.palace && g.delve.v.palace.palace, col = g.profile.data.collected || [];
+    if (s.w) {
+      if (!s.gv) { const has = [1, 2, 3, 4].every((k) => col.includes('scrap_' + k)); return P(D.heap.x, Y + 2.7, D.heap.z, 'letter', 'Jack Frost', has ? 'Give Jack Frost his invitation' : 'Jack\'s sitting in a heap of snow. Go and see him'); }
+      return P(D.lift[0], Y + 2.8, D.lift[1], 'sleigh', "Santa's sleigh", 'Everybody into the sleigh! Fly home to the party');
+    }
+    if (s.bs) {
+      if (s.ph === 3) return P(GIANT.heart[0], GIANT.heart[1] + 2, GIANT.heart[2], 'star', 'The middle!', 'Smash the crystal in the middle! Hide behind a pillar when he takes a deep breath');
+      const H = V && V.G.hands.find((h) => h.mode === 'stuck'); if (H) return P(H.p[0], Y + 2.9, H.p[2], 'star', 'Now!', 'Its hand is stuck! Snowball the glowing crystal on it');
+      if (room !== 'throne' || at.lz < 118.4) return P(0, Y + 2.6, 121.5, 'snowflake', 'Closer!', 'Step up to the giant! It can\'t reach you back there, so its hands won\'t get stuck');
+      this.line = 'Dodge the giant\'s hands. When one gets stuck, hit the glowing crystal!'; return null;
+    }
+    if (!open.has('g1')) {
+      const imps = [...g.players.values()].filter((p) => { if (!p.info.imp || p.info.boss || p.frozen || p.y < POCKET_MIN_Y) return false; const a = delveAt(p.x, p.y, p.z); return !!a && a.D === D && a.room.id === 'steps'; });
+      if (imps.length) { const best = imps.reduce((a, b) => (Math.hypot(b.x - m.x, b.z - m.z) < Math.hypot(a.x - m.x, a.z - m.z) ? b : a)); this.line = `Freeze the doormen on the palace steps (${imps.length} left)`; return { ref: best, dy: 1.9, icon: 'ball', label: best.info.name || 'Frost Imp', delve: true }; }
+      return P(0, Y + 3, 25, 'star', 'The great doors', 'Up the steps to the great doors');
+    }
+    if (room === 'steps') return P(0, Y + 3, 26.6, 'star', 'The great doors', 'The doors are open! In you go');
+    if (!open.has('g2')) {
+      const T = traceLight(s.mi | 0), i = T.used.find((k) => ((s.mi >> k) & 1) !== D.mirrors[k].ok), q = i === undefined ? D.crystals.find((_, k) => !T.lit.includes(k)) : D.mirrors[i];
+      return P(q.x, Y + 3.1, q.z, 'ball', i === undefined ? 'A dark crystal' : 'This mirror', `Shine the star lamp through both crystals (${T.lit.length}/2). Snowballs turn the mirrors!`);
+    }
+    if (room === 'mirrors') return P(0, Y + 3, 54.6, 'star', 'The ballroom', 'The ice has melted! On into the ballroom');
+    if (!open.has('g3')) { const b = D.boilers[0]; return P(b.x, Y + b.h + 1.1, b.z, 'star', 'Music box', 'Slip between the dancers and wind the music box'); }
+    if (room === 'waltz') return P(0, Y + 3, 84.6, 'star', 'The next room', 'The dance floor\'s clear. On you go');
+    if (!open.has('g4')) { const f = D.looks[2]; return P(f.x, Y + 3.2, f.z + 1, 'look', 'The golden frame', 'Somebody\'s been expecting guests. Have a look around'); }
+    return P(0, Y + 3.2, room === 'table' ? 106.6 : 114, 'snowflake', 'The throne room', 'Into the throne room. The show\'s about to start...');
   }
 
   // ---------------------------------------------------------------- your map marker

@@ -1,6 +1,9 @@
 // Small hand-drawn SVG icon set (24x24, stroke = currentColor).
 const P = {
   install: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/>',
+  letter: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.500 6 8.500-6"/><path d="M12 12.500v2"/>',
+  look: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.500 5.500M8 10.500a2.500 2.500 0 0 1 2.500-2.500"/>',
+  sleigh: '<path d="M4 7v4a4 4 0 0 0 4 4h7a4 4 0 0 0 4-4V9M4 7l3 4h12M3 20h15a3 3 0 0 0 3-3M8 15v5M15 15v5"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
@@ -39,6 +42,7 @@ const P = {
   fort: '<path d="M3 20V10h3V7h3v3h6V7h3v3h3v10z"/><path d="M10 20v-4h4v4"/>',
   slam: '<path d="M12 3v9M7 8l5 5 5-5"/><path d="M3 18c3-2 6-2 9 0s6 2 9 0"/>',
   trap: '<ellipse cx="12" cy="16" rx="8" ry="4"/><path d="M9 12c0-2 1-4 3-4s3 2 3 4"/>',
+  icefan: '<path d="M12 21V11M12 21 7 12M12 21l5-9M12 21 3.5 14.5M12 21l8.500-6.500M12 11l-1.600-4L12 3l1.600 4zM7 12 4 9l.4-3.600L7 8zM17 12l3-3-.4-3.600L17 8z"/>',
   leap: '<path d="M4 18c3-9 9-12 16-12M15 4l5 2-2 5"/>',
   hammer: '<path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/>',
   sled: '<path d="M3 16h15a3 3 0 0 0 3-3M6 16v-4h10v4M5 20h14"/>',

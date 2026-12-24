@@ -415,7 +415,7 @@ export function buildImp(pal) {
   return R;
 }
 
-export const RIG_BUILDERS = { ...MOB_BUILDERS, gull: buildGull, jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
+export const RIG_BUILDERS = { ...MOB_BUILDERS, gull: buildGull, jingle: buildJingle, frosty: buildFrosty, flurry: buildFlurry, waddles: buildWaddles, gingersnap: buildGingersnap, sprinkles: buildSprinkles, imp: buildImp, jack: buildJack, jackfrost: buildJack, thunderpaw: (pal) => buildThunderpaw(pal) };
 
 export function buildRig(charId, paletteIndex = 0, opts = {}) {
   const def = CHARACTERS[charId] || CHARACTERS.jingle;
@@ -447,6 +447,8 @@ const NPC_LOOKS = {
   snowman: [{ main: '#f7fbff', trim: '#3d9bff', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_beanie' }, { main: '#f7fbff', trim: '#e8364f', skin: '#ff8c2b', accent: '#1d2433', hat: 'hat_crown' }],
   ginger: [{ main: '#c98a4b', trim: '#ffffff', skin: '#ff5c8a', accent: '#3ec46d' }],
   // the mountain (v0.24)
+  // Jack Frost, in his seat at the festival table (v0.34)
+  jack: [CHARACTERS.jack.palettes[0]],
   bjorn: [{ main: '#c8283c', trim: '#1d1a1f', skin: '#e9b48f', accent: '#3a5a8a', hair: '#b05a26' }],
   thunderpaw: [CHARACTERS.thunderpaw.palettes[0]],
   // the harbour (v0.31): Captain Grumbleton; Torpedo, Zip, Splash and Pebble of the Waddle Gang
@@ -467,6 +469,10 @@ export function buildNpcRig(model, look = 0, opts = {}) {
   else if (model === 'ginger') R = buildGingersnap(pal, { v: 2 });
   else if (model === 'bjorn') R = buildBjorn(pal);
   else if (model === 'thunderpaw') R = buildThunderpaw(pal);
+  else if (model === 'jack') { // (at the party, in two party hats at once)
+    R = buildJack(pal); const h = R.parts.head;
+    for (const [x, y, z, rz, rx, a, b] of [[-0.085, 0.4, 0.075, 0.3, 0.12, '#e8364f', '#ffd23f'], [0.1, 0.4, 0.05, -0.42, 0.05, '#2fa45a', '#ffffff']]) { h.pushT(x, y, z, 0, rx, rz); latheS(h, [[0.105, 0], [0.07, 0.115], [0.032, 0.235], [0.0, 0.31]], { seg: 18, sub: 2, col: (t) => (Math.sin(t * 17) > 0.3 ? rgb(b) : rgb(a)), e: SURF.FABRIC }); blob(h, { c: [0, 0.31, 0], r: 0.036, seg: 10, rings: 8, col: '#fff4c8', e: SURF.FUR }); h.pop(); }
+  }
   else if (model === 'walrus') R = buildWalrus(pal);
   else if (model === 'penguin') { R = buildWaddles(pal); racerKit(R, pal); }
   else R = buildJingle(pal, { hair: pal.hair });
@@ -686,7 +692,7 @@ export function buildJack(pal) {
     a.pushT(s * 0.02, -0.5, 0.04); fluffBand(a, 0.04, 0.064, 0.064, 0.07, 0.03, 8, pale, { e: SURF.GLOSS, shade: frost }); a.pop();
     mitten(a, s * 0.02, -0.6, 0.05, mix(frost, '#ffffff', 0.4), s, null, 0.88);
   }
-  R.hand = [0, -0.62, 0.07]; R.hatY = 0.46; R.hatR = 0.21; R.height = 2.05; R.scarfY = 0.6; R.scarfR = 0.17;
+  R.hand = [0, -0.62, 0.07]; R.hatY = 0.46; R.hatR = 0.21; R.fit = [0.42, 0.225]; R.height = 2.05; R.scarfY = 0.6; R.scarfR = 0.17;
   R.defaultHat = null;
   R.mat = { rim: 1.1, spec: 0.2 };
   return R;

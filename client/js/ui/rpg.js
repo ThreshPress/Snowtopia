@@ -44,7 +44,7 @@ export function trophiesHtml(profile, tab = 'ach') {
         ${rw || a.reward.xp ? `<small class="ar">${rw ? 'Reward: ' + esc(rw.name) + slotWord(rw.slot) : ''}${rw && a.reward.xp ? ' · ' : ''}${a.reward.xp ? '+' + a.reward.xp + ' XP' : ''}</small>` : ''}</div></div>`;
     }).join('')}</div>`;
   } else if (tab === 'mastery') {
-    body = `<p class="sub">XP you earn while playing a character also builds their mastery.</p><div class="mastery">${PLAYABLE.map((c) => {
+    body = `<p class="sub">XP you earn while playing a character also builds their mastery.</p><div class="mastery">${PLAYABLE.filter((c) => !CHARACTERS[c].unlock || (d.collected || []).includes(CHARACTERS[c].unlock)).map((c) => {
       const xp = d.mastery[c] | 0, lv = masteryLevel(xp), next = MASTERY[lv] ?? null, prev = MASTERY[lv - 1] | 0;
       const pct = next === null ? 100 : ((xp - prev) / (next - prev)) * 100;
       return `<div class="mrow"><b>${esc(CHARACTERS[c].name)}</b><span class="ml">Mastery ${lv}</span><i><b style="width:${pct.toFixed(0)}%"></b></i>

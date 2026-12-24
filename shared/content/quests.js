@@ -199,7 +199,32 @@ export const QUESTS = {
     ],
     reward: { xp: 900, coins: 220, cosmetic: 'hat_copilot' },
   },
+  // Chapter 5 (v0.34), the end of the story: the Frost Palace. (needs: something you must have found first)
+  palace: {
+    id: 'palace', name: 'The Last Guest', giver: 'santa', requires: 'herd', needs: 'letter_4',
+    intro: [
+      'Ho, ho... oh dear. This came down the chimney. In FROST. "TONIGHT! Jack Frost\'s GRAND FINALE! A hundred winters of crashing your party, and nobody will EVER forget this one! P.S. You don\'t have to come. Nobody ever does."',
+      'And Nutmeg\'s been through my old guest list. A hundred and one names, every one ticked. All but one. And somebody spilled COCOA on that one, too.',
+      'Pip says he saw a palace of ice, as far north as north goes. The Eight are harnessed, and my sleigh\'s down the road. Bring those four scraps with you. I\'ve got a feeling about that palace.',
+    ],
+    steps: [
+      { type: 'delve', id: 'palace', count: 1, text: 'Fly to the Frost Palace and stop Jack Frost\'s grand finale', nag: ['My sleigh\'s by the road down to the village. Hop in, and hold on to your hat!'] },
+      { type: 'collect', kind: 'scrap', item: 5, count: 1, text: 'Give Jack Frost his invitation', nag: ['You\'ve still got the letter? Then somebody\'s still waiting for it. My sleigh\'s ready when you are.'] },
+      { type: 'talk', npc: 'jack_home', text: 'Find Jack at the festival table, under the Great Tree', nag: ['Go on, you\'ll miss the cake! The table\'s right under the Great Tree.'] },
+    ],
+    outro: [
+      'You came! Everybody came! Look at them all! (He\'s wearing two party hats.)',
+      'They saved me a seat. This one. For a HUNDRED WINTERS. And do you know, it really is the best one. You can see the whole tree.',
+      'I did your windows, by the way. All of them. Ferns, mostly. A few swans. You\'re WELCOME.',
+      'I\'ve never had anybody to play with before. So... if you ever need another pair of cold hands? I throw a very good icicle.',
+      'Now. Somebody said there\'d be SNOWBALLS.',
+    ],
+    reward: { xp: 2000, coins: 500, cosmetic: 'title_guest' }, unlock: 'jack_friend',
+  },
 };
+
+// may this quest be offered? (the one before it done, and anything it needs found)
+export const questReady = (Q, quests, have) => (!Q.requires || !!(quests[Q.requires] && quests[Q.requires].done)) && (!Q.needs || have.has(Q.needs));
 
 // All four scraps found (v0.32): Nutmeg lays them side by side. Once each.
 export const LETTER = [
@@ -214,6 +239,7 @@ export const NPC_AFTER = {
   santa: ['pip_flies', ['Ho, ho... oh YES! All eight home, and a ninth who won\'t come down!', 'Did you see him go over the Great Tree? I had something in my eye. Snow, I expect.']],
   mrsclaus: ['pip_flies', ['That little one flew right past my kitchen window. Twice. Upside down.']],
   keeper: ['pip_flies', ['Nine reindeer, nine full stalls, and nobody\'s slept a wink. Isn\'t it lovely?', 'Pip\'s Pip-landings are getting better. He nearly missed the haystack yesterday.']],
+  jack_home: ['jack_friend', ['Best seat in the house. Have you SEEN this tree?', 'I painted the Mayor\'s windows. He cried. The good kind, he said.', 'Thunderpaw taught me to make a cannonball. I\'m VERY good at cannonballs.', 'I still do shows, you know. Up at the palace. Bring everybody! The sleigh knows the way.', 'That\'s my third slice of cake. I\'m catching up on a hundred years.']],
   nutmeg: ['letter_4', ['Whose name goes at the top? That\'s all I can think about.', 'Everybody in the North was invited. Santa wrote every single one himself. So who never came?']],
 };
 
@@ -223,7 +249,14 @@ export const NPC_CHATTER = {
   pepper: ['Welcome to the Toy Shop! Everything here is paid for in snowflake coins you earn by playing.', 'If it isn\'t fast, it\'s broken. That goes for sleighs AND sleds.', 'My great-great-grandpa drove the very first festival sleigh. He always kept the cocoa urn right beside him.'],
   // Santa's Workshop (v0.22)
   santa: ['Ho, ho... oh no. My toy machines!', 'Every year Jack Frost crashes our festival. Every single year. I never could work out why.', 'Mrs. Claus says I should eat more cookies. I say she is very wise.'],
-  mrsclaus: ['A mug of Thaw-Strength Cocoa warms you right down to your toes. My own recipe!', 'I won the snowball contest at the very first festival, you know. My trophy is still up at Glacier Keep.', 'Santa worries too much. Here, have a gingersnap.'],
+  mrsclaus: ['A mug of Thaw-Strength Cocoa warms you right down to your toes. My own recipe!', 'I won the snowball contest at the very first festival, you know. My trophy is still up at Glacier Keep.', 'Santa worries too much. Here, have a gingersnap.', 'There\'s always one empty chair at the festival table, you know. Santa won\'t let anybody move it.'],
+  // the party (v0.34)
+  jack_home: ['Is that cake for ANYBODY?', 'They saved me a seat. ME!'],
+  party_santa: ['A hundred and one names, and every one of them ticked. Ho, ho, HO!', 'I should have gone and knocked on his door myself, a long time ago. You did it for me. Thank you.'],
+  party_mrsclaus: ['Jack\'s on his third slice. I shall have to bake another. How lovely.', 'I moved the cocoa urn right down the other end. Just in case.'],
+  party_bjorn: ['TIMBERRR-RIFIC party! I arm-wrestled a STATUE today!', 'Did you see me and Thunderpaw? One arm EACH!'],
+  party_grumbleton: ['It\'s much too LOUD. ...Pass the cake.', 'I made him a scarf. I mean I FOUND him a scarf. Keep it down about that.'],
+  party_paw: ['Hrrrm. Cake. Warm toes. Good friends. Hrrrrm.', 'Little frost man makes good snowballs. Nearly as good as mine.'],
   tinsel: ['This is NOT on the schedule!', 'Twelve bells on my hat, and every one of them rings when something goes wrong. So they ring a lot.', 'Clipboard, whistle, schedule. A foreman never goes anywhere without them.'],
   nutmeg: ['I invented every launcher in the Toy Shop. It only exploded a little.', 'These goggles have saved my eyebrows nine times. Well. Most of my eyebrows.', 'The Snow Blower was an accident. A very good accident.'],
   keeper: ['Reindeer love lichen, carrots and a good scratch behind the antlers.', 'My little calves have been pulling Santa\'s sleigh while the big ones are missing. They mean well.', 'Pip practises off that springboard all day long. We\'ve moved the haystack four times.'],

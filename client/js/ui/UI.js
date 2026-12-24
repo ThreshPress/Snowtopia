@@ -8,7 +8,8 @@ import { Coach } from './tutorial.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../../../shared/content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_ORDER, MAX_SNOW } from '../../../shared/content/items.js';
 import { MODES } from '../../../shared/content/modes.js';
-import { QUESTS } from '../../../shared/content/quests.js';
+import { showLetter, showEnd, flightCard } from './ending.js';
+import { QUESTS, questReady } from '../../../shared/content/quests.js';
 import { TEAMS, VERSION } from '../../../shared/constants.js';
 import { randomName } from '../../../shared/names.js';
 import { respawnDelay } from '../../../shared/sim/rules.js';
@@ -35,7 +36,7 @@ export const picsHtml = (code, small) => `<span class="pics${small ? ' small' : 
 const MODE_ART = { teamBattle: ['#ff4d6d', '#3d9bff', 'ball'], capturePresent: ['#ffc93c', '#ff4d6d', 'chest'], freezeTag: ['#7fd4ff', '#b56bff', 'snowflake'] };
 export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help, thaw me!', 'Good game!', "Let's build!", 'Thank you!', 'Watch out!', 'Treasure here!'];
 const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
-const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34' };
+const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34', jackfrost: '#a8dcff' };
 
 export class UI {
   constructor(app) {
@@ -159,6 +160,8 @@ export class UI {
     const bk = m.querySelector('#back'); if (bk) bk.onclick = () => this.closeModal();
     m.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { this.app.audio.play('click'); this.trophiesModal(b.dataset.tab); }));
   }
+  // a character you haven't made friends with yet (Jack Frost)
+  charLocked(id) { const C = CHARACTERS[id]; return !!C.unlock && !(this.app.profile.data.collected || []).includes(C.unlock); }
   avatar(ch) { return `<span class="av" style="background:${CHAR_COLORS[ch] || '#e8364f'};color:${ch === 'frosty' ? '#14204a' : '#fff'}">${esc(CHARACTERS[ch].name[0])}</span>`; }
 
 
@@ -171,7 +174,7 @@ export class UI {
       <header><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2>Characters</h2><button class="btn gold small" id="done">Done</button></header>
       <div class="charpanel">
         <div>
-          <div class="chars" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,46%),1fr))">${PLAYABLE.map((id) => `<button class="char" data-c="${id}" aria-pressed="${id === ch}"><div class="dot" style="background:${CHAR_COLORS[id]}"></div><b>${CHARACTERS[id].name}</b><span>${CHARACTERS[id].kind}</span></button>`).join('')}</div>
+          <div class="chars" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,46%),1fr))">${PLAYABLE.map((id) => { const no = this.charLocked(id); return `<button class="char ${no ? 'locked' : ''}" data-c="${id}" aria-pressed="${id === ch}"><div class="dot" style="background:${CHAR_COLORS[id]}"></div><b>${CHARACTERS[id].name}</b><span>${no ? CHARACTERS[id].unlockText : CHARACTERS[id].kind}</span></button>`; }).join('')}</div>
           <div class="field" style="margin-top:14px"><label for="nm">Your name</label><div class="row"><input type="text" id="nm" maxlength="16" value="${esc(d.name)}" autocomplete="off"><button class="ibtn" id="dice" aria-label="Random name">${icon('dice')}</button></div></div>
         </div>
         <div id="info"></div>
@@ -200,6 +203,7 @@ export class UI {
       this.app.menuView('chars', ch, d.cos);
     };
     s.querySelectorAll('.char').forEach((b) => (b.onclick = () => {
+      if (this.charLocked(b.dataset.c)) { this.app.audio.play('nope', { vol: 0.5 }); this.toast(CHARACTERS[b.dataset.c].unlockText + '!', 'tip'); return; }
       ch = b.dataset.c; d.char = ch; d.cos.palette = 0; p.save();
       s.querySelectorAll('.char').forEach((x) => x.setAttribute('aria-pressed', x.dataset.c === ch));
       this.app.audio.play('click'); render();
@@ -442,7 +446,7 @@ export class UI {
     const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
-    h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + timeLabel(game.env.phase || 0.5) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
+    h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
     if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
@@ -695,8 +699,9 @@ export class UI {
       if (now > b.until || (!b.p.talker && !game.players.has(b.p.id))) { b.el.remove(); return false; }
       const p = b.p, src = p.isMe ? me.m : p.src || p; // (a talker: one of the reindeer, wherever they've got to)
       const scr = cam.project(src.x, src.y + p.view.height + 1.0, src.z, w, hgt, out);
-      b.el.style.display = scr ? '' : 'none';
-      if (scr) b.el.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
+      b.el.style.display = scr || b.keep ? '' : 'none';
+      let x = scr ? scr[0] : w / 2, y = scr ? scr[1] : hgt * 0.24; if (b.keep) { const bw = (b.bw ||= b.el.offsetWidth) / 2 + 8, bh = (b.bh ||= b.el.offsetHeight) + 44; if (x < bw || x > w - bw || y > hgt * 0.7) { x = Math.max(bw, Math.min(w - bw, x)); y = Math.min(y, hgt * 0.4); } y = Math.max(bh, y); }
+      if (scr || b.keep) b.el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-100%)`;
       return true;
     });
     this.floats = this.floats.filter((f) => {
@@ -780,7 +785,7 @@ export class UI {
     }
     for (const Q of Object.values(QUESTS)) {
       if (Q.giver !== id || game.quests[Q.id]) continue;
-      if (Q.requires && !(game.quests[Q.requires] && game.quests[Q.requires].done)) continue;
+      if (!questReady(Q, game.quests, new Set(game.profile.data.collected || []))) continue;
       return '!';
     }
     return '';
@@ -933,6 +938,10 @@ export class UI {
     document.body.appendChild(c); document.body.classList.add('cine');
     setTimeout(() => { c.remove(); document.body.classList.remove('cine'); }, ms);
   }
+  // the end of the story (ending.js)
+  letter(game) { return showLetter(this, game); }
+  theEnd(game) { return showEnd(this, game); }
+  flightCard(name, sub, ms) { return flightCard(name, sub, ms); }
   // a delve boss's warmth along the top of the screen (Jack Frost), and what he just said under it
   bossBar(info) {
     const h = this.h; if (!h || !h.boss) return;
@@ -1007,11 +1016,12 @@ export class UI {
     this.tagsEl.appendChild(e); this.floats.push({ el: e, x, y, z, until: performance.now() + (big === 'crit' ? 1400 : 1000) });
     return e;
   }
-  bubble(p, idx, text) {
+  // (keep: a line of the story: it's never cut off by the edge of the screen, or lost because you're looking the other way)
+  bubble(p, idx, text, keep) {
     const e = el(`<div class="bubble"></div>`); e.textContent = text || PHRASES[idx] || '...';
     this.tagsEl.appendChild(e);
     this.bubbles = this.bubbles.filter((b) => { if (b.p.id === p.id) { b.el.remove(); return false; } return true; });
-    this.bubbles.push({ el: e, p, until: performance.now() + 3500 });
+    const ms = keep ? Math.max(3800, 1400 + e.textContent.length * 52) : 3500; this.bubbles.push({ el: e, p, keep, until: performance.now() + ms });
     this.app.audio.play('talk', { pitch: 1.2 });
   }
   staminaFlash() { if (!this.h) return; const e = this.h.sbar; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
@@ -1390,7 +1400,7 @@ export class UI {
     const lines = m.lines || [];
     let i = 0;
     const d = el(`<div class="dialog panel"><h3></h3><p></p><div class="row"></div></div>`);
-    d.querySelector('h3').textContent = npc ? npc.name : '';
+    d.querySelector('h3').textContent = npc ? npc.name : m.title || '';
     const next = () => {
       d.querySelector('p').textContent = lines[i];
       const row = d.querySelector('.row'); row.innerHTML = '';

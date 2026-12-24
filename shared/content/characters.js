@@ -74,6 +74,20 @@ export const CHARACTERS = {
       { main: '#4a3a8a', trim: '#d9fff2', skin: '#7dffd4', accent: '#ff7ae0', shiny: true, name: 'Aurora' },
     ],
   },
+  // Jack Frost himself (v0.34), once the story's over and he's a friend (unlock: what you need to have). A bit
+  // chilly to the touch: he can't take much heat, but he's quick and he throws beautifully.
+  jackfrost: {
+    id: 'jackfrost', name: 'Jack Frost', kind: 'The Guest of Honour', unlock: 'jack_friend', unlockText: 'Finish the story: bring Jack his invitation',
+    blurb: 'A hundred winters of practice. Skates on anything, and flicks a fan of icicles.',
+    stats: { speed: 1.08, jump: 1.06, warmth: 92, throwRate: 1.1, ballSize: 1.0, damage: 1.0, iceGrip: true },
+    ability: 'icefan',
+    palettes: [
+      { main: '#f2faff', trim: '#8fd4ff', skin: '#cfe6fb', accent: '#2a55c0' },
+      { main: '#f6f0ff', trim: '#c9a4ff', skin: '#e2d6fb', accent: '#5b3aa8' },
+      { main: '#fff4f4', trim: '#ff9fb4', skin: '#fbdfe6', accent: '#a82a4a' },
+      { main: '#e6fff8', trim: '#7dffd4', skin: '#cff7ec', accent: '#8a5cf6', shiny: true, name: 'Aurora' },
+    ],
+  },
   // Not selectable: mischievous snow imps that roam the wilds in Adventure.
   imp: {
     id: 'imp', name: 'Snow Imp', kind: 'Mischief-maker', hidden: true,
@@ -133,6 +147,7 @@ export const ABILITIES = {
   slam: { id: 'slam', name: 'Puff Slam', icon: 'slam', cd: 12, radius: 6, dmg: 22, knock: 9, desc: 'Slam the ground and blast everyone nearby with a snow puff.' },
   slide: { id: 'slide', name: 'Belly Blast', icon: 'slide', cd: 8, dur: 1.4, speed: 2.3, desc: 'Rocket forward on your belly, bonking anyone in the way.' },
   trap: { id: 'trap', name: 'Frosting Trap', icon: 'trap', cd: 12, dur: 25, slow: 3, desc: 'Drop a sticky frosting puddle that slows opponents.' },
+  icefan: { id: 'icefan', name: 'Icicle Fan', icon: 'icefan', cd: 11, n: 5, spread: 0.17, desc: 'Strike a pose and flick five icicles in a wide fan.' },
   leap: { id: 'leap', name: 'Reindeer Leap', icon: 'leap', cd: 7, up: 13, fwd: 13, desc: 'A mighty leap forward, high enough to clear walls.' },
 };
 

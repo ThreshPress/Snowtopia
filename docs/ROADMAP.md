@@ -12,6 +12,15 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.34: "The Last Guest" (chapter 5, the end of The Melted Invitation)
+- **Santa's sleigh** by the road down to the village: with the four scraps laid out, he flies you as far north as north goes. A ten-second ride with the Eight in harness and Pip doing corkscrews round them, the Frost Palace getting bigger under the northern lights (a tap skips it; off with Reduce motion).
+- **The Frost Palace**: the steps and two Cookie Knights on the door; the Hall of Mirrors, where snowballs turn ice mirrors to carry a star lamp's light through two crystals; the Midnight Waltz, seven couples of ice dancers to slip between on the way to their music box; and the Hundred-Winter Table, a party laid for a hundred guests that nobody ever came to, with one scrap of paper in a golden frame.
+- **Jack's grand finale**: a giant ice statue of himself, with arms that reach across the room. Step off the shadow, jump the sweep, and hit the crystal on the hand that's stuck. With both hands gone he grows them back, and everybody you've helped comes through the roof: Thunderpaw and Big Bjorn hold its arms, Grumbleton toots, the Waddle Gang take their seats and toss Giant Snowballs, and Pip lands on his head. Then the crystal in the middle, between blizzards.
+- **The end of the story**: nobody's beaten. You give Jack his invitation, whole at last, and he reads it. The sleigh flies everybody home to the festival table under the Great Tree and the seat they kept for him. The End.
+- **Jack Frost** is a friend from then on, and somebody you can play as (five icicles in a fan). He puts the show on again whenever you like.
+- The lock-on goes for the glowing crystals, the camera keeps the giant in view, long speech bubbles wrap and never run off the screen, and the palace is made a little at a time while you walk to the sleigh, so nothing hitches.
+- Next: nothing's promised. The story's told; what's left is listed below.
+
 ## Done in v0.33: "Nothing Hanging in the Air" (a polish pass over everything already there)
 - **A checker that finds loose parts** (`tools/loose.mjs`): it takes every model apart, corner by corner, and lists pieces that touch neither the rest of it nor the ground. It started with 86 kinds of scenery on its list, and nothing is left on it; `tests/loose.test.js` keeps it that way, for scenery, hats, launchers, pets and furniture, in the full look and the plain one.
 - **Things stand on the ground**: posts, trunks, stumps, footings and cabins reach down to it on every slope, logs and fires lie along it, and rocks tip with the hillside (`settle.js`).
@@ -23,7 +32,6 @@
 - **Santa's Toy Works and the Toy Shop** have their names over the door, the Toy Works clock has a little gabled house to live in, and the shop's awning and the cocoa stand were rebuilt.
 - **The delves**: garlands, organ pipes, lanterns and icicles hang from something.
 - **On screen**: a quest badge no longer sits on the "Talk to..." button, and the room event's title stays on one line.
-- Next: the finale, the Frost Palace.
 
 ## Done in v0.32: "Starlight Night" (chapter 4 of The Melted Invitation)
 - **The Stables**: a long red barn on the paddock behind the Great Tree, with eight named stalls, Pip's in the middle, a hay loft over it and his springboard out in front. Holly the Herder and her two calves have moved in.

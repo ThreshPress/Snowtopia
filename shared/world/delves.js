@@ -14,6 +14,7 @@
 // and ice walkways are colliders too (v0.24, Thunderpaw's Hollow).
 import { box, circle, ramp } from './colliders.js';
 import { GRAVITY } from '../constants.js';
+import { PALACE } from './palace.js';
 
 export const POCKET_Y = 1200;
 export const POCKET_MIN_Y = 900;   // anyone above this is inside a delve
@@ -238,6 +239,8 @@ export const DELVES = {
       { x: -10, y: 17.6, z: 91.6, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 }, { x: 10, y: 17.6, z: 72.4, r: 9, c: [1.0, 0.75, 0.42], k: 1.5 },
     ],
   },
+  // Chapter 5 (v0.34), the end of the story: see palace.js
+  palace: { ...PALACE, origin: [-22, POCKET_Y, -110] },
 };
 
 // local → world
@@ -318,14 +321,14 @@ export function delveColliders(D) {
       }
       for (const s of [-1, 1]) bx(s < 0 ? -d.gap - 0.3 : d.gap, s < 0 ? -d.gap : d.gap + 0.3, r.z0, d.z - Math.cos(a0) * d.r + 0.2, y, y + 8, { soft: 1 });
     }
-    else bx(r.x0, r.x1, r.z0, r.z1, y - 1, y);
+    else bx(r.x0, r.x1, r.z0, r.z1, y - 1, y, r.slippy ? { ice: true } : null);
     if (!r.open) {
       bx(r.x0, r.x1, r.z0, r.z1, top - 0.3, top + 0.3, { ceiling: 1 });
       bx(r.x0 - WALL, r.x0, r.z0, r.z1, lo, top);
       bx(r.x1, r.x1 + WALL, r.z0, r.z1, lo, top);
     }
     // the wall at its start: solid for the first room, a doorway into it otherwise (starting at this room's floor)
-    if (i === 0) bx(r.x0 - WALL, r.x1 + WALL, r.z0 - WALL, r.z0, lo, top);
+    if (i === 0) { if (!r.open) bx(r.x0 - WALL, r.x1 + WALL, r.z0 - WALL, r.z0, lo, top); }
     else {
       const p = R[i - 1], X0 = (r.open ? p.x0 : Math.min(p.x0, r.x0)) - WALL, X1 = (r.open ? p.x1 : Math.max(p.x1, r.x1)) + WALL, H = r.open ? roomTop(p) : Math.max(roomTop(p), top), L0 = Math.min(roomLo(p), lo), hw = r.door / 2, z = r.z0;
       bx(X0, -hw, z - WALL / 2, z + WALL / 2, L0, H); bx(hw, X1, z - WALL / 2, z + WALL / 2, L0, H);
@@ -356,6 +359,9 @@ export function delveColliders(D) {
   for (const w of D.screens || []) bx(w.x0, w.x1, w.z0, w.z1, -1, w.h);
   for (const [i, q] of (D.seals || []).entries()) col.push(circle(ox + q.x, oz + q.z, SEAL.r, oy, oy + SEAL.h, { delve: D.id, dtarget: 'seal', i, bop: [ox + q.to[0], oy + q.to[1], oz + q.to[2]] }));
   for (const [i, q] of (D.bells || []).entries()) col.push(circle(ox + q.x, oz + q.z, BELL_R, oy + q.y - 0.6, oy + q.y + 0.6, { delve: D.id, dtarget: 'bell', i }));
+  // the palace's mirrors (a snowball turns one) and crystals
+  for (const [i, q] of (D.mirrors || []).entries()) { const y = roomY(roomAt(D, q.z)); col.push(circle(ox + q.x, oz + q.z, 0.85, oy + y - 1, oy + y + 2.7, { delve: D.id, dtarget: 'mirror', i })); }
+  for (const q of D.crystals || []) { const y = roomY(roomAt(D, q.z)); col.push(circle(ox + q.x, oz + q.z, 0.6, oy + y - 1, oy + y + 2.2, { delve: D.id })); }
   if (D.lamp) { const l = D.lamp, y = roomY(roomOf(D, D.arena.room)); col.push(circle(ox + l.x, oz + l.z, l.r, oy + y - 1, oy + y + l.h, { delve: D.id })); }
   for (const [i, b] of (D.boilers || []).entries()) col.push(circle(ox + b.x, oz + b.z, b.r, oy + (b.y || 0) - 1, oy + (b.y || 0) + b.h, { delve: D.id, boiler: i }));
   for (const [id, g] of Object.entries(D.gates || {})) {

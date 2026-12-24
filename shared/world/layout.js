@@ -10,6 +10,7 @@ import { circle, box, ramp, topAt } from './colliders.js';
 import { BARN, BARN_W, PADDOCK, PIP_SPRING, PIP_SPOT, COOKIES, barnAt } from './herd.js';
 import { OPEN, toWorld } from './interiors.js';
 import { DELVES, delveColliders, delveInteriors } from './delves.js';
+import { FEAST } from './palace.js';
 
 const off = (p, lx, lz) => {
   const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);
@@ -148,6 +149,12 @@ export const COLLIDE = {
   armStump(p, col) { col.push(circle(p.x, p.z, 0.62, p.y - 1, p.y + 0.85)); },
   logSled(p, col) { col.push(box(p.x, p.z, 1.6, 3.4, p.y - 1, p.y + 1.2, p.rot)); },
   moose(p, col) { col.push(box(p.x, p.z, 1.1, 2.6, p.y - 1, p.y + 2.4, p.rot)); },
+  // the festival table under the Great Tree (its chairs and guests are on the far side), and Santa's sleigh (v0.34)
+  feast(p, col) {
+    col.push(box(p.x, p.z, FEAST.len, 1.5, p.y - 1, p.y + 0.95, p.rot)); const [cx, cz] = off(p, 0, FEAST.seat); col.push(box(cx, cz, 1.15, 0.9, p.y - 1, p.y + 1.9, p.rot));
+    for (const s of [-1, 1]) { const [x, z] = off(p, s * (FEAST.len / 2 + 0.9), FEAST.seat - 1.1); col.push(circle(x, z, 0.16, p.y - 1, p.y + 4)); }
+  },
+  santaSleigh(p, col) { col.push(box(p.x, p.z, 1.7, 3.6, p.y - 1, p.y + 1.7, p.rot)); },
   // the rocks either side of the Hollow's cave mouth and the arch over it (the mouth itself is the way in)
   caveMouth(p, col) {
     for (const s of [-1, 1]) { const [x, z] = off(p, s * 2.35, -0.4); col.push(box(x, z, 1.5, 2.6, p.y - 2, p.y + 4.2, p.rot)); }
@@ -852,6 +859,18 @@ function buildLayout() {
   const face = { mayor: [-4.5, 20], tinker: [2, -40], fisher: [LAKE.x, LAKE.z], sergeant: [0, 20], crumbs: [-60, 60], santa: [1.5, -50], mrsclaus: [-1, -54], tinsel: [0, -60.8], nutmeg: [6.4, -50], bjorn: [36, -73], thunderpaw: [43.2, -76.4], bjorn_gorge: [H0[0] - 2.5, H0[2] + 26], bjorn_spring: [H0[0], H0[2] + 99], pip: barnAt(0, 14), grumbleton: [22, 144], torpedo: [24, 145] };
   for (const n of npcs) if (face[n.id]) n.rot = faceTo(n.x, n.z, face[n.id][0], face[n.id][1]);
   for (const n of npcs) if (!n.noCol) colliders.push(circle(n.x, n.z, n.big ? 0.75 : 0.55, n.y - 1, n.y + (n.big ? 2.3 : 1.8), { npc: n.id }));
+
+  // the end of the story (v0.34): the table that's always had one empty chair, right under the Great Tree; Santa's
+  // sleigh by the road; and once Jack's had his letter, everybody at the party (Jack for good: it's his chair)
+  {
+    const f = add('feast', FEAST.x, FEAST.z, { rot: FEAST.rot, id: 'feast' }), at = (lx, lz) => [f.x + lx * Math.cos(f.rot) + lz * Math.sin(f.rot), f.z - lx * Math.sin(f.rot) + lz * Math.cos(f.rot)];
+    add('santaSleigh', DELVES.palace.door.x, DELVES.palace.door.z, { rot: Math.PI - 0.25, id: 'santaSleigh' });
+    const guest = (id, name, model, lx, lz, more) => { const [x, z] = at(lx, lz); npcs.push({ id, name, model, look: 0, x, z, y: T.heightAt(x, z), rot: f.rot, noCol: true, show: 'party', ...more }); };
+    guest('jack_home', 'Jack Frost', 'jack', 0, FEAST.seat + 0.12, { show: 'friend', sit: 0.56, tagH: 2.75, talkR: 4.2 });
+    guest('party_santa', 'Santa', 'santa', 1.75, -1.55, { tagH: 2.55, talkR: 4 }); guest('party_mrsclaus', 'Mrs. Claus', 'mrsclaus', 3.2, -1.5, { tagH: 2.3, talkR: 4 });
+    guest('party_bjorn', 'Big Bjorn', 'bjorn', -1.95, -1.6, { tagH: 2.85, talkR: 4, big: 1 }); guest('party_grumbleton', 'Captain Grumbleton', 'walrus', -3.75, -1.55, { tagH: 2.6, talkR: 4, big: 1 });
+    guest('party_paw', 'Thunderpaw', 'thunderpaw', 1.2, -6.2, { tagH: 7.1, talkR: 5 });
+  }
 
   const stations = props.filter((p) => p.type === 'campfire' && p.station).map((p) => ({ x: p.x, z: p.z, y: p.y, r: 5.5, team: p.team || null }));
   const spawns = { freeRoam: [], peppermint: [], frost: [] };

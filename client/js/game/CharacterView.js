@@ -42,7 +42,7 @@ const SITS = {
   jingle: { body: 0.15, leg: 0.09, hip: 0.12, out: 0.06, up: -1.5, back: -0.2 }, frosty: { body: -0.06, leg: 0.12, hip: 0.19, out: 0.4, up: -1.25, back: -0.22 },
   flurry: { body: 0.1, leg: 0.17, hip: 0.22, out: 0.16, up: -1.38, back: -0.26 }, waddles: { body: 0.07, leg: 0.12, hip: 0.15, out: 0.2, up: -1.15, back: -0.16 },
   gingersnap: { body: 0.13, leg: 0.12, hip: 0.15, out: 0.04, up: -1.46, back: -0.12 }, sprinkles: { body: 0.12, leg: 0.11, hip: 0.13, out: 0.06, up: -1.48, back: -0.2 },
-  jack: { body: 0.36, leg: 0.12, hip: 0.11, out: 0.04, up: -1.3, back: -0.1 }, any: { body: 0.14, leg: 0.1, hip: 0.14, out: 0.06, up: -1.46, back: -0.2 },
+  jack: { body: 0.36, leg: 0.12, hip: 0.11, out: 0.04, up: -1.3, back: -0.1 }, jackfrost: { body: 0.36, leg: 0.12, hip: 0.11, out: 0.04, up: -1.3, back: -0.1 }, any: { body: 0.14, leg: 0.1, hip: 0.14, out: 0.06, up: -1.46, back: -0.2 },
 };
 const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
@@ -722,10 +722,6 @@ export class CharacterView {
     this.snowBits.forEach((n, i) => { n.visible = i < cold; });
     this.setCarrying(s.flags & FLAG.carrying ? (s.carryTeam || 'frost') : null);
     this.setSled(s.anim === ANIM.sled && !s.chair && !s.ride); // (ride: on a reindeer's back)
-    if (!!this.chairN !== !!s.chair) {
-      if (s.chair) { this.chairN = new Node(this.game.assets.cached('liftchair', () => { const g = new GB(); g.box(0, -0.05, 0.05, 1.2, 0.08, 0.6, '#d14b4b'); g.box(0, -0.05, -0.25, 1.2, 0.6, 0.06, '#d14b4b'); g.box(0.55, 0.5, -0.1, 0.05, 1.8, 0.05, C.iron); return g; }), this.game.mats.flat); this.chairN.setPos(0, 0.25, 0); this.root.add(this.chairN); }
-      else { this.root.remove(this.chairN); this.chairN = null; }
-    }
     // on the zipline: the trolley and its handle ride above your hands (for everyone who can see you)
     if (!!this.zipN !== (s.anim === ANIM.zip)) {
       if (s.anim === ANIM.zip) {

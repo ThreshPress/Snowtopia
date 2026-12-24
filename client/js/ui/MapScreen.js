@@ -2,6 +2,7 @@
 // live markers (you, friends, quest targets, battle objectives) and touch/mouse pan & zoom.
 // North (up) is -z, matching the minimap. Everything is drawn procedurally; nothing is downloaded.
 import { BARN } from '../../../shared/world/herd.js';
+import { FEAST } from '../../../shared/world/palace.js';
 import { BOWL } from '../../../shared/world/roll.js';
 import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
 import { getLayout } from '../../../shared/world/layout.js';
@@ -133,6 +134,8 @@ function landmarks(L) {
   { const c = L.props.find((p) => p.open === 'cabin'); if (c) out.push({ x: c.x, z: c.z, icon: 'house', fill: '#a5563a', name: 'The Family Cabin' }); }
   out.push({ x: BARN.x, z: BARN.z, icon: 'calf', fill: '#b8323c', name: 'The Stables' });
   if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
+  if (L.delves && L.delves.palace) { const d = L.delves.palace.door; out.push({ x: d.x, z: d.z, icon: 'sled', fill: '#b8323c', name: "Santa's sleigh" }); }
+  out.push({ x: FEAST.x, z: FEAST.z, icon: 'gift', fill: '#d9902f', name: 'The festival table' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
   for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || 'Summit telescope' });

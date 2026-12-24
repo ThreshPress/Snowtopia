@@ -37,6 +37,9 @@ import { ballStats, throwCooldown, LAUNCHER_IDS, POWERS, reloadTime, respawnDela
 import { BOT_LINES } from '../../../shared/content/quests.js';
 import { ballistic, clamp, wrapAngle } from '../../../shared/math.js';
 import { getLayout, clampArena } from '../../../shared/world/layout.js';
+import { FEAST } from '../../../shared/world/palace.js';
+import { PalaceFlight } from './PalaceFlight.js';
+const AT_PARTY = new Set(['santa', 'mrsclaus', 'bjorn', 'grumbleton', 'thunderpaw']);
 import { zipPoint, zipLength, ZIP_HANG } from '../../../shared/world/zipline.js';
 import { CIRCLES } from '../../../shared/world/castle.js';
 import { computeEnv, blendWeather } from '../world/Sky.js';
@@ -65,7 +68,7 @@ export class Game {
     this.alive = true; this.ended = false;
     this.ghostMat = new Material({ transparent: true, alpha: 0.55, castShadow: false, depthWrite: false, toon: 0, rim: 1 });
     this.explore = new ExploreView(this);
-    this.delve = new DelveView(this);
+    this.delve = new DelveView(this); this.flight = new PalaceFlight(this);
     this.guide = new Guide(this);
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
@@ -478,7 +481,7 @@ export class Game {
     if (m.k === 'cocoa') { this.effects.sparkle(pos[0], pos[1] + 1.2, pos[2], [1, 0.75, 0.5], 14, 0.6); this.audio.play('slurp', { pos }); }
     if (m.k === 'candy') { this.effects.sparkle(pos[0], pos[1] + 1, pos[2], [1, 0.3, 0.4], 18); this.audio.play('zoom', { pos }); }
     if (m.k === 'mallow') this.audio.play('boing', { pos });
-    if (m.k === 'frenzy' || m.k === 'leap' || m.k === 'slide' || m.k === 'trap' || m.k === 'fort') this.audio.play('ability', { pos, pitch: { frenzy: 1.2, leap: 1.0, slide: 0.9, trap: 0.8, fort: 0.7 }[m.k] });
+    if (m.k === 'frenzy' || m.k === 'leap' || m.k === 'slide' || m.k === 'trap' || m.k === 'fort' || m.k === 'icefan') this.audio.play('ability', { pos, pitch: { frenzy: 1.2, leap: 1.0, slide: 0.9, trap: 0.8, fort: 0.7 }[m.k] });
     if (m.k === 'slow' && m.src === 'drift') {
       // snowed in: powder heaps up round their boots
       this.effects.puff(pos[0], pos[1] + 0.1, pos[2], 0.7, 10);
@@ -613,11 +616,20 @@ export class Game {
   on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); }
   // Is a villager there for you? Some only turn up once you've done something: Thunderpaw comes down to the
   // lumber camp after you've cheered him up; Bjorn waits by the Steamspring once it's flowing again (v0.24)
+  // is everybody still at the festival table? From when Jack gets his letter till ten minutes after he's told you about
+  // his chair (or as long as you're standing there)
+  partyOn() { const q = this.quests && this.quests.palace; if (q && !q.done) return true; const m = this.me && this.me.m; return performance.now() < (this.partyTill || 0) || (!!this.partyTill && !!m && Math.hypot(m.x - FEAST.x, m.z - FEAST.z) < 40); }
   npcShown(n) {
     if (n.herd) return this.herd.pipHome(); // (Pip's off looking for the others with you, or up in the air)
+    // (nobody's in two places at once: while the party's on, that's where they all are)
+    if (AT_PARTY.has(n.id) && (this.profile.data.collected || []).includes('scrap_5') && this.partyOn()) return false;
     if (!n.show) return true;
     if (n.show === 'won') { const s = this.delve && this.delve.st[n.delve]; return !!(s && s.w); }
-    return (this.profile.data.collected || []).includes('delve_' + n.show);
+    const have = this.profile.data.collected || [];
+    // the party (v0.34): Jack's at the festival table for good; the others stay till it's over
+    if (n.show === 'friend') return have.includes('scrap_5') && !(this.me && this.me.info.char === 'jackfrost'); // (unless you're being him yourself)
+    if (n.show === 'party') return have.includes('scrap_5') && this.partyOn();
+    return have.includes('delve_' + n.show);
   }
   on_col(m) {
     this.profile.addCollected(m.id);
@@ -730,13 +742,21 @@ export class Game {
   // the Room moved you (to a friend, or to the castle circles)
   on_tp(m) {
     const me = this.me; if (!me) return;
-    this.effects.puff(me.m.x, me.m.y, me.m.z, 0.8, 18);
+    this.effects.puff(me.m.x, me.m.y, me.m.z, 0.8, 18); const wasY = me.m.y;
     me.m = newMover(m.p[0], m.p[1], m.p[2]); me.yaw = m.yaw; me.riding = null; me.zip = null; me.m.sled = false; this.harbour.stop();
     this.endScope && this.endScope();
     this.rig.yaw = m.yaw; this.rig.pitch = -0.12;
     this.effects.puff(m.p[0], m.p[1], m.p[2], 0.8, 18); this.audio.play('poof', { vol: 0.6 });
     if (this.world_view.trolley) this.world_view.trolley.visible = true;
     this.ui.irisIn();
+    // (Santa's sleigh: the ride there, if you like that sort of thing)
+    const at = delveAt(m.p[0], m.p[1], m.p[2]); if (at && at.D.door.kind === 'sleigh' && at.lz < 12 && this.ui.fancy && wasY < POCKET_MIN_Y) this.flight.start(at.D); else if (at && at.D.door.kind === 'sleigh' && at.lz < 12) this.delve.landed();
+  }
+  // the very end of the story: once Jack's said his piece, the last card (with the tree behind it); everybody in this
+  // world gets the shooting stars (the Room sends those)
+  on_theend(m) {
+    this.partyTill = performance.now() + 600000; this.audio.play('fanfare', { vol: 0.7 }); if (!this.me || m.id !== this.me.id) return;
+    const wait = () => { if (this.alive === false) return; if (this.ui.dlgEl) return setTimeout(wait, 300); if (this.ui.fancy) this.cine = { orbit: 1, t: 0, dur: 1e9 }; this.ui.theEnd(this); }; setTimeout(wait, 900);
   }
   // A boss walks on: the camera swings over to them for a couple of seconds with their name up, then comes back to
   // you. (They can't throw or be hurt yet: the Room gives them a moment.) A tap skips it.
@@ -749,6 +769,8 @@ export class Game {
   }
   cineCam(dt) {
     const c = this.cine, b = c.p, cam = this.cam, me = this.me.m; c.t += dt;
+    if (c.fly) { c.fly.camera(dt, cam); return; }
+    if (c.orbit) { const a = FEAST.rot + Math.sin(c.t * 0.13 + 0.6) * 0.55, r = 8.2 - Math.sin(c.t * 0.09) * 0.8, x = FEAST.x + Math.sin(a) * r, z = FEAST.z + Math.cos(a) * r, y = this.world.T.heightAt(x, z) + 2.7; cam.pos.splice(0, 3, x, y, z); cam.target.splice(0, 3, FEAST.x, this.world.T.heightAt(FEAST.x, FEAST.z) + (innerWidth > innerHeight ? -0.9 : 0.2), FEAST.z); cam.fov = 1.05; this.env.shadowCenter = [FEAST.x, me.y, FEAST.z]; return; }
     if (c.t >= c.dur || !this.players.has(b.info.id)) { this.cine = null; return; }
     const S = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, k = Math.min(S(c.t / 0.55), S((c.dur - c.t) / 0.45)), h = b.view.height || 1.8;
     const dx = me.x - b.x, dz = me.z - b.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz) + 0.35 - c.t * 0.12;
@@ -872,7 +894,7 @@ export class Game {
     this.updateRemotes(dt);
     this.updateEnts(dt);
     this.explore.update(dt);
-    this.delve.update(dt);
+    this.delve.update(dt); this.flight.update(dt);
     this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
@@ -905,7 +927,8 @@ export class Game {
     // a telescope sees through the haze (that's what it's for)
     if (this.scope) { this.env.fogDensity *= 0.3; this.env.snowDensity *= 0.3; }
     // down in a delve: no snow falling and only a little haze (the big caverns would look washed out in the day's fog)
-    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.outdoors() ? 1.12 : 0.98) : starlit > 0.5 ? 1.32 : undefined; // (lamplight, a little brighter than outdoors)
+    if (this.delve && this.delve.pocket && this.delve.starry()) this.env.aurora = Math.max(this.env.aurora, 1.25);
+    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.starry() ? 1.3 : this.delve.outdoors() ? 1.12 : 0.98) : starlit > 0.5 ? 1.32 : undefined; // (lamplight, a little brighter than outdoors)
     if (this.delve && this.delve.pocket) { this.env.fogDensity *= 0.35; this.env.snowDensity = 0; this.env.gusts = 0; }
     // (out on the lighthouse's gallery the last of the light comes from high up, so shadows fall right under whoever's
     // flying over; the sunset stays where it is in the sky)
@@ -1050,6 +1073,8 @@ export class Game {
       if (Math.abs(d) > 0.05) this.rig.yaw += clamp(d, -0.9, 0.9) * Math.min(1, dt * 2.4);
       return;
     }
+    // (the giant: keep it in view between its goes, unless you're looking round yourself)
+    const big = this.delve.watch(); if (big) { const d = wrapAngle(Math.atan2(big[0] - m.x, big[1] - m.z) - this.rig.yaw); this.rig.yaw += clamp(d, -1.2, 1.2) * Math.min(1, dt * 1.7); this.rig.pitch += (0.02 - this.rig.pitch) * Math.min(1, dt * 1.2); return; }
     const mag = Math.hypot(inp.mx, inp.mz), sp = Math.hypot(m.vx, m.vz);
     if (mag > 0.2 && sp > 1 && !m.sled) {
       const d = wrapAngle(Math.atan2(m.vx, m.vz) - this.rig.yaw);
@@ -1074,7 +1099,7 @@ export class Game {
     const me = this.me, ab = ABILITIES[CHARACTERS[me.info.char].ability];
     if (!ab || me.abilityCd > 0 || me.frozen || this.state !== 'playing') return;
     me.abilityCd = ab.cd; me.abilityMax = ab.cd;
-    this.send({ t: 'ability', yaw: this.rig.yaw });
+    this.send({ t: 'ability', yaw: this.rig.yaw, pitch: Math.round(this.rig.pitch * 100) / 100 });
     if (this.coach) this.coach.event('power');
     if (ab.id === 'leap' || ab.id === 'slide') this.send({ t: 'move' });
     if (ab.id === 'leap') { me.m.vx = Math.sin(this.rig.yaw) * ab.fwd; me.m.vz = Math.cos(this.rig.yaw) * ab.fwd; me.m.vy = ab.up; me.m.grounded = false; me.m.sled = false; this.effects.puff(me.m.x, me.m.y, me.m.z, 0.8, 16); }
@@ -1101,7 +1126,7 @@ export class Game {
   toggleBuild() {
     const me = this.me;
     if (me.building) { this.cancelBuild(); return; }
-    if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
+    if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'palace' ? 'No building in here: Jack\'s only just polished the floor!' : at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
     me.building = { piece: this.lastPiece || 'block', rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0 };
     this.audio.play('click');
@@ -1168,6 +1193,8 @@ export class Game {
       if (ok) return pref;
       this.lockPref = null;
     }
+    // the giant's glowing crystals (they aren't anybody, so they aren't in the list of players)
+    for (const q of this.delve.crystals()) { const dx = q.x - me.m.x, dz = q.z - me.m.z, d = Math.hypot(dx, dz) || 1; if (d < 34 && Math.acos(clamp((dx * fx + dz * fz) / d, -1, 1)) < 1.05) return q; }
     const prev = this.lockTarget && this.players.get(this.lockTarget.id) === this.lockTarget ? this.lockTarget : null;
     const cand = [];
     for (const p of this.players.values()) {
@@ -1188,7 +1215,7 @@ export class Game {
     return null;
   }
   isEnemy(p) {
-    if (!this.me) return false;
+    if (!this.me || p.info.boss === 'show') return false; // (Jack, up on his giant's shoulder or down in his heap of snow: it's the crystals you aim at)
     if (p.info.imp) return true;
     if (this.mode.teams) return p.team !== this.me.team;
     return this.mode.pvp && Math.hypot(p.x, p.z) > TRUCE_RADIUS;
@@ -1510,9 +1537,9 @@ export class Game {
     const carryTeam = me.team === 'peppermint' ? 'frost' : 'peppermint';
     const counter = (this.counterUntil || 0) > this.now;
     const myLook = (aiming || me.charge > 0) && this.aimPoint ? this.aimPoint : this.lookFor(me, m.x, m.z, me.yaw);
-    const seat = this.sky.on ? this.sky.mySeat() : null; // (up on Pip's back)
+    const fly = this.flight.on && this.flight.p, seat = this.sky.on ? this.sky.mySeat() : fly ? this.flight.seat() : null; // (up on Pip's back, or in Santa's sleigh)
     if (me.riding) this.world_view.riders.push([m.x, m.y, m.z, me.yaw]);
-    me.view.update(dt * (this.vs ?? 1), { look: myLook, ride: !!seat, x: seat ? seat[0] : m.x, y: seat ? seat[1] : m.y, z: seat ? seat[2] : m.z, vx: m.vx, vz: m.vz, yaw: me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded, anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
+    me.view.update(dt * (this.vs ?? 1), { look: fly ? null : myLook, ride: !!seat && !fly, x: seat ? seat[0] : m.x, y: seat ? seat[1] : m.y, z: seat ? seat[2] : m.z, vx: fly ? 0 : m.vx, vz: fly ? 0 : m.vz, yaw: fly ? this.flight.yaw : me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded || !!fly, anim: fly ? ANIM.sled : anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding || !!fly, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
     this.frozenFx(me, dt); this.ghostTrail(me, dt * (this.vs ?? 1));
     // a counter ready to go: icy sparkles swirl round you until you throw it
     if (counter && !this.effects.auras.has('counter')) {
@@ -1564,7 +1591,7 @@ export class Game {
       // frozen/thawed come straight from the server's messages; the interpolated snapshots lag a moment behind
       const anim = p.frozen ? ANIM.frozen : p.anim === ANIM.frozen ? ANIM.idle : p.anim;
       const lift = p.anim === ANIM.sled && !p.ridden && this.world_view.onLift(p.x, p.y, p.z); if (lift && near) this.world_view.riders.push([p.x, p.y, p.z, p.yaw]);
-      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, ride: !!p.ridden, chair: lift, x: p.x, y: p.ridden ? p.y + this.sky.seatOf(p.ridden.size) : p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
+      if (near) { p.view.update(dt * (this.vs ?? 1), { look: Math.hypot(p.x - this.cam.pos[0], p.z - this.cam.pos[2]) < 30 ? this.lookFor(p, p.x, p.z, p.yaw) : null, ride: !!p.ridden, chair: lift || p.info.boss === 'show', x: p.x, y: p.ridden ? p.y + this.sky.seatOf(p.ridden.size) : p.y, z: p.z, vx: p.svx || 0, vz: p.svz || 0, yaw: p.yaw, pitch: p.pitch, speed: p.speed, vy: 0, grounded: p.anim !== ANIM.air, anim, flags: p.flags, crouch: !!(p.flags & FLAG.crouch), warmth: p.warmth / (p.max || 100), charge: p.flags & FLAG.charging ? 0.6 : 0, carryTeam, side: p.flags & FLAG.left ? -1 : 1, lean: p.flags & FLAG.lean ? 1 : 0, block: !!(p.flags & FLAG.block) }); this.frozenFx(p, dt); this.ghostTrail(p, dt * (this.vs ?? 1)); }
       if (p.anim !== ANIM.air && p.anim !== ANIM.under && p.speed > 1.5 && p.anim !== ANIM.sled && near && Math.hypot(p.x - this.me.m.x, p.z - this.me.m.z) < 30) {
         const step = Math.floor(p.view.phase / Math.PI);
         if (step !== p.lastStep) { p.lastStep = step; this.effects.footprint(p.x, p.y, p.z, p.yaw, step % 2 ? 1 : -1); }
@@ -1829,6 +1856,7 @@ export class Game {
   }
 
   dispose() {
+    this.flight.dispose();
     this.alive = false;
     this.cancelBuild();
     for (const id of [...this.players.keys()]) this.removePlayer(id);

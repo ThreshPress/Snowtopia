@@ -1,10 +1,12 @@
 // Local player profile + settings (stored in this browser only; no account, no personal data).
 import { CAM_DIST } from './game/CameraRig.js';
 import { STARTER, COSMETICS, CONSUMABLES, LAUNCHERS, levelForXp } from '../../shared/content/items.js';
-import { PLAYABLE } from '../../shared/content/characters.js';
+import { PLAYABLE, CHARACTERS } from '../../shared/content/characters.js';
 import { randomName, cleanName } from '../../shared/names.js';
 import { ACHIEVEMENTS, masteryLevel, MASTERY_REWARDS, STARS } from '../../shared/content/progression.js';
 import { isTouchDevice } from './engine/governor.js';
+
+const FREE = PLAYABLE.filter((c) => !CHARACTERS[c].unlock); // (everybody you can start as)
 
 const KEY = 'snowtopia.profile.v1';
 const isTouch = isTouchDevice(); // phones and tablets, iPads with a keyboard too
@@ -32,13 +34,13 @@ export class Profile {
     if (!Array.isArray(this.data.seenL)) this.data.seenL = [...(this.data.launchers || [])];
     // launchers that no longer exist (or are never held) drop out of old saves
     this.data.launchers = (this.data.launchers || []).filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden);
-    if (!PLAYABLE.includes(this.data.char)) this.data.char = 'jingle';
+    if (!PLAYABLE.includes(this.data.char) || (CHARACTERS[this.data.char].unlock && !(this.data.collected || []).includes(CHARACTERS[this.data.char].unlock))) this.data.char = 'jingle';
     this.isNew = !d;
     // a new player starts as a random character (change it any time from the title screen)
     // (test pages always start as Jingle, or `&char=<id>`: how high and fast you go depends on who you are)
     if (this.isNew) {
       const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search), c = q.get('char');
-      this.data.char = q.has('test') ? (PLAYABLE.includes(c) ? c : 'jingle') : PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)]; this.save();
+      this.data.char = q.has('test') ? (PLAYABLE.includes(c) ? c : 'jingle') : FREE[Math.floor(Math.random() * FREE.length)]; this.save();
     }
   }
   defaults() {

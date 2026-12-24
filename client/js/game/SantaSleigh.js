@@ -8,7 +8,8 @@ import { DEER, deerKey } from '../../../shared/world/herd.js';
 
 const RED = '#d62f42', GOLD = '#f3bd3a', WOOL = '#fff6ea';
 
-function buildSleigh() {
+// (solo: without Santa in it, for when it's parked)
+export function buildSleigh(solo = false) {
   const g = new GB();
   // the body: a deep scoop, high at the back, curling over at the front (side walls between two curves)
   const top = [[-1.55, 1.75], [-1.2, 1.5], [-0.7, 1.02], [0.2, 0.78], [0.95, 0.86], [1.42, 1.28], [1.5, 1.62]], bot = [[-1.45, 0.72], [-1.2, 0.34], [-0.7, 0.16], [0.2, 0.12], [0.95, 0.2], [1.36, 0.62], [1.5, 1.62]];
@@ -24,6 +25,7 @@ function buildSleigh() {
   // the sack, full to bursting, and what's sticking out of it
   blob(g, { c: [0, 1.0, -0.75], r: [0.62, 0.78, 0.55], seg: 22, rings: 16, col: (d) => mixc('#8a5a34', '#b98455', 0.5 + d[1] * 0.5), e: SURF.FABRIC, push: (d) => 1 + 0.05 * Math.sin(d[0] * 9 + d[1] * 5) });
   for (const [x, y, z, s, c, r] of [[-0.25, 1.62, -0.7, 0.34, '#3ddc84', 0.4], [0.22, 1.7, -0.85, 0.3, '#3d9bff', -0.3], [0.05, 1.86, -0.6, 0.24, '#b56bff', 0.7]]) { g.pushT(x, y, z, r, 0.1, r * 0.3); g.box(0, 0, 0, s, s, s, c, { jitter: 0 }); g.box(0, -0.005, 0, s + 0.012, s + 0.012, s * 0.2, GOLD, { jitter: 0 }); g.pop(); }
+  if (solo) return g;
   // himself, one arm up
   blob(g, { c: [0, 1.1, 0.3], r: [0.44, 0.52, 0.42], seg: 24, rings: 16, col: RED, e: SURF.FABRIC });
   latheS(g, [[0.41, 1.0], [0.45, 0.98], [0.45, 0.88], [0.41, 0.86]], { seg: 24, col: '#2b2430', e: SURF.GLOSS, c: [0, 0, 0.3] });
@@ -46,7 +48,7 @@ export class SantaSleigh {
   fly(from, to, dur) {
     this.from = from; this.to = to; this.dur = dur; this.t = 0; this.node.visible = true; for (const q of this.team) this.node.remove(q.n); this.team = []; if (this.reins) { this.node.remove(this.reins); this.reins = null; }
     this.mat ||= new Material({ toon: 0, rim: 1, spec: 0.25, char: 1, castShadow: false });
-    if (!this.body) { this.body = new Node(this.geo('body', buildSleigh), this.mat); this.node.add(this.body); }
+    if (!this.body) { this.body = new Node(this.geo('body', () => buildSleigh()), this.mat); this.node.add(this.body); }
     this.want = this.crew(); const calf = this.want[0] === 'calf'; this.gap = calf ? 1.75 : 2.35; this.k = calf ? 0.8 : 1;
   }
   update(dt) {

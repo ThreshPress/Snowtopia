@@ -10,6 +10,7 @@ import { C } from '../palette.js';
 import { DOOR_H, tileGrid } from '../../../../shared/world/delves.js';
 import { buildCave } from './hollow.js';
 import { buildTower } from './lighthouse.js';
+import { buildPalaceRooms } from './palace.js';
 
 const TAU = Math.PI * 2, WALL = 0.5;
 const mixHex = (a, b, t) => { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.map((v, i) => Math.round((v + (B[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
@@ -435,6 +436,7 @@ function dress(L, D) {
 export function buildDelve(D) {
   if (D.style === 'cave') return buildCave(D); // Thunderpaw's Hollow (hollow.js)
   if (D.style === 'tower') return buildTower(D); // the lighthouse (lighthouse.js)
+  if (D.style === 'palace') return buildPalaceRooms(D); // the Frost Palace (palace.js), room by room
   const L = { main: new GB(), ice: new GB(), glow: new GB() };
   shell(L, D); dress(L, D); icicles(L, D); lanterns(L, D);
   if (D.stair) stairs(L, D);
