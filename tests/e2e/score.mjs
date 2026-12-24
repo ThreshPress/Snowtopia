@@ -51,8 +51,8 @@ await night(1); await run(12); const N = await cueIs('night'); ok('after dark it
 await night(0); await run(2);
 await p.evaluate(() => window.__put(92, 15)); await run(12); const L = await cueIs('lake'); ok('the lake has skating music', L.yes, L);
 // -- a scuffle with real imps
-const F = await p.evaluate(() => { const g = window.__snowtopia.game, I = [...g.transport.room.players.values()].filter((q) => q.imp && !q.mob && !q.frozen && q.m.y < 200 && Math.hypot(q.m.x, q.m.z) > 40)[0]; window.__put(I.m.x + 4, I.m.z + 3); return [I.id, I.m.x, I.m.z]; });
-await run(14, 'window.__me.warmth = 100');
+// (beside a different one each time: they duck behind the castle's walls)
+let F; for (let k = 0; k < 5; k++) { F = await p.evaluate((k) => { const g = window.__snowtopia.game, I = [...g.transport.room.players.values()].filter((q) => q.imp && !q.mob && !q.frozen && q.m.y < 200 && Math.hypot(q.m.x, q.m.z) > 40), q = I[k % I.length]; window.__put(q.m.x + 4, q.m.z + 3); return [q.id, q.m.x, q.m.z]; }, k); await run(8, 'window.__me.warmth = 100'); if (await p.evaluate(() => window.__snowtopia.game.score.fight)) break; }
 const S = await cueIs('scuffle', 4000); ok('imps throwing at you start a scuffle', S.yes, { S, F }); ok('with drums under it', S.e >= 1.2, S);
 await p.evaluate(() => { window.__put(0, 12); }); await run(22, 'window.__me.warmth = 100'); const S2 = await cueIs('home'); ok('and it settles again once you have got away', S2.yes, S2);
 // -- frozen: heard through the ice

@@ -1,7 +1,7 @@
 // The authoritative game simulation for one room. Pure JS with no DOM or Node APIs:
 // it runs on the Node server, inside the browser for solo play, and on the host
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
-import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES } from '../constants.js';
+import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
@@ -306,7 +306,7 @@ export class Room {
     return {
       t: 'welcome', you: p.id, token: p.token, code: this.code, mode: this.mode.id, time: r2(this.time), day: this.dayOffset, weather: this.weather,
       players: [...this.players.values()].map((q) => this.pub(q)), ents,
-      chests: [...this.chests].filter(([, c]) => c.open).map(([id]) => id),
+      chests: [...this.chests].filter(([, c]) => c.open).map(([id]) => id), refill: Object.fromEntries([...this.chests].filter(([, c]) => c.open).map(([id, c]) => [id, Math.ceil(c.t - this.time)])), // (refill: seconds till each fills up again)
       presents: [...this.presents].filter(([, c]) => !c.alive).map(([id]) => id),
       shards: [...this.shards], treeLit: this.treeLit, scores: this.scores, timeLeft: Math.ceil(this.timeLeft), state: this.state, ot: this.overtime,
       obj: Object.values(this.objectives), inv: this.inv(p), pos: [r2(p.m.x), r2(p.m.y), r2(p.m.z)], yaw: p.yaw, round: this.round,
@@ -824,7 +824,7 @@ export class Room {
   }
 
   ballHitsCollider(b, c) {
-    if (c.dtarget) this.delve.ballHit(b, c);
+    if (c.dtarget || c.perch !== undefined) this.delve.ballHit(b, c);
     if (c.target) {
       const owner = this.players.get(b.owner);
       this.broadcast({ t: 'fx', k: 'target', id: c.target });
@@ -1054,10 +1054,10 @@ export class Room {
     if (this.chests.has(id)) {
       const st = this.chests.get(id), c = this.L.chests.find((q) => q.id === id);
       if (st.open || this.mode.loot !== 'world') return;
-      // a hideout stash opens only once you're really up there with it
-      if (c.tier === 'stash' ? !(this.near(p, c.x, c.z, 2.7) && Math.abs(p.m.y - c.y) < 1.5) : !this.near(p, c.x, c.z, 3.6, c.y)) return;
-      st.open = true; st.t = this.time + 240;
-      this.broadcast({ t: 'chest', id, open: true, by: p.id });
+      // a hideout stash opens only once you're really up there with it (a sloping roof puts you a little below or above it)
+      if (c.tier === 'stash' ? !(this.near(p, c.x, c.z, 3.3) && Math.abs(p.m.y - c.y) < (c.low || 1.3) + 0.25) : !this.near(p, c.x, c.z, 3.6, c.y)) return;
+      st.open = true; st.t = this.time + CHEST.refill;
+      this.broadcast({ t: 'chest', id, open: true, by: p.id, left: CHEST.refill });
       if (c.tier === 'stash') this.explore.openStash(p, c);
       else {
         const loot = rollLoot('chest_' + c.tier, this.rand);

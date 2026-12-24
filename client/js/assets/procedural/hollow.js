@@ -180,6 +180,12 @@ function gorge(L, D) {
 }
 function slopes(L, D) {
   const g = L.main, r = roomOf(D, 'slopes');
+  // Thunderpaw's great footprints up the middle, between Bjorn's trail flags: seen from across the gorge the bare slope
+  // filled the doorway like a wall of ice (v0.36). They lie flat on the snow and stand clear of the snowslides' lanes
+  { const s0 = [41, 1.4], s1 = [58, 7.4], k = (s1[1] - s0[1]) / (s1[0] - s0[0]), tilt = -Math.atan(k), at = (z) => s0[1] + (z - s0[0]) * k;
+    for (let i = 0; i < 6; i++) { const z = 42.6 + i * 2.5, x = (i % 2 ? 0.55 : -0.75), sd = '#8fa9d6', sd2 = '#7f9bcd'; g.pushT(x, at(z) + 0.03, z, 0, tilt); g.cyl(0, 0, -0.08, 0.34, 0.34, 0.015, 12, sd, { jitter: 0, bevel: 0, top: sd }); g.cyl(0, 0.004, 0.26, 0.3, 0.3, 0.015, 12, sd, { jitter: 0, bevel: 0, top: sd }); for (let t = 0; t < 4; t++) g.cyl((t - 1.5) * 0.15, 0.006, 0.62 + Math.cos((t - 1.5) * 0.7) * 0.07, 0.08, 0.08, 0.015, 8, sd2, { jitter: 0, bevel: 0, top: sd2 }); g.pop(); }
+    for (const [x, z] of [[-1.35, 42.2], [1.15, 45.2], [-1.35, 48.6], [1.15, 52], [-1.35, 55.4]]) { const y = at(z); g.cyl(x, y - 0.2, z, 0.035, 0.045, 1.55, 6, '#6b4a30', { jitter: 0, bevel: 0 }); g.sphere(x, y + 1.38, z, 0.07, '#ffd76a', { detail: 0, jitter: 0 }); g.box(x + 0.24, y + 0.98, z, 0.46, 0.26, 0.03, '#d8323f', { jitter: 0, bevel: 0 }); }
+  }
   // the goats' lanes: grooves worn into the snow (where the snowslides come down), so you can see the danger
   for (const G of D.goats) for (let z = 41.5; z < G.z - 0.5; z += 0.9) { const y = floorAt(r, G.lane, z); g.pushT(G.lane, y + 0.015, z, 0, -Math.atan2(6, 17)); g.box(0, 0, 0, 1.5, 0.02, 0.7, SNOWS, { jitter: 0.03, bevel: 0 }); g.pop(); }
   // rocks and frozen bushes along the edges (out of the lanes), snow piled on the perches

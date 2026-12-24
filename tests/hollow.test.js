@@ -10,7 +10,8 @@ import { BOSS, BOSS_LINES } from '../shared/sim/delve.js';
 import { QUESTS, NPC_CHATTER } from '../shared/content/quests.js';
 import { CHARACTERS, PLAYABLE } from '../shared/content/characters.js';
 import { LAUNCHERS, COSMETICS } from '../shared/content/items.js';
-import { rng } from '../shared/math.js';
+import { rng, ballistic } from '../shared/math.js';
+import { ballStats } from '../shared/sim/rules.js';
 
 const H = DELVES.hollow, W = DELVES.workshop;
 function mkRoom(o = {}) {
@@ -311,4 +312,21 @@ test('the second scrap is its own: having the first does not count; latecomers c
   assert.ok(!st(room).active && !st(room).won && !st(room).open.g1 && st(room).plugs.every((n) => n === 0));
   const L = room.L.delves.hollow;
   assert.ok(room.world.dynamic.has(L.gates.g1.id) && !room.world.dynamic.has(L.decks.g1.id), 'the bridge is up again');
+});
+
+
+// ------------------------------------------------------------------ v0.36: played with real snowballs
+test('the gorge: snowballs fly over the gap both ways before the tree comes down, but nobody can walk or jump across', () => {
+  const { room } = mkRoom({ thief: false }), p = questReady(room); enter(room, p); ticks(room, 10); assert.ok(!st(room).open.g1);
+  // straight at each imp, from the near edge, as the screen throws it
+  const ids = [...st(room).imps[0]], bs = ballStats('jingle', 'snowball', 0); let hits = 0; assert.equal(ids.length, 3);
+  for (const id of ids) { const q = room.players.get(id), home = { ...q.m }; for (let k = 0; k < 6 && q.warmth > 40; k++) { putL(p, 1, 20.5, 0); p.warmth = 100; p.frozen = false; q.m = { ...home }; q.invuln = 0; if (q.brain) q.brain.throwT = 9; const o = [p.m.x, p.m.y + 1.35, p.m.z], v = ballistic(...o, q.m.x, q.m.y + 0.7, q.m.z, bs.maxSpeed * 0.98, bs.g, false), w = q.warmth; room.doThrow(p, 'snowball', o, v, 0, 500 + k); for (let i = 0; i < 30; i++) { q.m.x = home.x; q.m.z = home.z; room.tick(0.033); } if (q.warmth < w || q.frozen) hits++; } }
+  assert.ok(hits >= 3, 'hits: ' + hits);
+  // but the wall of air still stops people: run and double-jump at it, in the world everyone shares
+  const m = newMover(...dw(H, 0, 3.4, 25)); let far = -99; for (let i = 0; i < 240; i++) { moveCharacter(m, { mx: 0, mz: 1, jump: i % 14 === 1 }, 1 / 60, room.world, { speed: 1.4 }); if (i === 0) m.y = H.origin[1] + 3.2; far = Math.max(far, m.z - H.origin[2]); } assert.ok(far < H.gates.g1.z + 0.6, 'stopped at ' + far.toFixed(2));
+});
+
+test('the Cliff Kickers: anybody pointing right at one and throwing from the slope below makes it hop off', () => {
+  const { room } = mkRoom({ thief: false }), p = questReady(room); enter(room, p); room.delve.openGate(H, 'g1'); const r = roomOf(H, 'slopes'), bs = ballStats('jingle', 'snowball', 0); let n = 0, ok = 0;
+  H.goats.forEach((G, i) => { for (const lx of [-3.5, 0, 3.5]) for (const lz of [42, 47, 52]) { st(room).goats[i].scared = 0; const [x, y, z] = dw(H, lx, floorAt(r, lx, lz) + 0.02, lz); put(p, x, y, z); p.invuln = 9; p.warmth = 100; p.frozen = false; const o = [x, y + 1.35, z], v = ballistic(...o, H.origin[0] + G.x, H.origin[1] + G.y + 0.6, H.origin[2] + G.z, bs.maxSpeed * 0.98, bs.g, false); room.doThrow(p, 'snowball', o, v, 0, 900 + n); for (let k = 0; k < 40 && !(st(room).goats[i].scared > room.time); k++) room.tick(0.033); n++; if (st(room).goats[i].scared > room.time) ok++; } }); assert.equal(ok, n);
 });

@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.35.0';
+export const VERSION = '0.36.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // world spans -150..150 on X and Z
@@ -51,6 +51,8 @@ export const HEAVY = { charge: 0.95, knock: 3 };
 export const STREAM = { push: 2.4, every: 0.15, burst: 0.4, snowed: 1.0, gap: 0.3, slow: 1.0, blockCost: 0.12 };
 // Thawing a frozen friend: stand close for THAW.need seconds (two friends thaw faster). Everyone who helped
 // shares the reward; two or more together earn a team bonus, and each rescuer gets a little warmth back.
+// treasure chests: they fill up again after this long; walk right up to one (auto) and it opens by itself
+export const CHEST = { refill: 240, auto: 1.9 };
 export const THAW = { need: 1.6, radius: 2.4, xp: 25, teamBonus: 10, warmGift: 15 };
 // Number of funny ice-block poses; the server picks one per freeze so everyone sees the same one.
 export const FREEZE_POSES = 7;

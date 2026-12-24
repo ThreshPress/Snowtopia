@@ -60,6 +60,8 @@ await p.evaluate(() => {
   // a real snowball at a spot in the world: the camera's own aim, the real throw
   window.__aimAt = (x, y, z) => { for (let k = 0; k < 9; k++) { const c = g.cam.pos, d = Math.hypot(x - c[0], z - c[2]); g.rig.yaw = Math.atan2(x - c[0], z - c[2]); g.rig.pitch = Math.atan2(y - c[1], d) + d * 0.004; a.stepFrames(5, 1 / 60); } };
   window.__throwAt = (x, y, z, n = 50) => window.__quiet(() => { window.__aimAt(x, y, z); const q = window.__me(); g.lockTarget = null; g.me.ammo.snowball = 6; g.me.reload = 0; q.ammo.snowball = 6; q.reloadT = 0; q.lastThrow = -9; g.fire(0); window.__run(n); });
+  // keep throwing real snowballs at whoever's left of a group of imps, from where you stand; how many it took
+  window.__clear = (ids, max = 80) => { let n = 0; while (n < max) { const left = [...ids].map((id) => window.__room.players.get(id)).filter((q) => q && !q.frozen); if (!left.length) break; const me = window.__me().m; left.sort((u, v) => Math.hypot(u.m.x - me.x, u.m.z - me.z) - Math.hypot(v.m.x - me.x, v.m.z - me.z)); const q = left[0], ft = Math.hypot(q.m.x - me.x, q.m.z - me.z) / 27, z = window.__me(); z.warmth = z.maxWarmth; z.frozen = false; g.me.frozen = false; window.__throwAt(q.m.x + (q.m.vx || 0) * ft, q.m.y + 0.7, q.m.z + (q.m.vz || 0) * ft, 24); n++; } return n; };
   // (long stretches play without drawing: the software GPU would be minutes behind)
   window.__quiet = (fn) => { const r = a.render; a.render = () => {}; try { return fn(); } finally { a.render = r; } };
   // walk (with the left thumb) through a list of local spots; how far along the list you got
@@ -85,9 +87,10 @@ ok('the flight: up, three shots, and you get the controls back on the steps', fl
 // ---- 2. the steps and the mirrors
 const st = await p.evaluate(() => {
   const a = window.__snowtopia, g = a.game, R = window.__room, S = window.__st(), out = { line: window.__guide().line, imps: S.imps[0].size };
-  for (const id of [...S.imps[0]]) { const q = R.players.get(id); q.invuln = 0; R.damage(q, 999, g.me.id, null, { x: q.m.x, y: q.m.y + 1, z: q.m.z }); } window.__me().warmth = 100; window.__quiet(() => window.__run(150)); out.open = S.open.g1; out.door = window.__V().palace.doorK;
+  window.__L(0, 2.4 * 0, 12, 0); { const m = g.me.m, y = g.world.groundAt(m.x, m.z, m.y + 4).y; for (const q of [m, window.__me().m]) q.y = y + 0.03; } a.stepFrames(6, 1 / 60); out.shots = window.__clear([...S.imps[0]], 120); void R; window.__me().warmth = 100; window.__quiet(() => window.__run(150)); out.open = S.open.g1; out.door = window.__V().palace.doorK;
   out.walk = window.__walk([[0, 16], [0, 24], [0, 29], [0.5, 32]], 1200); return out;
 });
+ok('the doormen go down to real snowballs, cookies and all', st.shots >= 4 && st.shots < 120, JSON.stringify(st.shots));
 ok('the doormen give up and the great doors swing open', /doormen/.test(st.line) && st.imps === 4 && st.open && st.door > 0.8, JSON.stringify(st)); ok('up the steps and in, with the left thumb', JSON.stringify(st.walk).includes('4'), JSON.stringify(st.walk)); await shot('3-mirrors');
 const mi = await p.evaluate(() => {
   const a = window.__snowtopia, g = a.game, R = window.__room, S = window.__st(), D = window.__H, V = window.__V().palace, out = { n: 0, line: window.__guide().line, label: g.guide.obj && g.guide.obj.label };

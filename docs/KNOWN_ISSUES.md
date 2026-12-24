@@ -1,5 +1,7 @@
-# Known issues and limits (v0.35)
+# Known issues and limits (v0.36)
 
+- **Chests are shared** (v0.36): in a family world, one that somebody else has just opened is empty for everybody for four minutes (it says so).
+- **Two-thumb buttons were checked with Chrome's own touch events**, not on a real iPhone or iPad (v0.36).
 - **Nobody has listened to the new score on a phone speaker yet** (v0.35). It was balanced by measuring (loudness of every piece and part, tuning of every instrument, notes that rub), not by ear.
 - **The first few seconds** (v0.35): the instruments are made on the device, a little each frame. On a slow phone a new place's tune can come in a few seconds late the first time; the old one carries on until it's ready.
 - **The least able phones play it without the hall's echo** (v0.35: 4 processor cores or fewer, 3 GB of memory or less, or when automatic quality has gone most of the way down): a drier sound, about half the work.

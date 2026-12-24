@@ -237,3 +237,10 @@ export function levelForXp(xp) {
   while (xp >= need && lvl < 50) { xp -= need; lvl++; need = 120 + (lvl - 1) * 70; }
   return { level: lvl, into: xp, need };
 }
+// what each launcher's good at, in a few words (under its name when you switch to it, and in the Backpack)
+export const LAUNCHER_TIPS = {
+  snowball: 'Hold to pack it harder', slingshot: 'Long range, flat and straight', bauble: 'Bounces twice', popper: 'Sprays tiny pellets', candycane: 'Boings along, then bursts',
+  blizzard: 'Six wild snowballs at once', precision: 'Fast and dead straight', cannon: 'Enormous, with a big splash', golden: 'Hits hard and sparkles', goo: 'Sticky: slows them right down',
+  puck: 'Skips along the snow', boomerang: 'Comes back: catch it!', fan: 'Whoosh! Pushes everyone back', roller: 'Rolls along and grows', globe: 'Over walls, then pops into six',
+  blower: 'Hold for a cone of powder', comet: 'Flies on through two people', santa: 'Rapid, bouncy, warms friends',
+};

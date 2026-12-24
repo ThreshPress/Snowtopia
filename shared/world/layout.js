@@ -733,7 +733,7 @@ function buildLayout() {
       ['h_belfry', bx, bz, 'belfry', 'Belfry Loft'], ['h_owl', owl.x + 0.5, owl.z - 0.3, 'owl', "Owl's Nook"],
       ['h_hollow', hx, hz, 'hollow', 'Crystal Hollow'], ['h_perch', perch.x - 0.6, perch.z + 0.7, 'perch', 'Aurora Perch'],
       ['h_roof', 5, -63, 'roof', 'Toy Works Rooftop'], ['h_star', plat.x + 0.4, plat.z + 0.6, 'starfall', 'Starfall Plateau'],
-    ].forEach(([id, x, z, hid, name], i) => chests.push({ id, x, z, y: topY(x, z), tier: 'stash', hid, name, rot: faceTo(x, z, 0, 0) + i * 0.3 }));
+    ].forEach(([id, x, z, hid, name], i) => chests.push({ id, x, z, y: topY(x, z), tier: 'stash', hid, name, rot: faceTo(x, z, 0, 0) + i * 0.3, ...(hid === 'roof' ? { low: 2.2 } : {}) })); // (low: how far below or above it you can be: the roof slopes away from it)
   }
 
   // ===== Presents (random, respawning) =====

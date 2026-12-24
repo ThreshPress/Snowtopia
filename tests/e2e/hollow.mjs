@@ -56,6 +56,13 @@ await p.evaluate(() => {
   window.__V = () => g.delve.v.hollow;
   window.__prompt = () => { g.updateInteract(0.016); return g.prompt ? g.prompt.label : null; };
   window.__guide = () => { g.guide.t = 0; a.stepFrames(2, 1 / 60); return { line: g.guide.line || '', obj: g.guide.obj ? g.guide.obj.label : '', quest: document.getElementById('quest').innerText }; };
+  // a real snowball at a spot in the world: the camera's own aim, the real throw (v0.36: these used to call the Room's
+  // hit code directly, and never noticed that a snowball couldn't get across the gorge)
+  window.__quiet = (fn) => { const r = a.render; a.render = () => {}; try { return fn(); } finally { a.render = r; } };
+  window.__throwAt = (x, y, z, c = 0, n = 45) => window.__quiet(() => { for (let k = 0; k < 7; k++) { const e = g.cam.pos, d = Math.hypot(x - e[0], z - e[2]); g.rig.yaw = Math.atan2(x - e[0], z - e[2]); g.rig.pitch = Math.atan2(y - e[1], d); a.stepFrames(4, 1 / 60); } const q = window.__me(); q.warmth = q.maxWarmth; q.frozen = false; g.me.ammo.snowball = 6; g.me.reload = 0; q.ammo.snowball = 6; q.reloadT = 0; q.lastThrow = -9; g.lockTarget = null; g.aimPoint = [x, y, z]; g.fire(c); a.stepFrames(n, 1 / 60); });
+  // keep throwing at whoever's left of a group of imps, from where you stand, the way a thumb does it: turn towards one,
+  // let the lock-on take him, pack it, let go. How many it took
+  window.__clear = (ids, c = 1, max = 60) => window.__quiet(() => { let n = 0; g.settings.set('aimAssist', true); while (n < max) { const left = [...ids].map((id) => g.players.get(id)).filter((q) => q && !q.frozen); if (!left.length) break; const m = g.me.m; left.sort((u, v) => Math.hypot(u.x - m.x, u.z - m.z) - Math.hypot(v.x - m.x, v.z - m.z)); const q = left[0], z = window.__me(); z.warmth = z.maxWarmth; z.frozen = false; g.me.frozen = false; for (let k = 0; k < 4; k++) { const e = g.cam.pos; g.rig.yaw = Math.atan2(q.x - e[0], q.z - e[2]); g.rig.pitch = Math.atan2(q.y + 0.8 - e[1], Math.hypot(q.x - e[0], q.z - e[2])); a.stepFrames(4, 1 / 60); } g.me.ammo.snowball = 6; g.me.reload = 0; z.ammo.snowball = 6; z.reloadT = 0; z.lastThrow = -9; g.computeAim(); g.fire(c); a.stepFrames(30, 1 / 60); n++; } return n; });
   // chapter 1 done (the Icebound Workshop), as the Room sees it and as this device does
   const me = window.__me();
   for (const q of ['welcome', 'icebound']) me.quests[q] = { step: 3, n: 0, done: true, got: [] };
@@ -111,14 +118,15 @@ await shot('2-arrive');
 // ---- 3. the gorge: the pine stands, the gap is shut in your own physics; freeze the imps, TIMBER, walk across
 const gorge = await p.evaluate(() => {
   const a = window.__snowtopia, g = a.game, room = g.transport.room, me = window.__me();
-  window.__L(1, 0, 16.5, -0.1); g.rig.pitch = 0.02; window.__run(30);
+  window.__L(1, 0, 19.5, 0); g.rig.pitch = 0.02; window.__run(30);
   const before = { wall: g.world.dynamic.has('dg_hollow_g1'), trunk: g.world.dynamic.has('dg_hollow_g1_x0'), deck: g.world.dynamic.has('dd_hollow_g1') };
-  for (const id of [...window.__st().imps[0]]) { const q = room.players.get(id); q.invuln = 0; room.damage(q, 999, me.id, null, { x: q.m.x, y: q.m.y + 1, z: q.m.z }); }
+  const throws = window.__clear([...window.__st().imps[0]]), stayed = me.m.z - window.__H.origin[2]; void room;
   window.__run(240); // (a frozen imp poofs after a moment, then the pine takes a second and a half to come down)
   const G = window.__V().gates.g1;
   const after = { wall: g.world.dynamic.has('dg_hollow_g1'), trunk: g.world.dynamic.has('dg_hollow_g1_x0'), deck: g.world.dynamic.has('dd_hollow_g1'), fall: G.fall, rx: +G.n.rot[0].toFixed(2), stump: G.stump.visible };
-  return { before, after, guide: window.__guide() };
+  return { before, after, throws, stayed, guide: window.__guide() };
 });
+ok('real snowballs get across the gap and freeze the imps from your side', gorge.throws >= 3 && gorge.throws < 50 && gorge.stayed < 22.5, JSON.stringify([gorge.throws, gorge.stayed]));
 ok('before: the gap is shut and the pine stands (in your own physics too)', gorge.before.wall && gorge.before.trunk && !gorge.before.deck, JSON.stringify(gorge.before));
 ok('freezing the imps fells the pine across the gap: the log is in your physics, the stump is left', !gorge.after.wall && !gorge.after.trunk && gorge.after.deck && gorge.after.fall === 1 && gorge.after.rx > 1.3 && gorge.after.stump, JSON.stringify(gorge.after));
 ok('the helper says to cross the log bridge', /log bridge/i.test(gorge.guide.line), JSON.stringify(gorge.guide));
@@ -139,9 +147,8 @@ const goats = await p.evaluate(() => {
   window.__L(-1, 3.0, 45, 0.3); g.rig.pitch = 0.3; window.__run(240);
   const V = window.__V(), seen = V.goats.map((q) => q.n.visible), slides = V.slides.length;
   const guide = window.__guide();
-  const c = room.world.query(H.origin[0] + H.goats[0].x, H.origin[2] + H.goats[0].z, 1, []).find((q) => q.dtarget === 'goat' && q.i === 0);
-  room.ballHitsCollider({ owner: me.id, w: 'snowball', c: 0 }, c); window.__run(90);
-  return { seen, slides, guide, gone: V.goats[0].gone, hidden: !V.goats[0].n.visible, other: V.goats[1].n.visible };
+  void room; void me; let n = 0; while (n < 6 && !V.goats[0].gone) { window.__throwAt(H.origin[0] + H.goats[0].x, H.origin[1] + H.goats[0].y + 0.7, H.origin[2] + H.goats[0].z); n++; } window.__run(60);
+  return { n, seen, slides, guide, gone: V.goats[0].gone, hidden: !V.goats[0].n.visible, other: V.goats[1].n.visible };
 });
 ok('the Cliff Kickers stand on their perches and kick snowslides down the slope', goats.seen.every(Boolean) && goats.slides > 0, JSON.stringify(goats));
 ok('the helper says to climb the slope and shoo the goats', /slope/i.test(goats.guide.line) && /Kickers/.test(goats.guide.line), JSON.stringify(goats.guide));
@@ -193,10 +200,10 @@ const plugs = await p.evaluate(() => {
   const a = window.__snowtopia, g = a.game, room = g.transport.room, s = window.__st(), P = room.players.get(s.boss), me = window.__me(), H = window.__H;
   room.damage(P, 99999, me.id, null, { x: P.m.x, y: P.m.y + 2, z: P.m.z }); window.__run(30);
   const tired = { ph: s.phase, frozen: P.frozen, bar: document.getElementById('bossbar').innerText, guide: window.__guide() };
-  const plug = (i) => room.world.query(H.origin[0] + H.plugs[i].x, H.origin[2] + H.plugs[i].z, 1, []).find((q) => q.dtarget === 'plug' && q.i === i);
-  room.ballHitsCollider({ owner: me.id, w: 'snowball', c: 1 }, plug(0)); a.stepFrames(10, 1 / 60);
+  const plug = (i) => { P.m.x = H.origin[0]; P.m.z = H.origin[2] + 107.5; window.__L(H.plugs[i].x * 0.55 + 2, 15.4, H.plugs[i].z + 3.5, 0); a.stepFrames(4, 1 / 60); window.__throwAt(H.origin[0] + H.plugs[i].x, H.origin[1] + 15.4 + 0.5, H.origin[2] + H.plugs[i].z, 1); };
+  plug(0); a.stepFrames(10, 1 / 60);
   const cracked = window.__V().plugs[0].cr.visible;
-  room.ballHitsCollider({ owner: me.id, w: 'snowball', c: 1 }, plug(0)); window.__run(40);
+  plug(0); window.__run(40);
   const popped = { gone: window.__V().plugs[0].gone, hidden: !window.__V().plugs[0].n.visible, bar: document.getElementById('bossbar').innerText };
   return { tired, cracked, popped };
 });

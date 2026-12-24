@@ -299,27 +299,38 @@ export function buildChest(tier) {
   const body = tier === 'crystal' ? C.iceDeep : tier === 'gold' ? '#c7902c' : C.wood;
   const trim = tier === 'crystal' ? C.iceLight : tier === 'gold' ? '#fff2b0' : C.gold;
   const e = tier === 'wood' ? 0 : EMIT.GLOW;
-  base.box(0, 0, 0, 1.1, 0.55, 0.7, body);
-  for (const x of [-0.45, 0.45]) base.box(x, 0, 0, 0.08, 0.57, 0.72, trim, { jitter: 0, e: tier === 'crystal' ? e : 0 });
+  base.box(0, 0, 0, 1.1, 0.55, 0.7, body, { top: tier === 'crystal' ? '#1d3f63' : '#32241a' }); // (dark inside, once the treasure's gone)
+  for (const x of [-0.45, 0.45]) base.box(x, 0, 0, 0.09, 0.54, 0.73, trim, { jitter: 0, e: tier === 'crystal' ? e : 0 });
   base.box(0, 0.25, 0.36, 0.16, 0.18, 0.04, trim, { jitter: 0, e });
-  base.box(0, 0.44, 0, 0.98, 0.1, 0.6, '#ffe48a', { e: EMIT.GLOW, jitter: 0 });
-  // lid pivots at back top edge (z=-0.35, y=0.55)
-  lid.pushT(0, 0, 0.35, 0, Math.PI / 2).cyl(0, -0.55, 0, 0.35, 0.35, 1.1, 8, body, { a0: 0 }).pop();
-  for (const x of [-0.45, 0.45]) lid.pushT(x, 0, 0.35, 0, 0, Math.PI / 2).cyl(0, -0.045, 0, 0.36, 0.36, 0.09, 8, trim, { jitter: 0 }).pop();
-  return { base, lid, lidPivot: [0, 0.55, -0.35] };
+  const fill = treasure('#ffe48a', '#ffc93c'); // (the treasure: it sinks away once it's been opened)
+  // the lid: a rounded one, seven boards bent over the box from front to back, with straps, two rounded ends and a latch.
+  // It turns on the back top edge (z = -0.35, y = 0.55). (Until v0.36 it was a barrel lying crossways: a shut chest
+  // looked broken, or already open)
+  const R = 0.35, n = 7, arc = (x, r, w, t, col, o) => { for (let k = 0; k < n; k++) { const th = ((k + 0.5) / n) * Math.PI; lid.pushT(x, Math.sin(th) * r, 0.35 + Math.cos(th) * r, 0, Math.PI / 2 - th).box(0, -t, 0, w, t, 2 * r * Math.tan(Math.PI / 2 / n) + 0.012, col, { bevel: 0, ...o }).pop(); } };
+  arc(0, R, 1.1, 0.05, body, { jitter: 0.03 });
+  for (const x of [-0.45, 0.45]) arc(x, R + 0.02, 0.09, 0.05, trim, { jitter: 0, e: tier === 'crystal' ? e : 0 });
+  for (const x of [-0.525, 0.525]) for (const [y, h, d] of [[0, 0.14, 0.64], [0.13, 0.11, 0.53], [0.23, 0.09, 0.32]]) lid.box(x, y, 0.35, 0.045, h, d, body, { bevel: 0, jitter: 0 });
+  lid.box(0, -0.04, 0.705, 0.14, 0.13, 0.05, trim, { jitter: 0, e });
+  return { base, lid, fill, lidPivot: [0, 0.55, -0.35] };
+}
+// a heap of something shiny, to go in the top of a chest
+function treasure(glow, coin) {
+  const g = new GB(); g.box(0, 0.5, 0, 0.92, 0.12, 0.54, glow, { e: EMIT.GLOW, jitter: 0 });
+  for (const [x, y, z, r] of [[-0.24, 0.62, 0.06, 0.13], [0.2, 0.62, -0.05, 0.15], [0.02, 0.63, 0.12, 0.11], [0.36, 0.61, 0.12, 0.09], [-0.36, 0.61, -0.12, 0.09]]) g.sphere(x, y, z, r, coin, { detail: 0, sy: 0.7, jitter: 0.04, e: EMIT.GLOW });
+  return g;
 }
 // a hideout stash: a plum treasure box tied up with a glowing gold ribbon and a star on top
 function buildStash(base, lid) {
   const body = '#6d3a9c', trim = '#ffd75a';
-  base.box(0, 0, 0, 1.0, 0.6, 0.72, body);
-  base.box(0, 0, 0, 0.14, 0.62, 0.74, trim, { jitter: 0, e: EMIT.GLOW });
-  base.box(0, 0, 0, 1.02, 0.62, 0.12, trim, { jitter: 0, e: EMIT.GLOW });
-  base.box(0, 0.5, 0, 0.9, 0.08, 0.62, '#fff2b0', { e: EMIT.GLOW, jitter: 0 });
+  base.box(0, 0, 0, 1.0, 0.6, 0.72, body, { top: '#24123a' });
+  for (const z of [-0.36, 0.36]) base.box(0, 0, z, 0.14, 0.6, 0.03, trim, { jitter: 0, e: EMIT.GLOW });
+  for (const x of [-0.5, 0.5]) base.box(x, 0, 0, 0.03, 0.6, 0.12, trim, { jitter: 0, e: EMIT.GLOW });
+  const fill = treasure('#fff2b0', '#ffd75a');
   lid.box(0, 0, 0.36, 1.06, 0.2, 0.78, body, { jitter: 0 });
   lid.box(0, 0.002, 0.36, 0.15, 0.21, 0.8, trim, { jitter: 0, e: EMIT.GLOW });
   for (const sgn of [-1, 1]) lid.pushT(sgn * 0.12, 0.28, 0.36, 0, 0, sgn * 0.7).sphere(0, 0, 0, 0.11, trim, { detail: 0, sx: 1.7, e: EMIT.GLOW }).pop();
   lid.pushT(0, 0.5, 0.36, 0, Math.PI / 2); star(lid, 0.17, 0.06, trim, EMIT.GLOW); lid.pop();
-  return { base, lid, lidPivot: [0, 0.6, -0.36] };
+  return { base, lid, fill, lidPivot: [0, 0.6, -0.36] };
 }
 export function buildSnowflake(g, col = C.gold, r = 0.42) {
   for (let i = 0; i < 6; i++) {

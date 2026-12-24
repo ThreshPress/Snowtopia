@@ -341,10 +341,10 @@ export function delveColliders(D) {
   if (D.stair) { const s = D.stair; bx(s.x - s.w / 2, s.x + s.w / 2, R[0].z0, R[0].z0 + s.d, -1, R[0].h); }
   for (const p of D.props || []) bx(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2, (p.y || 0) - 1, (p.y || 0) + p.h);
   for (const p of D.pillars || []) col.push(circle(ox + p.x, oz + p.z, p.r, oy - 1, oy + roomTop(roomAt(D, p.z)), { delve: D.id }));
-  for (const l of D.ledges || []) { const r = roomAt(D, (l.z0 + l.z1) / 2); bx(l.x0, l.x1, l.z0, l.z1, roomLo(r) - 1, l.y); }
+  for (const l of D.ledges || []) { const r = roomAt(D, (l.z0 + l.z1) / 2); const k = (D.goats || []).findIndex((q) => q.x > l.x0 && q.x < l.x1 && q.z > l.z0 && q.z < l.z1); bx(l.x0, l.x1, l.z0, l.z1, roomLo(r) - 1, l.y, k >= 0 ? { perch: k } : undefined); } // (perch: whose shelf it is)
   for (const w of D.walks || []) bx(w.x0, w.x1, w.z0, w.z1, w.y - 0.4, w.y, w.ice ? { ice: true } : null);
   for (const P of D.pads || []) col.push(circle(ox + P.x, oz + P.z, 0.95, oy + P.y - 1, oy + P.y + 0.25, { delve: D.id, pad: padLaunch(D, P), board: 1 }));
-  for (const [i, g] of (D.goats || []).entries()) col.push(circle(ox + g.x, oz + g.z, 0.75, oy + g.y, oy + g.y + 1.5, { delve: D.id, dtarget: 'goat', i }));
+  for (const [i, g] of (D.goats || []).entries()) col.push(circle(ox + g.x, oz + g.z, 1.1, oy + g.y - 1.4, oy + g.y + 1.9, { delve: D.id, dtarget: 'goat', i })); // (generous: thrown from below, half of the good shots used to thump into the rock under its hooves. Those count too now: see perch)
   for (const [i, pl] of (D.plugs || []).entries()) { const y = roomY(roomOf(D, D.arena.room)); col.push(circle(ox + pl.x, oz + pl.z, 0.85, oy + y, oy + y + 1.1, { delve: D.id, dtarget: 'plug', i })); }
   if (D.cannon) { const c = D.cannon; col.push(circle(ox + c.x, oz + c.z, c.r, oy - 1, oy + c.h, { delve: D.id, dtarget: 'cannon' })); }
   // the lighthouse: the spiral's flights and landings, railings, screens, the seals (bop: where they knock a ball to),
@@ -371,7 +371,7 @@ export function delveColliders(D) {
       // shut: a wall of air at the far lip (nobody gets across till the log is down) and the standing tree;
       // open: the log, from the near edge up to the far ledge
       const r = roomAt(D, g.z);
-      gates[id] = box(ox + (r.x0 + r.x1) / 2, oz + g.z + 0.3, r.x1 - r.x0, 0.6, oy + gy, oy + gy + 6, 0, more);
+      gates[id] = box(ox + (r.x0 + r.x1) / 2, oz + g.z + 0.3, r.x1 - r.x0, 0.6, oy + gy, oy + gy + 6, 0, { ...more, soft: 1 }); // (soft: it stops people, never snowballs. You have to be able to hit the imps over there!)
       extra[id] = [circle(ox + g.tree[0], oz + g.tree[1], 0.45, oy + (g.nearY || 0) - 0.5, oy + (g.nearY || 0) + 7, { ...more, trunk: 1 })];
       decks[id] = rp(g.x0, g.x1, g.near, g.z + 0.5, (g.nearY || 0) + 0.12, gy + 0.08, { deck: id });
     }

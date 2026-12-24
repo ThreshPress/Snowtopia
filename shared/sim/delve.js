@@ -219,7 +219,7 @@ export class Delves {
   // a snowball hit something of a delve's: the frozen ribbon cannon thaws a bit with every hit; a Cliff Kicker
   // scampers off for a while; a steam vent's ice plug cracks (packed throws only, once Thunderpaw is worn out)
   ballHit(b, c) {
-    if (!this.on || !c.dtarget) return;
+    if (!this.on || (!c.dtarget && !(c.perch !== undefined && b.y > c.y1 - 2))) return; // (a goat's shelf, hit just under its hooves: close enough to make it jump)
     if (c.dtarget === 'igloo') return this.room.packIgloo(b);
     const D = DELVES[c.delve], s = this.st[D.id], owner = this.room.players.get(b.owner);
     if (!s || !s.active || !owner || owner.bot) return;
@@ -229,7 +229,7 @@ export class Delves {
       s.cannon = Math.min(D.cannon.need, s.cannon + D.cannon.perHit * k);
       if (s.cannon >= D.cannon.need) { this.fx(D, 'cannon'); this.openGate(D, D.cannonGate); }
       else this.sync(D);
-    } else if (c.dtarget === 'goat') this.goatHit(D, c.i, owner);
+    } else if (c.dtarget === 'goat' || c.perch !== undefined) this.goatHit(D, c.perch ?? c.i, owner);
     else if (c.dtarget === 'plug') this.plugHit(D, c.i, owner, b);
     else if (c.dtarget === 'bell') this.ring(D, c.i, owner, b);
     else if (c.dtarget === 'mirror') mirrorHit(this, D, c.i, owner);

@@ -437,13 +437,14 @@ export class WorldView {
     // chests
     const geos = {};
     for (const c of this.L.chests) {
-      if (!geos[c.tier]) { const b = buildChest(c.tier); geos[c.tier] = { base: this.geo(b.base), lid: this.geo(b.lid), pivot: b.lidPivot }; }
+      if (!geos[c.tier]) { const b = buildChest(c.tier); geos[c.tier] = { base: this.geo(b.base), lid: this.geo(b.lid), fill: this.geo(b.fill), pivot: b.lidPivot }; }
       const G = geos[c.tier];
       const n = new Node(G.base, this.mats.props); n.setPos(c.x, c.y, c.z); n.setRot(0, c.rot, 0);
       const lid = new Node(G.lid, this.mats.props); lid.setPos(...G.pivot);
-      n.maxDist = lid.maxDist = 110; // far away their beacon shows where they are
-      n.add(lid); this.root.add(n);
-      this.chests.set(c.id, { n, lid, open: false, ang: 0, c });
+      const fill = new Node(G.fill, this.mats.props);
+      n.maxDist = lid.maxDist = fill.maxDist = 110; // far away their beacon shows where they are
+      n.add(lid); n.add(fill); this.root.add(n);
+      this.chests.set(c.id, { n, lid, fill, open: false, ang: 0, c, t: 0 });
     }
     // collectibles
     const sf = new GB(); buildSnowflake(sf);
@@ -501,7 +502,10 @@ export class WorldView {
     this.presents.count = i;
   }
   setPresentAlive(id, alive) { if (this.presentAlive.get(id) === alive) return; this.presentAlive.set(id, alive); this.refreshPresents(); }
-  setChestOpen(id, open) { const c = this.chests.get(id); if (c) c.open = open; }
+  // (just: it was already open when you got here, so there's nothing left in it to see)
+  setChestOpen(id, open, just) { const c = this.chests.get(id); if (c) { if (open !== c.open) c.t = just ? 9 : 0; c.open = open; if (!open) { c.fill.visible = true; c.fill.setPos(0, 0, 0); } } }
+  // (a battle has no treasure of its own: chests standing about that never open would only be in the way)
+  showChests(on) { for (const c of this.chests.values()) c.n.visible = !!on; }
   setCollectibleVisible(id, vis) { const r = this.collectibles.get(id); if (!r) return; r.vis = vis; if (r.n) r.n.visible = vis; }
   wobbleTarget(id) { const t = this.targets.get(id); if (t) t.t = 1; }
 
@@ -577,6 +581,8 @@ export class WorldView {
     for (const ch of this.chests.values()) {
       const want = ch.open ? -1.9 : 0;
       if (Math.abs(ch.ang - want) > 0.001) { ch.ang += (want - ch.ang) * Math.min(1, dt * 6); ch.lid.setRot(ch.ang, 0, 0); }
+      // the treasure's yours: the glow in the box sinks away, and an open box looks empty
+      if (ch.open && ch.fill.visible) { ch.t += dt; const k = Math.max(0, 1 - Math.max(0, ch.t - 0.9) / 0.7); if (k <= 0) ch.fill.visible = false; else ch.fill.setPos(0, (k - 1) * 0.3, 0); }
     }
     for (const tg of this.targets.values()) {
       if (tg.t > 0) { tg.t = Math.max(0, tg.t - dt * 1.5); tg.n.setRot(Math.sin(tg.t * 20) * tg.t * 0.3, tg.rot, Math.cos(tg.t * 17) * tg.t * 0.2); }

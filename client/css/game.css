@@ -930,7 +930,7 @@ body.noanim .wp-b{animation:none}
 }
 .cine #msgs{opacity:0}#msgs{transition:opacity .25s}
 /* a menu is open: answers to what you tap there show over it; the rest waits */
-.side:has(.modal) #msgs{z-index:25}.side:has(.modal) #msgs .fix{visibility:hidden}
+.side:has(.modal) #msgs{z-index:25}/* (but not over the Backpack, the quest list or the menu itself: there's nothing to answer, and they'd hide it) */.side:has(.modal:is([data-k=inv],[data-k=quests],[data-k=tmenu])) #msgs{z-index:6}.side:has(.modal) #msgs .fix{visibility:hidden}
 
 /* the race strip on the Fjord Run (v0.31) */
 #hud.racing .zonechip{display:none}
@@ -974,3 +974,36 @@ body.noanim .wp-b{animation:none}
 @keyframes tepop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 .theend.calm *,.theend.calm{animation:none}
 .char.locked .dot{filter:brightness(.45) saturate(.5)}.char.locked b{opacity:.75}
+
+/* --- v0.36: buttons that say what they do, hints, what to do now --- */
+.prompt *{pointer-events:none}
+.prompt.note,body.touch .prompt.note{background:rgba(20,32,74,.78);color:#dfe9ff;font-weight:600;font-size:13px}.prompt.note .tap{display:grid;place-items:center;width:26px;height:26px;opacity:.75}.prompt.note .tap svg{width:16px;height:16px}
+/* the launcher you've just switched to: its picture, its name and what it's good at, over the button for a moment */
+.wtag{display:none}
+body.touch .wtag{display:flex;position:absolute;left:50%;bottom:calc(54px + var(--safe-b));transform:translate(-50%,8px);align-items:center;gap:9px;padding:6px 14px 6px 7px;border-radius:16px;background:rgba(14,24,60,.88);box-shadow:inset 0 0 0 2px var(--rar,#fff),0 4px 16px rgba(10,20,60,.35);color:#fff;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;max-width:92vw}
+body.touch .wtag.on{opacity:1;transform:translate(-50%,0)}
+.wtag .ic,.inv .ic{flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.1);box-shadow:0 0 0 2px var(--rar,#fff)}
+.wtag .ic{width:34px;height:34px}.wtag .ic svg{width:26px;height:26px}
+.wtag b{display:block;font-size:15.5px;line-height:1.15}.wtag small{display:block;font-size:12px;line-height:1.2;color:#cfdcff}
+.wtag i{font-style:normal;font-size:11.5px;font-weight:700;color:#a9bbe8;margin-left:3px}
+body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
+/* the Backpack: every launcher with the same picture as its button */
+.invh{display:flex;align-items:center;gap:9px}.invh>span:last-child{min-width:0}
+.inv .ic{width:38px;height:38px}.inv .ic svg{width:28px;height:28px}
+.inv .wtip{display:block;margin-top:6px;color:#e6eeff}
+/* a hint for somebody who's stuck */
+.toast.hintcard{display:flex;gap:9px;align-items:flex-start;text-align:left;max-width:min(420px,86vw)}
+.hintcard svg{flex:none;width:22px;height:22px;color:var(--gold)}.hintcard b{display:block;font-size:.86em;color:#ffe08a}.hintcard span{display:block}
+.side #msgs .toast.hintcard{display:flex;background:rgba(30,40,92,.9);box-shadow:inset 3px 0 0 var(--gold),0 3px 12px rgba(10,20,60,.28);animation-duration:9s;animation-name:sideHint}
+@keyframes sideHint{0%{opacity:0;transform:translateX(-28px)}4%,95%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-16px)}}
+/* what to do now: the top of the menu, and the top of the quest list */
+.tm-now{display:flex;align-items:center;gap:11px;width:100%;margin:0 0 10px;padding:10px 13px;border:0;border-radius:14px;background:rgba(255,201,60,.16);box-shadow:inset 0 0 0 2px rgba(255,201,60,.55);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.tm-now svg{flex:none;width:26px;height:26px;color:var(--gold)}.tm-now span{flex:1;min-width:0}.tm-now small{display:block;color:#ffe08a;font-size:12px;font-weight:700}.tm-now b{display:block;font-size:15px;line-height:1.25}.tm-now i{font-style:normal;font-weight:800;color:var(--gold);white-space:nowrap}
+.qnow{margin:4px 0 12px;padding:11px 14px 12px;border-radius:14px;background:rgba(255,201,60,.14);box-shadow:inset 0 0 0 2px rgba(255,201,60,.5);text-align:left}
+.qnow small{display:block;color:#ffe08a;font-size:12.5px;font-weight:700}.qnow b{display:block;font-size:17px;line-height:1.25;margin:2px 0 0}
+.qhow{margin:7px 0 0;padding:0 0 0 18px;color:#dfe9ff;font-size:14px;line-height:1.35}.qhow li{margin:3px 0}.qrow .qhow{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.wtag{transition:none}}
+.inv{display:flex;flex-direction:column;justify-content:flex-start}
+/* (a phone on its side: the four bars two by two, so more launchers fit) */
+@media (max-height:480px){.inv{padding:10px}.inv .mini-stats{grid-template-columns:1fr 1fr;gap:3px 10px}.inv .mini-stats div{grid-template-columns:42px 1fr;font-size:10.5px}.invh b{font-size:14.5px;line-height:1.15}.invh small{font-size:11.5px}.inv .wtip{font-size:12.5px;line-height:1.25;margin-top:5px}.inv .perk{margin-top:5px;font-size:11px}}
+@media (max-width:480px){.qrow.qfol{flex-wrap:wrap}.qrow.qfol>div{flex:1 1 100%}.qrow.qfol .btn{margin-left:auto;padding-top:6px;padding-bottom:6px}}

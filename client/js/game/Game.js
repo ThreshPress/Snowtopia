@@ -17,6 +17,8 @@ import { DelveView, scrapGeo } from './DelveView.js';
 import { RollView } from './RollView.js';
 import { HarbourView } from './HarbourView.js';
 import { ScoreDirector } from './ScoreDirector.js';
+import { Things } from './Things.js';
+import { Hints } from './Hints.js';
 import { HerdView } from './HerdView.js';
 import { SkyView } from './SkyView.js';
 import { MobView } from './MobView.js';
@@ -70,11 +72,11 @@ export class Game {
     this.ghostMat = new Material({ transparent: true, alpha: 0.55, castShadow: false, depthWrite: false, toon: 0, rim: 1 });
     this.explore = new ExploreView(this);
     this.delve = new DelveView(this); this.flight = new PalaceFlight(this);
-    this.guide = new Guide(this);
+    this.guide = new Guide(this); this.hints = new Hints(this);
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this); this.score = new ScoreDirector(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.score = new ScoreDirector(this); this.things = new Things(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -122,7 +124,8 @@ export class Game {
     Object.assign(this.me, { charge: 0, lastThrow: -9, seq: 0, reloadT: 0, abilityCd: 0, eff: {}, sendT: 0, building: null, riding: null, zip: null, scoopT: 0, snowPred: 0, slideT: 0, knock: null });
     this.applyInv(m.inv);
     for (const e of m.ents) this.addEnt(e);
-    for (const c of this.L.chests) this.world_view.setChestOpen(c.id, m.chests.includes(c.id));
+    for (const c of this.L.chests) this.world_view.setChestOpen(c.id, m.chests.includes(c.id), true);
+    this.things.welcome(m);
     for (const p of this.L.presents) this.world_view.setPresentAlive(p.id, !m.presents.includes(p.id) && this.mode.loot === 'world');
     this.shards = new Set(m.shards); this.treeLit = m.treeLit; this.world_view.setTreeLit(m.treeLit);
     this.refreshCollectibles();
@@ -540,7 +543,7 @@ export class Game {
   }
 
   on_chest(m) {
-    this.world_view.setChestOpen(m.id, m.open);
+    this.world_view.setChestOpen(m.id, m.open); this.things.on(m);
     const c = this.L.chests.find((q) => q.id === m.id);
     if (c && m.open) { this.effects.sparkle(c.x, c.y + 0.8, c.z, c.tier === 'crystal' ? [0.6, 0.9, 1] : [1, 0.85, 0.3], 40, 1.4); this.audio.play('chest', { pos: [c.x, c.y, c.z] }); }
   }
@@ -660,7 +663,7 @@ export class Game {
     if (m.k === 'weather') {
       this.weather = m.w; this.effects.setWeather(m.w);
       const say = { blizzard: 'A magical blizzard rolls in!', snow: 'Big fluffy snowflakes start to fall', flurries: 'A few snowflakes drift down', windy: 'The wind picks up! Watch the snow blow', clear: 'The clouds part. Blue skies!', sparkle: 'Diamond dust! The air is full of glitter' }[m.w];
-      if (say && !this.sky.on) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
+      if (say && !this.sky.on && !this.delve.pocket) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
     }
     if (m.k === 'santa') { this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
     this.explore.onEv(m);
@@ -899,7 +902,7 @@ export class Game {
     this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
-    this.guide.update(dt);
+    this.guide.update(dt); this.hints.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
     this.app.santa.update(dt);
@@ -1818,7 +1821,7 @@ export class Game {
     if (me.frozen || me.riding || me.zip || this.rails) return;
     if (this.scope) { this.prompt = { d: 0, label: 'Step back', icon: 'scope', act: () => this.endScope() }; return; }
     const near = (x, z, d, y) => Math.hypot(m.x - x, m.z - z) < d && (y === undefined || Math.abs(m.y - y) < 3);
-    const tryOpen = (id) => { const t = this.openTried.get(id) || 0; if (performance.now() - t > 1200) { this.openTried.set(id, performance.now()); this.send({ t: 'open', id }); } };
+    const tryOpen = (id) => this.tryOpen(id);
     // automatic pickups
     if (this.mode.loot === 'world') for (const p of this.L.presents) if (this.world_view.presentAlive.get(p.id) && near(p.x, p.z, 1.7, p.y)) tryOpen(p.id);
     for (const r of this.ents.values()) if ((r.e.k === 'gift' && r.t > 1.2) || r.e.k === 'pickup' || (r.e.k === 'power' && r.t > 1.2)) if (near(r.e.x, r.e.z, 1.9, r.e.y)) tryOpen(r.e.id);
@@ -1826,13 +1829,8 @@ export class Game {
     // button prompts
     const opts = [];
     { const s = this.home.spotFor(m); if (s !== undefined) opts.push({ d: 1.7, label: s ? 'Change the ' + s.name.toLowerCase() : 'Decorate the cabin', icon: 'hammer', act: () => this.ui.homeSheet(this, s && s.id) }); }
-    for (const n of this.L.npcs) if (!(n.herd && this.herd.canFly()) && near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), label: n.race ? 'Race the Waddle Gang' : 'Talk to ' + n.name, icon: n.race ? 'sled' : 'talk', act: () => (n.race ? this.ui.irisOut(() => this.send({ t: 'race', a: 'join' })) : this.send({ t: 'talk', npc: n.id })) });
-    if (this.mode.loot === 'world') for (const c of this.L.chests) {
-      if (this.world_view.chests.get(c.id).open) continue;
-      // a hideout stash pops open by itself the moment you make it up there
-      if (c.tier === 'stash') { if (Math.hypot(m.x - c.x, m.z - c.z) < 2.55 && Math.abs(m.y - c.y) < 1.3) tryOpen(c.id); continue; }
-      if (near(c.x, c.z, 3.0, c.y)) opts.push({ d: Math.hypot(m.x - c.x, m.z - c.z), label: 'Open ' + (c.tier === 'crystal' ? 'crystal chest' : c.tier === 'gold' ? 'golden chest' : 'chest'), icon: 'chest', act: () => tryOpen(c.id) });
-    }
+    for (const n of this.L.npcs) if (!(n.herd && this.herd.canFly()) && near(n.x, n.z, n.talkR || 3.6) && Math.abs(m.y - n.y) < 6 && this.npcShown(n)) opts.push({ d: Math.hypot(m.x - n.x, m.z - n.z), x: n.x, z: n.z, label: n.race ? 'Race the Waddle Gang' : 'Talk to ' + n.name, icon: n.race ? 'sled' : 'talk', act: () => (n.race ? this.ui.irisOut(() => this.send({ t: 'race', a: 'join' })) : this.send({ t: 'talk', npc: n.id })) });
+    this.things.prompts(opts, m);
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
     this.herd.prompts(opts, m);
@@ -1844,11 +1842,14 @@ export class Game {
       if (near(bx, bz, 1.9) && Math.abs(m.y - Z.deckY) < 1.2) opts.push({ d: 0.5, label: 'Ride the zipline', icon: 'lift', act: () => this.startZip() });
     }
     for (const tp of (this.telescopes ||= this.L.props.filter((q) => q.type === 'telescope'))) {
-      if (near(tp.x, tp.z, 2.2, tp.y)) opts.push({ d: Math.hypot(m.x - tp.x, m.z - tp.z), label: 'Look through the telescope', icon: 'scope', act: () => this.startScope(tp) });
+      if (near(tp.x, tp.z, 2.2, tp.y)) opts.push({ d: Math.hypot(m.x - tp.x, m.z - tp.z), x: tp.x, z: tp.z, label: 'Look through the telescope', icon: 'scope', act: () => this.startScope(tp) });
     }
-    opts.sort((a, b) => a.d - b.d);
-    this.prompt = opts[0] || null;
+    // the nearest one, but what you're facing counts for more than what's behind you
+    const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw), far = (o) => { if (o.x === undefined) return o.d; const dx = o.x - m.x, dz = o.z - m.z, l = Math.hypot(dx, dz) || 1; return o.d * (1.25 - 0.45 * (dx * fx + dz * fz) / l); };
+    let best = null, bs = Infinity; for (const o of opts) { const q = far(o); if (q < bs) { bs = q; best = o; } }
+    this.prompt = best;
   }
+  tryOpen(id) { const t = this.openTried.get(id) || 0; if (performance.now() - t > 1200) { this.openTried.set(id, performance.now()); this.send({ t: 'open', id }); } }
   collect(id) {
     const t = this.openTried.get('col:' + id) || 0;
     if (performance.now() - t < 1500) return;

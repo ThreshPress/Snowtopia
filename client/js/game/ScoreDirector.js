@@ -54,7 +54,7 @@ export class ScoreDirector {
     const g = this.g, me = g.me, m = me && me.m, s = { heat: this.heat, fight: this.fight, move: this.move }; if (!m) return s;
     const sp = Math.hypot(m.vx, m.vz), T = g.mode && g.mode.teams; s.sp = sp; s.theEnd = !!g.theEnd; this.move += (Math.min(1, sp / 3) - this.move) * Math.min(1, dt * (sp > 1 ? 0.8 : 0.22)); s.move = this.move;
     let foes = 0; if (this.heat > 0.05) for (const p of g.players.values()) if (!p.isMe && !p.frozen && g.isEnemy(p) && Math.hypot(p.x - m.x, p.z - m.z) < 24 && Math.abs(p.y - m.y) < 9) foes++;
-    this.heat = Math.max(0, this.heat - dt * (foes ? 0.16 : 0.55)); if (this.heat > 0.95) { this.fight = true; this.calmT = 0; } else if (this.fight && (this.heat <= 0.02 || !foes)) { this.calmT += dt; if (this.calmT > 2.5) this.fight = false; }
+    this.heat = Math.max(0, this.heat - dt * (foes ? 0.16 : 0.55)); if (this.heat > 0.85) { this.fight = true; this.calmT = 0; } else if (this.fight && (this.heat <= 0.02 || !foes)) { this.calmT += dt; if (this.calmT > 2.5) this.fight = false; }
     s.heat = this.heat; s.fight = this.fight;
     if (T) { s.teams = true; s.over = g.state === 'ended'; s.won = s.over && this.won; s.last = !!g.overtime || (g.timeLeft > 0 && g.timeLeft < 31); return s; }
     const dv = g.delve, inPocket = m.y > POCKET_MIN_Y, at = inPocket ? delveAt(m.x, m.y, m.z) : null, bi = dv && dv.bossInfo && dv.bossInfo();

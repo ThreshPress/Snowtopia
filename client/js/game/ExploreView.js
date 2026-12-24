@@ -183,7 +183,7 @@ export class ExploreView {
     this.g.ui.eventCard(this.cardInfo());
   }
   cardInfo() {
-    const e = this.ev; if (!e) return null;
+    const e = this.ev; if (!e || (this.g.delve && this.g.delve.pocket)) return null; // (down in a delve you've got enough on: it's up in the village, and will still be there after)
     const E = ROOM_EVENTS[e.id];
     return { icon: EVENT_ICON[e.id] || 'star', name: E.name, how: E.how.replace('{place}', e.place || 'the village'), p: e.p, goal: e.goal, t: Math.max(0, Math.ceil(e.until - this.g.now)) };
   }
@@ -192,8 +192,7 @@ export class ExploreView {
     if (m.k === 'start') {
       this.setEvent(m.e, true);
       const E = ROOM_EVENTS[m.e.id];
-      g.ui.banner(E.name + '!', E.how.replace('{place}', m.e.place || 'the village'));
-      g.audio.play('eventStart');
+      if (!(g.delve && g.delve.pocket)) { g.ui.banner(E.name + '!', E.how.replace('{place}', m.e.place || 'the village')); g.audio.play('eventStart'); }
       if (m.e.id === 'star') { this.star.pop = 1; g.effects.sparkle(m.e.x, m.e.y, m.e.z, GOLD, 60, 3); }
       return;
     }
@@ -226,7 +225,7 @@ export class ExploreView {
     if (m.k === 'end') {
       const id = m.id, E = ROOM_EVENTS[id];
       this.ev = null; g.ui.eventCard(null);
-      if (!m.ok) { this.star.n.visible = false; g.ui.toast(E.name + ': not this time! It will be back soon.', 'tip'); g.audio.play('eventFail'); return; }
+      if (!m.ok) { this.star.n.visible = false; if (g.delve && g.delve.pocket) return; g.ui.toast(E.name + ': not this time! It will be back soon.', 'tip'); g.audio.play('eventFail'); return; }
       g.audio.play('eventWin');
       this.discoverAt = performance.now(); // let the finale play before reward toasts and level-ups
       g.ui.banner('We did it! ' + E.name, m.top ? 'Biggest helper: ' + m.top + '. Party gifts for everyone!' : 'Party gifts for everyone!');
