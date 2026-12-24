@@ -1,34 +1,22 @@
-// Procedural audio: every sound effect and all music are synthesised with WebAudio, so the
-// game needs no audio files. Real recordings can replace any sound via the asset manifest
-// ("audio": {"sfx.throw": "audio/throw.ogg", "music.village": "audio/village.mp3"}).
+// Procedural audio: every sound effect is synthesised with WebAudio, so the game needs no audio files (real recordings
+// can replace any sound via the asset manifest: "audio": {"sfx.throw": "audio/throw.ogg"}). The music lives next door
+// (v0.35): the tunes in score.js, the instruments in instruments.js, the band in Conductor.js, and what gets played
+// when in game/ScoreDirector.js.
+import { Conductor } from './Conductor.js';
 
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
-
-const SONGS = {
-  menu: { bpm: 84, beats: 3, root: 65, chords: [[0, 4, 7], [7, 11, 14], [2, 5, 9], [5, 9, 12]],
-    mel: [[7, 3], [4, 2], [0, 1], [2, 3], [-1, 3], [0, 2], [4, 1], [9, 3], [7, 6]], lead: 'box', bells: false },
-  village: { bpm: 100, beats: 4, root: 65, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2], [0, 4, 7], [-8, -5, -1], [-7, -3, 0], [0, 4, 7]],
-    mel: [[4, 2], [7, 2], [12, 3], [11, 1], [9, 2], [7, 2], [4, 4], [5, 2], [9, 2], [12, 2], [9, 2], [7, 4], [2, 2], [4, 1], [5, 1], [4, 2], [7, 2], [12, 2], [14, 2], [11, 2], [7, 2], [4, 4], [9, 2], [5, 2], [7, 2], [11, 2], [12, 6], [null, 2]], lead: 'box', bells: true },
-  explore: { bpm: 88, beats: 4, root: 65, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]],
-    mel: [[12, 4], [11, 2], [9, 2], [7, 6], [null, 2], [5, 4], [7, 2], [9, 2], [7, 8]], lead: 'flute', bells: false },
-  // Starlight Night (v0.32): a big slow tune that keeps climbing
-  sky: { bpm: 112, beats: 3, root: 67, chords: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2], [-7, -3, 0], [-5, -1, 2]],
-    mel: [[0, 2], [4, 2], [7, 2], [12, 5], [11, 1], [9, 2], [7, 2], [4, 2], [5, 6], [0, 2], [4, 2], [9, 2], [14, 5], [12, 1], [11, 2], [9, 2], [7, 2], [7, 6], [16, 4], [14, 2], [12, 4], [9, 2], [12, 2], [11, 2], [9, 2], [7, 6], [5, 2], [9, 2], [12, 2], [14, 2], [11, 2], [7, 2], [12, 12]], lead: 'flute', bells: true },
-  // The Frost Palace (v0.34): a lonely waltz that's been going round for a hundred winters, and the same tune once
-  // somebody's wound the music box up properly (and at the party: what the festival sounds like)
-  waltz: { bpm: 92, beats: 3, root: 62, chords: [[0, 3, 7], [-5, -2, 2], [-4, 0, 3], [-2, 2, 5], [0, 3, 7], [-7, -4, 0], [-5, -1, 2], [0, 3, 7]],
-    mel: [[7, 3], [8, 1], [7, 2], [2, 4], [null, 2], [3, 3], [5, 1], [7, 2], [5, 6], [3, 3], [2, 1], [3, 2], [0, 4], [-4, 2], [-1, 3], [2, 1], [5, 2], [3, 6]], lead: 'box', bells: false },
-  party: { bpm: 138, beats: 3, root: 65, chords: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-7, -3, 0], [-5, -1, 2], [0, 4, 7]],
-    mel: [[7, 2], [9, 1], [7, 1], [4, 2], [2, 2], [7, 2], [11, 2], [12, 3], [11, 1], [9, 2], [5, 2], [9, 2], [12, 2], [16, 2], [14, 1], [12, 1], [7, 2], [9, 2], [12, 2], [9, 2], [11, 2], [14, 2], [11, 2], [12, 6]], lead: 'box', bells: true, drums: false },
-  battle: { bpm: 132, beats: 4, root: 62, chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]],
-    mel: [[12, 1], [12, 1], [15, 1], [12, 1], [19, 2], [17, 1], [15, 1], [12, 1], [12, 1], [15, 1], [12, 1], [20, 2], [19, 1], [17, 1], [15, 1], [15, 1], [19, 1], [15, 1], [22, 2], [20, 1], [19, 1], [17, 2], [14, 2], [10, 2], [12, 2]], lead: 'square', bells: true, drums: true },
-};
+// little moments the band plays instead of a beeped sound effect (when the music's on)
+const STING = { fanfare: 'questDone', levelup: 'levelUp', quest: 'questStart', discover: 'found', eventWin: 'win', eventFail: 'aww', gameover: 'aww', victory: 'win' };
+// sound effects with a tune in them: played in whatever key the music's in, so a coin or a chest always fits
+const TUNED = new Set(['collect', 'chest', 'chime', 'achieve', 'streak', 'rescue', 'thaw', 'ability', 'whoosh', 'unwrap', 'coin', 'eventStart', 'eventWin', 'eventFail', 'fanfare', 'levelup', 'quest', 'discover', 'gameover', 'freeze', 'lanternLit', 'raceBeep', 'twinkle']);
+const OLD = { menu: 'title', village: 'home', explore: 'wild' }; // (names from before v0.35)
+const MUSIC = 0.88; // how loud the band is against everything else at the same setting
 
 export class AudioEngine {
   constructor(settings, assets) {
     this.settings = settings; this.assets = assets;
     this.ctx = null; this.ready = false; this.samples = new Map();
-    this.lp = [0, 0, 0]; this.lyaw = 0; this.track = null; this.nextNote = 0; this.step = 0;
+    this.lp = [0, 0, 0]; this.lyaw = 0; this.track = null; this.band = new Conductor(); this.kr = 1;
   }
   // Called from every tap, click and key press. Safari (iPhone, iPad) only lets sound start inside a finger
   // lifting or a click, not a finger landing, and after the app was in the background its sound sits
@@ -44,9 +32,12 @@ export class AudioEngine {
     this.kick();
     const c = this.ctx;
     this.master = c.createGain(); this.comp = c.createDynamicsCompressor();
-    this.master.connect(this.comp); this.comp.connect(c.destination);
+    // (the music doesn't go through the sound effects' compressor, or every snowball would make it duck: the two meet at
+    // a gentle limiter at the very end)
+    this.lim = c.createDynamicsCompressor(); if (this.lim.threshold) { this.lim.threshold.value = -5; this.lim.knee.value = 6; this.lim.ratio.value = 12; this.lim.attack.value = 0.004; this.lim.release.value = 0.18; }
+    this.master.connect(this.comp); this.comp.connect(this.lim); const end = c.createGain(); end.gain.value = 0.84; this.lim.connect(end); end.connect(c.destination); // (it turns quiet things up a little: 0.84 puts them back)
     this.sfxG = c.createGain(); this.musG = c.createGain(); this.ambG = c.createGain();
-    this.sfxG.connect(this.master); this.musG.connect(this.master); this.ambG.connect(this.master);
+    this.sfxG.connect(this.master); this.musG.connect(this.lim); this.ambG.connect(this.master);
     const len = c.sampleRate * 2, nb = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = nb;
@@ -70,8 +61,9 @@ export class AudioEngine {
     try { this.blowerLoop(c, nb); } catch (e) { this.blowG = null; }
     this.applyVolumes();
     this.ready = true;
-    if (this.pendingTrack) this.music(this.pendingTrack);
-    this.timer = setInterval(() => this.schedule(), 60);
+    try { this.band.start(c, this.musG, { echo: !((navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4) }); } catch (e) { this.band.ctx = null; } // (the band never gets in the way of sound starting at all)
+    if (this.pendingTrack) this.music(this.pendingTrack, this.pendingHow);
+    this.timer = setInterval(() => this.schedule(), 50);
     this.loadSamples();
   }
   blowerLoop(c, nb) {
@@ -105,7 +97,7 @@ export class AudioEngine {
     const mv = s.get('volMaster') ?? 0.8;
     this.master.gain.value = s.get('muted') ? 0 : mv;
     this.sfxG.gain.value = s.get('volSfx') ?? 0.9;
-    this.musG.gain.value = (s.get('volMusic') ?? 0.5) * 0.55;
+    this.musG.gain.value = s.get('muted') ? 0 : mv * (s.get('volMusic') ?? 0.5) * MUSIC;
     this.ambG.gain.value = (s.get('volSfx') ?? 0.9) * 0.6;
   }
   listener(pos, yaw) { this.lp = pos; this.lyaw = yaw; }
@@ -128,6 +120,7 @@ export class AudioEngine {
   }
   env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
   tone(dest, type, f0, f1, t, a, peak, d) {
+    f0 *= this.kr; f1 *= this.kr;
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + a + d);
     this.env(g, t, a, peak, d); o.connect(g); g.connect(dest); o.start(t); o.stop(t + a + d + 0.05);
@@ -140,6 +133,7 @@ export class AudioEngine {
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   }
   bell(dest, f, t, peak = 0.3, d = 1.2) {
+    f *= this.kr;
     const c = this.ctx, car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), g = c.createGain();
     car.frequency.value = f; mod.frequency.value = f * 3.5; mg.gain.setValueAtTime(f * 2.2, t); mg.gain.exponentialRampToValueAtTime(1, t + d);
     mod.connect(mg); mg.connect(car.frequency); this.env(g, t, 0.005, peak, d); car.connect(g); g.connect(dest);
@@ -148,7 +142,8 @@ export class AudioEngine {
 
   play(name, o = {}) {
     if (!this.ready || this.settings.get('muted')) return;
-    const c = this.ctx, t = c.currentTime, p = o.pitch || 1, vol = o.vol ?? 1;
+    if (STING[name] && !o.pos && this.sting(STING[name])) return; // (the band's got it)
+    const c = this.ctx, t = c.currentTime, p = o.pitch || 1, vol = o.vol ?? 1; this.kr = TUNED.has(name) && this.playing ? Math.pow(2, this.band.key / 12) : 1;
     const smp = this.samples.get('sfx.' + name);
     if (smp) { const s = c.createBufferSource(); s.buffer = smp; s.playbackRate.value = p; s.connect(this.out(vol, o.pos)); s.start(); return; }
     const d = this.out(vol, o.pos);
@@ -173,7 +168,7 @@ export class AudioEngine {
       case 'unwrap': this.hiss(d, t, 0.25, 3000, 0.6, 0.35, 'highpass'); this.bell(d, 1319, t + 0.12, 0.15, 0.6); this.bell(d, 1760, t + 0.2, 0.12, 0.6); break;
       case 'collect': [1319, 1568, 2093, 2637].forEach((f, i) => this.bell(d, f * p, t + i * 0.06, 0.15, 0.7)); break;
       case 'levelup': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.bell(d, f, t + i * 0.09, 0.2, 0.9)); break;
-      case 'fanfare': [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4], [988, 0.62], [1047, 0.74]].forEach(([f, dt]) => { this.tone(d, 'square', f, f, t + dt, 0.01, 0.08, 0.25); this.bell(d, f * 2, t + dt, 0.1, 0.5); }); break;
+      case 'victory': case 'fanfare': [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4], [988, 0.62], [1047, 0.74]].forEach(([f, dt]) => { this.tone(d, 'square', f, f, t + dt, 0.01, 0.08, 0.25); this.bell(d, f * 2, t + dt, 0.1, 0.5); }); break;
       case 'gameover': [784, 659, 523, 440].forEach((f, i) => this.tone(d, 'triangle', f, f, t + i * 0.18, 0.01, 0.15, 0.3)); break;
       case 'quest': this.bell(d, 1047, t, 0.2, 0.7); this.bell(d, 1568, t + 0.15, 0.2, 0.9); break;
       case 'talk': for (let i = 0; i < 3; i++) this.tone(d, 'square', (420 + Math.random() * 220) * p, 380, t + i * 0.06, 0.005, 0.05, 0.04); break;
@@ -412,42 +407,16 @@ export class AudioEngine {
     this.windF.frequency.setTargetAtTime(380 + Math.sin(this.ctx.currentTime * 0.3) * 160 + ((env.gusts || 0) * 260), this.ctx.currentTime, 0.5);
   }
 
-  music(track) {
-    if (!this.ready) { this.pendingTrack = track; return; }
-    if (this.track === track) return;
-    this.track = track; this.step = 0; this.melIdx = 0; this.melT = 0;
-    this.nextNote = this.ctx.currentTime + 0.15;
+  // is the band playing? (music turned right down: nothing's worked out at all)
+  get playing() { return this.ready && !!this.band.ctx && !this.settings.get('muted') && (this.settings.get('volMusic') ?? 0.5) > 0.001; }
+  // what to play. how: { when: 'beat' | 'bar', via: 'harp' | 'drum', open } (see Conductor.play)
+  music(track, how) {
+    const cue = OLD[track] || track; if (!this.ready) { this.pendingTrack = cue; this.pendingHow = how; this.band.prepare(cue, true); return; }
+    this.track = cue; this.band.play(cue, how);
   }
-  schedule() {
-    if (!this.ready || !this.track || (this.settings.get('volMusic') ?? 0.5) <= 0.001) return;
-    const S = SONGS[this.track]; if (!S) return;
-    const c = this.ctx, eighth = 60 / S.bpm / 2;
-    while (this.nextNote < c.currentTime + 0.25) {
-      const t = this.nextNote, st = this.step, bar = Math.floor(st / (S.beats * 2)), inBar = st % (S.beats * 2);
-      const chord = S.chords[bar % S.chords.length];
-      const M = this.musG;
-      // bass on beats
-      if (inBar % 2 === 0) { const n = S.root - 12 + chord[inBar === 0 ? 0 : (inBar / 2) % 2 ? 2 : 0]; this.tone(M, 'triangle', NOTE(n), NOTE(n), t, 0.01, 0.22, eighth * 1.6); }
-      // arpeggio sparkle
-      const an = S.root + 12 + chord[st % 3];
-      if (S.lead !== 'square' || inBar % 2) this.bell(M, NOTE(an), t, 0.035, 0.5);
-      // pad at bar start
-      if (inBar === 0) for (const k of chord) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = NOTE(S.root + k); o.detune.value = (Math.random() - 0.5) * 12; f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.025, t + 0.4); g.gain.linearRampToValueAtTime(0.0001, t + eighth * S.beats * 2); o.connect(f); f.connect(g); g.connect(M); o.start(t); o.stop(t + eighth * S.beats * 2 + 0.1); }
-      // melody
-      if (this.melT <= 0) {
-        const [n, len] = S.mel[this.melIdx % S.mel.length];
-        if (n !== null) {
-          const f = NOTE(S.root + 12 + n);
-          if (S.lead === 'box') this.bell(M, f, t, 0.12, eighth * len * 1.5);
-          else if (S.lead === 'flute') this.tone(M, 'sine', f, f, t, 0.06, 0.1, eighth * len);
-          else { this.tone(M, 'square', f, f, t, 0.005, 0.045, eighth * len * 0.8); this.bell(M, f * 2, t, 0.04, 0.3); }
-        }
-        this.melT = len; this.melIdx++;
-      }
-      this.melT--;
-      if (S.bells && inBar % 2 === 1) this.hiss(M, t, 0.05, 8000, 4, 0.05, 'highpass');
-      if (S.drums) { if (inBar % 4 === 0) this.tone(M, 'sine', 120, 40, t, 0.003, 0.4, 0.15); if (inBar % 4 === 2) this.hiss(M, t, 0.12, 1800, 0.8, 0.2); }
-      this.nextNote += eighth; this.step++;
-    }
-  }
+  // a little moment; false if the band can't (then a plain sound effect does)
+  sting(name) { return this.playing && this.band.sting(name); }
+  schedule() { if (this.playing) this.band.tick(); }
+  // the instruments get made a few milliseconds at a time (main.js calls this every frame)
+  tune(ms) { if ((this.settings.get('volMusic') ?? 0.5) > 0.001 && this.band.jobs.length) this.band.make(ms); }
 }

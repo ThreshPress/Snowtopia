@@ -31,7 +31,7 @@ export class Guide {
     if (pin && me.m.y < POCKET_MIN_Y && Math.hypot(me.m.x - pin.x, me.m.z - pin.z) < 6) {
       this.clearPin();
       g.ui.toast('You made it to your marker!', 'good');
-      g.audio.play('quest', { vol: 0.6 });
+      g.audio.play('chime', { vol: 0.8 });
     }
   }
 

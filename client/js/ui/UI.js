@@ -451,8 +451,7 @@ export class UI {
     if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
-      if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('quest'); }
-      if (zone.music) this.app.audio.music(zone.music);
+      if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('discover'); }
     }
     // ammo + hotbar
     const W = LAUNCHERS[me.weapon] || LAUNCHERS.snowball;

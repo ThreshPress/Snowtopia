@@ -16,6 +16,7 @@ import { ExploreView } from './ExploreView.js';
 import { DelveView, scrapGeo } from './DelveView.js';
 import { RollView } from './RollView.js';
 import { HarbourView } from './HarbourView.js';
+import { ScoreDirector } from './ScoreDirector.js';
 import { HerdView } from './HerdView.js';
 import { SkyView } from './SkyView.js';
 import { MobView } from './MobView.js';
@@ -73,7 +74,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.score = new ScoreDirector(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -133,7 +134,7 @@ export class Game {
     this.ui.irisIn();
     this.ui.onWelcome(this, m);
     if (m.token) this.app.sessionToken = { code: m.code, token: m.token, id: m.you };
-    this.audio.music(this.mode.teams ? 'battle' : 'village');
+    this.score.welcome();
   }
 
   addPlayer(p, isMe) {
@@ -255,7 +256,7 @@ export class Game {
       }
       if (m.wa !== undefined) v.warmth = m.wa;
     }
-    const meHit = this.me && m.id === this.me.id, byMe = this.me && m.by === this.me.id;
+    const meHit = this.me && m.id === this.me.id, byMe = this.me && m.by === this.me.id; if (meHit || byMe) this.score.hit(m, meHit);
     if (m.f === 'cookie' || m.f === 'mound') { this.mobs.onHit(m, v, byMe, ball); return; }
     if (v && m.d > 0) v.hurt = true;
     if (m.s) { this.streamHitFx(m, v, meHit, byMe); return; }
@@ -613,7 +614,7 @@ export class Game {
   on_quests(m) { this.quests = m.q || {}; this.profile.data.quests = JSON.parse(JSON.stringify(this.quests)); this.profile.save(); this.ui.quests(this); }
   on_qstart(m) { this.ui.toast('New quest: ' + QUESTS[m.q].name, 'quest'); this.audio.play('quest'); }
   on_qdone(m) { this.ui.toast('Quest complete: ' + QUESTS[m.q].name + '!', 'good'); this.audio.play('fanfare'); }
-  on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); }
+  on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); this.score.meet(m.npc); }
   // Is a villager there for you? Some only turn up once you've done something: Thunderpaw comes down to the
   // lumber camp after you've cheered him up; Bjorn waits by the Steamspring once it's flowing again (v0.24)
   // is everybody still at the festival table? From when Jack gets his letter till ten minutes after he's told you about
@@ -661,7 +662,7 @@ export class Game {
       const say = { blizzard: 'A magical blizzard rolls in!', snow: 'Big fluffy snowflakes start to fall', flurries: 'A few snowflakes drift down', windy: 'The wind picks up! Watch the snow blow', clear: 'The clouds part. Blue skies!', sparkle: 'Diamond dust! The air is full of glitter' }[m.w];
       if (say && !this.sky.on) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
     }
-    if (m.k === 'santa') { this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); }
+    if (m.k === 'santa') { this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
     this.explore.onEv(m);
   }
   on_bell(m) { this.explore.onBell(m); }
@@ -704,7 +705,7 @@ export class Game {
   on_end(m) {
     this.state = 'ended'; this.overtime = false; this.board = m.rows; this.ui.endScreen(this, m);
     const won = !!(this.me && m.winner === this.me.team);
-    this.audio.play(won ? 'fanfare' : 'gameover');
+    this.score.won = won; this.audio.play(won ? 'victory' : 'gameover');
     if (won) this.effects.fireworks(this.me.m.x, this.me.m.y, this.me.m.z, 6);
     const d = this.profile.data; d.stats.games++; if (won) d.stats.wins++;
     this.track('games');
@@ -958,7 +959,7 @@ export class Game {
     this.world_view.update(dt, this.env, this.effects);
     this.effects.update(dt * (this.vs ?? 1), this.env);
     this.audio.listener(this.cam.pos, this.rig.yaw);
-    this.audio.ambience(this.env, me && me.m ? me.m : null, this.weather);
+    this.audio.ambience(this.env, me && me.m ? me.m : null, this.weather); this.score.update(dt);
     this.app.render(this.env);
     this.ui.update(this, dt);
   }

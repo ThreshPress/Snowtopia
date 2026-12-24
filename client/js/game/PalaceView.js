@@ -308,12 +308,6 @@ export class PalaceView {
     // out on the steps: a little diamond dust in the air
     if (out && R() < dt * 14) { const p = [cam[0] + (R() - 0.5) * 16, cam[1] + R() * 5, cam[2] + R() * 14]; if (Math.hypot(p[0] - cam[0], p[2] - cam[2]) > 3) E.glow.add(p[0], p[1], p[2], 0.3, -0.35, 0.1, 2.4, 0.045, ICE, { grav: 0, drag: 0.2, a: 0.8 }); }
     if (this.gave && vis && R() < dt * 5) { const p = this.at(D.lift[0] + (R() - 0.5) * 3, Y + 0.4 + R() * 1.6, D.lift[1] + (R() - 0.5) * 3); E.glow.add(p[0], p[1], p[2], 0, 0.4, 0, 1.2, 0.08, GOLD, { grav: 0, drag: 1 }); }
-    this.tune(s, vis, me ? me.z - oz : 0);
-  }
-  // what's playing: the lonely waltz as far as the music box, the party tune once it's wound
-  tune(s, vis, z) {
-    const g = this.g, here = vis && this.dv.inside(this.D), want = !here ? null : s.bs && !s.w ? null : z > 26 ? (s.b & 1 ? 'party' : 'waltz') : 'sky'; if (want === this.song) return;
-    this.song = want; if (want) g.audio.music(want); else if (!this.dv.bossMusic && !(s.bs && !s.w && here)) g.audio.music('village');
   }
   updateMirrors(dt, s, lit) {
     const g = this.g, E = g.effects, D = this.D, t = this.t; let turning = 0;

@@ -19,7 +19,7 @@ Every visual is requested by a **stable key** through `client/js/assets/AssetMan
   },
   "launchers": { "slingshot": { "url": "models/slingshot.glb", "scale": 1 } },
   "props": { "pine": { "url": "models/pine.glb", "scale": 1 } },
-  "audio": { "sfx.throw": "audio/throw.ogg", "music.village": "audio/village.mp3" }
+  "audio": { "sfx.throw": "audio/throw.ogg" }
 }
 ```
 Add `"enabled": false` to keep an entry without using it.

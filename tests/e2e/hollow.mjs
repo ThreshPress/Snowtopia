@@ -175,6 +175,7 @@ const boulders = await p.evaluate(() => {
   const ch = [...g.ents.values()].find((r) => r.e.k === 'chunk');
   return { marks, chunks, node: !!(ch && ch.node && ch.node.children.length) };
 });
+{ const c = await p.evaluate(() => window.__snowtopia.game.score.cue); ok('the band plays Thunderpaw\'s fight', c === 'boss_paw', c); }
 ok('his boulders show where they\'ll land, and break into heaps of snowballs on the floor', boulders.marks > 0 && boulders.chunks > 0 && boulders.node, JSON.stringify(boulders));
 await shot('6-boulders');
 const waves = await p.evaluate(() => {

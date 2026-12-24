@@ -95,7 +95,7 @@ export class HarbourView {
       if (this.race && this.race.h === m.h) { this.race.who = m.who; this.race.gang = gangRun(m.e); return; }
       this.race = { h: m.h, t0: m.t0, who: m.who, gang: gangRun(m.e), r: newRacer(slot), run: this.run, beep: 4, end: null, place: 0, bumpT: 0 };
       me.m.sled = false; me.m.vx = me.m.vy = me.m.vz = 0; g.endScope && g.endScope(); g.cancelBuild && g.cancelBuild();
-      this.say('grid'); this.gang(); this.setItems(); this.place(0); g.rig.yaw = runAt(this.run, 8).yaw; g.rig.pitch = -0.2; g.audio.music('battle');
+      this.say('grid'); this.gang(); this.setItems(); this.place(0); g.rig.yaw = runAt(this.run, 8).yaw; g.rig.pitch = -0.2;
       if (this.once('race')) g.ui.toast(g.ui.isTouch ? 'Slide your left thumb to steer. Swipe up to hop!' : 'Steer with A and D, hop with Space', 'tip');
     } else if (m.k === 'end') {
       const mine = m.id === me.id;
@@ -108,7 +108,7 @@ export class HarbourView {
         this.cheer(60); g.audio.play('eventWin', { vol: 0.9 }); g.celebrate && 0;
         if (m.first) { g.audio.play('foghorn', { vol: 1 }); g.ui.banner('You won back the foghorn!', 'And there\'s something rolled up inside: a scrap of that old invitation!'); setTimeout(() => g.alive && g.ui.toast('1st place! ' + sub, 'good'), 900); }
         else g.ui.banner('1st place!', sub);
-      } else { this.cheer(20); g.audio.play('quest', { vol: 0.8 }); g.ui.banner(ORD(m.gang) + ' place!', sub + '. Torpedo says best of... well, have another go!'); }
+      } else { this.cheer(20); g.audio.play('eventFail', { vol: 0.8 }); g.ui.banner(ORD(m.gang) + ' place!', sub + '. Torpedo says best of... well, have another go!'); }
     } else if (m.k === 'over') g.ui.toast('That race is over. Have another go!', 'tip');
     else if (m.k === 'back') this.stop();
   }
@@ -119,7 +119,7 @@ export class HarbourView {
   oneMore() { const all = this.cast ||= []; if (all.length >= GANG.length) return false; const v = new CharacterView(this.g, { char: 'waddles' }, { npc: { model: 'penguin', look: all.length } }); v.root.visible = false; this.g.scene.add(v.root); all.push({ v }); return true; }
   gang() { while (this.oneMore()); this.peng = this.cast; for (const q of this.peng) { q.v.root.visible = true; q.won = 0; } }
   dropGang() { for (const q of this.peng || []) q.v.root.visible = false; this.peng = null; }
-  stop() { if (!this.race) return; this.race = null; this.dropGang(); if (this.run) this.setItems(); this.g.ui.raceBar && this.g.ui.raceBar(null); this.g.audio.music('village'); }
+  stop() { if (!this.race) return; this.race = null; this.dropGang(); if (this.run) this.setItems(); this.g.ui.raceBar && this.g.ui.raceBar(null); }
 
   // your slide this frame (Game.updateMe): inp.mx steers, inp.mz tucks or brakes, jump hops
   drive(dt, inp, jump) {

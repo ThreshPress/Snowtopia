@@ -55,18 +55,18 @@ export const FLATS = [
 // the open snowfield between the Keep and the lake, where the Snow Moles live (v0.29)
 export const MEADOW = { x: 64, z: 86, r: 20 };
 export const ZONES = [
-  { id: 'village', name: 'Christmas Village', x: 0, z: 0, r: 44, music: 'village' },
-  { id: 'workshop', name: "Santa's Toy Works", x: 0, z: -56, r: 20, music: 'village' },
-  { id: 'forest', name: 'Frostpine Forest', x: -100, z: -10, r: 60, music: 'explore' },
-  { id: 'falls', name: 'Whisperfall Grotto', x: -112, z: -58, r: 16, music: 'explore' },
-  { id: 'lake', name: 'Aurora Lake', x: 92, z: 15, r: 46, music: 'explore' },
-  { id: 'mountains', name: 'Snowcap Mountains', x: 0, z: -118, r: 60, music: 'explore' },
-  { id: 'camp', name: 'Bramblebeard Lumber Camp', x: 46, z: -83, r: 13, music: 'explore', sub: "Big Bjorn's camp" },
-  { id: 'castle', name: 'Glacier Keep', x: 0, z: 95, r: 52, music: 'explore' },
+  { id: 'village', name: 'Christmas Village', x: 0, z: 0, r: 44 },
+  { id: 'workshop', name: "Santa's Toy Works", x: 0, z: -56, r: 20 },
+  { id: 'forest', name: 'Frostpine Forest', x: -100, z: -10, r: 60 },
+  { id: 'falls', name: 'Whisperfall Grotto', x: -112, z: -58, r: 16 },
+  { id: 'lake', name: 'Aurora Lake', x: 92, z: 15, r: 46 },
+  { id: 'mountains', name: 'Snowcap Mountains', x: 0, z: -118, r: 60 },
+  { id: 'camp', name: 'Bramblebeard Lumber Camp', x: 46, z: -83, r: 13, sub: "Big Bjorn's camp" },
+  { id: 'castle', name: 'Glacier Keep', x: 0, z: 95, r: 52 },
   // a long, narrow terrace (a box, not a circle: hx, hz)
-  { id: 'overlook', name: 'Frostwatch Overlook', x: 0, z: 146.5, r: 40, hx: 42, hz: 2.4, music: 'explore' },
-  { id: 'meadow', name: 'Molehill Meadow', x: 64, z: 86, r: 20, music: 'explore', sub: 'Mind the bumps' },
-  { id: 'hamlet', name: 'Gingerbread Hamlet', x: -78, z: 84, r: 26, music: 'village' },
+  { id: 'overlook', name: 'Frostwatch Overlook', x: 0, z: 146.5, r: 40, hx: 42, hz: 2.4 },
+  { id: 'meadow', name: 'Molehill Meadow', x: 64, z: 86, r: 20, sub: 'Mind the bumps' },
+  { id: 'hamlet', name: 'Gingerbread Hamlet', x: -78, z: 84, r: 26 },
 ];
 
 export function lakeDist(x, z) {

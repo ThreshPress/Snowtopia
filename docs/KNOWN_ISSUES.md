@@ -1,5 +1,8 @@
-# Known issues and limits (v0.34)
+# Known issues and limits (v0.35)
 
+- **Nobody has listened to the new score on a phone speaker yet** (v0.35). It was balanced by measuring (loudness of every piece and part, tuning of every instrument, notes that rub), not by ear.
+- **The first few seconds** (v0.35): the instruments are made on the device, a little each frame. On a slow phone a new place's tune can come in a few seconds late the first time; the old one carries on until it's ready.
+- **The least able phones play it without the hall's echo** (v0.35: 4 processor cores or fewer, 3 GB of memory or less, or when automatic quality has gone most of the way down): a drier sound, about half the work.
 - **Chapter 5 hasn't been tried on a real phone or iPad** (v0.34). In a desktop browser at phone size every room of the palace costs a quarter to a half of what the village does to draw, the last fight with everybody in it included.
 - **One show at a time** (v0.34): everybody in a world shares the palace, its mirrors and its giant. Anybody who's had the last chapter's quest can fly up and join in; whoever gives Jack the letter gives it for everyone inside.
 - **The flight is only for whoever's flying** (v0.34): family already on the steps just see you arrive.
@@ -102,7 +105,7 @@
 - **Lock-on makes touch players more accurate than mouse players** (mouse aiming has no lock-on). Fine against bots and family; there is no public matchmaking.
 - **Swipe timing is tuned by testing, not by real thumbs yet**: a vertical look-drag faster than about 0.4 s can register as a jump or slide.
 - **GLB support is partial**: no textures in merged props, no skinning or animation clips.
-- **Music replacement** via manifest is not wired yet (sound effects are).
+- **Music replacement** via manifest isn't wired (sound effects are): the score is played live and changes as you go, which one recording can't (v0.35).
 - **Online play inside the Claude artifact preview** isn't available: the artifact is a single static page with no server. Use the Render deployment for family worlds.
 - **Bots route with a waypoint map inside the battle arena** but still use local steering in Adventure, where they can hug a wall for a moment. Snow walls that players build mid-match aren't on the waypoint map; bots steer round them or hop when stuck.
 - **Bot-only matches can be one-sided** for a while (one team freezes a few players and pushes); the catch-up respawn timing evens this out. Tested in headless bot-only matches, not yet with a full room of people.

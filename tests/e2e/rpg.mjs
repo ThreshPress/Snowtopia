@@ -68,6 +68,7 @@ const crit = await p.evaluate(async () => {
   const yaw = g.rig.yaw, fx = me.m.x + Math.sin(yaw) * 5, fz = me.m.z + Math.cos(yaw) * 5; foe.invuln = 0; foe.dodgeT = 0;
   const pin = setInterval(() => { for (const q of room.players.values()) if (q.bot && q !== foe) { q.m.x = me.m.x - Math.sin(yaw) * 9; q.m.z = me.m.z - Math.cos(yaw) * 9; q.brain.throwT = 2; q.brain.windup = 0; } /* (everyone else out of the way) */ foe.warmth = Math.max(foe.warmth, 60); foe.brain.throwT = 2; foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 2100);
   foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y;
+  await new Promise((r) => setTimeout(r, 400)); // (let the pin work first: a friend walking by could take the snowball)
   const got = [];
   const orig = g.on_hit.bind(g); g.on_hit = (m) => { got.push(m); orig(m); };
   g.aimPoint = [foe.m.x, foe.m.y + 0.8, foe.m.z];
@@ -112,6 +113,7 @@ const ctr = await p.evaluate(async () => {
   const pin = setInterval(() => { for (const q of room.players.values()) if (q.bot && q !== foe) { q.m.x = me.m.x - Math.sin(yaw) * 9; q.m.z = me.m.z - Math.cos(yaw) * 9; q.brain.throwT = 2; q.brain.windup = 0; } /* (everyone else out of the way) */ foe.warmth = Math.max(foe.warmth, 60); foe.brain.throwT = 2; foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y; foe.m.vx = foe.m.vz = 0; foe.dodgeT = 0; foe.invuln = 0; }, 5); setTimeout(() => clearInterval(pin), 2100);
   foe.m.x = fx; foe.m.z = fz; foe.m.y = me.m.y;
   const got = []; const orig = g.on_hit.bind(g); g.on_hit = (m) => { got.push(m); orig(m); };
+  for (const q of room.players.values()) if (q.bot && q !== foe) { q.m.x = me.m.x - Math.sin(yaw) * 9; q.m.z = me.m.z - Math.cos(yaw) * 9; } // (out of the way before it's thrown, not just after)
   g.aimPoint = [foe.m.x, foe.m.y + 0.7, foe.m.z]; me.lastThrow = -99; g.me.lastThrow = 0;
   g.fire(0);
   for (let i = 0; i < 40 && !got.some((m) => m.id === foe.id && m.by === me.id); i++) await new Promise((r) => setTimeout(r, 50));
@@ -122,8 +124,8 @@ ok('counter: the throw after a perfect dodge crits', ctr.some((c) => c.startsWit
 await shot('pdodge');
 // item card
 await p.evaluate(() => window.__snowtopia.ui.lootReveal({ launcher: 'golden', star: 3, loot: true }));
-await p.waitForTimeout(500); await shot('card');
-ok('item card shows stars and the perk', await p.evaluate(() => !!document.querySelector('.icard .stars') && /Midas Touch/.test(document.querySelector('.icard').textContent)));
+await p.waitForTimeout(300); // (looked at before the picture: on a slow machine the card's gone again by the time it's taken)
+ok('item card shows stars and the perk', await p.evaluate(() => !!document.querySelector('.icard .stars') && /Midas Touch/.test(document.querySelector('.icard').textContent))); await shot('card');
 await p.evaluate(() => document.querySelectorAll('.loot').forEach((l) => l.remove()));
 // achievement banner
 const ach = await p.evaluate(() => { const g = window.__snowtopia.game; g.track('pdodges', 40); return Object.keys(window.__snowtopia.profile.data.ach); });

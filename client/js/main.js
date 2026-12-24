@@ -94,6 +94,7 @@ class App {
     this.ui.loading(1, 'Ready!');
     this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60;
     this.ui.hideLoading();
+    this.audio.music('title'); this.audio.band.prepare('home'); // (waits for the first tap: phones only let sound start then)
     this.ui.showTitle();
     // opened from a save link (Settings → Move my progress): ask before bringing it in
     if (/^#save=/.test(location.hash)) { const t = location.hash.slice(6); history.replaceState(null, '', location.pathname + location.search); this.ui.loadSheet(t); }
@@ -107,9 +108,10 @@ class App {
       if (this.settings.get('batterySaver')) { const d = paceFrame(t, due, 60); if (d < 0) return; due = d; }
       const ms = t - last; last = t;
       const dt = Math.min(0.05, Math.max(0.001, ms / 1000)); // the game step is capped; the real time isn't
+      this.audio.tune(this.game ? 2 : 5); // (the band's instruments, made a little at a time)
       if (this.hold) return; // test scripts can hold the clock and step frames themselves (stepFrames)
       this.frame(dt);
-      this.governor.update(ms);
+      this.governor.update(ms); if (this.governor.level > 5) this.audio.band.echo(false); // (a device that's struggling does without the hall's echo)
       this.fps = this.governor.fps();
     };
     requestAnimationFrame(loop);
@@ -319,7 +321,7 @@ class App {
     this.physics.setArena(false); this.worldView.setArena(false);
     this.input.unlock();
     this.ui.hideHud();
-    this.audio.music('menu');
+    this.audio.music('title');
     document.querySelectorAll('.horncard').forEach((e) => e.remove());
     if (!silent) this.ui.showTitle();
   }

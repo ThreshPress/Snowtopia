@@ -141,6 +141,7 @@ const dive = await p.evaluate(() => {
   for (let k = 0; k < 3; k++) window.__throwAt(p0.x, p0.y + 1.6, p0.z, 24); const v = g.players.get(stuck.id);
   return { lane, i, lost: Math.round(w - stuck.warmth), flags: v.flags, line: window.__guide().line };
 });
+{ const c = await p.evaluate(() => window.__snowtopia.game.score.cue); ok('the band plays Gullible\'s fight', c === 'boss_gull', c); }
 ok('he draws his lane on the deck, dives and sticks fast, and real snowballs hit him there', dive.lane && dive.lost > 15, JSON.stringify(dive));
 await shot('8-stuck');
 const lamp = await p.evaluate(() => {
@@ -172,6 +173,7 @@ await p.evaluate(() => {
   window.__drive = (sec) => window.__quiet(() => { const a = window.__snowtopia, g = a.game; for (let i = 0; i < sec * 60; i++) { const Q = g.harbour.race; if (!Q || Q.end) return Q && Q.end; const r = Q.r, run = Q.run; let u = 0; for (const q of run.boosts) if (q.s > r.s && q.s < r.s + 22) u = q.u; for (const q of run.heaps) if (q.s > r.s && q.s < r.s + 14 && Math.abs(q.u - r.u) < q.r + 1) u = q.u + (r.u >= q.u ? 1 : -1) * (q.r + 1.5); g.input.touchMove = [Math.max(-1, Math.min(1, (u - r.u) * 0.8)), 0.6]; a.stepFrames(1, 1 / 60); } return null; });
 });
 const mid = await p.evaluate(() => { const g = window.__snowtopia.game; window.__drive(12); const Q = g.harbour.race, me = window.__me(); return { s: Q.r.s, v: Q.r.v, rs: me.race.s, bar: document.getElementById('racebar').innerText, coins: Q.coinN || 0, rc: me.race.coins.size, cor: g.me.m.z > 150 }; });
+{ const c = await p.evaluate(() => window.__snowtopia.game.score.cue); ok('and a gallop for the race', c === 'race', c); }
 ok('you slide down the run, the Room right with you, coins and all', mid.s > 90 && mid.v > 12 && Math.abs(mid.s - mid.rs) < 6 && mid.coins > 0 && Math.abs(mid.coins - mid.rc) <= 3 && /(st|nd|rd|th)/.test(mid.bar), JSON.stringify(mid));
 await shot('11-race');
 const end = await p.evaluate(() => { const g = window.__snowtopia.game; let e = null; for (let k = 0; k < 6 && !e; k++) e = window.__drive(8); g.input.touchMove = [0, 0]; window.__run(20); return { e, banner: [...document.querySelectorAll('.banner h2')].map((q) => q.getAttribute('aria-label')).join(), col: g.profile.data.collected.filter((c) => /foghorn|scrap_3/.test(c)), step: g.quests.beacon.step, best: g.profile.data.bestRun }; });

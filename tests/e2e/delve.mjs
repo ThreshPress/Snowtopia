@@ -166,6 +166,7 @@ for (let i = 0; i < 12 && !jackHit; i++) {
   const w1 = await p.evaluate((id) => { const q = window.__snowtopia.game.transport.room.players.get(id); return q ? q.warmth : -1; }, s0.id);
   jw.push([Math.round(s0.w), Math.round(w1)]); if (w1 < s0.w) jackHit = true;
 }
+{ const c = await p.evaluate(() => window.__snowtopia.game.score.cue); ok('the band plays Jack\'s fight', c === 'boss_jack', c); }
 ok('Jack\'s frost flicks fly at you, and your snowballs (with the lock-on) hit him', jackBalls > 0 && jackHit && locked > 0, JSON.stringify({ jackBalls, locked, jw }));
 await p.evaluate(() => { const g = window.__snowtopia.game, room = g.transport.room, J = room.players.get(room.delve.st.workshop.boss); J.invuln = 0; room.damage(J, J.maxWarmth * 0.4, g.me.id, null, { x: J.m.x, y: J.m.y + 1, z: J.m.z }); });
 await step(40);
@@ -187,6 +188,7 @@ await p.evaluate(() => { const g = window.__snowtopia.game, s = [...g.ents.value
 await step(10);
 const sp = await prompt(); await act(); await step(20);
 const got = await p.evaluate(() => ({ col: window.__snowtopia.profile.data.collected.includes('scrap_1'), q: window.__snowtopia.game.quests.icebound }));
+{ const c = await p.evaluate(() => window.__snowtopia.game.score.cue); ok('with him gone it cheers up again', c === 'toys', c); }
 ok('the scrap\'s prompt picks it up; the quest moves on to Nutmeg', /paper scrap/.test(sp) && got.col && got.q && got.q.step === 2, JSON.stringify({ sp, got }));
 await p.evaluate(() => window.__putL(0, 103, 0)); await step(10);
 const lp = await prompt(); await act(); await step(30);

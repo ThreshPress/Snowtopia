@@ -47,9 +47,9 @@ export function showEnd(ui, game) {
   document.querySelectorAll('.theend').forEach((q) => q.remove()); const name = (game.me && game.me.info.name) || 'you';
   const d = node('<div class="theend"><div><small>The Melted Invitation</small><h1>The End</h1><p class="a">And after a hundred winters, <b>everybody</b> came.</p><p class="b"></p><p class="c">You can play as Jack Frost now: pick him on the title screen!</p><button class="btn gold">Back to the party</button></div></div>');
   d.querySelector('.b').textContent = `Thank you for bringing him home, ${name}.`; if (!ui.fancy) d.classList.add('calm');
-  let shut = false; const close = () => { if (shut) return; shut = true; ui.app.input.uiOpen = !!(ui.modalEl || ui.dlgEl); document.body.classList.remove('cine'); if (game.cine && game.cine.orbit) game.cine = null; clearInterval(iv); d.classList.add('bye'); setTimeout(() => d.remove(), 400); };
+  let shut = false; const close = () => { if (shut) return; shut = true; game.theEnd = false; ui.app.input.uiOpen = !!(ui.modalEl || ui.dlgEl); document.body.classList.remove('cine'); if (game.cine && game.cine.orbit) game.cine = null; clearInterval(iv); d.classList.add('bye'); setTimeout(() => d.remove(), 400); };
   let n = 0; const iv = setInterval(() => { if (!d.isConnected || game.alive === false) return close(); const a = Math.random() * 6.28; game.effects.fireworks(Math.sin(a) * 9, 26 + Math.random() * 8, Math.cos(a) * 9, 2); if (n++ % 2 === 0) ui.app.audio.play('firework', { vol: 0.5 }); }, 1100);
-  d.querySelector('button').onclick = () => { ui.app.audio.play('click'); close(); }; document.body.appendChild(d); document.body.classList.add('cine'); ui.app.input.uiOpen = true; ui.app.input.unlock(); ui.app.audio.play('fanfare', { vol: 0.9 }); ui.app.audio.music('party'); ui.endClose = close; return d;
+  d.querySelector('button').onclick = () => { ui.app.audio.play('click'); close(); }; document.body.appendChild(d); document.body.classList.add('cine'); ui.app.input.uiOpen = true; ui.app.input.unlock(); ui.app.audio.play('fanfare', { vol: 0.9 }); game.theEnd = true; ui.endClose = close; return d;
 }
 
 // The flight's title: bars top and bottom all the way, the name for the first few seconds

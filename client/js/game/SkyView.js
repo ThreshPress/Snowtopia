@@ -63,7 +63,7 @@ export class SkyView {
     const g = this.g, me = g.me; if (!me) return;
     if (m.k === 'on') {
       this.build(); this.on = true; this.r = newFlyer(this.F); this.t0 = m.t0; this.first = !!m.first; this.cue = 0; this.team = {}; this.shots = []; this.falls = []; this.popped = new Set(); this.pops = 0; this.end = null; this.cp = null; this.crash = 0; this.roll = 0; this.beep = 4; this.jack = null;
-      this.root.visible = true; me.m.sled = false; me.m.vx = me.m.vy = me.m.vz = 0; me.building && g.cancelBuild && g.cancelBuild(); g.endScope && g.endScope(); this.place(0); g.audio.music('sky'); g.audio.play('sleigh', { vol: 0.6 });
+      this.root.visible = true; me.m.sled = false; me.m.vx = me.m.vy = me.m.vz = 0; me.building && g.cancelBuild && g.cancelBuild(); g.endScope && g.endScope(); this.place(0); g.audio.play('sleigh', { vol: 0.6 });
       if (g.herd.once('fly')) g.ui.toast(g.ui.isTouch ? 'Left thumb steers: side to side, up and down. Catch the starlight!' : 'Steer with W A S D. Catch the starlight!', 'tip');
       g.ui.toast('Pip: "' + (this.first ? 'Hold on tight. Tighter! Okay. Here goes...' : 'Hop on, co-pilot!') + '"', 'tip');
       if (this.first || !this.jackV) this.makeJack();
@@ -90,7 +90,7 @@ export class SkyView {
     setTimeout(() => { if (g.alive === false) return; g.ui.toast('Something fluttered down in the hay loft over Pip\'s stall...', 'quest'); g.audio.play('magic', { vol: 0.5 }); }, 5200);
   }
   stop() {
-    if (!this.on) return; const g = this.g; this.on = false; this.r = null; this.team = {}; this.root.visible = false; if (this.jackV) this.jackV.root.visible = false; g.ui.raceBar && g.ui.raceBar(null); g.audio.music('village'); if (g.cam) g.cam.roll = 0; g.env.shadows = undefined; g.app.renderer.viewMul = 1;
+    if (!this.on) return; const g = this.g; this.on = false; this.r = null; this.team = {}; this.root.visible = false; if (this.jackV) this.jackV.root.visible = false; g.ui.raceBar && g.ui.raceBar(null); if (g.cam) g.cam.roll = 0; g.env.shadows = undefined; g.app.renderer.viewMul = 1;
     const id = g.me && g.me.view; void id; this.cp = null;
   }
 

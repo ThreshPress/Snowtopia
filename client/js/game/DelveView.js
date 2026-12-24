@@ -458,10 +458,8 @@ export class DelveView {
     if (pocket) this.bossFx(dt);
     const bi = this.bossInfo();
     if (bi || !(g.herd && g.herd.bar)) g.ui.bossBar && g.ui.bossBar(bi); // (up top, a reindeer's game may be using it: HerdView)
-    // the boss fight has the battle music; back to the village tune when it's over
-    if (!!bi !== !!this.bossMusic) { this.bossMusic = !!bi; if (bi && bi.k > 0.99) g.bossIntro(bi.cam || bi.p, bi.name, bi.kind, !!bi.warm); g.audio.music(bi ? 'battle' : g.mode.teams ? 'battle' : 'village'); if (this.v.palace) this.v.palace.palace.song = undefined; } // (the palace has tunes of its own: PalaceView.tune)
-    // the party tune, round the festival table while the party's on
-    const pt = !pocket && !!(me && me.m) && Math.hypot(me.m.x - FEAST.x, me.m.z - FEAST.z) < 24 && (g.profile.data.collected || []).includes('scrap_5') && g.partyOn(); if (pt !== !!this.partyMusic) { this.partyMusic = pt; if (!pocket) g.audio.music(pt ? 'party' : 'village'); }
+    // the boss's big entrance (and a proper tune when it's won)
+    if (!!bi !== !!this.bossOn) { this.bossOn = !!bi; if (bi && bi.k > 0.99) g.bossIntro(bi.cam || bi.p, bi.name, bi.kind, !!bi.warm); else if (!bi && Object.values(DELVES).some((D) => this.st[D.id].w && this.inside(D))) g.audio.play('victory'); }
   }
   // Thunderpaw's Hollow, every frame
   updateHollow(D, V, s, dt, vis, lit) {
