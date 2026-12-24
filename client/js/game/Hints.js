@@ -6,6 +6,7 @@
 // Settings → "Quest helper" switches the on-screen ones off along with the gold marker.
 import { QUESTS } from '../../../shared/content/quests.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
+import { FINDS, runName } from '../../../shared/world/whoosh.js';
 import { deerById } from '../../../shared/world/herd.js';
 
 // seconds without getting anywhere before each hint: in a delve or a fight, and out in the world (where wandering off
@@ -96,9 +97,12 @@ export const STEP_HINTS = {
   'herd:0': [], // (each reindeer has a clue of its own)
   'herd:1': ['Pip\'s waiting at his springboard by the stables. Walk up, then {do:Fly with Pip!}', 'Steer side to side, and up and down too. Catch as much starlight as you can.'],
   'herd:2': ['Something\'s up in the hay loft, over Pip\'s stall.', 'Jump on the springboard by his stall and push towards the loft while you\'re in the air.'],
+  'whoosh:0': [], // (says which caverns still have something in them)
   'palace:0': ['Santa\'s sleigh is by the road down to the village.', 'Walk up to the sleigh, then climb in.'],
   'palace:2': ['Listen for the party! The table is right under the Great Tree.', 'Jack\'s in the big chair. Go and say hello.'],
 };
+// how to get to each of the Whoosh's caverns
+const WAY = { falls: 'Hop in at the Summit or the Forest.', roots: 'Hop in at the Hamlet or by the Keep.', lake: 'Hop in at the Village or the Lake.', lost: 'Go in at the Village and lean right, or from the Summit and lean left.', carousel: 'Go in at the Forest and lean right, or from the Hamlet and lean left.', ship: 'Go in at the Village and lean left, or by the Keep and lean right.' };
 const TALK = (who) => [`${who} is waiting for you, under the gold marker.`, `Walk right up to ${who}, then {do:Talk to ${who}}.`];
 const SCRAP = ['There\'s a scrap of paper left behind down there. Go back in the way you came.', 'Follow the gold marker right up to the scrap, then pick it up.'];
 
@@ -111,6 +115,7 @@ export function say(text, touch) {
 export function stepHints(qid, st, g) {
   const Q = QUESTS[qid], step = Q && Q.steps[st.step]; if (!step) return [];
   const own = STEP_HINTS[qid + ':' + st.step]; if (own && own.length) return own;
+  if (step.type === 'lost') { const left = FINDS.filter((f) => !(g && g.whoosh && g.whoosh.has(f.id))), f = left[0]; return f ? [`Still down there: ${left.map((q) => q.name).join(', ')}.`, `${f.name[0].toUpperCase() + f.name.slice(1)} is in ${runName(f.run).replace(/^The /, 'the ')}. ${WAY[f.run]}`, 'They\'re stuck up the side of the slide. Lean towards the gold glow as you go by.'] : ['That\'s all six! Back to the stationmaster.']; }
   if (step.type === 'deer') { const next = g && g.herd && g.herd.places()[0], d = next && Object.values(deerById).find((q) => q.name === next.name); return d ? [d.name + ': ' + d.hint] : ['Each reindeer has a favourite place. Open Quests in the menu and tap a name for a clue.']; }
   if (step.type === 'talk') { const n = g && g.L.npcs.find((q) => q.id === step.npc); return TALK(n ? n.name : 'them'); }
   if (step.type === 'collect' && step.kind === 'scrap') return SCRAP;

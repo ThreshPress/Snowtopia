@@ -4,6 +4,8 @@
 import { GB, EMIT } from '../../engine/geometry.js';
 import { SURF, TAU, mixc, sstep, blob, blobZ, maxZ, latheS, tube, eye, oval, brow, mouth, lock, ringPts, patch } from './sculpt.js';
 import { newRig, head } from './characters.js';
+import { stationHat } from './hats.js';
+import { hexToRgb } from '../../engine/math3d.js';
 import { C } from '../palette.js';
 
 const RL = [['legL', -1], ['legR', 1]], RA = [['armL', -1], ['armR', 1]];
@@ -177,3 +179,17 @@ export function buildSeal(g) {
   g.pop();
 }
 void lock;
+
+// ------------------------------------------------------------------ Stationmaster Flapjack (v0.37)
+// the cap, a smart red waistcoat with brass buttons, a whistle on a cord, and a little green flag for "off you go"
+export function stationKit(R) {
+  const h = R.parts.head, b = R.parts.body, red = '#c8283c', zb = blobZ({ c: [0, 0.45, 0], r: [0.4, 0.5, 0.37] });
+  R.defaultHat = null; R.hatExtra = null;
+  h.pushT(0, 0.355, 0.0, 0, -0.1); stationHat(h); h.pop();
+  for (const s of [-1, 1]) patch(b, zb, s > 0 ? 0.035 : -0.3, s > 0 ? 0.3 : -0.035, (x) => 0.76 - Math.abs(x) * 0.35, (x) => 0.2 + Math.abs(x) * 0.25, red, { off: 0.02, cols: 12, rows: 12, e: SURF.FABRIC });
+  for (let i = 0; i < 3; i++) blob(b, { c: [0.06, 0.36 + i * 0.12, zb(0.06, 0.36 + i * 0.12) + 0.028], r: [0.02, 0.02, 0.012], seg: 12, rings: 8, col: C.gold, e: SURF.GLOSS });
+  tube(b, ringPts(0.8, 0.27, 0.25, 28), 0.03, { seg: 8, raw: true, col: '#ffffff', e: SURF.FABRIC, caps: 'none' });
+  tube(b, [[-0.16, 0.76, zb(-0.16, 0.76) + 0.03], [-0.13, 0.62, zb(-0.13, 0.62) + 0.045], [-0.1, 0.52, zb(-0.1, 0.52) + 0.05]], 0.008, { seg: 5, col: '#f2ead8' });
+  blob(b, { c: [-0.1, 0.49, zb(-0.1, 0.49) + 0.055], r: [0.034, 0.026, 0.024], seg: 14, rings: 8, col: C.gold, e: SURF.GLOSS });
+  const a = R.parts.armR; if (a) { a.pushT(0.02, -0.3, 0.1, 0, -0.5); a.cyl(0, 0, 0, 0.012, 0.012, 0.42, 6, '#8a5e3c', { jitter: 0, bevel: 0 }); const c = hexToRgb('#2fa45a'); for (const f of [1, -1]) { const A = [0, 0.42, 0], B = [0, 0.22, 0], D = [0.005, 0.24, 0.26], E = [0.005, 0.4, 0.26]; if (f > 0) a.quad(A, B, D, E, c, SURF.FABRIC); else a.quad(E, D, B, A, c, SURF.FABRIC); } a.pop(); }
+}

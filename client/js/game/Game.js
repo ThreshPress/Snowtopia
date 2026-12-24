@@ -952,7 +952,7 @@ export class Game {
       // speed blur at the edges of the view when you're flying along on a sled (off with reduced motion)
       const rush = (me.m.sled || me.zip || this.rails) && !this.rig.fp && !this.app.settings.get('reducedMotion') ? clamp((sp - (this.rails ? 15 : 10)) / 16, 0, 1) : 0;
       this.rushK = (this.rushK || 0) + (rush - (this.rushK || 0)) * Math.min(1, dt * 4);
-      this.env.rush = this.rushK * (this.whoosh.on ? 0.3 : 0.85); // (the Whoosh has plenty rushing past already)
+      this.env.rush = this.rushK * (this.whoosh.on ? 0.2 : 0.85); // (the Whoosh has plenty rushing past already)
       if (this.scope) { const s = this.scope; this.rig.yaw = s.look + clamp(wrapAngle(this.rig.yaw - s.look), -1.3, 1.3); this.rig.pitch = clamp(this.rig.pitch, -0.6, 0.35); }
       this.rig.update(dt, [me.m.x, me.m.y, me.m.z], me.view.height * (1 - 0.26 * (me.view.crouchK || 0)), sp, { scope: this.scope ? this.scope.eye : null, scopeFov: this.scope ? this.scope.fov : 0, noClip: !!me.zip || !!this.rails, sled: me.m.sled || !!me.zip || !!this.rails, calm: !!this.app.settings.get('reducedMotion'), grounded: me.m.grounded, combat: !!this.lockTarget, side: this.side || 1, charge: this.app.settings.get('reducedMotion') ? 0 : me.charge || 0, ceil: room ? room.y + room.h - 0.15 : undefined });
       this.env.shadowCenter = [me.m.x + this.rig.f[0] * 12, me.m.y, me.m.z + this.rig.f[2] * 12];

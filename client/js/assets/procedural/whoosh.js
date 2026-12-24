@@ -48,37 +48,48 @@ class Sheets {
   }
 }
 export { Sheets };
+// a spike of ice: an icicle, a stalagmite or a crystal (sides: how many; tip: how much of it is the point)
+export function spike(S, p, d, r, len, sides, col, frost, tip = 1, lean = 0) {
+  const l = Math.hypot(...d), D = d.map((v) => v / l), A0 = Math.abs(D[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], X0 = [D[1] * A0[2] - D[2] * A0[1], D[2] * A0[0] - D[0] * A0[2], D[0] * A0[1] - D[1] * A0[0]], xl = Math.hypot(...X0), X = X0.map((v) => v / xl), Y = [D[1] * X[2] - D[2] * X[1], D[2] * X[0] - D[0] * X[2], D[0] * X[1] - D[1] * X[0]], rows = [];
+  for (const [t, k] of tip >= 1 ? [[0, 1], [0.3, 0.66], [0.65, 0.3], [1, 0.001]] : [[0, 0.92], [1 - tip, 1], [1, 0.001]]) { const q = [], c = [], v = []; for (let j = 0; j <= sides; j++) { const a = TAU * (j % sides) / sides + lean, w = r * k * (tip >= 1 ? 0.85 + 0.3 * hsh(j % sides, r * 9) : 1), u = Math.cos(a) * w, y = Math.sin(a) * w; q.push([0, 1, 2].map((m) => p[m] + X[m] * u + Y[m] * y + D[m] * len * t)); c.push([...col.map((x) => x * (0.8 + 0.25 * t)), frost * (1 - t * 0.7)]); v.push(a * r); } rows.push({ p: q, c, u: t * len, v, wrap: true }); }
+  S.add(rows, false, tip < 1); return S;
+}
 
 const F1 = {};
+// how far along the pattern in the ice has got at the start of a piece (so it carries straight on through most joins)
+const start = (N, q) => q.u0 ?? (q.u0 = q.run ? 700 * (1 + N.list.filter((c) => c.run).indexOf(q)) : q.way === 'in' ? start(N, N.segs[q.next[0][0]]) - q.L : ((c) => start(N, c) + c.L)(N.list.find((c) => c.next && c.next.some(([t]) => t === q.id))));
 // a tunnel's outline: the slide itself is a smooth trough, then a snowy shoulder, then rough ice arching over
 const LIP = WH.tube + 0.06, TROUGH = WH.r;
 function rho(a, k) { const b = Math.abs(a); if (b <= WH.tube) return TROUGH; const t = sm((b - WH.tube) / 0.22); return TROUGH + t * (0.72 + Math.max(0, 0.5 + k) * 1.05 * sm((b - WH.tube) / 0.7)); }
 // where a slide leaves a cavern the rough ice opens out like a trumpet
 export function tunnelChunk(N, q, s0, s1, fine = 1) {
-  const S = new Sheets(), seg = fine ? 36 : 24, step = fine ? 1.2 : 2.0, n = Math.max(1, Math.ceil((s1 - s0) / step)), two = laneAt(q, (s0 + s1) / 2) > 0;
+  const S = new Sheets(), U0 = start(N, q), seg = fine ? 36 : 24, step = fine ? 1.2 : 2.0, join = (s) => (q.join ? 1 - sm(s / 0.9) : q.next && q.next.length === 1 && N.segs[q.next[0][0]].run && q.way !== 'in' ? 1 - sm((q.L - s) / 0.9) : 0), n = Math.max(1, Math.ceil((s1 - s0) / step)), two = laneAt(q, (s0 + s1) / 2) > 0;
   for (const side of two ? [-1, 1] : [0]) {
     const rows = [];
-    for (let i = s0 === 0 ? -1 : 0; i <= n; i++) {
-      // (a piece of slide starts with a skirt that tucks in behind the end of the one before, so no light gets through)
-      const s = s0 + (s1 - s0) * Math.max(0, i) / n, F = frameAt(q, s, F1), sk = i < 0 ? 0.07 : 0, c = laneAt(q, s); if (sk) for (let k = 0; k < 3; k++) F.P[k] -= F.T[k] * 0.4; const pal = palAt(N, q, s), at = (u, v) => [F.P[0] + F.R[0] * u + F.U[0] * v, F.P[1] + F.R[1] * u + F.U[1] * v, F.P[2] + F.R[2] * u + F.U[2] * v], p = [], col = [], v = [];
+    const top = s0 === 0 && q.way === 'in'; for (let i = top ? -8 : s0 === 0 ? -1 : 0; i <= n; i++) {
+      // (a piece of slide starts with a skirt that tucks in behind the end of the one before, so no light gets through;
+      // a way in starts a little higher up than you do, closing in to nothing)
+      const s = s0 + (s1 - s0) * Math.max(0, i) / n, F = frameAt(q, s, F1), sk = i < 0 && !top ? 0.07 : 0, c = laneAt(q, s), shut = i === -8 ? 0.02 : 1; if (i < 0) for (let k = 0; k < 3; k++) F.P[k] += F.T[k] * (top ? i * 1.6 : -0.4); const pal = palAt(N, q, s), at = (u, v) => [F.P[0] + F.R[0] * u + F.U[0] * v, F.P[1] + F.R[1] * u + F.U[1] * v, F.P[2] + F.R[2] * u + F.U[2] * v], p = [], col = [], v = [];
       // (lane by lane: from the inner side, down round the bottom, up the outside, over the top and back)
       const edge = (lo) => { let a = lo ? -PI / 2 : PI * 1.5, b = lo ? 0 : PI; for (let k = 0; k < 12; k++) { const m = (a + b) / 2, r = rho(Math.atan2(Math.sin(m), Math.cos(m)), -0.5); if (c + Math.sin(m) * r < 0) a = m; else b = m; } return b; }, e0 = side && c < 4.6 ? edge(true) : -9, e1 = side && c < 4.6 ? edge(false) : 9;
       for (let j = 0; j <= seg; j++) {
         let a = side ? -PI / 2 + TAU * j / seg : -PI + TAU * j / seg, cut = 0; if (side) { if (a < e0) { a = e0; cut = 1; } else if (a > e1) { a = e1; cut = 1; } }
-        const w = Math.atan2(Math.sin(a), Math.cos(a)), sg = side || 1, u0 = side * c + sg * Math.sin(a) * 3.4, v0 = -Math.cos(a) * 3.4, q0 = at(u0, v0), k = lump(...q0), r = rho(w, cut || (side && c < 5) ? k * sm((Math.min(a - e0, e1 - a)) / 0.5) - 0.5 * (1 - sm((Math.min(a - e0, e1 - a)) / 0.5)) : k) + sk, x = side * c + sg * Math.sin(a) * r;
+        const w = Math.atan2(Math.sin(a), Math.cos(a)), sg = side || 1, u0 = side * c + sg * Math.sin(a) * 3.4, v0 = -Math.cos(a) * 3.4, q0 = at(u0, v0), k = lump(...q0), r = rho(w, cut || (side && c < 5) ? k * sm((Math.min(a - e0, e1 - a)) / 0.5) - 0.5 * (1 - sm((Math.min(a - e0, e1 - a)) / 0.5))   : k) * shut + sk, x = side * c + sg * Math.sin(a) * r;
         p.push(at(cut || (side && x * side < 0) ? 0 : x, -Math.cos(a) * r)); v.push(a * TROUGH * sg);
         const b = Math.abs(w), lip = 1 - sm(Math.abs(b - LIP - 0.1) / 0.24), top = sm((b - 2.0) / 0.5), up = lump(q0[0] * 1.9 + 7, q0[1] * 1.9, q0[2] * 1.9), hue = mix(pal[0], pal[1], sm(0.5 + lump(q0[0] * 0.35, q0[1] * 0.35, q0[2] * 0.35 + 40))), dark = b < WH.tube ? 1 : 0.8 + 0.14 * k;
-        const frost = Math.max(lip * 0.36, top * clamp(up * 0.34 - 0.02, 0, 0.24), cut ? 0.38 : 0); col.push([hue[0] * dark, hue[1] * dark, hue[2] * dark, frost]);
+        const frost = Math.max(lip * 0.36, top * clamp(up * 0.34 - 0.02, 0, 0.24), (1 - sm((PI - b - 0.12 - 0.12 * up) / 0.2)) * 0.34, join(s) * 0.4, cut ? 0.38 : 0); col.push([hue[0] * dark, hue[1] * dark, hue[2] * dark, frost]);
       }
-      rows.push({ p, c: col, u: s, v, wrap: !side });
+      rows.push({ p, c: col, u: U0 + s, v, wrap: !side });
     }
     S.add(rows, side < 0);
   }
+  // icicles along the roof, wherever it's the right way up
+  if (!two) for (let s = s0 + 1; s < s1; s += fine ? 1.5 : 4) { const F = frameAt(q, s, F1); if (F.U[1] < 0.6) continue; for (let k = 0; k < 2; k++) { const h = hsh(s * 3.1, k + q.L); if (h > 0.55) continue; const a = PI + (hsh(k, s) - 0.5) * 1.7, r = rho(Math.atan2(Math.sin(a), Math.cos(a)), -0.1) + 0.25, u = Math.sin(a) * r, v = -Math.cos(a) * r, pal = palAt(N, q, s); spike(S, [0, 1, 2].map((m) => F.P[m] + F.R[m] * u + F.U[m] * v), [0, -1, 0], 0.1 + h * 0.16, 0.5 + h * 1.1, 5, mix(pal[0], [1, 1, 1], 0.4), 0.12); } }
   return S;
 }
 // out in the open: a trough of ice you can see from underneath, with a snowy rim. gap: nothing there
 export function troughChunk(N, q, s0, s1, fine = 1) {
-  const S = new Sheets(), inn = fine ? 14 : 10, A = WH.open + 0.1, th = 0.42, out = fine ? 8 : 6, step = fine ? 1.0 : 1.6; let run = null, after = false;
+  const S = new Sheets(), U0 = start(N, q), inn = fine ? 14 : 10, A = WH.open + 0.1, th = 0.42, out = fine ? 8 : 6, step = fine ? 1.0 : 1.6; let run = null, after = false;
   const flush = (end) => { if (run && run.length > 1) { S.add(run); // and close off the ends at a jump with a snowy bank
     for (const [k, fl, on] of [[0, true, run.after], [run.length - 1, false, end]]) { if (!on) continue; const r = run[k], half = inn + 3, a = [], b = []; for (let j = 0; j < half; j++) { a.push(j); b.push(r.p.length - 1 - j); } const mk = (ix) => ({ p: ix.map((j) => r.p[Math.min(r.p.length - 1, Math.max(0, j))]), c: ix.map(() => [0.86, 0.93, 1, 0.36]), u: r.u, v: ix.map((_, j) => j * 0.4) }), oi = Array.from({ length: half }, (_, j) => j), oo = Array.from({ length: half }, (_, j) => r.p.length - 1 - Math.round(j / (half - 1) * (r.p.length - half - 1))); S.add([mk(oi), mk(oo)], fl); } } run = null; };
   const n = Math.max(1, Math.ceil((s1 - s0) / step)); after = q.kicks.some((k) => Math.abs(k.s + k.gap - s0) < 0.8 || (s0 > k.s && s0 < k.s + k.gap));
@@ -91,7 +102,7 @@ export function troughChunk(N, q, s0, s1, fine = 1) {
     put(A + 0.07, TROUGH - 0.12 + w(1), 0.4); put(A + 0.16, TROUGH + 0.12 + w(1), 0.4); put(A + 0.1, TROUGH + th, 0.3);
     for (let j = 1; j < out; j++) { const a = A - 2 * A * j / out; put(a, TROUGH + th + 0.24 * Math.cos(a * 1.2) + Math.max(0, lump(s * 1.3, a * 4, 3)) * 0.34, 0.05, 0.72); }
     put(-A - 0.1, TROUGH + th, 0.3); put(-A - 0.16, TROUGH + 0.12 + w(4), 0.4); put(-A - 0.07, TROUGH - 0.12 + w(4), 0.4); put(-A, TROUGH, 0.24);
-    run.push({ p, c, u: s, v, wrap: true });
+    run.push({ p, c, u: U0 + s, v, wrap: true });
   }
   flush(); return S;
 }

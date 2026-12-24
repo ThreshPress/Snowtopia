@@ -38,7 +38,7 @@ export class Whoosh {
       let seg = q.seg, s0 = q.s, left = on, guard = 0;
       while (guard++ < 4) {
         const c = N.segs[seg], s1 = seg === at.seg && s0 + left <= c.L + 0.01 ? at.s : c.L;
-        for (const g of c.glints) if (g.s > s0 && g.s <= s1) { const k = (on - left + g.s - s0) / on, a = q.a + (at.a - q.a) * k, h = q.h + (at.h - q.h) * k; if (reach(g, a, h) < WH.grab + 0.45) q.n++; }
+        for (const g of c.glints) if (g.s > s0 && g.s <= s1) { const k = (on - left + g.s - s0) / on, a = q.a + (at.a - q.a) * k, h = q.h + (at.h - q.h) * k; if (reach(g, a, h) < WH.grab + 0.15) q.n++; }
         if (c.find && c.find.s > s0 - 0.5 && c.find.s <= s1 + 0.5 && reach(c.find, at.a, at.h) < WH.grab + 0.9) this.found(p, c.find);
         if (c.run && s1 > c.room.s0 + 4 && !q.runs.includes(c.run)) this.cavern(p, c.run);
         if (s1 < c.L || seg === at.seg || !c.next) break;

@@ -452,7 +452,7 @@ export class UI {
     const zname = zone ? zone.name : 'The Wilds';
     h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
-    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on)) { // (flying over somewhere isn't visiting it)
+    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on) && !(game.whoosh && game.whoosh.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
       if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('discover'); }
@@ -703,7 +703,7 @@ export class UI {
     }
     for (const t of this.npcTags) {
       const n = t.n, d = Math.hypot(n.x - me.m.x, n.z - me.m.z);
-      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && !(game.sky && game.sky.on) && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
+      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && !(game.sky && game.sky.on) && !(game.whoosh && game.whoosh.on) && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
       if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
       t.e.style.display = '';
       t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
@@ -992,8 +992,15 @@ export class UI {
     const [b, rb, sp] = e.children; if (b.textContent !== info.place) { b.textContent = info.place; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
     if (sp.textContent !== info.time) sp.textContent = info.time;
     while (rb.children.length < info.heads.length + 1) rb.appendChild(document.createElement('i'));
+    rb.style.display = info.me === null ? 'none' : ''; e.classList.toggle('slim', info.me === null); if (info.me === null) return; // (down the Whoosh there's no finishing line)
     info.heads.forEach((q, i) => { const n = rb.children[i]; n.style.background = q.c; n.style.left = (q.k * 100).toFixed(1) + '%'; });
     const n = rb.children[info.heads.length]; n.className = 'me'; n.style.left = (info.me * 100).toFixed(1) + '%';
+  }
+  // the Whoosh splits just ahead (v0.37): where left goes, and where right goes, at the sides. null puts them away
+  forkSigns(info) {
+    let e = document.getElementById('forks'); if (!info) { if (e && e.classList.contains('on')) e.classList.remove('on'); return; }
+    if (!e) { e = el('<div id="forks" aria-live="polite"><div class="fk l"><i>\u25C0</i><b></b></div><div class="fk r"><b></b><i>\u25B6</i></div></div>'); (this.hud || document.body).appendChild(e); }
+    const [l, r] = e.children, set = (n, t) => { const b = n.querySelector('b'); if (b.textContent !== t) b.textContent = t; }; set(l, info.left); set(r, info.right); l.classList.toggle('sel', info.side < 0); r.classList.toggle('sel', info.side > 0); e.classList.add('on');
   }
   bossLine(name, line) {
     const h = this.h; if (!h || !h.bossLine) return;

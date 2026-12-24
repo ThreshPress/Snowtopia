@@ -1,5 +1,6 @@
 // Hats that came with the Cookie Knight, the Snow Mole and the Hat Bandit (v0.29), and Pip's co-pilot's cap (v0.32). Drawn round the hat anchor (the
 // crown of the head is a little below y = 0) for a head of radius about 0.25; buildHat scales them.
+import { hexToRgb } from '../../engine/math3d.js';
 import { EMIT } from '../../engine/geometry.js';
 import { SURF, TAU, mixc, blob, latheS, tube } from './sculpt.js';
 
@@ -81,4 +82,16 @@ export function copilotHat(g) {
     g.pop();
   }
   tube(g, [[-0.026, 0.062, 0.266], [0, 0.07, 0.272], [0.026, 0.062, 0.266]], 0.011, { seg: 8, col: brass, e: SURF.GLOSS });
+}
+
+// the Whoosh crew's cap (v0.37): red, with a shiny peak, gold braid, and a snowflake badge with a whoosh across it
+export function stationHat(g, col = '#c8283c') {
+  const dark = '#23283a', gold = '#f2b93a';
+  latheS(g, [[0.246, -0.075], [0.254, -0.03], [0.256, 0.03], [0.27, 0.06], [0.318, 0.112], [0.3, 0.142], [0.2, 0.162], [0, 0.17]], { seg: 36, col: (t) => (t < 0.3 ? mixc(col, dark, 0.35) : col), e: SURF.FABRIC, wave: (a, t) => [0, t > 0.5 ? 0.012 * Math.cos(a) : 0] });
+  latheS(g, [[0.258, -0.012], [0.264, -0.004], [0.264, 0.016], [0.258, 0.024]], { seg: 36, col: gold, e: SURF.GLOSS });
+  // the peak: a glossy crescent out over the forehead
+  const n = 16, P = (a, k, y) => [Math.sin(a) * (0.25 + k * 0.13 * Math.cos(a * 1.15)), y - k * 0.035 * Math.cos(a), Math.cos(a) * (0.25 + k * 0.17 * Math.cos(a * 1.15))], c = hexToRgb(dark);
+  for (let i = 0; i < n; i++) { const a0 = -1.15 + 2.3 * i / n, a1 = -1.15 + 2.3 * (i + 1) / n; for (let j = 0; j < 3; j++) { const k0 = j / 3, k1 = (j + 1) / 3; g.quad(P(a0, k0, -0.055), P(a0, k1, -0.055), P(a1, k1, -0.055), P(a1, k0, -0.055), c, SURF.GLOSS); g.quad(P(a1, k0, -0.071), P(a1, k1, -0.071), P(a0, k1, -0.071), P(a0, k0, -0.071), c, SURF.GLOSS); } g.quad(P(a0, 1, -0.055), P(a0, 1, -0.071), P(a1, 1, -0.071), P(a1, 1, -0.055), c, SURF.GLOSS); }
+  blob(g, { c: [0, 0.085, 0.292], r: [0.052, 0.052, 0.016], seg: 20, rings: 10, col: gold, e: SURF.GLOSS });
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, x = Math.cos(a) * 0.034, y = Math.sin(a) * 0.034; tube(g, [[-x, 0.085 - y, 0.309], [x, 0.085 + y, 0.309]], 0.0055, { seg: 5, col: '#ffffff', e: SURF.GLOSS }); }
 }

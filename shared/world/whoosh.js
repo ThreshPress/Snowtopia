@@ -25,7 +25,7 @@ export const WH = {
   r: 2.6, tube: 1.72, open: 1.2,                     // how round the slide is, and how far up its sides you can go: in a tunnel, and out in the open
   cruise: 19, slope: 25, min: 14, max: 33, boost: 38, sticky: 23, // speeds (m/s): on the level, what a hill adds, the least, the most
   accel: 9, ease: 4.5, push: 22, tuck: 2.5, brake: 4,
-  steer: 18, g: 13, swing: 0.5, damp: 1.5, air: 0.3,  // side to side: your thumb, gravity, how hard bends throw you up the wall
+  steer: 20, g: 13, swing: 0.42, damp: 1.5, air: 0.3,  // side to side: your thumb, gravity, how hard bends throw you up the wall
   hop: 5.2, fall: 15, boostT: 1.0, trickT: 0.9, over: 7, // off the ice: a hop, coming down, and how far past a gap you land
   split: 26, D: 5.2,                                  // where slides join and part: over how many metres, and how far apart they end up
   grab: 1.35, lead: 0.7, top: 41, limit: 150,         // reach for what's on the way; the Room's checks
@@ -34,14 +34,15 @@ export const WHOOSH_Y = 1450;                         // (everything down here i
 const STEP = 1, Y = 1720;
 
 // ---------------------------------------------------------------- the six holes
-// where they are up in Snowtopia: x, z, and which way you pop out. line: the colour of their signs
+// where they are up in Snowtopia: x, z, and which way you pop out. line: the colour of their signs. under: where the
+// slides start and finish below (moving a hole a little doesn't move the slides)
 export const HOLES = [
-  { id: 'village', name: 'Christmas Village', x: 23.5, z: 17.5, rot: -2.2, line: '#ffc93c' },
-  { id: 'summit', name: 'Starfall Summit', x: 8, z: -126, rot: 0.2, line: '#b48bff' },
-  { id: 'lake', name: 'Aurora Lake', x: 60, z: 34, rot: 1.9, line: '#3fc7ff' },
-  { id: 'forest', name: 'Frostpine Forest', x: -84, z: -14, rot: 1.4, line: '#4fdc8a' },
-  { id: 'hamlet', name: 'Gingerbread Hamlet', x: -62, z: 72, rot: 2.4, line: '#ff8fb0' },
-  { id: 'keep', name: 'Glacier Keep', x: 27, z: 137, rot: 3.6, line: '#ff9a4a' },
+  { id: 'village', name: 'Christmas Village', x: 18, z: 8.5, rot: -1.95, line: '#ffc93c', under: [23.5, 17.5] },
+  { id: 'summit', name: 'Snowcap Summit', x: -9.5, z: -130, rot: 1.1, line: '#b48bff', under: [8, -126] },
+  { id: 'lake', name: 'Aurora Lake', x: 58, z: 33, rot: 2.06, line: '#3fc7ff', under: [60, 34] },
+  { id: 'forest', name: 'Frostpine Forest', x: -80, z: -11, rot: 1.4, line: '#4fdc8a', under: [-84, -14] },
+  { id: 'hamlet', name: 'Gingerbread Hamlet', x: -57, z: 66, rot: -0.82, line: '#ff8fb0', under: [-62, 72] },
+  { id: 'keep', name: 'Glacier Keep', x: 27, z: 137, rot: -1.2, line: '#ff9a4a', under: [27, 137] },
 ];
 export const holeOf = (id) => HOLES.find((h) => h.id === id);
 export const HOLE_R = 1.5, HOLE_REACH = 3.6;
@@ -51,23 +52,23 @@ export const HOLE_R = 1.5, HOLE_REACH = 3.6;
 // sideways], ['cork', metres], ['jump', gap]. room: from piece a to piece b it's out in a cavern.
 const RUNS = {
   // under the mountain: a plunge beside a frozen waterfall, a loop, and a jump over the chasm
-  falls: { name: 'The Frozen Falls', sub: 'Under Starfall Summit', tilt: -8,
-    go: [['go', 30, 0, -9], ['go', 34, 40, -13], ['go', 34, -40, -10], ['go', 30, 0, -34], ['go', 22, 0, 2], ['loop', 7.2, 6.6], ['go', 12, 0, 3], ['jump', 26, -18], ['go', 40, 90, -7], ['go', 30, 0, -5]], room: [3, 7], big: [15, 18, 15, 5] },
+  falls: { name: 'The Frozen Falls', sub: 'Under Snowcap Summit', tilt: -8,
+    go: [['go', 30, 0, -9], ['go', 34, 40, -13], ['go', 34, -40, -10], ['go', 30, 0, -34], ['go', 22, 0, 2], ['loop', 7.2, 6.6], ['go', 12, 0, 3], ['jump', 26, -18], ['go', 40, 90, -7], ['go', 48, 0, -5]], room: [3, 7], big: [15, 18, 15, 5] },
   // under the woods: round and round the Great Tree's biggest root
   roots: { name: 'The Rootworks', sub: 'What the Great Tree is standing on', tilt: -8,
-    go: [['go', 30, 0, -9], ['go', 26, 30, -12], ['go', 26, -10, -12], ['go', 150, -470, -13], ['jump', 16, -8], ['go', 24, 20, -6], ['go', 30, 0, -5]], room: [3, 3], big: [9, 12, 10, 9] },
+    go: [['go', 30, 0, -9], ['go', 26, 30, -12], ['go', 26, -10, -12], ['go', 150, -470, -13], ['jump', 16, -8], ['go', 24, 20, -6], ['go', 48, 0, -5]], room: [3, 3], big: [9, 12, 10, 9] },
   // under Aurora Lake: a clear ice ceiling with the lake on the other side of it, and somebody very large swimming along
   lake: { name: 'Under Aurora Lake', sub: 'Look up!', tilt: -8,
-    go: [['go', 30, 0, -8], ['go', 26, -30, -10], ['go', 44, 70, -8], ['go', 16, 0, -20], ['go', 14, 0, 4], ['jump', 14, -14], ['go', 44, -76, -9], ['go', 40, 36, -8], ['go', 30, 0, -5]], room: [2, 6], big: [14, 11, 9, 5] },
+    go: [['go', 30, 0, -8], ['go', 26, -30, -10], ['go', 44, 70, -8], ['go', 16, 0, -20], ['go', 14, 0, 4], ['jump', 14, -14], ['go', 44, -76, -9], ['go', 40, 36, -8], ['go', 48, 0, -5]], room: [2, 6], big: [14, 11, 9, 5] },
   // everything that's ever gone missing in Snowtopia went down a hole. This is where it all ended up
   lost: { name: 'Lost Property', sub: 'So THAT\'S where your mittens went', tilt: -8,
-    go: [['go', 30, 0, -9], ['go', 30, -34, -14], ['go', 26, 34, -24], ['go', 14, 0, 6], ['jump', 18, -16], ['go', 16, 0, 5], ['jump', 18, -12], ['cork', 40], ['go', 30, 40, -8], ['go', 30, 0, -5]], room: [2, 7], big: [16, 14, 12, 5] },
+    go: [['go', 30, 0, -9], ['go', 30, -34, -14], ['go', 26, 34, -24], ['go', 14, 0, 6], ['jump', 18, -16], ['go', 16, 0, 5], ['jump', 18, -12], ['cork', 40], ['go', 30, 40, -8], ['go', 48, 0, -5]], room: [2, 7], big: [16, 14, 12, 5] },
   // somebody lost a whole carousel. It still works
   carousel: { name: 'The Merry-Go-Frozen', sub: 'Somebody lost a WHOLE carousel', tilt: -8,
-    go: [['go', 30, 0, -9], ['go', 26, 30, -14], ['go', 158, -468, -8], ['cork', 38], ['go', 24, 30, -6], ['go', 30, 0, -5]], room: [2, 2], big: [9, 13, 9, 9] },
+    go: [['go', 30, 0, -9], ['go', 26, 30, -14], ['go', 158, -468, -8], ['cork', 38], ['go', 24, 30, -6], ['go', 48, 0, -5]], room: [2, 2], big: [9, 13, 9, 9] },
   // and somebody else lost a ship
   ship: { name: 'The Good Ship Marmalade', sub: 'Last seen: a hundred winters ago', tilt: -8,
-    go: [['go', 30, 0, -9], ['go', 26, 40, -13], ['go', 34, -60, -20], ['go', 40, 0, 0], ['go', 10, 0, 10], ['jump', 30, -20], ['loop', 7.6, -6.8], ['go', 26, 40, -5], ['go', 30, 0, -5]], room: [3, 6], big: [15, 20, 12, 5] },
+    go: [['go', 30, 0, -9], ['go', 26, 40, -13], ['go', 34, -60, -20], ['go', 40, 0, 0], ['go', 10, 0, 10], ['jump', 30, -20], ['loop', 7.6, -6.8], ['go', 26, 40, -5], ['go', 48, 0, -5]], room: [3, 6], big: [15, 20, 12, 5] },
 };
 export const RUN_IDS = Object.keys(RUNS);
 export const runName = (id) => RUNS[id].name;
@@ -80,9 +81,9 @@ const OUT = { lost: ['summit', 'village'], carousel: ['hamlet', 'forest'], ship:
 // where everything goes, so that nothing runs into anything else (worked out by tools/whoosh-layout.mjs; tests check it)
 // runs: [x, z, yaw, mirrored]; holes: which way each way in sets off, and each way out arrives
 export const PLACE = {
-  runs: { falls: [-107.07, -137.87, 0.67, -1], roots: [-66.44, 105.38, -2.57, -1], lake: [158.06, -12.75, -0.85, 1], lost: [124.86, 100.18, -2.34, 1], carousel: [-7.52, -61.1, -1.44, 1], ship: [-131.35, 56.42, 1.21, 1] },
-  in: { summit: -1.79, forest: -2.69, hamlet: 1.75, keep: 0.24, lake: 0.9, village: 2.72 },
-  out: { summit: 1.7, forest: 1.38, hamlet: 2.51, keep: -2.68, lake: -1.92, village: -0.52 },
+  runs: { falls: [-106.91, -134.76, 0.59, -1], roots: [-40.34, 150.09, -2.36, -1], lake: [159.47, -25.3, -0.84, -1], lost: [84.71, 119.07, -2.69, 1], carousel: [14.43, -87.45, -1.74, 1], ship: [-109.66, 37.03, 1.16, -1] },
+  in: { summit: -2.26, forest: -2.55, hamlet: -1.04, keep: -0.05, lake: 1.48, village: 1.63 },
+  out: { summit: -1.36, forest: 1.02, hamlet: 0.95, keep: -2.25, lake: -2.45, village: -0.17 },
 };
 
 // ---------------------------------------------------------------- building the lines
@@ -122,7 +123,9 @@ function turtle(id) {
 }
 // a slide from one place to another: round one bend, straight on, and round another (whichever way is shortest), going
 // down steadily, and swishing from side to side a little where there's room
-function link(A, B, rad = 25, drop = null) {
+function link(A0, B0, rad = 25) {
+  // (it sets off straight, and straightens up again before it arrives, so there's never a kink at a join)
+  const lead = 9, step = (F, d) => ({ ...F, p: F.p.map((v, k) => v + F.T[k] * d) }), A = step(A0, lead), B = step(B0, -lead);
   const ya = Math.atan2(A.T[0], A.T[2]), yb = Math.atan2(B.T[0], B.T[2]), mod = (v) => ((v % TAU) + TAU) % TAU; let best = null;
   for (const m0 of [1, -1]) for (const m1 of [1, -1]) {
     // (m 1: turning right, which makes yaw smaller; the middle of that circle is to the right)
@@ -130,15 +133,15 @@ function link(A, B, rad = 25, drop = null) {
     if (m0 !== m1) { if (D < 2 * rad) continue; run = Math.sqrt(D * D - 4 * rad * rad); mid -= m0 * Math.asin(2 * rad / D); }
     const t0 = mod((ya - mid) * m0), t1 = mod((mid - yb) * m1), len = (t0 + t1) * rad + run; if (!best || len < best.len) best = { len, m0, m1, t0, t1, run };
   }
-  const { len, m0, m1, t0, t1, run } = best, n = Math.max(20, Math.round(len / 0.5)), d = len / n, a0 = t0 * rad, a1 = a0 + run; let raw = [], x = A.p[0], z = A.p[2], yaw = ya; const xz = [[x, z]];
-  for (let i = 0; i < n; i++) { const s = (i + 0.5) * d, w = s < a0 ? -m0 / rad : s > a1 ? -m1 / rad : 0; yaw += w * d; x += Math.sin(yaw) * d; z += Math.cos(yaw) * d; xz.push([x, z]); }
-  const ex = B.p[0] - x, ez = B.p[2] - z; xz.forEach((q, i) => { const k = sm(i / n); q[0] += ex * k; q[1] += ez * k; });
+  const { m0, m1, t0, t1, run } = best, len = best.len + lead * 2, n = Math.max(20, Math.round(len / 0.5)), d = len / n, a0 = t0 * rad + lead, a1 = a0 + run; let raw = [], x = A0.p[0], z = A0.p[2], yaw = ya; const xz = [[x, z]];
+  for (let i = 0; i < n; i++) { const s = (i + 0.5) * d, w = s < lead || s > len - lead ? 0 : s < a0 ? -m0 / rad : s > a1 ? -m1 / rad : 0; yaw += w * d; x += Math.sin(yaw) * d; z += Math.cos(yaw) * d; xz.push([x, z]); }
+  const ex = B0.p[0] - x, ez = B0.p[2] - z; xz.forEach((q, i) => { const k = sm((i * d - lead) / (len - lead * 2)); q[0] += ex * k; q[1] += ez * k; });
   // the swish: a wave along the straight part
   if (run > 60) { const waves = Math.max(1, Math.round((run - 20) / 62)), size = Math.min(5, run / 22), nx = -Math.cos(ya - m0 * t0), nz = Math.sin(ya - m0 * t0); xz.forEach((q, i) => { const t = (i * d - a0) / run; if (t <= 0 || t >= 1) return; const w = Math.sin(t * TAU * waves) * size * sm(t * 5) * sm((1 - t) * 5); q[0] += nx * w; q[1] += nz * w; }); }
   // bends that come on gently
-  for (let pass = 0; pass < 90; pass++) for (let i = 1; i < n; i++) { const e = Math.min(1, i / 8, (n - i) / 8) * 0.9; for (let k = 0; k < 2; k++) xz[i][k] += ((xz[i - 1][k] + xz[i + 1][k]) / 2 - xz[i][k]) * e; }
-  const y0 = A.p[1], y1 = B.p[1], g0 = A.T[1] / Math.hypot(A.T[0], A.T[2]), g1 = B.T[1] / Math.hypot(B.T[0], B.T[2]), q = Math.min(0.25, 16 / len), mid = ((y1 - y0) / len - (g0 + g1) * q / 2) / (1 - q);
-  let y = y0; raw = xz.map(([a, b], i) => { const t = i / n, v = { p: [a, y, b], U: null, stick: 0, gap: 0 }, u = t + 0.5 / n, g = u < q ? g0 + (mid - g0) * u / q : u > 1 - q ? g1 + (mid - g1) * (1 - u) / q : mid; y += g * d; return v; }); void drop;
+  for (let pass = 0; pass < 90; pass++) for (let i = 1; i < n; i++) { const e = clamp((Math.min(i, n - i) - 4) / 14, 0, 1) * 0.9; for (let k = 0; k < 2; k++) xz[i][k] += ((xz[i - 1][k] + xz[i + 1][k]) / 2 - xz[i][k]) * e; }
+  const y0 = A0.p[1], y1 = B0.p[1], g0 = A.T[1] / Math.hypot(A.T[0], A.T[2]), g1 = B.T[1] / Math.hypot(B.T[0], B.T[2]), q = Math.min(0.25, 16 / len), mid = ((y1 - y0) / len - (g0 + g1) * q / 2) / (1 - q);
+  let y = y0; raw = xz.map(([a, b], i) => { const t = i / n, v = { p: [a, y, b], U: null, stick: 0, gap: 0 }, u = t + 0.5 / n, g = u < q ? g0 + (mid - g0) * u / q : u > 1 - q ? g1 + (mid - g1) * (1 - u) / q : mid; y += g * d; return v; });
   const ey = y1 - raw[n].p[1]; raw.forEach((v, i) => { v.p[1] += ey * i / n; });
   return { raw, marks: [], len };
 }
@@ -186,11 +189,11 @@ export function getWhoosh(bare = false) {
   const lane = (F, side) => ({ ...F, p: F.p.map((v, k) => v + F.R[k] * side * WH.D) });
   for (const id of RUN_IDS) { const q = add(lay(id, turtle(id)), { run: id, name: RUNS[id].name, join: true }); q.marks.forEach((m) => { if (m.kind === 'jump') q.kicks.push({ s: m.s0, gap: m.s1 - m.s0 }); }); q.room = room(q, RUNS[id]); }
   // in: from under a hole, straight down and off
-  for (const [id, two] of Object.entries(INTO)) two.forEach((h, i) => { const H = holeOf(h), c = chute([H.x, TOP + HEAD, H.z], PLACE.in[h], -66 * RAD, -20 * RAD, 30), l = link(c.end, lane(end(segs[id], 0), i ? 1 : -1), 22); add(lay('in:' + h, { raw: [...c.raw, ...l.raw.slice(1)], marks: [] }), { hole: h, way: 'in', next: [[id, i ? 1 : -1]] }); });
+  for (const [id, two] of Object.entries(INTO)) two.forEach((h, i) => { const H = holeOf(h), c = chute([H.under[0], TOP + HEAD, H.under[1]], PLACE.in[h], -66 * RAD, -20 * RAD, 30), l = link(c.end, lane(end(segs[id], 0), i ? 1 : -1), 22); add(lay('in:' + h, { raw: [...c.raw, ...l.raw.slice(1)], marks: [] }), { hole: h, way: 'in', next: [[id, i ? 1 : -1]] }); });
   // across
   for (const [id, two] of Object.entries(LINKS)) segs[id].next = two.map(([to, side], i) => { const nm = id + '-' + to; add(lay(nm, link(lane(end(segs[id], 1), i ? 1 : -1), lane(end(segs[to], 0), side))), { next: [[to, side]] }); return [nm, 0]; });
   // out: to the foot of a steam shaft, and up
-  for (const [id, two] of Object.entries(OUT)) { const y = end(segs[id], 1).p[1] - FOOT; segs[id].next = two.map((h, i) => { const H = holeOf(h), v = PLACE.out[h], c = chute([0, 0, 0], v, -4 * RAD, 76 * RAD, 34), st = { p: [H.x - c.end.p[0], y, H.z - c.end.p[2]], T: dir(v, -4 * RAD) }, l = link(lane(end(segs[id], 1), i ? 1 : -1), st); add(lay('out:' + h, { raw: [...l.raw, ...c.raw.slice(1).map((r) => ({ ...r, p: r.p.map((w, k) => w + st.p[k]) }))], marks: [] }), { hole: h, way: 'out', next: null }); return ['out:' + h, 0]; }); }
+  for (const [id, two] of Object.entries(OUT)) { const y = end(segs[id], 1).p[1] - FOOT; segs[id].next = two.map((h, i) => { const H = holeOf(h), v = PLACE.out[h], c = chute([0, 0, 0], v, -4 * RAD, 76 * RAD, 34), st = { p: [H.under[0] - c.end.p[0], y, H.under[1] - c.end.p[2]], T: dir(v, -4 * RAD) }, l = link(lane(end(segs[id], 1), i ? 1 : -1), st); add(lay('out:' + h, { raw: [...l.raw, ...c.raw.slice(1).map((r) => ({ ...r, p: r.p.map((w, k) => w + st.p[k]) }))], marks: [] }), { hole: h, way: 'out', next: null }); return ['out:' + h, 0]; }); }
   NET = { segs, list: Object.values(segs) };
   if (!bare) for (const q of NET.list) dress(NET, q);
   return NET;
@@ -223,7 +226,7 @@ export const FINDS = [
   { id: 'lost_bugle', run: 'falls', name: 'Sergeant Sleet\'s bugle', a: 0.75, at: 0.2 },
   { id: 'lost_spoon', run: 'roots', name: 'Auntie Cocoa\'s silver spoon', a: -0.8, at: 0.45 },
   { id: 'lost_lure', run: 'lake', name: 'Old Floe\'s lucky lure', a: 0.8, at: 0.68 },
-  { id: 'lost_watch', run: 'lost', name: 'the Mayor\'s pocket watch', a: -0.75, at: 0.34 },
+  { id: 'lost_watch', run: 'lost', name: 'the Mayor\'s pocket watch', a: -0.75, at: 0.13 },
   { id: 'lost_key', run: 'carousel', name: 'Tinker Tock\'s winding key', a: 0.8, at: 0.5 },
   { id: 'lost_pin', run: 'ship', name: 'Crumbs\' rolling pin', a: -0.8, at: 0.3 },
 ];
@@ -269,9 +272,9 @@ export function stepSlider(r, inp, dt, N = getWhoosh()) {
   const ca = Math.cos(r.a), sa = Math.sin(r.a), air = r.h > 0.05, ctl = air ? W.air : 1, side = dot(g, F.R) * ca + dot(g, F.U) * sa;
   r.w += (side * (air ? 0.15 : 1) + clamp(inp.x, -1, 1) * W.steer * ctl) * dt; r.w -= r.w * Math.min(1, W.damp * (Math.abs(inp.x) > 0.1 ? 0.8 : 1.5) * dt);
   r.a += r.w / W.r * dt;
-  const lim = open ? W.open : W.tube; r.edge = false; if (Math.abs(r.a) > lim) { const o = Math.sign(r.a); if (Math.abs(r.a) > lim + 0.02 && open) r.a = o * Math.max(lim, Math.abs(r.a) - dt * 3); else r.a = o * lim; if (r.w * o > 2.5) r.ev = 'scrape'; if (r.w * o > 0) r.w *= -0.15; r.edge = true; }
+  const low = q.join && r.side && r.a * r.side < 0 && r.s < W.split ? 0.5 * sm(r.s / 10) : 0, lim = open ? W.open : W.tube - low; r.edge = false; if (Math.abs(r.a) > lim) { const o = Math.sign(r.a); if (Math.abs(r.a) > lim + 0.02) r.a = o * Math.max(lim, Math.abs(r.a) - dt * 3); else r.a = o * lim; if (r.w * o > 2.5) r.ev = 'scrape'; if (r.w * o > 0) r.w *= -0.15; r.edge = true; }
   // on you go, and on to the next piece of slide
-  const c0 = laneAt(q, r.s), x0 = r.side * c0 + Math.sin(r.a) * W.r, s0 = r.s; r.s += r.v * dt; r.dist += r.v * dt;
+  const c0 = laneAt(q, r.s), rr = Math.max(0.9, W.r - r.h), x0 = r.side * c0 + Math.sin(r.a) * rr, s0 = r.s; r.s += r.v * dt; r.dist += r.v * dt;
   if (r.s >= q.L) {
     if (!q.next) { r.s = q.L - 1e-3; r.ev = 'out'; return r; }
     const two = q.next.length === 2, [to, ln] = q.next[two && (r.side || Math.sign(r.a) || 1) > 0 ? 1 : 0], over = r.s - q.L; r.turned = two ? (r.side > 0 ? 1 : -1) : 0;
@@ -280,7 +283,9 @@ export function stepSlider(r, inp, dt, N = getWhoosh()) {
   // where two slides join or part: there's a ridge between them, and you roll down one side of it or the other
   const c1 = laneAt(q, r.s);
   if (c1 > 0 || c0 > 0) {
-    if (Math.abs(r.a) < 1.45) { if (c1 > 0) r.side = Math.abs(x0) < 0.02 ? (inp.x || r.side || 1) > 0 ? 1 : -1 : Math.sign(x0); const x = clamp((x0 - r.side * c1) / W.r, -0.985, 0.985); r.a = Math.asin(x); }
+    const was = r.side; if (c1 > 0) r.side = Math.abs(x0) < 0.02 ? (inp.x || was || 1) > 0 ? 1 : -1 : Math.sign(x0);
+    // (right up the wall you just go along with it; otherwise you keep your place and the floor moves under you)
+    if (Math.abs(r.a) < 1.45 || (was && r.side !== was)) r.a = Math.asin(clamp((x0 - r.side * c1) / rr, -0.985, 0.985));
     if (c1 <= 0) r.side = 0;
   }
   // up in the air: over a gap you always come down on the far side of it
@@ -305,11 +310,12 @@ export function reach(c, a, h) { return Math.hypot((c.a - a) * WH.r, Math.max(0,
 // near where they were (seg, s), up to `ahead` metres further on (into the next piece too). { seg, s, a, h, side } or null
 export function whereabouts(N, x, y, z, seg, s, ahead) {
   let best = null, bd = 1e9;
-  const look = (q, a, b) => { for (let i = Math.max(0, Math.floor(a / q.st)), e = Math.min(q.n - 1, Math.ceil(b / q.st)); i <= e; i++) { const d = (q.P[i * 3] - x) ** 2 + (q.P[i * 3 + 1] - y) ** 2 + (q.P[i * 3 + 2] - z) ** 2; if (d < bd) { bd = d; best = [q, i]; } } };
+  // (where two slides run side by side, near either of them will do)
+  const look = (q, a, b) => { for (let i = Math.max(0, Math.floor(a / q.st)), e = Math.min(q.n - 1, Math.ceil(b / q.st)); i <= e; i++) { const j = i * 3, u = x - q.P[j], v = y - q.P[j + 1], w = z - q.P[j + 2], c = laneAt(q, i * q.st); let d = u * u + v * v + w * w; if (c > 0) d += c * c - 2 * c * Math.abs(u * q.R[j] + v * q.R[j + 1] + w * q.R[j + 2]); if (d < bd - 1e-9) { bd = d; best = [q, i]; } } };
   const q0 = N.segs[seg]; if (!q0) return null;
   look(q0, s - 5, s + ahead);
   if (q0.next && s + ahead > q0.L) for (const [to] of q0.next) { const q1 = N.segs[to], more = s + ahead - q0.L; look(q1, 0, more); if (q1.next && more > q1.L) for (const [t2] of q1.next) look(N.segs[t2], 0, more - q1.L); }
-  if (!best || bd > (WH.D + WH.r + 3) ** 2) return null;
+  if (!best || bd > (WH.r + 6) ** 2) return null;
   const [q, i] = best, at = (M) => [M[i * 3], M[i * 3 + 1], M[i * 3 + 2]], d = [x, y, z].map((v, k) => v - q.P[i * 3 + k]), S = clamp(i * q.st + dot(d, at(q.T)), 0, q.L), F = frameAt(q, S), e = [x - F.P[0], y - F.P[1], z - F.P[2]], c = laneAt(q, S);
   let u = dot(e, F.R); const v = dot(e, F.U), side = c > 0 ? (Math.sign(u) || 1) : 0; u -= side * c; const rad = Math.hypot(u, v);
   if (rad > WH.r + 1 && !(v > 0 && rad < 9)) return null;

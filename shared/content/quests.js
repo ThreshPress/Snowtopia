@@ -200,6 +200,21 @@ export const QUESTS = {
     reward: { xp: 900, coins: 220, cosmetic: 'hat_copilot' },
   },
   // Chapter 5 (v0.34), the end of the story: the Frost Palace. (needs: something you must have found first)
+  // ---------- the Whoosh (v0.37): everything anybody's ever lost in the snow ends up down there ----------
+  whoosh: {
+    id: 'whoosh', name: 'Lost Property', giver: 'flapjack', requires: 'welcome',
+    intro: ['Mind the gap! Oh, you\'re not a penguin. Never mind, all welcome. Stationmaster Flapjack. This is the WHOOSH: the penguins\' underground!',
+      'How did you think we got about? WADDLED? Old Thunderpaw\'s snores melt new tunnels every winter, they freeze smooth as glass, and off we slide. Six holes, all joined up.',
+      'Trouble is, everything anybody ever loses in the snow slides down there too. There are six things with names on, one in each cavern. Grab them on your way past, would you?'],
+    steps: [
+      { type: 'lost', count: 6, text: 'Find the six lost things down the Whoosh, one in each cavern', nag: ['Sit down, hold on, and lean the way you want to go. They\'re stuck to the walls, mostly. Grab them on the way past!'] },
+      { type: 'talk', npc: 'flapjack', text: 'Take them back to Stationmaster Flapjack' },
+    ],
+    outro: ['A bugle, a spoon, a lure, a watch, a key AND a rolling pin! Do you know how long that rolling pin\'s been down there? I\'ve been using it as a bench.',
+      'They\'ll all be home by the next whoosh. You should have seen the Mayor, he\'s been late for ELEVEN YEARS.',
+      'Here. Official Whoosh crew. There are only two of these caps in the world, and I\'m wearing the other one.'],
+    reward: { xp: 600, coins: 160, cosmetic: 'hat_station' }, unlock: 'whoosh_crew',
+  },
   palace: {
     id: 'palace', name: 'The Last Guest', giver: 'santa', requires: 'herd', needs: 'letter_4',
     intro: [
@@ -236,6 +251,14 @@ export const LETTER = [
 ];
 // what a villager says once something's happened (a key in your collection), as well as their usual lines
 export const NPC_AFTER = {
+  // everybody's got their lost things back (v0.37)
+  flapjack: ['whoosh_crew', ['Crew! Good to see you. The next whoosh is in... oh, whenever you like.', 'Lean left for left, lean right for right. That\'s the whole job, really.']],
+  sergeant: ['whoosh_crew', ['TOOT! My bugle! Did you hear that? I have been shouting "toot" for six years.']],
+  auntie: ['whoosh_crew', ['My silver spoon! No wonder the cocoa\'s been lumpy.']],
+  fisher: ['whoosh_crew', ['My lucky lure. You saw HIM, didn\'t you? Down there. Big as a barn, and smiling. Aye. That\'s him.']],
+  mayor: ['whoosh_crew', ['I am on time! For the first time in ELEVEN YEARS! ...What was I on time for?']],
+  tinker: ['whoosh_crew', ['My winding key! Everything in here ticks again. Even the soup.']],
+  crumbs: ['whoosh_crew', ['My rolling pin! It smells of penguin. I don\'t mind.']],
   santa: ['pip_flies', ['Ho, ho... oh YES! All eight home, and a ninth who won\'t come down!', 'Did you see him go over the Great Tree? I had something in my eye. Snow, I expect.']],
   mrsclaus: ['pip_flies', ['That little one flew right past my kitchen window. Twice. Upside down.']],
   keeper: ['pip_flies', ['Nine reindeer, nine full stalls, and nobody\'s slept a wink. Isn\'t it lovely?', 'Pip\'s Pip-landings are getting better. He nearly missed the haystack yesterday.']],
@@ -244,6 +267,7 @@ export const NPC_AFTER = {
 };
 
 export const NPC_CHATTER = {
+  flapjack: ['Mind the gap! There\'s always a gap. We\'re very proud of our gaps.', 'If you see somebody very large swimming about under the lake, give him a wave. He likes that.', 'No running, no pushing, and no going UP the slides. We\'ve all tried it.'],
   mayor: ['Have you seen the Great Tree? Well, of course you have, it is enormous.'],
   auntie: ['Cocoa is best with three marshmallows. Four if it has been a long day.', 'Stand near a campfire to warm up, dear.'],
   pepper: ['Welcome to the Toy Shop! Everything here is paid for in snowflake coins you earn by playing.', 'If it isn\'t fast, it\'s broken. That goes for sleighs AND sleds.', 'My great-great-grandpa drove the very first festival sleigh. He always kept the cocoa urn right beside him.'],

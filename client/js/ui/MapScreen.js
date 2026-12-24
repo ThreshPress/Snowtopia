@@ -118,6 +118,7 @@ const ICON = {
   calf: (c) => { c.beginPath(); c.ellipse(0, 1, 6, 4, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(5.5, -3.5, 3, 0, TAU); c.fill(); c.beginPath(); c.moveTo(5, -6); c.lineTo(3.5, -9); c.moveTo(7, -6); c.lineTo(8.5, -9); c.stroke(); },
   flake: (c) => { for (let i = 0; i < 3; i++) { c.save(); c.rotate(i * Math.PI / 3); c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 8); c.stroke(); c.restore(); } },
   gem: (c) => { c.beginPath(); c.moveTo(0, -8); c.lineTo(6, -1); c.lineTo(0, 8); c.lineTo(-6, -1); c.closePath(); c.fill(); },
+  whoosh: (c) => { c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 4.4, r = 8.2 * (1 - i / 44); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } c.strokeStyle = c.fillStyle; c.stroke(); },
   bolt: (c) => { c.beginPath(); c.moveTo(2, -9); c.lineTo(-5, 1); c.lineTo(0, 1); c.lineTo(-2, 9); c.lineTo(5, -1); c.lineTo(0, -1); c.closePath(); c.fill(); },
 };
 
@@ -137,6 +138,7 @@ function landmarks(L) {
   if (L.delves && L.delves.palace) { const d = L.delves.palace.door; out.push({ x: d.x, z: d.z, icon: 'sled', fill: '#b8323c', name: "Santa's sleigh" }); }
   out.push({ x: FEAST.x, z: FEAST.z, icon: 'gift', fill: '#d9902f', name: 'The festival table' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
+  for (const p of byType('whooshHole')) out.push({ x: p.x, z: p.z, icon: 'whoosh', fill: '#2b8fd6', name: 'The Whoosh (six holes)' });
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
   for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || 'Summit telescope' });
   if (L.zip) out.push({ x: L.zip.board[0], z: L.zip.board[2], icon: 'lift', fill: '#c0392b', name: 'Frostwatch Zipline' });

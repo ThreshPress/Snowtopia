@@ -13,7 +13,7 @@
 import { GB, EMIT } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { MOB_BUILDERS } from './mobs.js';
-import { buildWalrus, buildGull, racerKit } from './harbour.js';
+import { buildWalrus, buildGull, racerKit, stationKit } from './harbour.js';
 import { CHARACTERS } from '../../../../shared/content/characters.js';
 import { SURF, EMIT as SEMIT, TAU, rgb, mixc, hexOf, sstep, clamp, lowRes, puffRing, fluffBand, blob, blobZ, latheS, tube, eye, patch, oval, brow, mouth, lock, loopOn, ringPts, stripes, ellZ, maxZ, faceBegin, faceEnd } from './sculpt.js';
 
@@ -456,6 +456,8 @@ const NPC_LOOKS = {
   penguin: [
     { main: '#2a3350', skin: '#ffffff', trim: '#ff9a2e', accent: '#e8364f', band: '#e8364f', num: 1, lens: '#ffb03a' }, { main: '#2f4a5c', skin: '#fffdf4', trim: '#ffab3d', accent: '#2fa45a', band: '#2fa45a', num: 2, lens: '#8dffb0' },
     { main: '#3a3a6a', skin: '#ffffff', trim: '#ff8f3a', accent: '#3d9bff', band: '#3d9bff', num: 3, lens: '#8fd4ff' }, { main: '#4a4458', skin: '#fff6ea', trim: '#ffb84a', accent: '#b56bff', band: '#b56bff', num: 4, lens: '#e6b8ff' },
+    // Stationmaster Flapjack of the Whoosh (v0.37)
+    { main: '#2c3e56', skin: '#ffffff', trim: '#ff9a2e', accent: '#c8283c', station: true },
   ],
 };
 export function buildNpcRig(model, look = 0, opts = {}) {
@@ -474,7 +476,7 @@ export function buildNpcRig(model, look = 0, opts = {}) {
     for (const [x, y, z, rz, rx, a, b] of [[-0.085, 0.4, 0.075, 0.3, 0.12, '#e8364f', '#ffd23f'], [0.1, 0.4, 0.05, -0.42, 0.05, '#2fa45a', '#ffffff']]) { h.pushT(x, y, z, 0, rx, rz); latheS(h, [[0.105, 0], [0.07, 0.115], [0.032, 0.235], [0.0, 0.31]], { seg: 18, sub: 2, col: (t) => (Math.sin(t * 17) > 0.3 ? rgb(b) : rgb(a)), e: SURF.FABRIC }); blob(h, { c: [0, 0.31, 0], r: 0.036, seg: 10, rings: 8, col: '#fff4c8', e: SURF.FUR }); h.pop(); }
   }
   else if (model === 'walrus') R = buildWalrus(pal);
-  else if (model === 'penguin') { R = buildWaddles(pal); racerKit(R, pal); }
+  else if (model === 'penguin') { R = buildWaddles(pal); if (pal.station) stationKit(R); else racerKit(R, pal); }
   else R = buildJingle(pal, { hair: pal.hair });
   if (opts.face) R.face = faceEnd();
   R.npcHat = pal.hat || null;

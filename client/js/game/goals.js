@@ -3,6 +3,7 @@
 import { QUESTS } from '../../../shared/content/quests.js';
 import { DELVES } from '../../../shared/world/delves.js';
 import { BARN, LOFT_SCRAP } from '../../../shared/world/herd.js';
+import { FINDS, holes } from '../../../shared/world/whoosh.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 
 export function questGoals(game, only) {
@@ -28,6 +29,8 @@ export function questGoals(game, only) {
     if (step.type === 'race') { const n = L.npcs.find((q) => q.id === 'torpedo'); if (n) add(n.x, n.y + 2.1, n.z, 'flag', 'Torpedo', 'star'); }
     // Santa's reindeer (v0.32), each where they're hiding; then Pip's springboard, and the loft over his stall
     if (step.type === 'deer' && g.herd) for (const v of g.herd.places()) { add(v.x, v.y, v.z, 'star', v.name, 'star'); out[out.length - 1].play = v.play; } // (play: you're in the middle of their game)
+    // the Whoosh (v0.37): any hole will do, as long as there's something left to find down there
+    if (step.type === 'lost' && FINDS.some((f) => !col.has(f.id))) for (const h of holes()) add(h.x, h.y + 2.6, h.z, 'star', 'The Whoosh: ' + h.name, 'star');
     if (step.type === 'fly') { const n = L.npcs.find((q) => q.id === 'pip'); if (n) add(n.x, n.y + n.tagH, n.z, 'star', 'Fly with Pip', 'star', true); }
     if (step.type === 'collect' && step.kind === 'scrap' && step.item === 4) add(LOFT_SCRAP[0], BARN.y + LOFT_SCRAP[2] + 1.6, LOFT_SCRAP[1], 'star', 'The hay loft', 'star');
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)

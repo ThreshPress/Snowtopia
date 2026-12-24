@@ -9,7 +9,7 @@ import { m4, hexToRgb } from '../../engine/math3d.js';
 import { frameAt, slidePoint, WH } from '../../../../shared/world/whoosh.js';
 import { rng } from '../../../../shared/math.js';
 import { C } from '../palette.js';
-import { Sheets, lump, PALS } from './whoosh.js';
+import { Sheets, lump, PALS, spike } from './whoosh.js';
 import { tube, blob, eye, mouth, blobZ } from './sculpt.js';
 import { buildPet } from './items.js';
 
@@ -34,12 +34,6 @@ function bench(x) {
   B.at = (i, t = 0, a = 0, h = 0) => { const m = q.marks[i]; return loc(slidePoint(q, m.s0 + (m.s1 - m.s0) * t, a, h)); };
   B.low = view.low();
   return B;
-}
-// a spike of ice: an icicle, a stalagmite or a crystal (sides: how many; tip: how much of it is the point)
-function spike(S, p, d, r, len, sides, col, frost, tip = 1, lean = 0) {
-  const l = Math.hypot(...d), D = d.map((v) => v / l), A0 = Math.abs(D[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], X0 = [D[1] * A0[2] - D[2] * A0[1], D[2] * A0[0] - D[0] * A0[2], D[0] * A0[1] - D[1] * A0[0]], xl = Math.hypot(...X0), X = X0.map((v) => v / xl), Y = [D[1] * X[2] - D[2] * X[1], D[2] * X[0] - D[0] * X[2], D[0] * X[1] - D[1] * X[0]], rows = [];
-  for (const [t, k] of tip >= 1 ? [[0, 1], [0.3, 0.66], [0.65, 0.3], [1, 0.001]] : [[0, 0.92], [1 - tip, 1], [1, 0.001]]) { const q = [], c = [], v = []; for (let j = 0; j <= sides; j++) { const a = TAU * (j % sides) / sides + lean, w = r * k * (tip >= 1 ? 0.85 + 0.3 * hsh(j % sides, r * 9) : 1), u = Math.cos(a) * w, y = Math.sin(a) * w; q.push([0, 1, 2].map((m) => p[m] + X[m] * u + Y[m] * y + D[m] * len * t)); c.push([...col.map((x) => x * (0.8 + 0.25 * t)), frost * (1 - t * 0.7)]); v.push(a * r); } rows.push({ p: q, c, u: t * len, v, wrap: true }); }
-  S.add(rows, false, tip < 1); return S;
 }
 // icicles over the roof, stalagmites and crystals up from the floor and out of the walls, pillars under the slide
 function common(B, { crystal, icicles = 150, spikes = 46, clumps = 16, pillars = true, roof = 1 } = {}) {

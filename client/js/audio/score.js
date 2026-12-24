@@ -70,6 +70,15 @@ const HOME = {
     ctr: 'A4/3 | E4/3 | F4/3 | C4/3 | Bb4/3 | G4/3 | A4/3 | A4/3 | F4/3 | Bb4/3 | F4/3 | F4/3 | F4/3 | A4/2 B4 | A4/3 | F#4/3 | Bb4/2 A4 | Bb4/3 | A4/3 | C5/3 | A4/3 | E4/3 | C4/3 | -/3' },
   HUSH: { bt: 3, ch: 'Fadd9 | G/F | Fadd9 | Bbm6/F | Fadd9 | G/F | Bbmaj7 | C7sus' },
 };
+// the penguins' underground (v0.37)
+const WHOOSH = {
+  RUNS: { ch: 'G | G/B | C | D7 | Em7 | C | Am7:2 D7:2 | G',
+    mel: "G4'/.5 B4'/.5 D5'/.5 G5/1.5 F#5/.5 D5/.5 | B4'/.5 D5'/.5 G5'/.5 B5/1.5 A5/.5 G5/.5 | E5'/.5 G5'/.5 C6/1.5 B5/.5 A5/.5 G5/.5 | F#5'/.5 A5'/.5 D5/2 D5'/.5 E5'/.5 | G5/1.5 F#5/.5 E5'/.5 B4'/.5 E5'/.5 G5'/.5 | E5/1.5 D5/.5 C5'/.5 G4'/.5 C5'/.5 E5'/.5 | C5'/.5 D5'/.5 E5'/.5 G5'/.5 F#5'/.5 E5'/.5 D5'/.5 A4'/.5 | G4'/.5 B4'/.5 D5'/.5 G5'/.5 G5' -",
+    ctr: 'D4/2 B3/2 | D4/2 G4/2 | E4/2 G4/2 | F#4/2 A4/2 | B4/2 G4/2 | G4/2 E4/2 | E4/2 F#4/2 | D4/4' },
+  SAIL: { ch: 'Eb | Bb/D | C | G/B | Ab | Eb/G | F | D7sus:2 D7:2',
+    mel: 'Bb4/1.5 Eb5/.5 G5/2 | F5/1.5 D5/.5 Bb4/2 | G5/1.5 E5/.5 C5 E5 | D5/1.5 B4/.5 G4/2 | C5/1.5 Eb5/.5 Ab5/2 | G5/1.5 Eb5/.5 Bb4/2 | A5/1.5 F5/.5 C5 F5 | G5 A5 F#5 D5',
+    ctr: 'G4/2 Eb4/2 | F4/2 D4/2 | E4/2 G4/2 | D4/2 G4/2 | Eb4/2 C4/2 | Bb3/2 Eb4/2 | F4/2 A4/2 | G4/2 F#4/2' },
+};
 const WILD = {
   T: { ch: 'D | D/F# | C | A7sus:2 A7:2 | Bm7 | Gmaj7 | Em7:2 A7:2 | D',
     mel: 'D5/1.5 A4/.5 D5 E5 | F#5/3 E5/.5 F#5/.5 | G5/1.5 E5/.5 C5 E5 | D5/2 C#5 A4 | D5/1.5 A4/.5 D5 F#5 | B5/3 A5 | G5 F#5/.5 E5/.5 C#5 E5 | D5/4',
@@ -260,6 +269,13 @@ export const CUES = {
     S('BELL', B('bss', 'R . 5 .', 0.55), K('piz', '. x . x . x . x', 0.42, { l: 'fig' }), L('vln', 'mel', 0.5), L('glk', 'mel', 0.32, { o: 12 }), P('hrn', 0.18, 53, 69), bed(TROT, D('shk', 'x.xxx.xx', 0.5)), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.42)), BRASS),
     S('DASH', B('bss', 'R . 5 .', 0.55), K('piz', '. x . x . x . x', 0.42, { l: 'fig' }), L('cla', 'mel', 0.46, { o: 12 }), L('hrn', 'ctr', 0.36), P('str', 0.32), bed(TROT), drive(D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.4), A('vln', '0 1 2 3 4 3 2 1', 0.24, 60, { sh: 1 })), BRASS),
     S('BELL', B('bss', 'R . 5 .', 0.56), A('hrp', '0 2 4 5 6 5 4 2', 0.36, 55), L('flt', 'mel', 0.46, { o: 12 }), L('tpt', 'mel', 0.26), L('hrn', 'ctr', 0.36), P('str', 0.38), bed(TROT, D('shk', 'x.xxx.xx', 0.5)), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.42)), BRASS)], b: PLACE },
+  // down the Whoosh (v0.37): a galop for penguins. Quick little runs up the stairs and down again; and when the floor
+  // drops away (B) the horns go sailing off through keys that have no business being next to each other
+  whoosh: { bpm: 170, bt: 4, n: 'The Whoosh', form: [
+    S('RUNS', B('piz', 'R . 5 .', 0.6), K('piz', '. x . x . x . x', 0.42, { l: 'fig' }), L('vln', 'mel', 0.48), L('cel', 'mel', 0.4, { o: 12 }), L('cla', 'ctr', 0.28), bed(TROT), drive(B('bss', 'R . 5 .', 0.5), D('bdr', 'x...x...', 0.58), D('sdr', '..x...x.', 0.38), D('shk', 'x.xxx.xx', 0.42)), BRASS),
+    S('SAIL', B('bss', 'R . 5 .', 0.55), A('hrp', '0 2 4 5 6 5 4 2', 0.4, 55), L('hrn', 'mel', 0.5, { o: -12 }), L('vln', 'mel', 0.36), P('str', 0.4), bed(D('slb', 'x.x.x.x.', 0.5)), drive(A('flt', '0 1 2 3 4 3 2 1', 0.22, 67, { sh: 1 }), D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.38)), BRASS),
+    S('RUNS', B('bss', 'R . 5 .', 0.55), A('hrp', '0 2 4 2 5 4 2 1', 0.34, 55), L('flt', 'mel', 0.46, { o: 12 }), L('glk', 'mel', 0.28, { o: 12 }), L('hrn', 'ctr', 0.38), P('str', 0.36), bed(TROT, D('shk', 'x.xxx.xx', 0.42)), drive(D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.4), A('vln', '0 1 2 3 4 3 2 1', 0.22, 60, { sh: 1 })), BRASS),
+    S('SAIL', B('bss', 'R . 5 .', 0.56), A('hrp', '0 2 4 5 6 5 4 2', 0.38, 55), L('vln', 'mel', 0.5), L('tpt', 'mel', 0.26), L('hrn', 'ctr', 0.4), P('str', 0.42), P('cho', 0.2, 57, 74), bed(D('slb', 'x.x.x.x.', 0.5)), drive(D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.4), D('shk', 'x.xxx.xx', 0.4)), BRASS)], b: WHOOSH },
   race: { bpm: 172, bt: 3, n: 'The Fjord Run', form: [
     S('SHIPS', B('bss', 'R . . 5 . .', 0.58, { st: 0.5 }), K('piz', '. . x . . x', 0.42, { l: 'fig' }), L('vln', 'mel', 0.48, { o: 12 }), L('hrn', 'ctr', 0.36), bed(D('slb', 'x.xx.x', 0.5), D('bdr', 'x..x..', 0.6)), drive(D('sdr', '..x..x', 0.42), A('vln', '0 1 2 3 2 1', 0.24, 60, { sh: 1 })), BRASS),
     S('WALRUS', B('bss', 'R . . 5 . .', 0.58, { st: 0.5 }), A('cla', '0 2 1 2 0 2', 0.24, 60, { sh: 1 }), L('tpt', 'mel', 0.32), L('hrn', 'mel', 0.36, { o: -12 }), P('str', 0.36), bed(D('slb', 'x.xx.x', 0.5), D('bdr', 'x..x..', 0.6)), drive(D('sdr', '..x..x', 0.42)), BRASS),
@@ -340,6 +356,7 @@ export const PEOPLE = {
   mayor: WHO('C | C/E:2 G:2', L('tpt', 'C4 C4 C4 D4 | C4 C4 G3/2', 0.32, { o: 12 }), B('piz', 'R . 5 .', 0.6)),
   fisher: { bpm: 126, hold: 0.6, bt: 3, ch: 'C | C/E', p: [L('cla', 'C4/.75 C4/.25 C4/1.5 D4/.5 | E4/.75 E4/.25 E4/2', 0.44), B('piz', 'R . .', 0.5)] },
 };
+PEOPLE.flapjack = { bpm: 150, hold: 0.6, ch: 'C | G7:2 C:2', p: [L('piz', "C4'/.5 E4'/.5 G4'/.5 C5'/.5 E5' C5' | D5'/.5 B4'/.5 G4'/.5 B4'/.5 C5' -", 0.6), L('cel', "-/2 E5 C5 | -/2 C5 -", 0.4, { o: 12 }), B('bss', 'R . 5 .', 0.4)] };
 PEOPLE.tinsel = PEOPLE.tinker = PEOPLE.nutmeg; PEOPLE.crumbs = PEOPLE.auntie; PEOPLE.sergeant = PEOPLE.mayor; PEOPLE.bjorn_gorge = PEOPLE.bjorn_spring = PEOPLE.party_bjorn = PEOPLE.bjorn; PEOPLE.party_santa = PEOPLE.santa; PEOPLE.party_mrsclaus = PEOPLE.mrsclaus; PEOPLE.party_grumbleton = PEOPLE.grumbleton; PEOPLE.party_paw = PEOPLE.thunderpaw; PEOPLE.jack_home = PEOPLE.jackglad;
 
 // ------------------------------------------------------------------ writing the parts out
@@ -389,5 +406,5 @@ export function writeOut(B0, parts, bt0) {
 }
 export function sting(name) { const id = '*' + name; let s = ready.get(id); if (s) return s; const D0 = STINGS[name] || PEOPLE[name]; if (!D0) return null; s = writeOut({ ch: D0.ch }, D0.p, D0.bt || 4); s.bpm = D0.bpm; s.hold = D0.hold || 0; ready.set(id, s); return s; }
 // what a cue's home note is (so the little moments can be played in the same key)
-export const HOMEKEY = { title: 5, end: 5, home: 5, night: 5, wild: 2, stars: 2, lake: 7, castle: 7, camp: 0, hamlet: 7, stables: 7, toys: 5, sneak: 5, hollow: 7, sea: 7, sled: 7, race: 7, sky: 0, waltz: 5, table: 5, letter: 5, party: 5, scuffle: 5, battle: 5, boss_jack: 10, boss_paw: 10, boss_gull: 10, boss_show: 10 };
+export const HOMEKEY = { title: 5, end: 5, home: 5, night: 5, wild: 2, stars: 2, lake: 7, castle: 7, camp: 0, hamlet: 7, stables: 7, toys: 5, sneak: 5, hollow: 7, sea: 7, sled: 7, race: 7, whoosh: 7, sky: 0, waltz: 5, table: 5, letter: 5, party: 5, scuffle: 5, battle: 5, boss_jack: 10, boss_paw: 10, boss_gull: 10, boss_show: 10 };
 export const ENERGY = { bed: 0, fig: 0, tune: 0, beat: 1, drive: 2, blaze: 3 };

@@ -213,6 +213,9 @@ export class WhooshView {
   }
   bar() { const r = this.r; this.g.ui.raceBar && this.g.ui.raceBar({ place: '★ ' + r.n, time: Math.round(r.v * 2.6) + ' mph', me: null, heads: [] }); }
 
+  // a loop, a corkscrew or a jump just ahead, or right now: the band wants to know
+  big() { const r = this.r, q = r && this.N.segs[r.seg]; return !!q && (r.h > 0.5 || q.marks.some((m) => m.kind !== 'go' && r.s > m.s0 - 12 && r.s < m.s1 + 4)); }
+
   // ------------------------------------------------------------------ light, and the camera
   env(e) {
     if (!this.r) return; const N = this.N, r = this.r, q = N.segs[r.seg], F = this.F, pal = palAt(N, q, r.s), k = isOpen(q, r.s) ? 1 : 0, dt = this.lastDt || 0.016, C = this.col || (this.col = { sky: [0.5, 0.6, 0.8], fog: [0.1, 0.2, 0.35], k: 0 }), ease = Math.min(1, dt * 2.4); C.k += (k - C.k) * ease;
@@ -237,7 +240,7 @@ export class WhooshView {
     const back = 4.3 + (this.op || 0) * 1.1 + clamp((this.cs - 18) * 0.08, 0, 1.3) + tall * 1.7, A = this.along(-back, this.A1 || (this.A1 = {})), kk = Math.hypot(...(this.F.K || [0, 0, 0])), look = (9 + clamp(this.cs * 0.12, 0, 4)) * clamp(1.25 - kk * 7, 0.3, 1), B = this.along((this.la = (this.la || look) + (look - (this.la || look)) * Math.min(1, dt * 5)), this.A2 || (this.A2 = {})), at = (F, a, h, u = 0) => { const q = WH.r - h, x = F.lane + Math.sin(a) * q + u, y = -Math.cos(a) * q; return [F.P[0] + F.R[0] * x + F.U[0] * y, F.P[1] + F.R[1] * x + F.U[1] * y, F.P[2] + F.R[2] * x + F.U[2] * y]; };
     const open = this.r && isOpen(this.N.segs[r.seg], r.s) ? 1 : 0; this.op = (this.op || 0) + (open - (this.op || 0)) * Math.min(1, dt * 2.5); // (out in a cavern it hangs back, higher up, and looks into the bend, where there's always something to see)
     const bend = this.F.K ? clamp(dot(this.F.K, this.F.R) * 62, -3.4, 3.4) * this.op * (this.F.stick ? 0 : 1) : 0; this.bd = (this.bd || 0) + (bend - (this.bd || 0)) * Math.min(1, dt * 2.5); const hi = 2.05 + this.op * 1.9 + tall * 0.35 + this.ch * 0.85, p = at(A, this.ca * 0.72, hi, -this.bd * 0.35), t = at(B, this.ca * 0.42, 0.95 + this.op * 1.5 + this.ch * 0.7, this.bd);
-    const n = (F, a) => [0, 1, 2].map((k) => F.U[k] * Math.cos(a) - F.R[k] * Math.sin(a)), u0 = n(A, this.ca * 0.5), u1 = n(this.F, this.ca * 0.5); const hug = this.F.stick ? clamp((kk - 0.02) * 14, 0.45, 0.88) : clamp((kk - 0.045) * 14, 0, 0.8); this.hug = (this.hug || 0) + (hug - (this.hug || 0)) * Math.min(1, dt * 6); const me = g.me.m, mm = [me.x, me.y, me.z]; for (let k = 0; k < 3; k++) { t[k] += (mm[k] + u1[k] * 1.3 + this.F.T[k] * 1.5 - t[k]) * this.hug; cam.pos[k] = p[k]; cam.target[k] = t[k]; } cam.up = u0.map((v, k) => v * 0.5 + u1[k] * 0.5);
+    const n = (F, a) => [0, 1, 2].map((k) => F.U[k] * Math.cos(a) - F.R[k] * Math.sin(a)), u0 = n(A, this.ca * 0.5), u1 = n(this.F, this.ca * 0.5); const hug = this.F.stick ? clamp((kk - 0.02) * 14, 0.45, 0.88) : Math.max(this.op * 0.28, clamp((kk - 0.045) * 14, 0, 0.8)); this.hug = (this.hug || 0) + (hug - (this.hug || 0)) * Math.min(1, dt * 6); const me = g.me.m, mm = [me.x, me.y, me.z]; for (let k = 0; k < 3; k++) { t[k] += (mm[k] + u1[k] * 1.3 + this.F.T[k] * 1.5 - t[k]) * this.hug; cam.pos[k] = p[k]; cam.target[k] = t[k]; } cam.up = u0.map((v, k) => v * 0.5 + u1[k] * 0.5);
     const fov = ((calm ? 66 : 68 + clamp(this.cs - 17, 0, 18) * 0.6 + (r.boost > 0 ? 3 : 0)) + tall * 6) * PI / 180; this.fv = (this.fv || fov) + (fov - (this.fv || fov)) * Math.min(1, dt * 3); cam.fov = this.fv; cam.roll = 0;
     const dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2]; g.rig.yaw = Math.atan2(dx, dz); g.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)); g.rig.curDist = back;
   }

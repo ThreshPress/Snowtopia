@@ -1,10 +1,11 @@
 // Works out where the Whoosh's slides go (shared/world/whoosh.js, PLACE) so that nothing runs into anything else:
 // shuffles the six runs about, turns and mirrors them, scores how short everything is and how much room there is, and
-// keeps what's better. node tools/whoosh-layout.mjs [seconds] [seed]: prints a new PLACE.
+// keeps what's better. node tools/whoosh-layout.mjs [seconds] [seed] [near]: prints a new PLACE
+// (near: starting from the one there is, and not going far from it).
 import { PLACE, getWhoosh, resetWhoosh, laneAt, inRoom, RUN_IDS, HOLES } from '../shared/world/whoosh.js';
 import { rng } from '../shared/math.js';
 
-const secs = +(process.argv[2] || 60), R = rng(+(process.argv[3] || 1)), GAP = 2.5, SHELL = 4.9;
+const secs = +(process.argv[2] || 60), R = rng(+(process.argv[3] || 1)), near = process.argv[4] === 'near', GAP = 2.5, SHELL = 4.9;
 export function score(N, why) {
   let bad = 0, len = 0; const S = 5, pts = [];
   for (const q of N.list) {
@@ -17,7 +18,8 @@ export function score(N, why) {
     const a = A[4], b = B[4]; if (a === b) return Math.abs(A[5] - B[5]) < 30 || (a.room && A[5] > a.room.s0 && A[5] < a.room.s1 && B[5] > a.room.s0 && B[5] < a.room.s1);
     for (const [p, q, P, Q] of [[a, b, A, B], [b, a, B, A]]) if (p.next && p.next.some(([t]) => t === q.id) && P[5] > p.L - 40 && Q[5] < 40) return true;
     const from = (q) => N.list.find((p) => p.next && p.next.length === 2 && p.next.some(([t]) => t === q.id)), into = (q) => q.next && q.next.length === 1 && q.next[0][0];
-    if (from(a) && from(a) === from(b) && A[5] < 32 && B[5] < 32) return true; if (into(a) && into(a) === into(b) && A[5] > a.L - 32 && B[5] > b.L - 32) return true;
+    const wide = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) > 9.9; // (side by side is fine, as they are where they part)
+    if (from(a) && from(a) === from(b) && ((A[5] < 32 && B[5] < 32) || (wide && A[5] < 90 && B[5] < 90))) return true; if (into(a) && into(a) === into(b) && ((A[5] > a.L - 32 && B[5] > b.L - 32) || (wide && A[5] > a.L - 90 && B[5] > b.L - 90))) return true;
     return false;
   };
   const cell = 24, grid = new Map(); pts.forEach((p, i) => { const k = Math.floor(p[0] / cell) + ',' + Math.floor(p[1] / cell) + ',' + Math.floor(p[2] / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
@@ -31,11 +33,11 @@ export function score(N, why) {
   if (why) console.error(hit);
   return { bad, len, cost: bad * 10 + len * 0.35 };
 }
-if (process.argv[1].endsWith('whoosh-layout.mjs')) {
+if (process.argv[1] && process.argv[1].endsWith('whoosh-layout.mjs')) {
   const cp = () => JSON.parse(JSON.stringify(PLACE)), put = (o) => { for (const k of ['runs', 'in', 'out']) Object.assign(PLACE[k], JSON.parse(JSON.stringify(o[k]))); }, run = () => { resetWhoosh(); return score(getWhoosh(true)); };
   let cur = cp(), c = run(), best = cur, bc = c, n = 0; const t0 = Date.now(), T = secs * 1000, names = HOLES.map((h) => h.id);
   while (Date.now() - t0 < T) {
-    const k = (Date.now() - t0) / T, hot = 260 * (1 - k) ** 2 + 4, big = 1 - k * 0.8; put(cur); n++;
+    const k = (Date.now() - t0) / T, hot = (near ? 60 : 260) * (1 - k) ** 2 + 4, big = (near ? 0.35 : 1) * (1 - k * 0.8); put(cur); n++;
     for (let m = 0; m < 1 + (R() * 2 | 0); m++) { const w = R(); if (w < 0.62) { const q = PLACE.runs[RUN_IDS[R() * 6 | 0]], v = R(); if (v < 0.5) { q[0] += (R() - 0.5) * 90 * big; q[1] += (R() - 0.5) * 90 * big; } else if (v < 0.92) q[2] += (R() - 0.5) * 2.4 * big; else q[3] *= -1; } else { const o = R() < 0.5 ? PLACE.in : PLACE.out, h = names[R() * 6 | 0]; o[h] += (R() - 0.5) * 3 * big; } }
     const s = run(); if (s.cost < c.cost || R() < Math.exp((c.cost - s.cost) / hot)) { cur = cp(); c = s; if (s.cost < bc.cost) { best = cur; bc = s; } }
   }

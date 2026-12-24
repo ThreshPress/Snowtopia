@@ -1,6 +1,7 @@
 // The hand-designed Snowtopia map plus seeded scatter (trees, presents, lamps).
 // Produces plain data used by: renderer (visuals), physics (colliders), server
 // (loot, quests, bots). Deterministic: identical on every machine.
+import { HOLES } from './whoosh.js';
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
 import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, RINKS, VILLAGE_RING, OVERLOOK, MEADOW } from './terrain.js';
@@ -820,6 +821,9 @@ function buildLayout() {
     add('caveMouth', D2.x, D2.z - 0.6, { rot: D2.face, id: 'hollowMouth', y: groundY(D2.x, D2.z + 1.0) });
   }
 
+  // the Whoosh (v0.37): a hole in the ice in six places (shared/world/whoosh.js). You hop over the rim to get in
+  for (const h of HOLES) { add('whooshHole', h.x, h.z, { rot: h.rot, id: 'whoosh_' + h.id, line: h.line, hole: h.id }); const y = T.heightAt(h.x, h.z); colliders.push(circle(h.x, h.z, 1.3, y - 1, y + 0.95)); }
+
   // ===== NPCs =====
   const npcs = [
     { id: 'mayor', name: 'Mayor Marzipan', model: 'elf', look: 1, x: -4.5, z: 5.2 },
@@ -849,6 +853,8 @@ function buildLayout() {
     npcs.push({ id: 'bjorn_gorge', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 5.4, z: oz + 18.6, y: oy, rot: 0, delve: 'hollow', big: 1, tagH: 2.85 });
     npcs.push({ id: 'bjorn_spring', name: 'Big Bjorn', model: 'bjorn', look: 0, x: ox - 7.0, z: oz + 87.4, y: oy + 15.4, rot: 0, delve: 'hollow', show: 'won', noCol: true, tagH: 2.85 });
   }
+  // the Whoosh's stationmaster (v0.37), beside the hole in the village
+  { const h = HOLES[0], c = Math.cos(h.rot), s = Math.sin(h.rot), x = h.x + c * 2.5 + s * 0.9, z = h.z - s * 2.5 + c * 0.9; npcs.push({ id: 'flapjack', name: 'Stationmaster Flapjack', model: 'penguin', look: 4, x, z, y: T.heightAt(x, z), rot: h.rot - 0.35, tagH: 1.85 }); }
   // the lighthouse (v0.31): Captain Grumbleton by his igloo, and (once the lamp's lit) Torpedo, who has his foghorn
   npcs.push({ id: 'grumbleton', name: 'Captain Grumbleton', model: 'walrus', look: 0, x: 28.2, z: 147.35, y: OVERLOOK.y, rot: 0, big: 1, tagH: 2.6 });
   npcs.push({ id: 'torpedo', name: 'Torpedo', model: 'penguin', look: 0, x: 18.9, z: 146.0, y: OVERLOOK.y, rot: 0, show: 'lighthouse', noCol: true, tagH: 1.75, race: true });

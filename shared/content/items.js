@@ -114,6 +114,7 @@ export const COSMETICS = {
   scarf_flake: { id: 'scarf_flake', slot: 'scarf', name: 'Snowflake Scarf', color: '#ffe08a', stripe: '#ffffff', unlock: 'Find 15 golden snowflakes' },
   scarf_explorer: { id: 'scarf_explorer', slot: 'scarf', name: 'Explorer Scarf', color: '#2f8f6a', stripe: '#ffd23f', unlock: 'Achievement: Off the Beaten Path' },
   scarf_lantern: { id: 'scarf_lantern', slot: 'scarf', name: 'Lantern Scarf', color: '#ff9e3d', stripe: '#ffe7a3', unlock: 'Achievement: Team Spirit' },
+  hat_station: { id: 'hat_station', slot: 'hat', name: 'Whoosh Crew Cap', unlock: 'Quest: Lost Property' },
   hat_copilot: { id: 'hat_copilot', slot: 'hat', name: "Co-Pilot's Goggles", unlock: 'Quest: Round Up the Reindeer' },
   scarf_keeper: { id: 'scarf_keeper', slot: 'scarf', name: "Grumbleton's Knitted Scarf", color: '#24427c', stripe: '#f6ecd6', unlock: 'Quest: The Lighthouse Keeper' },
   // snowball trails: colours the sparkles your snowballs leave behind
