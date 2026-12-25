@@ -54,7 +54,7 @@ export const ROOM_EVENTS = {
   },
   parade: {
     id: 'parade', name: 'Snowman Parade', icon: 'snowman', dur: 210, xp: 60, coins: 15,
-    how: 'Build snowmen in the village plaza for the parade! (Scoop snow, then the hammer: Snowman.)',
+    how: 'Build snowmen in the village plaza for the parade! (The hammer, then Snowman.)',
     goal: (n) => 2 + Math.max(1, n),
   },
   lanterns: {

@@ -1,6 +1,7 @@
 // The hand-designed Snowtopia map plus seeded scatter (trees, presents, lamps).
 // Produces plain data used by: renderer (visuals), physics (colliders), server
 // (loot, quests, bots). Deterministic: identical on every machine.
+import { SKY, STACK_R } from './skygifts.js';
 import { HOLES } from './whoosh.js';
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
@@ -77,6 +78,7 @@ export const COLLIDE = {
       paraLine(p, col, top, -p.len / 2, lz, p.len / 2, lz, (gaps || []).map(([a, b]) => [a + p.len / 2, b + p.len / 2]));
     }
   },
+  stack(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1.5, p.y + p.h)); }, // (a sky-high present's perch: skygifts.js)
   tower(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 2, p.tall ? p.y + 40 : p.y + p.h)); },
   // round corner bastion: its top is level with the wall-walks, so the walkway runs all the way round
   bastion(p, col) {
@@ -878,6 +880,9 @@ function buildLayout() {
     guest('party_paw', 'Thunderpaw', 'thunderpaw', 1.2, -6.2, { tagH: 7.1, talkR: 5 });
   }
 
+  // ten golden presents on top of things that are much too tall to jump on (v0.38): what building's for
+  const sky = SKY.map((q) => { const p = add('stack', q.x, q.z, { r: STACK_R, h: q.h, v: q.v, id: q.id }), w = q.via && add('stack', q.via.x, q.via.z, { r: STACK_R, h: q.via.h, v: q.via.v }); return { id: q.id, kind: 'sky', name: q.name, x: q.x, z: q.z, y: p.y + q.h + 1.05, top: p.y + q.h, via: w ? { x: w.x, z: w.z, top: w.y + w.h } : null }; });
+
   const stations = props.filter((p) => p.type === 'campfire' && p.station).map((p) => ({ x: p.x, z: p.z, y: p.y, r: 5.5, team: p.team || null }));
   const spawns = { freeRoam: [], peppermint: [], frost: [] };
   const signs = props.filter((p) => p.type === 'sign');
@@ -920,7 +925,7 @@ function buildLayout() {
       ...Object.values(DELVES).flatMap(delveInteriors),
     ],
     delves,
-    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves], npcs, stations, spawns, arena, bridges, lift, zip, igloo,
+    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves, ...sky], sky, npcs, stations, spawns, arena, bridges, lift, zip, igloo,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
     camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),

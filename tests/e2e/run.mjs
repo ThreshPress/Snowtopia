@@ -156,12 +156,12 @@ async function gestures(p, vp) {
     rp.m.x = 3.1; rp.m.z = 80.4; rp.allowT = 5; g.me.m.x = 3.1; g.me.m.z = 80.4; g.me.m.y = 0.4; g.me.m.vx = g.me.m.vz = 0; rp.snow = 30; g.me.snow = 30; g.me.snowPred = 0;
     for (const q of r.players.values()) if (q.bot) { q.m.x = -30; q.m.z = 130; q.brain.thinkT = 1e9; q.brain.goal = null; }
     g.rig.yaw = 0; g.rig.pitch = -0.42; g.lastLookT = 1e9; });
-  await p.tap('#t-bld'); await p.waitForTimeout(300);
+  await p.tap('#t-bld'); await p.waitForTimeout(300); const tiles = await p.evaluate(() => [...document.querySelectorAll('#hotbar .bbt')].map((e) => e.textContent.replace(/\d/g, '').trim())); await p.tap('#hotbar .bt-blocks'); await p.waitForTimeout(300); // (one block at a time is behind Blocks now)
   const nb = () => p.evaluate(() => [...window.__snowtopia.game.ents.values()].filter((r) => r.e.k === 'build').length);
   const b0 = await nb();
   await p.evaluate(([x, y]) => window.__gesture(41, x, y, [], 60), R); await p.waitForTimeout(500);
-  const bs = await p.evaluate(() => { const g = window.__snowtopia.game, bb = g.me.building || {}; return { n: [...g.ents.values()].filter((r) => r.e.k === 'build').length, bar: document.querySelectorAll('#hotbar .slot.piece').length, dyn: g.world.dynamic.size, building: !!g.me.building, why: bb.why, ok: bb.ok, at: [bb.x, bb.y, bb.z], el: document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.id || document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.className, frozen: g.me.frozen, ui: window.__snowtopia.input.uiOpen }; });
-  check(bs.building && bs.bar === 5 && bs.n === b0 + 1 && bs.dyn >= 1, 'build: the hammer opens the build bar, tapping the right side places a piece where you aim' + (bs.n === b0 + 1 ? '' : ' ' + JSON.stringify(bs)));
+  const bs = await p.evaluate(() => { const g = window.__snowtopia.game, bb = g.me.building || {}; return { n: [...g.ents.values()].filter((r) => r.e.k === 'build').length, bar: document.querySelectorAll('#hotbar .bbt').length, dyn: g.world.dynamic.size, building: !!g.me.building, why: bb.why, ok: bb.ok, at: [bb.x, bb.y, bb.z], el: document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.id || document.elementFromPoint(innerWidth * 0.86, innerHeight / 2)?.className, frozen: g.me.frozen, ui: window.__snowtopia.input.uiOpen }; });
+  check(bs.building && tiles.join() === 'Steps,Bridge,Bouncer,Fort,Snowman,Blocks' && bs.bar === 5 && bs.n === b0 + 1 && bs.dyn >= 1, 'build: the hammer opens the build bar, tapping the right side places a piece where you aim' + (bs.n === b0 + 1 ? '' : ' ' + JSON.stringify(bs)));
   const z0 = await p.evaluate(() => { window.__snowtopia.input.touchMove[1] = 1; return window.__snowtopia.game.me.m.z; });
   // walk until stopped (by the piece) rather than for a fixed time: slow test machines cover less ground a second
   await p.waitForTimeout(800);
@@ -175,7 +175,7 @@ async function gestures(p, vp) {
   await p.waitForTimeout(900);
   const py = await p.evaluate(() => window.__snowtopia.game.me.m.y);
   check(py > 1.5, 'build: jump + place puts a block under you (standing at ' + py.toFixed(2) + ' m)');
-  await p.tap('#hotbar .slot.done'); await p.waitForTimeout(200);
+  await p.tap('#hotbar [data-b="done"]'); await p.waitForTimeout(200);
   check(await p.evaluate(() => !window.__snowtopia.game.me.building), 'build: the Done button leaves build mode');
   // battle: who's winning, sealed gates, the end-of-match screen
   const sb = await p.evaluate(() => { const g = window.__snowtopia.game, r = g.transport.room; r.scores = { peppermint: 0, frost: 0 }; r.scores[g.me.team] = 3; r.broadcast({ t: 'sc', sc: { ...r.scores } }); return true; });

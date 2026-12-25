@@ -1005,8 +1005,8 @@ export function lollipop(L, p) {
 export function buildPiece(g, k, grounded = true) {
   const B = BUILD_PIECES[k], y0 = grounded ? -0.4 : 0;
   if (k === 'block') {
-    g.box(0, y0, 0, B.w, B.h - y0, B.d, C.snowShade, { top: C.snow, jitter: 0.04 });
-    g.box(0, B.h * 0.5 - 0.02, 0, B.w + 0.02, 0.04, B.d + 0.02, C.snowBlue, { jitter: 0 });
+    g.box(0, y0, 0, B.w, B.h - y0, B.d, C.snowShade, { top: C.snow, jitter: 0.04, round: 0.13 });
+    g.box(0, B.h * 0.5 - 0.02, 0, B.w + 0.01, 0.035, B.d - 0.32, C.snowBlue, { jitter: 0, bevel: 0 }); g.box(0, B.h * 0.5 - 0.02, 0, B.w - 0.32, 0.035, B.d + 0.01, C.snowBlue, { jitter: 0, bevel: 0 });
     for (const [x, z] of [[-0.3, -0.3], [0.32, 0.25], [-0.25, 0.3]]) g.sphere(x, B.h - 0.02, z, 0.11, C.snow, { detail: 0, sy: 0.35, jitter: 0.02 });
   } else if (k === 'wall') {
     const body = B.h - 0.2;
@@ -1110,6 +1110,26 @@ export function mesa(L, p) {
   for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + 0.1, h = 0.25 + ((i * 7) % 5) * 0.09; L.ice.cyl(Math.cos(a) * (r + 0.07), H + 0.03 - h, Math.sin(a) * (r + 0.07), 0.07, 0, h, 5, C.iceLight, { jitter: 0.02 }); } // (all round the rim)
 }
 // rough boulders all round a cliff so it reads as rock, not a barrel (they stay within ~12% of the collider)
+// What a sky-high present landed on (v0.38): a stack of giant sweets, of giant snowballs, or just a tall rock. Flat on
+// top, and exactly as wide as its collider there, so steps meet it properly.
+export function stack(L, p) {
+  const g = L.main, r = p.r, H = p.h;
+  if (p.v === 0) {
+    const n = Math.round(H / 0.92), h = H / n, cols = ['#ff4d63', '#ffffff', '#3ecf82', '#ffffff', '#ffb938', '#ffffff'];
+    for (let i = 0; i < n; i++) {
+      const w = i === n - 1 ? 0 : ((i * 5) % 3 - 1) * 0.07, a = i * 2.4, x = Math.cos(a) * w, z = Math.sin(a) * w, y = i * h, c = cols[i % 6], c2 = i % 6 === 1 ? cols[0] : i % 6 === 3 ? cols[2] : cols[4];
+      g.cyl(x, i ? y - 0.06 : -2, z, r * 0.95, r, i ? h * 0.24 + 0.06 : 2 + h * 0.24, 26, c, { jitter: 0 }); g.cyl(x, i ? y + h * 0.2 : -2.1, z, r, r, i ? h * 0.6 : 2.1 + h * 0.8, 26, c, { jitter: 0 }); g.cyl(x, y + h * 0.77, z, r, r * 0.95, h * 0.27, 26, c, { jitter: 0 });
+      if (i % 2) for (let k = 0; k < 9; k++) { const q = (k / 9) * TAU + i; g.pushT(x + Math.sin(q) * (r - 0.02), y + h * 0.5, z + Math.cos(q) * (r - 0.02), q, 0, 0.5).box(0, -h * 0.3, 0, 0.22, h * 0.6, 0.07, c2, { jitter: 0, bevel: 0 }).pop(); }
+    }
+  } else if (p.v === 1) {
+    const n = Math.max(3, Math.round(H / 2.5)), h = H / n;
+    for (let i = 0; i < n; i++) { const top = i === n - 1, R = r * (1.2 - i * 0.05), a = i * 1.9; g.sphere(top ? 0 : Math.cos(a) * 0.1, i * h + h * 0.46, top ? 0 : Math.sin(a) * 0.1, R, i % 2 ? '#f3f8ff' : C.snow, { detail: 3, sy: (h * 0.66) / R, jitter: 0.012 }); }
+    g.cyl(0, H - h * 0.55, 0, r * 0.98, r * 0.93, h * 0.55 - 0.1, 22, C.snowShade, { jitter: 0.02 }); g.cyl(0, -2, 0, r * 1.02, r * 1.05, 2.3, 18, C.snowShade, { jitter: 0.02 });
+    for (const [a, i] of [[0.4, 1], [2.6, 0], [4.4, 1], [5.6, 0]]) { const R = r * (1.2 - i * 0.05), b = i * 1.9, last = i === n - 1; g.sphere((last ? 0 : Math.cos(b) * 0.1) + Math.cos(a) * (R - 0.05), i * h + h * 0.46, (last ? 0 : Math.sin(b) * 0.1) + Math.sin(a) * (R - 0.05), 0.2, '#2b3148', { detail: 1, jitter: 0 }); }
+  } else { g.cyl(0, -1.6, 0, r * 0.86, r * 0.92, H + 1.6, 14, C.rockDark, { jitter: 0.05, bevel: 0 }); cliff(g, r, -1.8, H, Math.round(p.x) & 31, { reach: 0.5, flare: 0.6 }); }
+  g.cyl(0, H - 0.12, 0, r + 0.02, r + 0.09, 0.27, 26, C.snow, { jitter: 0.015 });
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + 0.2, h = 0.22 + ((i * 7) % 5) * 0.08; L.ice.cyl(Math.cos(a) * (r + 0.03), H + 0.0 - h, Math.sin(a) * (r + 0.03), 0.06, 0, h, 5, C.iceLight, { jitter: 0.02 }); }
+}
 // Starfall Plateau: a rock tower below the summit ridge, crowned with little star crystals.
 export function plateau(L, p) {
   const g = L.main, r = p.r, H = p.top - p.y;
@@ -1280,7 +1300,7 @@ export function caveMouth(L, p) {
 export const BUILDERS = {
   cottage, cabin: cottage, gingerHouse, workshop, pine, rock, crystal, lamp, fence, stand, board, bench, presentPile, campfire,
   snowman: snowmanDeco, target, sign, hut, tent, flagBase, telescope, liftTower, liftStation, conveyor, machine, balustrade, lookout, zipEnd, banner, teamCircle,
-  wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
+  stack, wall, tower, keep, rampP, gate, bastion, pad, pillar, barrier, fort, bridge, treehouse, cave, waterfall, kicker, rink, candyCane, lollipop,
   bank, drift, lump, burrow, tuft, pebbles,
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   stables, hay, oven, // the Stables and Cupid's oven (stables.js)

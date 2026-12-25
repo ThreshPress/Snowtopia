@@ -1,6 +1,6 @@
 // Quests are data-driven. Step types understood by the Room's quest engine:
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
-//  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · delve(id): beat that delve's boss
+//  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · sky(count): sky-high presents reached · delve(id): beat that delve's boss
 //  pack(count): snowballs packed on to Grumbleton's igloo · race(id): beat the Waddle Gang down the Fjord Run
 //  deer(count): Santa's reindeer rounded up · fly: fly with Pip on Starlight Night
 //  (a step's `nag`: what the quest's giver says if you ask again before it's done)
@@ -105,13 +105,14 @@ export const QUESTS = {
   },
   builder: {
     id: 'builder', name: 'Snow Architect', giver: 'tinker', requires: 'welcome',
-    intro: ['Building is half the fun! Tap the build button, pick a piece and place it.', 'Make me two snowmen and a snow wall, anywhere you like.'],
+    intro: ['Santa\'s sleigh went over a bump on the way in, and ten golden presents fell out the back!', 'And where did they land? On top of the ten tallest, silliest things in Snowtopia. Far too high to jump.', 'But snow is just steps that haven\'t been built yet! Walk up to a stack and build yourself a way up.'],
     steps: [
-      { type: 'build', piece: 'snowman', count: 2, text: 'Build snowmen' },
-      { type: 'build', piece: 'wall', count: 1, text: 'Build a snow wall' },
+      { type: 'sky', count: 1, text: 'Build your way up to a sky-high present', nag: ['See the gold light over by the Toy Shop? Stand at the bottom, and build!'] },
+      { type: 'build', piece: 'snowman', count: 1, text: 'Build a snowman to celebrate' },
+      { type: 'sky', count: 3, text: 'Reach three sky-high presents' },
       { type: 'talk', npc: 'tinker', text: 'Show Tinker Tock' },
     ],
-    outro: ['Marvellous engineering! Here, a Bauble Bouncer from the toy line.'],
+    outro: ['Marvellous engineering! Steps, bridges, the lot!', 'Here, a Bauble Bouncer from the toy line. There are more presents up there, if you\'ve a head for heights.'],
     reward: { xp: 180, coins: 40, launcher: 'bauble' },
   },
   // Chapter 1 of The Melted Invitation

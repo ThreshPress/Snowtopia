@@ -8,6 +8,9 @@ import { Snowballs } from './Snowballs.js';
 import { CameraRig, CAM_DIST } from './CameraRig.js';
 import { buildPresent, buildPickupRing, buildPet } from '../assets/procedural/items.js';
 import { buildPiece, buildCracks } from '../assets/procedural/props.js';
+import { SMART, planSteps, planBridge, planBouncer, planFort, smartKey } from '../../../shared/sim/smart.js';
+import { smartParts } from './SnowParts.js';
+import { SkyGifts } from './SkyGifts.js';
 import { snapRot, snapXZ, supportY, castBuild, aimPlacement, checkPlace, pieceCollider, pieceKey, BUILD_REACH } from '../../../shared/sim/build.js';
 import { newMover, moveCharacter } from '../../../shared/world/physics.js';
 import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RADIUS, WORLD_HALF, STAMINA, BLOCK, HEAVY, THAW } from '../../../shared/constants.js';
@@ -33,7 +36,7 @@ import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
 const aimY = (p, k = 0.95) => p.anim === ANIM.under ? p.y + 0.3 : p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
-import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_ORDER, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
+import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
 import { CRIT, CRIT_WORDS, streakName } from '../../../shared/content/progression.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { QUESTS } from '../../../shared/content/quests.js';
@@ -52,7 +55,6 @@ import { CHAIR } from '../world/WorldView.js';
 import { pickLights } from '../world/lights.js';
 import { scoreCallouts } from '../ui/battle.js';
 
-const PIECES = BUILD_ORDER;
 const pieceGeo = (game, k, grounded) => game.assets.cached('piece:' + k + (grounded ? ':g' : ''), () => { const g = new GB(); buildPiece(g, k, grounded); return g.smoothNormals(60); });
 
 export class Game {
@@ -78,7 +80,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.score = new ScoreDirector(this); this.things = new Things(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.skyGifts = new SkyGifts(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -125,7 +127,7 @@ export class Game {
     this.me.yaw = m.yaw; this.rig.yaw = m.yaw;
     Object.assign(this.me, { charge: 0, lastThrow: -9, seq: 0, reloadT: 0, abilityCd: 0, eff: {}, sendT: 0, building: null, riding: null, zip: null, scoopT: 0, snowPred: 0, slideT: 0, knock: null });
     this.applyInv(m.inv);
-    for (const e of m.ents) this.addEnt(e);
+    for (const e of m.ents) { this.addEnt(e); const r = this.ents.get(e.id); if (r) r.t = 9; } // (what's already there doesn't build itself again)
     for (const c of this.L.chests) this.world_view.setChestOpen(c.id, m.chests.includes(c.id), true);
     this.things.welcome(m);
     for (const p of this.L.presents) this.world_view.setPresentAlive(p.id, !m.presents.includes(p.id) && this.mode.loot === 'world');
@@ -643,6 +645,7 @@ export class Game {
     const c = this.L.collectibles.find((q) => q.id === m.id);
     if (c) { this.effects.sparkle(c.x, c.y, c.z, c.kind === 'calf' ? [1, 1, 1] : [1, 0.85, 0.3], 34, 1.4); this.audio.play(c.kind === 'calf' ? 'jingle' : 'collect', { pos: [c.x, c.y, c.z] }); }
     if (c && c.kind === 'snowflake') { const n = this.L.collectibles.filter((q) => q.kind === 'snowflake' && this.profile.data.collected.includes(q.id)).length; this.explore.smallFind(n + ' / 20', c.x, c.y, c.z); }
+    if (c && c.kind === 'sky') { const n = this.L.sky.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Sky-high! ' + n + ' / 10', c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.85, 0.35], [1, 1, 1], [1, 0.4, 0.5]], 22, 7, 0.16, 0.9); this.audio.play('chest', { pos: [c.x, c.y, c.z] }); }
     if (m.id.startsWith && m.id.startsWith('c:')) { const ch = this.L.chests.find((q) => 'c:' + q.id === m.id); if (ch) this.explore.smallFind('New treasure spot!', ch.x, ch.y + 0.6, ch.z); }
   }
   on_shard(m) {
@@ -823,13 +826,14 @@ export class Game {
       node.add(beam);
       this.audio.play('whoosh', { pos: [e.x, e.y, e.z], vol: 0.6 });
     }
-    let col = null;
+    let col = null, parts = null;
     if (e.k === 'build') {
       // (drawn by BuildBatch: this node is only where it stands)
       // the same collider the server uses, so you bump into (and stand on) what you and others build
-      col = this.world.addDynamic(pieceCollider(e.p, e.x, e.y, e.z, e.r || 0, { build: e.id, sink: !!e.g }));
+      col = this.world.addDynamic(pieceCollider(e.p, e.x, e.y, e.z, e.r || 0, { build: e.id, sink: !!e.g }, e.a | 0, e.b | 0));
       if (this.me && this.me.building && this.me.building.pending) this.me.building.pending.delete(pieceKey(e.p, e.x, e.y, e.z));
-      this.effects.puff(e.x, e.y + 0.4, e.z, 0.8, 14); this.audio.play('build', { pos: [e.x, e.y, e.z] });
+      if (SMART[e.p]) parts = this.batch.partsOf(e); // (pops up a step at a time, with a note for each: updateEnts)
+      else { this.effects.puff(e.x, e.y + 0.4, e.z, 0.8, 14); this.audio.play('build', { pos: [e.x, e.y, e.z] }); }
       if (this.me && e.o === this.me.id) this.track('builds');
     }
     if (e.k === 'scrap') {
@@ -846,14 +850,15 @@ export class Game {
       node.add(new Node(this.assets.cached('trap', () => { const g = new GB(); g.cyl(0, 0, 0, 1.5, 1.6, 0.06, 14, '#ff9fd0', { jitter: 0.05 }); for (let i = 0; i < 9; i++) g.sphere(Math.cos(i * 2.4) * 1.0, 0.06, Math.sin(i * 2.4) * 1.0, 0.16, ['#ff5c8a', '#ffffff', '#5cc8ff'][i % 3], { detail: 0, sy: 0.5 }); return g; }), this.mats.flat));
     }
     this.scene.add(node);
-    this.ents.set(e.id, { e, node, hp: e.hp, t: 0, col });
+    this.ents.set(e.id, { e, node, hp: e.hp, t: 0, col, parts, popped: 0 });
   }
   removeEnt(id, fx) {
     const r = this.ents.get(id); if (!r) return;
     this.scene.remove(r.node); this.ents.delete(id);
     if (r.col) this.world.removeDynamic(r.col.id);
     if (r.e.k === 'build') this.batch.dirty = true;
-    if (fx === 'crumble') { this.effects.puff(r.e.x, r.e.y + 0.6, r.e.z, 1.2, 30); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
+    if (fx === 'crumble' && r.parts) { const n = r.parts.length, st = Math.max(1, Math.floor(n / 7)); for (let i = 0; i < n; i += st) this.effects.puff(r.parts[i][1], r.parts[i][2] - 0.2, r.parts[i][3], 0.9, 9); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
+    else if (fx === 'crumble') { this.effects.puff(r.e.x, r.e.y + 0.6, r.e.z, 1.2, 30); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
     if (fx === 'open' && r.e.k === 'chunk') { this.effects.puff(r.e.x, r.e.y + 0.4, r.e.z, 0.9, 16); this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [0.85, 0.95, 1], 20); this.audio.play('scoop', { pos: [r.e.x, r.e.y, r.e.z] }); }
     else if (fx === 'open') { this.effects.sparkle(r.e.x, r.e.y + 0.6, r.e.z, [1, 0.85, 0.4], 26); this.audio.play('unwrap', { pos: [r.e.x, r.e.y, r.e.z] }); }
   }
@@ -876,7 +881,7 @@ export class Game {
     const calfQuest = this.quests.reindeer && !this.quests.reindeer.done;
     for (const c of this.L.collectibles) {
       let vis = this.mode.id === 'freeRoam';
-      if (c.kind === 'snowflake') vis = vis && !col.has(c.id);
+      if (c.kind === 'snowflake' || c.kind === 'sky') vis = vis && !col.has(c.id);
       if (c.kind === 'shard') vis = vis && !this.shards.has(c.id);
       if (c.kind === 'calf') vis = vis && calfQuest && !col.has(c.id);
       this.world_view.setCollectibleVisible(c.id, vis);
@@ -905,7 +910,7 @@ export class Game {
     this.delve.update(dt); this.flight.update(dt);
     this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt);
     this.home.update(dt);
-    this.batch.update(this.ents);
+    this.skyGifts.update(dt); this.skyGifts.glow(this.now); this.batch.update(this.ents);
     this.guide.update(dt); this.hints.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
@@ -1007,9 +1012,10 @@ export class Game {
     if (me.frozen || this.input.uiOpen || this.rails) return; // (in a race there's only steering and hopping: HarbourView.drive)
     if (P.has('build')) this.toggleBuild();
     if (me.building) {
-      for (let i = 0; i < PIECES.length; i++) if (P.has('slot' + (i + 1))) me.building.piece = PIECES[i];
-      if (P.has('nextSlot')) me.building.piece = PIECES[(PIECES.indexOf(me.building.piece) + 1) % PIECES.length];
-      if (P.has('prevSlot')) me.building.piece = PIECES[(PIECES.indexOf(me.building.piece) + PIECES.length - 1) % PIECES.length];
+      const b = me.building, list = b.blocks ? ['back', ...BLOCK_MENU] : BUILD_MENU, at = list.indexOf(b.piece);
+      for (let i = 0; i < list.length; i++) if (P.has('slot' + (i + 1))) this.pickBuild(list[i]);
+      if (P.has('nextSlot')) this.pickBuild(list[(at + 1) % list.length]); if (P.has('prevSlot')) this.pickBuild(list[(at + list.length - 1) % list.length]);
+      if (P.has('reload') && !this.mode.teams) this.undoBuild();
       if (P.has('rotate')) this.turnPiece();
     } else {
       const ws = me.weapons || ['snowball'];
@@ -1137,12 +1143,18 @@ export class Game {
     if (me.building) { this.cancelBuild(); return; }
     if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'palace' ? 'No building in here: Jack\'s only just polished the floor!' : at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
-    me.building = { piece: this.lastPiece || 'block', rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0 };
+    const piece = this.lastPiece || 'steps'; me.building = { piece, blocks: BLOCK_MENU.includes(piece), rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0, plan: null };
     this.audio.play('click');
-    this.ui.toast(this.ui.isTouch ? 'Building! Aim with the camera, tap the right side to place, hold to keep placing. Jump and place to build up under yourself' : 'Building! Aim with the mouse, click to place (hold to keep placing), 1-5 pick, X turns. Jump and place to build up under yourself', 'tip', 'build2');
   }
+  // a tile in the build bar (or its number key)
+  pickBuild(k) {
+    const b = this.me && this.me.building; if (!b) return; this.audio.play('click', { vol: 0.4 });
+    if (k === 'blocks') { b.blocks = true; k = 'block'; this.ui.toast('Jump, then place one: it goes under you. That\'s how you build a tower!', 'tip', 'pillar'); } else if (k === 'back') { b.blocks = false; k = 'steps'; }
+    if (b.piece !== k) { b.piece = k; b.cheer = null; b.plan = null; b.at = null; b.planT = -9; this.batch.preview(null); }
+  }
+  undoBuild() { this.send({ t: 'unbuild' }); this.audio.play('click', { vol: 0.5 }); }
   turnPiece() { if (this.me.building) { this.me.building.rot += Math.PI / 2; this.audio.play('click', { vol: 0.5 }); } }
-  cancelBuild() { const me = this.me; if (me && me.building) { if (me.building.ghost) this.scene.remove(me.building.ghost); this.lastPiece = me.building.piece; me.building = null; this.ui.buildHint(''); } }
+  cancelBuild() { const me = this.me; if (me && me.building) { if (me.building.ghost) this.scene.remove(me.building.ghost); this.batch.preview(null); this.lastPiece = me.building.piece; me.building = null; this.ui.buildHint(''); } }
 
   computeAim() {
     const cam = this.cam, f = this.rig.f;
@@ -1483,7 +1495,7 @@ export class Game {
     const tap = inp.pressed.has('tapThrow') && !this.input.uiOpen;
     if (me.building) {
       const b = me.building;
-      this.updateBuild(dt, inp);
+      this.updateBuild(dt);
       // tap: place one; hold: keep placing as you sweep the aim (a new spot every 0.18 s)
       b.repeatT -= dt;
       if ((inp.throwHeld && !me.buildHeld) || tap) { this.placePiece(true); b.repeatT = 0.3; }
@@ -1522,7 +1534,7 @@ export class Game {
     if (inp.reload && !me.building && (me.ammo[me.weapon] | 0) < W.clip && me.reloadT <= 0) this.startReload();
     // scooping snow for building
     me.scooping = false;
-    const wantScoop = inp.reload && m.grounded && !me.frozen && (me.building || (me.ammo[me.weapon] | 0) >= W.clip) && m.surface !== 'ice';
+    const wantScoop = inp.reload && m.grounded && !me.frozen && !(me.building && !this.mode.teams) && (me.building || (me.ammo[me.weapon] | 0) >= W.clip) && m.surface !== 'ice';
     if (wantScoop && sp < 2.5) {
       me.scooping = true; me.scoopT -= dt;
       if (me.scoopT <= 0 && (me.snow + me.snowPred) < MAX_SNOW) { me.scoopT = 0.45; me.snowPred++; this.send({ t: 'scoop' }); this.audio.play('crunch', { vol: 0.5 }); this.effects.splash(m.x + Math.sin(me.yaw) * 0.6, m.y + 0.1, m.z + Math.cos(me.yaw) * 0.6, 0.5); }
@@ -1675,8 +1687,9 @@ export class Game {
       if (r.node.spin) { r.node.spin.setRot(0, r.t * 2, 0); r.node.spin.setPos(0, (r.node.spinY ?? 1.1) + Math.sin(r.t * 2.5) * 0.15, 0); }
       if (r.node.beamCol && Math.random() < 0.25 + r.node.beamRank * 0.1 && this.me && Math.hypot(r.e.x - this.me.m.x, r.e.z - this.me.m.z) < 60) this.effects.beam(r.e.x, r.e.y, r.e.z, r.node.beamCol);
       // a piece that just got hit wobbles (it doesn't move: its collider stays put)
+      if (r.parts && r.t < 3) this.popParts(r); if (r.boing > 0) r.boing = Math.max(0, r.boing - dt);
       if (r.e.k === 'build') {
-        if (r.t < 0.18) { const k = r.t / 0.18, sq = 1 - (1 - k) * (1 - k); r.node.setScale(1, 0.6 + 0.4 * sq, 1); }
+        if (r.t < 0.18 && !r.parts) { const k = r.t / 0.18, sq = 1 - (1 - k) * (1 - k); r.node.setScale(1, 0.6 + 0.4 * sq, 1); }
         else if (r.shake > 0) { r.shake -= dt; const w = Math.sin(r.shake * 70) * r.shake * 0.12; r.node.setPos(r.e.x + w, r.e.y, r.e.z - w); if (r.shake <= 0) r.node.setPos(r.e.x, r.e.y, r.e.z); }
         else if (r.node.scale[1] !== 1) r.node.setScale(1, 1, 1);
       }
@@ -1684,10 +1697,53 @@ export class Game {
     for (const v of Object.values(this.objViews)) if (v.visible && v.obj) v.setRot(0, performance.now() / 1500, 0);
   }
 
+  // each step or slab lands with a puff and a note, going up the scale
+  popParts(r) {
+    const N = [0, 2, 4, 7, 9]; let played = false;
+    while (r.popped < r.parts.length && r.parts[r.popped][6] <= r.t) {
+      const p = r.parts[r.popped++]; if (p[7] === undefined) continue;
+      this.effects.puff(p[1], p[2], p[3], 0.4, 4); if (played) continue; played = true;
+      const i = Math.min(14, p[7]); this.audio.play('stepup', { pitch: Math.pow(2, (Math.floor(i / 5) * 12 + N[i % 5]) / 12), pos: [p[1], p[2], p[3]] });
+    }
+  }
+
+  // ---- building (v0.38): pick a whole thing, look where you want it, tap. The preview is worked out by the same rules
+  // the Room uses (shared/sim/smart.js); single blocks (behind the Blocks tile) still go piece by piece on a grid.
+  updateBuild(dt) {
+    const b = this.me.building; if (BLOCK_MENU.includes(b.piece) || b.piece === 'snowman') return this.updateBlock(dt);
+    const me = this.me, m = me.m, f = this.rig.f, yaw = Math.atan2(f[0], f[2]), now = this.now; b.x = undefined;
+    if (b.ghost) { this.scene.remove(b.ghost); b.ghost = null; b.key = null; }
+    const moved = !b.at || b.at[3] !== b.piece || Math.hypot(m.x - b.at[0], m.z - b.at[1]) > 0.18 || Math.abs(yaw - b.at[2]) > 0.025 || now - b.planT > 0.6;
+    if (moved && now - (b.planT ?? -9) > 0.09 && now > (b.restT || 0)) {
+      b.planT = now; b.at = [m.x, m.z, yaw, b.piece];
+      const ctx = { ...this.buildCtx(), L: this.L }, at = { x: m.x, y: m.grounded ? m.y : this.world.groundAt(m.x, m.z, m.y, 0.3).y, z: m.z }, plan = { steps: planSteps, bridge: planBridge, bouncer: planBouncer, fort: planFort }[b.piece]; ctx.me = at; ctx.players = ctx.players.filter((q) => q !== m);
+      b.plan = plan(this.world, at, yaw, ctx);
+      this.batch.preview(!b.plan.ok ? null : b.piece === 'fort' ? b.plan.parts : [{ parts: smartParts(b.piece, b.plan.x, b.plan.y, b.plan.z, b.plan.r, b.plan.a | 0, b.plan.b | 0) }]);
+    }
+    if (now < (b.restT || 0)) { b.plan = null; b.at = null; }
+    const P = b.plan, cost = this.mode.teams ? (b.piece === 'fort' ? FORT : BUILD_PIECES[b.piece]).cost : 0, poor = me.snow + me.snowPred < cost;
+    b.ok = !!P && P.ok && !poor; b.why = poor ? `Need ${cost} snow` : P && !P.ok ? P.reason : '';
+    const pulse = 0.85 + Math.sin(performance.now() / 160) * 0.15; this.ghostMat.tint = poor ? [1.5, 0.55, 0.55] : [0.62 * pulse, 1.05 * pulse, 1.5 * pulse];
+  }
+  buildCtx() {
+    const m = this.me.m, A = this.mode.arena;
+    return { me: m, arena: A ? this.L.arena : null, spawns: A ? [...this.L.spawns.peppermint, ...this.L.spawns.frost] : [], players: [...this.players.values()].filter((q) => !q.info.imp).map((q) => (q.isMe ? m : { x: q.x, y: q.y, z: q.z })) };
+  }
+  placeSmart() {
+    const me = this.me, b = me.building, P = b.plan, m = me.m, r = (v) => Math.round(v * 100) / 100; if (this.now < (b.restT || 0)) return;
+    if (!b.ok) { this.ui.buildHint(b.why || 'Not there', true); this.audio.play('nope'); return; }
+    this.send({ t: 'st', s: [r(m.x), r(m.y), r(m.z), r(m.vx), r(m.vy), r(m.vz), r(me.yaw), r(this.rig.pitch), me.anim, me.flagsOut] });
+    this.send(b.piece === 'fort' ? { t: 'build', k: 'fort', x: P.x, y: P.y, z: P.z, r: P.r } : { t: 'build', k: b.piece, x: P.x, y: P.y, z: P.z, r: P.r, a: P.a, b: P.b });
+    if (this.mode.teams) me.snowPred -= (b.piece === 'fort' ? FORT : BUILD_PIECES[b.piece]).cost;
+    me.view.onThrow(); this.batch.preview(null); b.restT = this.now + 0.9; b.plan = null; b.cheer = [{ fort: 'Ta-daa! Duck behind it and throw over the top', bouncer: 'Jump on it! Boing!', steps: 'Up you go!', bridge: 'Mind the edge!' }[b.piece], performance.now() + 4500]; if (this.ui.isTouch && navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* ignore */ }
+    // steps up to somewhere, or a bridge across: you'll want to use it now, so the bar gets out of the way
+    if (P.to && b.piece !== 'fort') { this.cancelBuild(); this.ui.toast(b.piece === 'steps' ? 'Up you go!' : 'Mind the edge!', 'good', 'built'); }
+  }
+
   // Aim-to-place: the ghost goes where the crosshair meets the snow, the castle or another piece,
   // snapped to the grid; on top of something it stacks, against the side of a piece it attaches.
-  updateBuild(dt, inp) {
-    const me = this.me, b = me.building, m = me.m, B = BUILD_PIECES[b.piece];
+  updateBlock(dt) {
+    const me = this.me, b = me.building, m = me.m, B = BUILD_PIECES[b.piece]; this.batch.preview(null); b.plan = null;
     const gk = b.piece + (b.ground === false ? '' : ':g');
     if (b.key !== gk) {
       const old = b.ghost;
@@ -1708,27 +1764,23 @@ export class Game {
       const [ux, uz] = snapXZ(b.piece, m.x, m.z, r);
       spot = { x: ux, y: supportY(this.world, b.piece, ux, uz, r, m.y - 0.05), z: uz, r };
     }
-    const ctx = {
-      me: m, arena: this.mode.arena ? this.L.arena : null, spawns: this.mode.arena ? [...this.L.spawns.peppermint, ...this.L.spawns.frost] : [],
-      players: [...this.players.values()].filter((q) => !q.info.imp).map((q) => (q.isMe ? m : { x: q.x, y: q.y, z: q.z })), pending: b.pending.keys(),
-    };
+    const ctx = { ...this.buildCtx(), pending: b.pending.keys() }, cost = this.mode.teams ? B.cost : 0;
     let chk = checkPlace(this.world, b.piece, spot.x, spot.y, spot.z, spot.r, ctx);
     if (!chk.ok && /standing there/.test(chk.reason) && checkPlace(this.world, b.piece, spot.x, spot.y, spot.z, spot.r, { ...ctx, players: ctx.players.filter((q) => q !== m) }).ok) chk = { ok: false, reason: 'Jump, then place: it goes under you' };
     const snow = me.snow + me.snowPred;
     b.x = spot.x; b.y = spot.y; b.z = spot.z; b.r = spot.r; if (chk.ok) b.ground = chk.ground;
-    b.ok = chk.ok && snow >= B.cost;
-    b.why = !chk.ok ? chk.reason : snow < B.cost ? `Need ${B.cost} snow (you have ${Math.max(0, snow)})` : '';
+    b.ok = chk.ok && snow >= cost;
+    b.why = !chk.ok ? chk.reason : snow < cost ? `Need ${cost} snow (you have ${Math.max(0, snow)})` : '';
     // glide the ghost between grid spots so it feels responsive but not jumpy
     const gp = b.ghost.pos, k = gp[1] === 0 && gp[0] === 0 ? 1 : Math.min(1, dt * 22);
     b.ghost.setPos(gp[0] + (spot.x - gp[0]) * k, gp[1] + (spot.y - gp[1]) * k, gp[2] + (spot.z - gp[2]) * k);
     b.ghost.setRot(0, spot.r, 0);
     const pulse = 0.85 + Math.sin(now / 160) * 0.15;
-    this.ghostMat.tint = b.ok ? [0.75 * pulse, 1.35 * pulse, 0.85 * pulse] : [1.5, 0.55, 0.55];
-    this.ui.buildHint(b.ok ? '' : b.why);
+    this.ghostMat.tint = b.ok ? [0.62 * pulse, 1.05 * pulse, 1.5 * pulse] : [1.5, 0.55, 0.55];
   }
   placePiece(first) {
-    const me = this.me, b = me.building;
-    if (!b || b.x === undefined) return;
+    const me = this.me, b = me.building; if (!b) return; if (SMART[b.piece] || b.piece === 'fort') { if (first) this.placeSmart(); return; }
+    if (b.x === undefined) return;
     if (!b.ok) { if (first) { this.ui.buildHint(b.why, true); this.audio.play('nope'); } return; }
     const B = BUILD_PIECES[b.piece], key = pieceKey(b.piece, b.x, b.y, b.z);
     // send where I am first, so the server sees me standing on top when I build under myself
@@ -1736,7 +1788,7 @@ export class Game {
     this.send({ t: 'st', s: [r2(m.x), r2(m.y), r2(m.z), r2(m.vx), r2(m.vy), r2(m.vz), r2(me.yaw), r2(this.rig.pitch), me.anim, me.flagsOut] });
     this.send({ t: 'build', k: b.piece, x: b.x, y: b.y, z: b.z, r: b.r });
     b.pending.set(key, performance.now() + 1500); b.lastKey = key;
-    me.snowPred -= B.cost;
+    if (this.mode.teams) me.snowPred -= B.cost;
     me.view.onThrow();
     if (this.ui.isTouch && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
   }
@@ -1839,7 +1891,7 @@ export class Game {
     this.things.prompts(opts, m);
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
-    this.whoosh.prompts(opts, m);
+    this.whoosh.prompts(opts, m); this.skyGifts.prompts(opts);
     this.herd.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
@@ -1873,7 +1925,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.home.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.home.dispose(); this.skyGifts.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);
@@ -1886,7 +1938,8 @@ Game.prototype['on_ent~'] = function (m) {
   const r = this.ents.get(m.id); if (!r) return;
   r.hp = m.hp; r.shake = 0.25;
   const B = BUILD_PIECES[r.e.p];
-  if (B && m.hp <= B.hp / 2 && !r.cracks) { r.cracks = new Node(this.assets.cached('cracks:' + r.e.p, () => { const g = new GB(); buildCracks(g, r.e.p); return g; }), this.mats.flat); r.node.add(r.cracks); }
+  if (r.parts) { r.worn = m.hp <= B.hp / 2; r.node.dirty = true; }
+  else if (B && m.hp <= B.hp / 2 && !r.cracks) { r.cracks = new Node(this.assets.cached('cracks:' + r.e.p, () => { const g = new GB(); buildCracks(g, r.e.p); return g; }), this.mats.flat); r.node.add(r.cracks); }
   this.effects.splash(r.e.x, r.e.y + (B ? B.h * 0.6 : 1), r.e.z, 0.5);
 };
 Game.prototype.on_nobuild = function (m) { this.ui.buildHint(m.why, true); this.audio.play('nope'); if (this.me && this.me.building) this.me.building.pending.clear(); };

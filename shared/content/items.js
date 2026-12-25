@@ -101,6 +101,7 @@ export const COSMETICS = {
   hat_propeller: { id: 'hat_propeller', slot: 'hat', name: 'Propeller Beanie', unlock: 'Achievement: Bonk!' },
   hat_wizard: { id: 'hat_wizard', slot: 'hat', name: 'Snow Wizard Hat', unlock: 'Achievement: Streak Breaker' },
   hat_champ: { id: 'hat_champ', slot: 'hat', name: "Champion's Crown", unlock: 'Achievement: Champion' },
+  hat_goldhat: { id: 'hat_goldhat', slot: 'hat', name: 'Golden Builder Helmet', unlock: 'Find all 10 sky-high presents' },
   hat_hardhat: { id: 'hat_hardhat', slot: 'hat', name: 'Builder Helmet', unlock: 'Achievement: Architect' },
   hat_cookie: { id: 'hat_cookie', slot: 'hat', name: 'Cookie Beret', unlock: 'Achievement: Cookie Crumbler' },
   hat_miner: { id: 'hat_miner', slot: 'hat', name: "Mole Miner's Lamp", unlock: 'Achievement: Boop!' },
@@ -111,6 +112,7 @@ export const COSMETICS = {
   scarf_mint: { id: 'scarf_mint', slot: 'scarf', name: 'Peppermint Scarf', color: '#3ddc97', stripe: '#ffffff', unlock: 'Achievement: Warm Heart' },
   scarf_aurora: { id: 'scarf_aurora', slot: 'scarf', name: 'Northern Lights Scarf', color: '#7dffd4', stripe: '#b56bff', unlock: 'Achievement: Star Player' },
   scarf_midnight: { id: 'scarf_midnight', slot: 'scarf', name: 'Midnight Scarf', color: '#2b2f6b', stripe: '#ffd23f', unlock: 'Toy shop', price: 70 },
+  scarf_sky: { id: 'scarf_sky', slot: 'scarf', name: 'Sky-High Scarf', color: '#58c4ff', stripe: '#ffffff', unlock: 'Find 6 sky-high presents' },
   scarf_flake: { id: 'scarf_flake', slot: 'scarf', name: 'Snowflake Scarf', color: '#ffe08a', stripe: '#ffffff', unlock: 'Find 15 golden snowflakes' },
   scarf_explorer: { id: 'scarf_explorer', slot: 'scarf', name: 'Explorer Scarf', color: '#2f8f6a', stripe: '#ffd23f', unlock: 'Achievement: Off the Beaten Path' },
   scarf_lantern: { id: 'scarf_lantern', slot: 'scarf', name: 'Lantern Scarf', color: '#ff9e3d', stripe: '#ffe7a3', unlock: 'Achievement: Team Spirit' },
@@ -143,6 +145,7 @@ export const COSMETICS = {
   title_bounty: { id: 'title_bounty', slot: 'title', name: 'Bounty Hunter', unlock: 'Achievement: Bounty Hunter' },
   title_mittens: { id: 'title_mittens', slot: 'title', name: 'Iron Mittens', unlock: 'Achievement: Iron Mittens' },
   title_rescue: { id: 'title_rescue', slot: 'title', name: 'Rescue Squad', unlock: 'Achievement: Rescue Squad' },
+  title_builder: { id: 'title_builder', slot: 'title', name: 'Snow Architect', unlock: 'Find 3 sky-high presents' },
   title_flakes: { id: 'title_flakes', slot: 'title', name: 'Snowflake Seeker', unlock: 'Find all 20 golden snowflakes' },
   title_secret: { id: 'title_secret', slot: 'title', name: 'Secret Keeper', unlock: 'Find all 6 secret spots' },
   title_bounce: { id: 'title_bounce', slot: 'title', name: 'Sky Bouncer', unlock: 'Achievement: Sky High' },
@@ -229,8 +232,16 @@ export const BUILD_PIECES = {
   ramp: { id: 'ramp', name: 'Snow Ramp', short: 'Ramp', cost: 4, hp: 6, w: 2.4, h: 1.2, d: 2.4, cells: [2, 2] },
   floor: { id: 'floor', name: 'Snow Floor', short: 'Floor', cost: 3, hp: 5, w: 2.4, h: 0.3, d: 2.4, cells: [2, 2] },
   snowman: { id: 'snowman', name: 'Snowman', short: 'Snowman', cost: 6, hp: 5, w: 0.9, h: 1.9, d: 0.9, cells: [1, 1] },
+  // (v0.38: these three size themselves, see shared/sim/smart.js; w, h and d here are only typical)
+  steps: { id: 'steps', name: 'Snow Steps', short: 'Steps', cost: 6, hp: 12, w: 1.9, h: 2.7, d: 2.7, cells: [1, 1] },
+  bridge: { id: 'bridge', name: 'Snow Bridge', short: 'Bridge', cost: 6, hp: 12, w: 2.1, h: 0.34, d: 6, cells: [1, 1] },
+  bouncer: { id: 'bouncer', name: 'Bouncer', short: 'Bouncer', cost: 8, hp: 8, w: 1.9, h: 0.45, d: 1.9, cells: [1, 1] },
 };
-export const BUILD_ORDER = ['block', 'wall', 'ramp', 'floor', 'snowman'];
+// (saved worlds keep a piece as its place in this list, so new ones go on the end)
+export const BUILD_ORDER = ['block', 'wall', 'ramp', 'floor', 'snowman', 'steps', 'bridge', 'bouncer'];
+// what the build bar offers: whole things first, and the single pieces behind "Blocks"
+export const BUILD_MENU = ['steps', 'bridge', 'bouncer', 'fort', 'snowman', 'blocks'], BLOCK_MENU = ['block', 'wall', 'ramp', 'floor'];
+export const FORT = { id: 'fort', name: 'Snow Fort', short: 'Fort', cost: 14 };
 export const MAX_SNOW = 30;
 
 export function levelForXp(xp) {

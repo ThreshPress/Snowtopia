@@ -31,6 +31,8 @@ export function questGoals(game, only) {
     if (step.type === 'deer' && g.herd) for (const v of g.herd.places()) { add(v.x, v.y, v.z, 'star', v.name, 'star'); out[out.length - 1].play = v.play; } // (play: you're in the middle of their game)
     // the Whoosh (v0.37): any hole will do, as long as there's something left to find down there
     if (step.type === 'lost' && FINDS.some((f) => !col.has(f.id))) for (const h of holes()) add(h.x, h.y + 2.6, h.z, 'star', 'The Whoosh: ' + h.name, 'star');
+    // sky-high presents (v0.38): the nearest ones you haven't got
+    if (step.type === 'sky') for (const s of L.sky || []) if (!col.has(s.id)) add(s.x, s.y + 2, s.z, 'star', 'Sky-high present', 'star');
     if (step.type === 'fly') { const n = L.npcs.find((q) => q.id === 'pip'); if (n) add(n.x, n.y + n.tagH, n.z, 'star', 'Fly with Pip', 'star', true); }
     if (step.type === 'collect' && step.kind === 'scrap' && step.item === 4) add(LOFT_SCRAP[0], BARN.y + LOFT_SCRAP[2] + 1.6, LOFT_SCRAP[1], 'star', 'The hay loft', 'star');
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)

@@ -3,7 +3,7 @@
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
 import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
-import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
+import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, FORT, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
 import { getTerrain } from '../world/terrain.js';
@@ -27,6 +27,8 @@ import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
+import { SMART, checkSmart, planFort } from './smart.js';
+import { SKY_IDS, SKY_MILESTONES, SKY_REWARD, skyCount } from '../world/skygifts.js';
 import { TAU, rng } from '../math.js';
 import { CRIT, PERFECT_DODGE, isStreakStep, starMult, STARS, BOUNTIES, bountiesFor, dayKey } from '../content/progression.js';
 
@@ -46,7 +48,7 @@ const WEATHER_LEN = { clear: [90, 80], sparkle: [50, 40], flurries: [80, 70], sn
 const WIGGLE_SEC = 0.3, WIGGLE_FLOOR = 0.45, SLIDE_DODGE = 0.38, SLIDE_DODGE_CD = 0.8;
 
 // messages that wait while someone's in a race on the fjord
-const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer']);
+const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'unbuild', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer']);
 
 export class Room {
   constructor(opts = {}) {
@@ -90,6 +92,7 @@ export class Room {
     this.targetsHit = new Map();
     this.emptyT = 0;
     this.explore = new Explore(this, opts);
+    this.buildGrp = 0; // (what was built in one go comes down in one go)
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
@@ -324,7 +327,7 @@ export class Room {
     if (p.frozen) o.ps = p.pose;
     return o;
   }
-  pubEnt(e) { const o = { id: e.id, k: e.kind, x: r2(e.x), y: r2(e.y), z: r2(e.z) }; if (e.r) o.r = r2(e.r); if (e.piece) o.p = e.piece; if (e.ground) o.g = 1; if (e.team) o.tm = e.team; if (e.item) o.it = e.item; if (e.tier) o.tr = e.tier; if (e.hp) o.hp = e.hp; if (e.owner) o.o = e.owner; if (e.rr) o.rr = e.rr; return o; }
+  pubEnt(e) { const o = { id: e.id, k: e.kind, x: r2(e.x), y: r2(e.y), z: r2(e.z) }; if (e.r) o.r = r2(e.r); if (e.piece) o.p = e.piece; if (e.a) o.a = e.a; if (e.b) o.b = e.b; if (e.ground) o.g = 1; if (e.team) o.tm = e.team; if (e.item) o.it = e.item; if (e.tier) o.tr = e.tier; if (e.hp) o.hp = e.hp; if (e.owner) o.o = e.owner; if (e.rr) o.rr = e.rr; return o; }
   inv(p) { return { t: 'inv', w: p.weapon, ws: [...p.weapons], ammo: p.ammo, cons: p.cons, snow: p.snow, coins: p.coins }; }
 
   broadcast(msg, except) {
@@ -352,6 +355,7 @@ export class Room {
       case 'keep': return this.keep.onKeep(p, m);
       case 'cos': return this.onCos(p, m);
       case 'build': return this.onBuild(p, m);
+      case 'unbuild': return this.onUnbuild(p);
       case 'scoop': return this.onScoop(p);
       case 'light': return this.onLight(p);
       case 'ring': return this.explore.ring(p);
@@ -1268,6 +1272,12 @@ export class Room {
       this.reward(p, { xp: 40, coins: 10 * this.explore.coinMult(), flakes: nf }, 'Golden snowflake ' + nf + '/20');
       this.explore.flakeMilestone(p, nf);
       this.questEvent(p, 'collect', { kind: 'snowflake' });
+    } else if (c.kind === 'sky') { // (a sky-high present: v0.38)
+      if (p.collected.has(id) || this.mode.id !== 'freeRoam') return;
+      p.collected.add(id); this.send(p.id, { t: 'col', id }); const n = skyCount((k) => p.collected.has(k)), M = SKY_MILESTONES[n];
+      this.reward(p, { xp: SKY_REWARD.xp, coins: SKY_REWARD.coins * this.explore.coinMult() }, 'Sky-high present ' + n + '/' + SKY_IDS.length);
+      if (M) this.reward(p, { cosmetic: M.cosmetic, xp: M.xp }, M.why);
+      this.questEvent(p, 'sky', {});
     } else if (c.kind === 'shard') {
       if (this.shards.has(id) || this.mode.id !== 'freeRoam') return;
       this.shards.add(id);
@@ -1298,6 +1308,7 @@ export class Room {
     if (step.type === 'race') return p.collected.has('foghorn') ? 1 : 0;
     if (step.type === 'deer') return herdCount((k) => p.collected.has(k));
     if (step.type === 'fly') return p.collected.has(FLY_KEY) ? 1 : 0;
+    if (step.type === 'sky') return skyCount((k) => p.collected.has(k));
     if (step.type === 'lost') return lostCount((k) => p.collected.has(k));
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
@@ -1470,26 +1481,43 @@ export class Room {
     };
   }
   onBuild(p, m) {
-    const B = BUILD_PIECES[m.k];
+    const B = m.k === 'fort' ? FORT : BUILD_PIECES[m.k];
     if (!B || p.frozen || this.state !== 'playing' || ![m.x, m.y, m.z].every((v) => typeof v === 'number' && isFinite(v))) return;
     if (p.m.y > POCKET_MIN_Y || m.y > POCKET_MIN_Y) { this.send(p.id, { t: 'nobuild', why: 'No building in here' }); return; } // (no snow-block stairs round a delve's gates)
-    const r = snapRot(+m.r || 0), [x, z] = snapXZ(m.k, m.x, m.z, r);
     const no = (why) => { this.send(p.id, { t: 'nobuild', why }); this.send(p.id, { t: 'snow', n: p.snow }); };
-    if (Math.hypot(x - m.x, z - m.z) > 0.05) return no('Not on the grid');
-    if (p.snow < B.cost) return no('Need ' + B.cost + ' snow');
-    const chk = checkPlace(this.world, m.k, x, m.y, z, r, this.buildCtx(p));
-    if (!chk.ok) return no(chk.reason);
-    p.snow -= B.cost;
-    this.placePiece(p, m.k, x, m.y, z, r, this.mode.buildDecay || 0, false, chk.ground);
+    // snow is only something to run out of in a battle: out in the world there's plenty (v0.38)
+    const cost = this.mode.teams ? B.cost : 0; if (p.snow < cost) return no('Need ' + cost + ' snow');
+    const ctx = { ...this.buildCtx(p), L: this.L }, ttl = this.mode.buildDecay || 0, grp = ++this.buildGrp;
+    if (m.k === 'fort') {
+      if (Math.hypot(m.x - p.m.x, m.z - p.m.z) > 2.5 || Math.abs(m.y - p.m.y) > 2.5) return no('Too far away');
+      const F = planFort(this.world, m, +m.r || 0, { ...ctx, me: { x: m.x, y: m.y, z: m.z } }); if (!F.ok) return no(F.reason);
+      F.parts.forEach((q, i) => this.later(0.07 * i, () => this.placePiece(p, q.k, q.x, q.y, q.z, q.r, ttl, false, q.ground, 0, 0, grp))); // (thump, thump, thump)
+    } else if (SMART[m.k]) {
+      const q = { x: r2(m.x), y: r2(m.y), z: r2(m.z), r: r2(+m.r || 0), a: m.a | 0, b: m.b | 0 }, chk = checkSmart(this.world, m.k, q, ctx);
+      if (!chk.ok) return no(chk.reason);
+      this.placePiece(p, m.k, q.x, q.y, q.z, q.r, ttl, false, true, q.a, q.b, grp);
+    } else {
+      const r = snapRot(+m.r || 0), [x, z] = snapXZ(m.k, m.x, m.z, r);
+      if (Math.hypot(x - m.x, z - m.z) > 0.05) return no('Not on the grid');
+      const chk = checkPlace(this.world, m.k, x, m.y, z, r, ctx);
+      if (!chk.ok) return no(chk.reason);
+      this.placePiece(p, m.k, x, m.y, z, r, ttl, false, chk.ground, 0, 0, grp);
+    }
+    p.snow -= cost;
     this.send(p.id, { t: 'snow', n: p.snow });
     this.questEvent(p, 'build', { piece: m.k });
     this.bountyEvent(p, 'builds');
-    if (m.k === 'snowman' && !p.bot) this.reward(p, { xp: 15 }, 'Built a snowman');
+    if (m.k === 'snowman' && !p.bot && this.time - (p.lastSnowman ?? -99) > 20) { p.lastSnowman = this.time; this.reward(p, { xp: 15 }, 'Built a snowman'); }
+  }
+  // changed your mind: the last thing you built goes away (a whole fort if that's what it was)
+  onUnbuild(p) {
+    const last = this.ents.get(p.builds[p.builds.length - 1]); if (!last || p.frozen) return;
+    for (const id of [...p.builds]) { const e = this.ents.get(id); if (e && e.grp === last.grp) this.removeEnt(id, 'crumble'); }
   }
 
-  placePiece(p, k, x, y, z, rot, ttl, free, ground) {
+  placePiece(p, k, x, y, z, rot, ttl, free, ground, a = 0, b = 0, grp = 0) {
     const B = BUILD_PIECES[k];
-    const e = this.addEnt({ kind: 'build', piece: k, x, y, z, r: rot, owner: p.id, hp: B.hp, ttl: ttl || 0, ground: !!ground });
+    const e = this.addEnt({ kind: 'build', piece: k, x, y, z, r: rot, owner: p.id, hp: B.hp, ttl: ttl || 0, ground: !!ground, a, b, grp });
     if (!free) { p.builds.push(e.id); if (p.builds.length > (this.keep.on ? KEEP.perPerson : 24)) this.removeEnt(p.builds.shift(), 'crumble'); }
     // (a world keeps its newest pieces: past the limit the oldest one crumbles)
     if (this.keep.on) { const all = this.keep.builds(); if (all.length > KEEP.max) this.removeEnt(all[0].id, 'crumble'); this.keep.touch(); }
@@ -1504,7 +1532,7 @@ export class Room {
     this.settling = true;
     this.later(0.12, () => {
       this.settling = false;
-      const list = [...this.ents.values()].filter((e) => e.kind === 'build').map((e) => ({ id: e.id, k: e.piece, x: e.x, y: e.y, z: e.z, r: e.r, ground: e.ground }));
+      const list = [...this.ents.values()].filter((e) => e.kind === 'build').map((e) => ({ id: e.id, k: e.piece, x: e.x, y: e.y, z: e.z, r: e.r, a: e.a, b: e.b, ground: e.ground }));
       const fall = unsupported(list).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y, a.z - at.z) - Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z));
       fall.forEach((e, i) => this.later(0.06 * i, () => this.removeEnt(e.id, 'crumble')));
     });
@@ -1513,7 +1541,7 @@ export class Room {
   addEnt(o) {
     const e = { id: 'e' + this.nextId++, ...o };
     if (e.kind === 'build') {
-      e.col = this.world.addDynamic(pieceCollider(e.piece, e.x, e.y, e.z, e.r, { build: e.id, sink: e.ground }));
+      e.col = this.world.addDynamic(pieceCollider(e.piece, e.x, e.y, e.z, e.r, { build: e.id, sink: e.ground }, e.a, e.b));
     }
     this.ents.set(e.id, e);
     this.broadcast({ t: 'ent+', e: this.pubEnt(e) });

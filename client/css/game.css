@@ -297,7 +297,7 @@ table.board tr.me td{background:rgba(255,201,60,.15)}
 body:not(.touch) #touch{display:none}
 body.touch .slot .k{display:none}
 /* touch-only HUD bits (hidden on desktop) */
-.t-menu,.t-gear,.t-build{display:none}
+.t-menu,.t-gear{display:none}
 body.touch .t-menu{display:grid;position:absolute;top:calc(8px + var(--safe-t));right:calc(10px + var(--safe-r));width:42px;height:42px;background:rgba(14,24,60,.4)}
 body.touch .t-gear{display:flex;position:absolute;left:50%;bottom:calc(8px + var(--safe-b));transform:translateX(-50%);gap:8px;align-items:center}
 .t-chip{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 8px;border-radius:99px;border:0;background:rgba(14,24,60,.45);color:#fff;font:inherit;font-weight:800;font-size:15px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
@@ -308,23 +308,11 @@ body.touch .t-gear{display:flex;position:absolute;left:50%;bottom:calc(8px + var
 .t-abil.ready{opacity:1;box-shadow:0 0 0 2px var(--gold),0 0 12px rgba(255,201,60,.6)}
 .t-abil svg{width:20px;height:20px;position:relative;z-index:1}
 .t-abil i{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55)}
-body.touch .t-build:not(.hidden){display:none}
 .t-buildbtn{padding:0 9px!important}.t-buildbtn svg{width:22px;height:22px}
-/* build mode */
-.slot .pn{position:absolute;bottom:-1px;left:0;right:0;text-align:center;font-size:9.5px;font-weight:800;color:#e9f3ff;letter-spacing:.02em;pointer-events:none}
-.slot.piece svg{margin-top:-8px}
-.slot.dim{opacity:.45}
-.slot.tool{background:rgba(14,24,60,.45)}
-.slot.done{background:rgba(46,170,110,.78)}
-.slot.sel{box-shadow:inset 0 0 0 3px var(--gold),0 0 12px rgba(255,201,60,.35)}
-.crosshair.build .ring{stroke-dasharray:6 6;stroke:rgba(190,255,210,.8)}
+/* build mode: see the end (v0.38) */
+.crosshair.build .ring{stroke-dasharray:6 6;stroke:rgba(150,215,255,.9)}
 .crosshair.build .chg{display:none}
-.bhint{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);padding:4px 12px;border-radius:99px;background:rgba(196,38,68,.82);color:#fff;font-weight:800;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
-.bhint.show{opacity:1}
-.bhint.flash{animation:shake .35s}
-@keyframes shake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}75%{transform:translateX(calc(-50% + 6px))}}
 .snowct{display:inline-flex;align-items:center;gap:3px;color:#dff3ff}.snowct svg{width:14px;height:14px}
-.t-build .done{background:rgba(61,180,120,.7)}
 #hud .t-chip,#hud .t-menu,body.touch #hud .warmth{pointer-events:auto!important}
 body.touch .hud-tl{width:auto;gap:6px}
 body.touch .warmth{width:min(170px,34vw);padding:6px 9px;border-radius:99px;background:rgba(14,24,60,.42)}
@@ -332,7 +320,7 @@ body.touch .warmth .lbl,body.touch .warmth .xpline{display:none}
 body.touch .wbar{height:10px}
 body.touch .quest:not(.toast),body.touch .minimap,body.touch .topbtns,body.touch .ammo,body.touch .rotate-hint{display:none!important}
 body.touch #hud:not(.building) .hotbar{display:none}
-body.touch #hud.building .ammo{display:block!important;bottom:calc(60px + var(--safe-b))}
+#hud.building .ammo{display:none!important}
 body.touch #hud.building .t-gear{display:none}
 body.touch .hotbar{bottom:calc(8px + var(--safe-b))}
 body.touch .hotbar .slot.cons{display:none}
@@ -1052,3 +1040,37 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 .tile .tb svg{width:25px;height:25px;color:#fff}
 .tb-bag{--a:#ff9b6a;--b:#e8622f}.tb-emote{--a:#ffd45e;--b:#f0a11c}.tb-map{--a:#6fdc9b;--b:#2ba567}.tb-people{--a:#ff86a8;--b:#e1436f}.tb-trophy{--a:#ffc65a;--b:#dd8a13}.tb-star{--a:#b18cff;--b:#7a4fe0}.tb-crown{--a:#ffb35e;--b:#e07a1b}.tb-hammer{--a:#7fd9ff;--b:#2f9be0}.tb-sled{--a:#ff7d7d;--b:#d63c4c}.tb-user{--a:#8fb4ff;--b:#4a6fd6}.tb-gear{--a:#a9b8d8;--b:#64769f}.tb-snowflake{--a:#8fe6f2;--b:#3aa9c6}
 @media (max-height:460px){.tile .tb{width:34px;height:34px;border-radius:11px}.tile .tb svg{width:20px;height:20px}}
+/* ---------- v0.38: the build bar ----------
+   Two rows: what will happen (with Undo and Done), and six big tiles. Everything shares the width there is, so nothing
+   runs off the side of a phone held upright, and it fits between the thumb pads on one held sideways. */
+#hud .hotbar.bb{left:calc(8px + var(--safe-l));right:calc(8px + var(--safe-r));transform:none;display:flex;justify-content:center;pointer-events:none!important}
+#hud .bbar .bbt,#hud .bbar .bb-x{pointer-events:auto!important}
+.bbar{width:100%;max-width:470px;display:flex;flex-direction:column;gap:7px}
+.bb-top{display:flex;align-items:flex-end;gap:6px}
+.bb-say{flex:1 1 0;min-width:0;padding:7px 13px;border-radius:14px;background:rgba(12,19,70,.72);color:#fff;font-weight:600;font-size:14px;line-height:1.2;text-align:left}
+.bb-say.bad{background:rgba(176,40,66,.85)}.bb-say.shake{animation:bbshake .35s}
+@keyframes bbshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.bb-snow{flex:none;display:flex;align-items:center;gap:4px;padding:7px 10px;border-radius:14px;background:rgba(12,19,70,.72);font-size:15px}.bb-snow u{text-decoration:none}.bb-snow svg{width:16px;height:16px}
+.bb-x{flex:none;display:flex;align-items:center;gap:5px;min-height:38px;padding:6px 11px;border-radius:14px;font-weight:600;font-size:14px;color:#fff;background:rgba(12,19,70,.72);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
+.bb-x svg{width:17px;height:17px}.bb-x.go{background:linear-gradient(#49cf88,#27a463);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.bb-row{display:flex;gap:6px}
+.bbt{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 5px;border-radius:16px;background:rgba(12,19,70,.72);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18);transition:transform .12s cubic-bezier(.2,1.6,.4,1)}
+.bbt:active{transform:scale(.93)}
+.bbt i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:linear-gradient(var(--a,#7fb8ff),var(--b,#3f7ae0));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35)}
+.bbt svg{width:24px;height:24px;color:#fff}
+.bbt span{max-width:100%;overflow:hidden;font-weight:600;font-size:clamp(10.5px,3.05vw,13px);line-height:1.15;white-space:nowrap;color:#fff}
+.bbt.sel{background:rgba(60,78,160,.92);box-shadow:inset 0 0 0 2.5px var(--gold),0 0 14px rgba(255,201,60,.35)}
+.bbt kbd{display:none}
+.bt-steps{--a:#ffc65a;--b:#ee8f16}.bt-bridge{--a:#6fdc9b;--b:#2ba567}.bt-bouncer{--a:#ff86a8;--b:#e1436f}.bt-fort{--a:#b18cff;--b:#7a4fe0}.bt-snowman{--a:#8fe0ff;--b:#36a0dd}.bt-blocks,.bt-block,.bt-wall,.bt-ramp,.bt-floor{--a:#9fb4e8;--b:#5a72b8}.bt-back{--a:#8a97b8;--b:#56638a}
+body:not(.touch) .bbt kbd{display:block;position:absolute;top:3px;right:5px;padding:0;border:0;background:none;font:600 10.5px/1 var(--font);color:#c9d6f8}
+@media (max-height:460px){.bbar{gap:5px;max-width:min(430px,calc(100vw - 300px))}.bbt{padding:4px 2px 4px;border-radius:13px}.bbt i{width:30px;height:30px;border-radius:10px}.bbt svg{width:20px;height:20px}.bbt span{font-size:11.5px}.bb-say{padding:5px 11px;font-size:12.5px}.bb-x{min-height:32px;padding:4px 9px;font-size:12.5px}}
+@media (max-height:460px) and (max-width:600px){.bbt span{font-size:9.5px;letter-spacing:-.2px}.bb-row{gap:3px}}
+@media (max-height:460px) and (max-width:700px){.bbar{max-width:calc(100vw - 288px)}.bb-x{font-size:0;gap:0;padding:4px 8px}}
+@media (max-width:340px){.bbt span{font-size:10px;letter-spacing:-.2px}.bb-row{gap:3px!important}}
+@media (max-width:400px) and (orientation:portrait){.bb-x:not(.go){font-size:0!important;gap:0;padding:6px 10px}}
+@media (max-width:480px) and (orientation:portrait){.bb-row{gap:5px}.bb-top{gap:5px}.bb-x{padding:6px 9px;font-size:13px}}
+/* the right pad says what it does while you build */
+.pad-b{display:none;position:absolute;left:50%;bottom:-19px;transform:translateX(-50%);font:700 13px/1 var(--font);font-style:normal;color:#fff;text-shadow:0 1px 4px rgba(0,10,50,.85);white-space:nowrap}
+body.building .pad.act .pad-b{display:block}
+body.building .pad.act{opacity:1}
+body.building .pad.act .knob{background:linear-gradient(#ffe08a,#ffb52e);box-shadow:0 3px 10px rgba(0,0,0,.3),0 0 0 3px rgba(255,255,255,.55)}

@@ -26,7 +26,7 @@ const b = await pw.chromium.launch(launchOpts);
 const get = async (u, h = {}) => { const r = await fetch(`http://localhost:${PORT}${u}`, { headers: h }); return { s: r.status, t: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer()) }; };
 const man = JSON.parse((await get('/manifest.webmanifest')).body.toString());
 const icons = await Promise.all(man.icons.map((i) => get('/' + i.src)));
-ok('manifest: name, full screen, landscape, icons that all load (192 and 512, regular and maskable)', man.short_name === 'Snowtopia' && man.display === 'fullscreen' && man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable') && man.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any') && icons.every((r) => r.s === 200 && /^image\//.test(r.t)), JSON.stringify(man.icons.map((i) => i.src)));
+ok('manifest: name, full screen, landscape, icons that all load (192 and 512, regular and maskable)', man.name === 'Snowtopia' && man.short_name === 'Snowtopia' && man.display === 'fullscreen' && man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable') && man.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any') && icons.every((r) => r.s === 200 && /^image\//.test(r.t)), JSON.stringify(man.icons.map((i) => i.src)));
 const home = (await get('/', { host: 'snowtopia.example', 'x-forwarded-proto': 'https' })).body.toString();
 const og = (home.match(/og:image" content="([^"]+)"/) || [])[1];
 const jpg = await get('/icons/social.jpg'), apple = await get('/icons/apple-touch-icon.png');
@@ -45,7 +45,8 @@ async function page(vp, opts = {}, init) {
 let p = await page({ width: 844, height: 390 });
 await p.goto(`http://localhost:${PORT}/?test`);
 await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, 'app-loading.png') });
-ok('loading screen shows the logo', await p.evaluate(() => !!document.querySelector('#loading .logo-art')));
+ok('loading screen: the logo over the picture of the gang, and nothing says Showdown any more', await p.evaluate(() => !!document.querySelector('#loading .logo-art') && /title-wide\.jpg/.test(getComputedStyle(document.querySelector('#loading')).backgroundImage) && document.title === 'Snowtopia' && !/showdown/i.test(document.documentElement.outerHTML)));
+ok('our own copy of the font, and no other site asked for anything', (await get('/fonts/fredoka.woff2')).t === 'font/woff2' && !/googleapis/.test(home));
 await p.waitForSelector('#b-play', { timeout: 60000 });
 const before = await p.evaluate(() => !document.querySelector('#b-install').classList.contains('hidden'));
 // Chrome offers to install
@@ -54,14 +55,16 @@ const shown = await p.evaluate(() => ({ vis: !document.querySelector('#b-install
 await p.screenshot({ path: path.join(OUT, 'app-title-land.png') });
 await p.tap('#b-install'); await p.waitForTimeout(300);
 const after = await p.evaluate(() => ({ prompted: !!window.__prompted, vis: !document.querySelector('#b-install').classList.contains('hidden') }));
-const over = await p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)]; }; return { logo: r('#title .logo-art'), play: r('#b-play'), install: r('#b-install'), join: r('#b-join'), h: innerHeight }; });
-ok('title screen shows the logo beside Play, all on screen', over.logo && over.logo[1] <= over.h && over.logo[3] <= over.play[2] + 4 && over.play[1] <= over.h, JSON.stringify(over));
+const over = await p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)]; }; return { logo: r('#title .logo-art.stack'), pc: r('#pc'), set: r('#b-settings'), w: innerWidth, cast: window.__snowtopia.titleScene.cast.length, play: r('#b-play'), install: r('#b-install'), join: r('#b-join'), h: innerHeight }; });
+ok('title: a big logo with Play under it on the left, your character and settings top right, the whole gang on the right', over.logo && over.logo[0] >= 0 && over.logo[1] - over.logo[0] > 130 && over.logo[3] < over.w * 0.52 && over.play[0] >= over.logo[1] - 2 && over.join[1] <= over.h - 14 && over.pc[2] > over.w * 0.5 && over.set[3] <= over.w && over.cast === 6, JSON.stringify(over));
 ok('Get the app appears when the browser offers to install, and opens its install', !before && shown.vis && after.prompted, JSON.stringify({ before, shown, after }));
 ok('...and goes away once installed', !after.vis);
 // portrait
 p = await page({ width: 390, height: 844 });
 await p.goto(`http://localhost:${PORT}/?test`); await p.waitForSelector('#b-play', { timeout: 60000 });
-await p.screenshot({ path: path.join(OUT, 'app-title-port.png') });
+await p.waitForTimeout(900); await p.screenshot({ path: path.join(OUT, 'app-title-port.png') });
+const tall = await p.evaluate(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.top, b.bottom, b.left, b.right].map(Math.round); }; return { logo: r('#title .logo-art.wide'), play: r('#b-play'), foot: r('#title .foot'), pc: r('#pc'), h: innerHeight, w: innerWidth }; });
+ok('...and on an upright phone the logo goes across the top and Play across the bottom', tall.logo[0] >= tall.pc[1] && tall.logo[2] >= 0 && tall.logo[3] <= tall.w && tall.logo[1] < tall.h * 0.3 && tall.play[0] > tall.h * 0.75 && tall.play[1] < tall.foot[0] && tall.foot[1] <= tall.h, JSON.stringify(tall));
 // iPhone (Safari)
 const iosUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 p = await page({ width: 844, height: 390 }, { userAgent: iosUA });

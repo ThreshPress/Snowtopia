@@ -86,6 +86,11 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       for (let i = 0; i < 6; i++) { const a = (i / 6 + 1 / 12) * Math.PI * 2; g.sphere(Math.cos(a) * 0.275, 0.02, Math.sin(a) * 0.275, 0.035, ['#e8364f', '#3d9bff', '#3ddc84'][i % 3], { detail: 1, e: EMIT.WINDOW }); }
       g.sphere(0, 0.02, 0, 0.255, '#b8263c', { detail: 1, sy: 0.55, cut: 0, smooth: true });
       break;
+    case 'hat_goldhat':
+      g.sphere(0, -0.05, 0, 0.285, '#ffd84a', { detail: 3, sy: 0.88, cut: 0, smooth: true, jitter: 0 }); g.cyl(0, -0.06, 0, 0.35, 0.35, 0.035, 26, '#ffc62e', { jitter: 0, smooth: true });
+      for (const x of [-0.11, 0, 0.11]) g.box(x, 0.08 - Math.abs(x) * 0.3, 0, 0.035, 0.3, 0.47 - Math.abs(x), '#fff0a8', { jitter: 0 });
+      g.pushT(0, 0.07, 0.262, 0, Math.PI / 2 - 0.35); star(g, 0.1, 0.035, '#ffffff', SURF.GLOSS); g.pop();
+      break;
     case 'hat_hardhat':
       g.sphere(0, -0.05, 0, 0.28, '#ffb000', { detail: 2, sy: 0.85, cut: 0, smooth: true, jitter: 0 });
       g.cyl(0, -0.06, 0, 0.33, 0.33, 0.03, 20, '#ffb000', { jitter: 0, smooth: true });
@@ -137,6 +142,15 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
   g.pop();
 }
 
+// a sky-high present (its middle at y 0): gold paper, a red ribbon, a bow and a star
+export function skyPresent() {
+  const g = new GB(), R = '#ff3f5e';
+  g.box(0, -0.62, 0, 1.12, 1.0, 1.12, '#ffcf3d', { round: 0.12, jitter: 0, e: EMIT.SOFT }); g.box(0, 0.3, 0, 1.24, 0.26, 1.24, '#ffdd63', { round: 0.1, jitter: 0, e: EMIT.SOFT });
+  for (const q of [0, Math.PI / 2]) { g.pushT(0, 0, 0, q); g.box(0, -0.63, 0, 0.25, 1.02, 1.15, R, { jitter: 0, bevel: 0 }); g.box(0, 0.29, 0, 0.26, 0.285, 1.265, R, { jitter: 0, bevel: 0 }); g.pop(); }
+  for (const s of [-1, 1]) { g.pushT(s * 0.25, 0.74, 0, 0, 0, -s * 0.55).torus(0, 0, 0, 0.21, 0.075, 16, 8, R, { jitter: 0 }).pop(); g.pushT(s * 0.16, 0.56, 0.05, 0, 0, s * 0.9).box(0, -0.1, 0, 0.13, 0.4, 0.05, R, { jitter: 0 }).pop(); }
+  g.pushT(0, 0.68, 0.07, 0, Math.PI / 2); star(g, 0.24, 0.08, '#fff2a0', EMIT.GLOW); g.pop();
+  return g.smoothNormals(40);
+}
 export function star(g, R, depth, col, e = 0) {
   const pts = [];
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? R * 0.45 : R; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }

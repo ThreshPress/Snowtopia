@@ -28,7 +28,7 @@ export function setupTouch(ui, game) {
   root.innerHTML = `
     <div class="zone" id="tz"></div>
     <div class="pad move"><i class="knob"></i></div>
-    <div class="pad act"><b class="fill"></b><span class="chev u"></span><span class="chev d"></span><span class="chev l"></span><span class="chev r"></span><i class="knob"></i></div>
+    <div class="pad act"><b class="fill"></b><span class="chev u"></span><span class="chev d"></span><span class="chev l"></span><span class="chev r"></span><i class="knob"></i><em class="pad-b">Build</em></div>
     <div class="swipefx"></div>`;
   ui.root.appendChild(root);
   const zone = root.querySelector('#tz');
@@ -45,10 +45,11 @@ export function setupTouch(ui, game) {
   const home = { L: [0, 0], R: [0, 0] };
 
   // pad home positions and which part of the screen belongs to which thumb
+  let raised = false;
   const layout = () => {
     const W = innerWidth, H = innerHeight, portrait = H > W * 1.05;
     let lx, rx, y;
-    if (portrait) { lx = W * 0.25; rx = W * 0.75; y = H - Math.max(110, H * 0.15); }
+    if (portrait) { lx = W * 0.25; rx = W * 0.75; y = H - Math.max(110, H * 0.15) - (raised ? (H < 760 ? 100 : 76) : 0); } // (up out of the way of the build bar)
     else { const m = Math.max(72, Math.min(W * 0.13, 120)); lx = m; rx = W - m; y = H - Math.max(72, Math.min(H * 0.3, 130)); }
     if (lefty()) [lx, rx] = [rx, lx];
     home.L = [lx, y]; home.R = [rx, y];
@@ -64,7 +65,7 @@ export function setupTouch(ui, game) {
       if (Math.hypot(x - L[0], y - L[1]) < r) side = 'L'; else if (Math.hypot(x - Rr[0], y - Rr[1]) < r) side = 'R';
       return side;
     }
-    if (portrait) { if (y > H * 0.58) side = x < W / 2 ? 'L' : 'R'; }
+    if (portrait) { if (y > H * (raised ? 0.5 : 0.58)) side = x < W / 2 ? 'L' : 'R'; }
     else if (y > H * 0.22) { if (x < W * 0.4) side = 'L'; else if (x > W * 0.6) side = 'R'; }
     if (side !== 'C' && lefty()) side = side === 'L' ? 'R' : 'L';
     return side;
@@ -249,7 +250,7 @@ export function setupTouch(ui, game) {
       }
       return;
     }
-    if (p.mode === 'cam') { if (!cancel && dt < TAP_MS && p.moved < MOVE_PX) pickTarget(p.x, p.y); return; }
+    if (p.mode === 'cam') { if (!cancel && dt < TAP_MS && p.moved < MOVE_PX) { if (game.me && game.me.building) input.press('tapThrow'); else pickTarget(p.x, p.y); } return; }
     // action pad
     actId = null; padA.classList.remove('on', 'charging', 'blocking'); knobA.style.transform = '';
     if (p.mode === 'charge') { input.hold('throw', false); return; }
@@ -322,6 +323,7 @@ export function setupTouch(ui, game) {
     debug: () => ({ n: ptrs.size, modes: [...ptrs.values()].map((q) => q.mode + ':' + q.side), pinch: !!pinch, touchesDown }), // (tests)
     update(g) {
       if (lefty() !== lastLefty) { lastLefty = lefty(); layout(); }
+      if (raised !== !!(g.me && g.me.building) && !ptrs.size) { raised = !raised; layout(); }
       if (input.uiOpen && ptrs.size) releaseAll(); // a menu or dialog opened under a thumb
       const ch = g.me ? g.me.charge || 0 : 0;
       fillA.style.background = ch > 0 ? `conic-gradient(${ch >= 1 ? '#ffe27a' : '#fff'} ${(ch * 360).toFixed(0)}deg, transparent 0)` : 'none';

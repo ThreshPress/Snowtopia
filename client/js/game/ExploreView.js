@@ -295,7 +295,8 @@ export class ExploreView {
     if (m.padded === 2 || m.padded === 3) {
       const h = (m.vy * m.vy) / (2 * 26), perfect = m.padded === 3;
       const near = this.springs.reduce((a, s) => (Math.hypot(s.p.x - m.x, s.p.z - m.z) < Math.hypot(a.p.x - m.x, a.p.z - m.z) ? s : a), this.springs[0]);
-      if (near) near.v -= 4 + h * 0.4;
+      if (near && Math.hypot(near.p.x - m.x, near.p.z - m.z) < 2.5) near.v -= 4 + h * 0.4;
+      for (const r of g.ents.values()) if (r.e.p === 'bouncer' && Math.hypot(r.e.x - m.x, r.e.z - m.z) < 1.5) { r.boing = 0.3; r.popping = true; }
       g.audio.play('springboard', { pitch: 0.8 + Math.min(1.2, h / 9), perfect });
       g.effects.puff(m.x, m.y + 0.2, m.z, 0.6, 10);
       g.ui.float((perfect ? 'Perfect! ' : 'Boing! ') + h.toFixed(1) + ' m', m.x, m.y + 2.2, m.z, perfect ? '#ffd23f' : '#bfe8ff', perfect ? 'big' : false);
@@ -547,6 +548,7 @@ export class ExploreView {
       const rec = WV.collectibles.get(c.id); if (!rec || !rec.vis) continue;
       if (c.kind === 'snowflake') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: GOLD, range: 62, h: 9, s: 0.9, kind: 'flake' });
       else if (c.kind === 'shard') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: SHARD, range: 135, h: 20, s: 1.4, kind: 'shard' });
+      else if (c.kind === 'sky') out.push({ id: c.id, x: c.x, y: c.y - 1, z: c.z, col: GOLD, range: 150, h: 26, s: 2, kind: 'sky' });
       else if (c.kind === 'calf') out.push({ id: c.id, x: c.x, y: c.y, z: c.z, col: [1, 1, 1], range: 40, h: 6, s: 0.8, kind: 'calf' });
     }
     if (g.mode.loot === 'world') for (const c of L.chests) {

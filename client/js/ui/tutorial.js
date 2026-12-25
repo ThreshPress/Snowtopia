@@ -154,7 +154,7 @@ export class Coach {
   unlock() {
     if (!document.body.classList.contains('newbie')) return;
     document.body.classList.remove('newbie');
-    if (this.touch) setTimeout(() => this.ui.toast('New: you can build now! Tap the hammer to stack snow blocks and ramps.', 'good'), 5000);
+    if (this.touch) setTimeout(() => this.ui.toast('New: you can build now! Look at a roof, tap the hammer, and tap again. Up you go!', 'good'), 5000);
   }
   // In portrait the banner sits across the top, where the place name, the event card and the castle's battle
   // panel also go: while it shows, that stack moves down below it (v0.20.2; they used to overlap on iPads).

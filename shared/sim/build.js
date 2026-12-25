@@ -5,6 +5,7 @@
 // was only held up by it crumbles too.
 import { BUILD_PIECES } from '../content/items.js';
 import { box, ramp, circle, topAt, toLocal } from '../world/colliders.js';
+import { SMART, smartCollider, smartShape } from './smart.js';
 
 export const CELL = 1.2;
 export const BUILD_REACH = 7.5;     // how far from you a piece can go
@@ -21,7 +22,8 @@ export function snapXZ(k, x, z, r) {
 
 // The collider for a piece (identical on server and client). Pieces resting on the snow reach a
 // little below it (`sink`) so there's never a gap on bumpy ground.
-export function pieceCollider(k, x, y, z, r, extra = {}) {
+export function pieceCollider(k, x, y, z, r, extra = {}, a = 0, b = 0) {
+  if (SMART[k]) { const { sink, ...info } = extra; void sink; return smartCollider(k, x, y, z, r, a, b, info); }
   const B = BUILD_PIECES[k], y0 = k === 'floor' ? y : y - (extra.sink ? 0.4 : 0);
   const info = { ...extra, bY: y, bTop: y + B.h, piece: k };
   if (k === 'ramp') return ramp(x, z, B.w, B.d, y0, y, y + B.h, r, info);
@@ -115,8 +117,10 @@ export const pieceKey = (k, x, y, z) => k + ':' + Math.round(x * 10) + ':' + Mat
 // Which pieces fall when support is gone: everything not connected (through touching pieces)
 // to one that rests on the snow or the castle. builds: [{ id, k, x, y, z, r, ground }]
 export function unsupported(builds) {
-  const B = (e) => BUILD_PIECES[e.k], foot = (e) => rectOf(e.x, e.z, B(e).w / 2 + 0.07, B(e).d / 2 + 0.07, e.r || 0);
-  const touch = (a, b) => a.y <= b.y + B(b).h + 0.08 && b.y <= a.y + B(a).h + 0.08 && rectsOverlap(foot(a), foot(b));
+  // (steps, bridges and bouncers are as big as they are: [middle x, middle z, width, length, bottom, top])
+  const size = (e) => { if (e.q) return e.q; const B = BUILD_PIECES[e.k]; if (!SMART[e.k]) return (e.q = [e.x, e.z, B.w, B.d, e.y, e.y + B.h]); const S = smartShape(e.k, e.x, e.y, e.z, e.r || 0, e.a, e.b); return (e.q = [S.cx, S.cz, S.w, S.d, S.y0, S.top]); };
+  const foot = (e) => { const q = size(e); return rectOf(q[0], q[1], q[2] / 2 + 0.07, q[3] / 2 + 0.07, e.r || 0); };
+  const touch = (a, b) => { const p = size(a), q = size(b); return p[4] <= q[5] + 0.08 && q[4] <= p[5] + 0.08 && rectsOverlap(foot(a), foot(b)); };
   const held = new Set(), queue = builds.filter((e) => e.ground);
   for (const e of queue) held.add(e.id);
   while (queue.length) {

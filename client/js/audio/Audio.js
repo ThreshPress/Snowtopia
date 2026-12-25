@@ -8,7 +8,7 @@ const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // little moments the band plays instead of a beeped sound effect (when the music's on)
 const STING = { fanfare: 'questDone', levelup: 'levelUp', quest: 'questStart', discover: 'found', eventWin: 'win', eventFail: 'aww', gameover: 'aww', victory: 'win' };
 // sound effects with a tune in them: played in whatever key the music's in, so a coin or a chest always fits
-const TUNED = new Set(['collect', 'chest', 'chime', 'achieve', 'streak', 'rescue', 'thaw', 'ability', 'whoosh', 'unwrap', 'coin', 'eventStart', 'eventWin', 'eventFail', 'fanfare', 'levelup', 'quest', 'discover', 'gameover', 'freeze', 'lanternLit', 'raceBeep', 'twinkle']);
+const TUNED = new Set(['stepup', 'collect', 'chest', 'chime', 'achieve', 'streak', 'rescue', 'thaw', 'ability', 'whoosh', 'unwrap', 'coin', 'eventStart', 'eventWin', 'eventFail', 'fanfare', 'levelup', 'quest', 'discover', 'gameover', 'freeze', 'lanternLit', 'raceBeep', 'twinkle']);
 const OLD = { menu: 'title', village: 'home', explore: 'wild' }; // (names from before v0.35)
 const MUSIC = 0.88; // how loud the band is against everything else at the same setting
 
@@ -172,6 +172,7 @@ export class AudioEngine {
       case 'gameover': [784, 659, 523, 440].forEach((f, i) => this.tone(d, 'triangle', f, f, t + i * 0.18, 0.01, 0.15, 0.3)); break;
       case 'quest': this.bell(d, 1047, t, 0.2, 0.7); this.bell(d, 1568, t + 0.15, 0.2, 0.9); break;
       case 'talk': for (let i = 0; i < 3; i++) this.tone(d, 'square', (420 + Math.random() * 220) * p, 380, t + i * 0.06, 0.005, 0.05, 0.04); break;
+      case 'stepup': this.tone(d, 'triangle', 392 * p, 392 * p, t, 0.003, 0.2, 0.16); this.tone(d, 'sine', 784 * p, 784 * p, t, 0.002, 0.07, 0.12); this.hiss(d, t, 0.06, 1800, 0.7, 0.14, 'lowpass', 500); break; // (one more step, up the scale)
       case 'click': this.tone(d, 'sine', 900, 700, t, 0.002, 0.12, 0.05); break;
       case 'nope': this.tone(d, 'square', 220, 160, t, 0.005, 0.1, 0.18); break;
       case 'build': this.tone(d, 'sine', 160, 90, t, 0.005, 0.4, 0.15); this.hiss(d, t, 0.2, 1000, 0.8, 0.4, 'lowpass', 300); break;

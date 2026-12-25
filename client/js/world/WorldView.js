@@ -13,7 +13,7 @@ import { buildTerrainChunk, CHUNKS, buildOuterTerrain } from './terrainMesh.js';
 import { rng } from '../../../shared/math.js';
 import { pole, BUILDERS, lightsAlong, pineTier, tierShape, stripedPole } from '../assets/procedural/props.js';
 import { tube } from '../assets/procedural/sculpt.js';
-import { buildPresent, buildChest, buildSnowflake, buildShard, buildPet, star } from '../assets/procedural/items.js';
+import { buildPresent, buildChest, buildSnowflake, buildShard, buildPet, skyPresent, star } from '../assets/procedural/items.js';
 import { C } from '../assets/palette.js';
 
 const TAU = Math.PI * 2;
@@ -453,8 +453,11 @@ export class WorldView {
     this.shardMesh = new Instanced(this.geo(sh), this.mats.flame, 8);
     this.root.add(this.flakeMesh, this.shardMesh);
     const calfGeo = this.geo(buildPet('calf').smoothNormals(70)), calfMat = new Material({ toon: 0, rim: 1, spec: 0.12, char: 1 });
+    // (the sky-high presents: gold, with a big bow, turning on top of their stacks)
+    const skyGeo = this.geo(skyPresent());
     for (const c of this.L.collectibles) {
       const rec = { c, vis: c.kind !== 'calf' };
+      if (c.kind === 'sky') { rec.n = new Node(skyGeo, this.mats.props); rec.n.setPos(c.x, c.y, c.z); this.root.add(rec.n); }
       if (c.kind === 'calf') { rec.n = new Node(calfGeo, calfMat); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.35); rec.n.visible = false; this.root.add(rec.n); }
       this.collectibles.set(c.id, rec);
     }
@@ -574,6 +577,7 @@ export class WorldView {
       const c = r.c, bob = Math.sin(t * 2 + c.x) * 0.15;
       if (c.kind === 'snowflake') { m4.compose(M, c.x, c.y + bob, c.z, 0, t * 1.5 + c.z, 0, 1, 1, 1); this.flakeMesh.set(fi++, M); }
       else if (c.kind === 'shard') { m4.compose(M, c.x, c.y + bob, c.z, 0.3, t * 2 + c.x, 0.2, 1, 1, 1); this.shardMesh.set(si++, M); }
+      else if (c.kind === 'sky') { r.n.setRot(0, t * 0.8 + c.x, Math.sin(t * 1.7 + c.z) * 0.06); r.n.setPos(c.x, c.y + bob * 0.8, c.z); }
       else if (r.n) { r.n.setRot(0, Math.sin(t * 0.7 + c.x) * 1.2, 0); r.n.setPos(c.x, c.y + Math.abs(Math.sin(t * 3 + c.z)) * 0.12, c.z); }
     }
     this.flakeMesh.count = fi; this.shardMesh.count = si;

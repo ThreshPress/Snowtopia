@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../../../shared/content/characters.js';
-import { LAUNCHERS, LAUNCHER_TIPS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_ORDER, MAX_SNOW } from '../../../shared/content/items.js';
+import { LAUNCHERS, LAUNCHER_TIPS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, FORT, MAX_SNOW } from '../../../shared/content/items.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { showLetter, showEnd, flightCard } from './ending.js';
 import { QUESTS, questReady } from '../../../shared/content/quests.js';
@@ -37,6 +37,7 @@ const el = (html) => { const t = document.createElement('template'); t.innerHTML
 export const picsHtml = (code, small) => `<span class="pics${small ? ' small' : ''}">${codePics(code).map((p) => `<span class="pic"><i>${p.emoji}</i>${small ? '' : `<small>${p.name}</small>`}</span>`).join('')}</span>`;
 const MODE_ART = { teamBattle: ['#ff4d6d', '#3d9bff', 'ball'], capturePresent: ['#ffc93c', '#ff4d6d', 'chest'], freezeTag: ['#7fd4ff', '#b56bff', 'snowflake'] };
 const LOADING_TIPS = ['Hold a snowball a little longer and it packs harder.', 'Frozen friends thaw faster when you stand next to them.', 'Lean left or right in the Whoosh to choose your slide.', 'Swipe up twice for a double jump.', 'See something shiny up high? Build your way there.', 'Penguins never say no to a race.', 'Look up now and then. Somebody left presents in odd places.', 'Golden snowflakes hide up on roofs and behind waterfalls.'];
+const me_snow = (me) => (me.snow | 0) + (me.snowPred | 0);
 const FACES = ['jingle', 'frosty', 'flurry', 'waddles', 'gingersnap', 'sprinkles', 'jackfrost'], FACE_BG = { jingle: '#ff6f61', frosty: '#4b86f0', flurry: '#3f63d8', waddles: '#ffb84d', gingersnap: '#5cc48a', sprinkles: '#7c6bf0', jackfrost: '#38589f' };
 export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help, thaw me!', 'Good game!', "Let's build!", 'Thank you!', 'Watch out!', 'Treasure here!'];
 const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
@@ -317,7 +318,6 @@ export class UI {
       <div class="splats" id="splats"></div>
       <div class="pop" id="pop"></div>
       <div class="powchips" id="powchips"></div>
-      <div class="bhint" id="bhint"></div>
       <div class="ammo" id="ammo"></div>
       <div class="hotbar" id="hotbar"></div>
       <button class="prompt hidden" id="prompt"></button>
@@ -325,14 +325,13 @@ export class UI {
       <div class="frozenmsg hidden" id="frz"></div>
       <button class="ibtn t-menu" id="t-menu" aria-label="Menu">${icon('menu')}</button>
       <div class="t-gear"><button class="t-chip" id="t-weap" aria-label="Change snowball launcher"><span id="t-wi"></span><b id="t-wn"></b></button><span class="t-abil" id="t-abil"><span id="t-ai"></span><i id="t-acd"></i></span><button class="t-chip t-buildbtn" id="t-bld" aria-label="Build">${icon('hammer')}</button></div>
-      <div class="t-build hidden" id="t-build"><button class="t-chip" id="t-rot" aria-label="Turn piece">${icon('reload')}Turn</button><button class="t-chip done" id="t-done" aria-label="Done building">${icon('close')}Done</button></div>
     </div>`);
     this.root.appendChild(hud);
     this.hud = hud;
     // new players start Adventure with fewer buttons: building turns up after Snowball School (battles always have it)
     document.body.classList.toggle('newbie', !this.app.profile.data.tips.school && !game.mode.teams);
     const $ = (id) => hud.querySelector('#' + id);
-    this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), bhint: $('bhint'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
+    this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
     this.h.cpanel = $('cpanel');
     { const bb = $('bossbar'); this.h.boss = bb; this.h.bossName = bb.querySelector('b'); this.h.bossFill = bb.querySelector('.bb i'); this.h.bossLine = bb.querySelector('small'); }
     this.last = {}; // values last written to the page (update() writes only changes)
@@ -343,14 +342,12 @@ export class UI {
     $('mm').onclick = () => this.toggleMap(game);
     press(this.h.prompt, () => game.prompt && game.prompt.act());
     if (touch) {
-      Object.assign(this.h, { wn: $('t-wn'), wi: $('t-wi'), abil: $('t-abil'), ai: $('t-ai'), acd: $('t-acd'), build: $('t-build') });
+      Object.assign(this.h, { wn: $('t-wn'), wi: $('t-wi'), abil: $('t-abil'), ai: $('t-ai'), acd: $('t-acd') });
       press($('t-menu'), () => this.toggleTouchMenu(game));
       // the launcher button: a tap is the next one (and says which), a hold opens the whole lot in the Backpack
       press($('t-weap'), () => { const ws = game.me.weapons || ['snowball'], w = ws[(ws.indexOf(game.me.weapon) + 1) % ws.length]; game.equip(w); this.updateTouchHud(game, LAUNCHERS[w]); this.weaponTag(game, w); }, () => this.toggleInventory(game, 'gear'));
       hud.querySelector('.warmth').onclick = () => { if ((game.me.cons?.cocoa | 0) > 0) game.useItem('cocoa'); else this.toast('Stand by a campfire to warm up', 'tip'); };
-      $('t-rot').onclick = () => game.turnPiece();
       press($('t-bld'), () => game.toggleBuild());
-      $('t-done').onclick = () => game.toggleBuild();
       this.zoneShowT = 0;
     }
     this.mapImg = this.isTouch ? null : this.makeMapImage(660);
@@ -362,7 +359,7 @@ export class UI {
     this.lastZone = null;
   }
   hideHud() {
-    document.body.classList.remove('has-ev'); this.sideOff();
+    document.body.classList.remove('has-ev', 'building'); this.bldOn = undefined; this.sideOff();
     if (this.hud) this.hud.remove(); this.hud = null;
     if (this.touch) { this.touch.remove(); this.touch = null; }
     if (this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
@@ -412,7 +409,7 @@ export class UI {
     set('chg', (ch * 100.5).toFixed(1), (v) => h.chg.setAttribute('stroke-dasharray', v + ' 101'));
     h.xh.classList.toggle('enemy', !!game.aimTarget);
     h.xh.classList.toggle('counter', (game.counterUntil || 0) > game.now);
-    h.xh.classList.toggle('build', !!me.building);
+    if (this.bldOn !== !!me.building) { this.bldOn = !!me.building; h.xh.classList.toggle('build', this.bldOn); this.hud.classList.toggle('building', this.bldOn); document.body.classList.toggle('building', this.bldOn); }
     this.updateLock(game);
     // active power-ups
     const E = me.eff || {}, act = [];
@@ -470,15 +467,12 @@ export class UI {
     }
     // ammo + hotbar
     const W = LAUNCHERS[me.weapon] || LAUNCHERS.snowball;
-    if (me.building) {
-      const sn = Math.max(0, me.snow + me.snowPred), lbl = `<b class="snowct">${icon('snowflake')} ${sn}/${MAX_SNOW}</b> ${this.isTouch ? 'Aim, then tap the right side to place · hold to keep placing' : 'Click to place · hold to keep placing · X turns · hold R to scoop snow'}`;
-      if (h.ammo.dataset.l !== lbl) { h.ammo.dataset.l = lbl; h.ammo.innerHTML = lbl; }
-    }
+    if (me.building) this.buildSay(game);
     else { const lbl = `<span class="rar-${W.rarity}">${W.name}</span> · ${me.eff.frenzy > 0 ? 'FRENZY!' : me.reloadT > 0 ? 'Scooping snow...' : (me.ammo[me.weapon] | 0) + '/' + W.clip}`; if (h.ammo.dataset.l !== lbl) { h.ammo.dataset.l = lbl; h.ammo.innerHTML = lbl; } }
     this.renderHotbar(game);
     if (this.isTouch) this.updateTouchHud(game, W);
     // prompt
-    if (game.prompt && !this.dlgEl && !this.modalEl) { h.prompt.classList.remove('hidden'); const pr = game.prompt, lbl = pr.note ? `<span class="tap">${icon(pr.icon)}</span>${esc(pr.label)}` : this.isTouch ? `<span class="tap">${icon(pr.icon || 'talk')}</span>${esc(pr.label)}` : `<kbd>E</kbd>${esc(pr.label)}`; if (h.prompt.dataset.l !== lbl) { h.prompt.dataset.l = lbl; h.prompt.innerHTML = lbl; h.prompt.classList.toggle('note', !!pr.note); this.promptR = null; } }
+    if (game.prompt && !me.building && !this.dlgEl && !this.modalEl) { h.prompt.classList.remove('hidden'); const pr = game.prompt, lbl = pr.note ? `<span class="tap">${icon(pr.icon)}</span>${esc(pr.label)}` : this.isTouch ? `<span class="tap">${icon(pr.icon || 'talk')}</span>${esc(pr.label)}` : `<kbd>E</kbd>${esc(pr.label)}`; if (h.prompt.dataset.l !== lbl) { h.prompt.dataset.l = lbl; h.prompt.innerHTML = lbl; h.prompt.classList.toggle('note', !!pr.note); this.promptR = null; } }
     else h.prompt.classList.add('hidden');
     if (this.touch) this.touch.update(game);
     if (me.frozen) {
@@ -531,18 +525,29 @@ export class UI {
     const frac = me.abilityMax ? Math.min(1, Math.max(0, me.abilityCd / me.abilityMax)) : 0;
     h.acd.style.height = (frac * 100).toFixed(0) + '%';
     h.abil.classList.toggle('ready', frac <= 0);
-    h.build.classList.toggle('hidden', !me.building);
-    this.hud.classList.toggle('building', !!me.building);
     this.hud.classList.toggle('delve', me.m.y > 900); // (no building in a delve: its button goes)
   }
 
-  // why the ghost is red (or a short flash when a placement is refused)
-  buildHint(text, flash) {
-    const e = this.h && this.h.bhint; if (!e) return;
-    if (flash) { e.textContent = text; e.className = 'bhint show flash'; clearTimeout(this.bhintT); this.bhintT = setTimeout(() => { e.className = 'bhint'; }, 1400); return; }
-    if (e.classList.contains('flash')) return;
-    if (e.textContent !== text) e.textContent = text;
-    e.className = 'bhint' + (text ? ' show' : '');
+  // the line over the build bar: what your tap would do, or why it can't go there (it shakes when a tap is refused)
+  buildHint(text, flash) { if (flash && text) { this.bsay = { text, t: performance.now() + 1700 }; const e = this.h && this.h.hotbar.querySelector('.bb-say'); if (e) { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); } } }
+  buildSay(game) {
+    const e = this.h.hotbar.querySelector('.bb-say'); if (!e) return; const b = game.me.building, P = b.plan, touch = this.isTouch, tap = touch ? 'Tap' : 'Click', now = performance.now();
+    let t = '', bad = false; if (this.bsay && now < this.bsay.t) { t = this.bsay.text; bad = true; } else if (b.cheer && now < b.cheer[1]) t = b.cheer[0]; else if (b.why && !b.ok) { t = b.why; bad = true; }
+    else if (b.piece === 'steps') t = P && P.to ? `${tap} to build steps up there!` : P ? `Face something tall, or ${tap.toLowerCase()} for steps right here` : 'Look at somewhere high up';
+    else if (b.piece === 'bridge') t = P ? `${tap} to build across!` : 'Look across a gap'; else if (b.piece === 'bouncer') t = `${tap}, then jump on it. Boing!`; else if (b.piece === 'fort') t = `${tap} for a fort all round you`;
+    else if (b.piece === 'snowman') t = `${tap} to build a snowman`; else t = touch ? 'Aim, then tap. Hold for more' : 'Click to place, hold for more, X turns';
+    if (e.textContent !== t) e.textContent = t; e.classList.toggle('bad', bad);
+    if (game.mode.teams) { const n = this.h.hotbar.querySelector('.bb-snow'), v = Math.max(0, me_snow(game.me)) + ''; if (n && n.lastChild.textContent !== v) n.lastChild.textContent = v; }
+  }
+  // The build bar (v0.38): six whole things to build, big enough for a thumb, and a line that says what will happen
+  buildBar(game) {
+    const b = game.me.building, PI = { steps: 'bSteps', bridge: 'bBridge', bouncer: 'bBouncer', fort: 'bFort', snowman: 'pSnowman', blocks: 'pBlock', block: 'pBlock', wall: 'pWall', ramp: 'pRamp', floor: 'pFloor' }, name = (k) => (k === 'blocks' ? 'Blocks' : k === 'fort' ? FORT.short : BUILD_PIECES[k].short);
+    const list = b.blocks ? BLOCK_MENU : BUILD_MENU, key = 'build' + JSON.stringify([b.piece, b.blocks]); if (key === this.hotbarKey) return; this.hotbarKey = key;
+    const tile = (k, i) => `<button class="bbt bt-${k} ${b.piece === k ? 'sel' : ''}" data-b="${k}" aria-pressed="${b.piece === k}" aria-label="${name(k)}"><i>${icon(PI[k])}</i><span>${name(k)}</span><kbd>${i + 1 + (b.blocks ? 1 : 0)}</kbd></button>`;
+    this.h.hotbar.innerHTML = `<div class="bbar"><div class="bb-top">${game.mode.teams ? `<b class="bb-snow">${icon('snowflake')}<u></u></b>` : ''}<span class="bb-say" role="status"></span>${b.blocks ? `<button class="bb-x" data-b="turn">${icon('turn')}Turn</button>` : ''}<button class="bb-x" data-b="undo">${icon('undo')}Undo</button><button class="bb-x go" data-b="done">${icon('check')}Done</button></div>
+      <div class="bb-row">${b.blocks ? `<button class="bbt bt-back" data-b="back" aria-label="Back"><i>${icon('back')}</i><span>Back</span><kbd>1</kbd></button>` : ''}${list.map(tile).join('')}</div></div>`;
+    this.h.hotbar.querySelectorAll('[data-b]').forEach((e) => press(e, () => { const k = e.dataset.b; if (k === 'done') game.toggleBuild(); else if (k === 'undo') game.undoBuild(); else if (k === 'turn') game.turnPiece(); else game.pickBuild(k); }));
+    this.buildSay(game);
   }
 
   // One menu for everything that isn't moment-to-moment play (touch).
@@ -644,22 +649,15 @@ export class UI {
   renderHotbar(game) {
     const me = game.me;
     let items;
-    const PI = { block: 'pBlock', wall: 'pWall', ramp: 'pRamp', floor: 'pFloor', snowman: 'pSnowman' };
-    if (me.building) {
-      // build bar: Turn · the five pieces (snow cost on each) · Done
-      const snow = me.snow + me.snowPred;
-      items = [{ k: 'turn', label: 'Turn the piece', icon: 'turn', n: '', key: 'X', tool: true, act: () => game.turnPiece() }];
-      items.push(...BUILD_ORDER.map((k, i) => ({ k: 'b:' + k, label: BUILD_PIECES[k].name, name: BUILD_PIECES[k].short, icon: PI[k], n: BUILD_PIECES[k].cost, sel: me.building.piece === k, dim: snow < BUILD_PIECES[k].cost, key: i + 1, act: () => { me.building.piece = k; game.audio.play('click', { vol: 0.4 }); } })));
-      items.push({ k: 'done', label: 'Done building', icon: 'check', n: '', key: 'B', tool: true, done: true, act: () => game.toggleBuild() });
-    }
-    else items = (me.weapons || ['snowball']).slice(0, 5).map((w, i) => ({ k: w, label: LAUNCHERS[w].name, icon: w, n: me.weapon === w ? '' : '', sel: me.weapon === w, key: i + 1, rar: LAUNCHERS[w].rarity, act: () => game.equip(w) }));
+    this.h.hotbar.classList.toggle('bb', !!me.building); if (me.building) return this.buildBar(game);
+    items = (me.weapons || ['snowball']).slice(0, 5).map((w, i) => ({ k: w, label: LAUNCHERS[w].name, icon: w, n: me.weapon === w ? '' : '', sel: me.weapon === w, key: i + 1, rar: LAUNCHERS[w].rarity, act: () => game.equip(w) }));
     const cons = ['cocoa', 'candy', 'mallow'].map((c, i) => ({ k: c, icon: c, n: me.cons ? me.cons[c] | 0 : 0, cons: true, key: ['Z', '7', '8'][i], act: () => game.useItem(c) }));
-    const key = JSON.stringify([items.map((i) => [i.k, i.sel, i.n, i.dim]), cons.map((c) => c.n), me.building ? 1 : 0]);
+    const key = JSON.stringify([items.map((i) => [i.k, i.sel, i.n, i.dim]), cons.map((c) => c.n), 0]);
     if (key === this.hotbarKey) return;
     this.hotbarKey = key;
     const hb = this.h.hotbar;
     hb.innerHTML = '';
-    for (const it of [...items, ...(me.building ? [] : cons)]) {
+    for (const it of [...items, ...cons]) {
       const b = el(`<button class="slot ${it.sel ? 'sel' : ''} ${it.cons ? 'cons' : ''} ${it.tool ? 'tool' : ''} ${it.done ? 'done' : ''} ${it.name ? 'piece' : ''}" aria-label="${esc(it.label || it.k)}">${icon(it.icon)}<span class="k">${it.key}</span>${it.n !== '' ? `<span class="n">${it.n}</span>` : ''}${it.name ? `<span class="pn">${it.name}</span>` : ''}${it.rar ? `<span class="rb" style="background:${RARITIES[it.rar].color}"></span>` : ''}</button>`);
       if (it.dim) b.classList.add('dim');
       if (it.cons && !it.n) b.style.opacity = 0.45;
@@ -1348,10 +1346,11 @@ export class UI {
       <p><b>Critical hits:</b> bonk someone on the head, land a counter, or use your launcher's signature perk (a fully packed snowball always crits). Freeze several in a row without being frozen for a streak: On a Roll, Unstoppable, Snowstorm!</p>
       <p><b>Grow stronger:</b> finding a launcher you already own in Adventure powers it up with a star (+8% damage each, up to 5). Earn achievements, character mastery and daily bounties for hats, scarves, snowball trails, freeze finishers and titles. Look for the Imp Chief out in the wilds: it always drops treasure.</p>
       <p><b>Explore:</b> wrapped presents, chests and golden snowflakes are hidden everywhere: rooftops, caves, towers, islands. Anything you haven't found yet glows from far away, sparkles more the closer you get, and a little music box plays when you're near. Villagers with a <b style="color:var(--gold)">!</b> have quests.</p>
-      <p><b>Secret spots:</b> six hideouts are just too high to jump to (the Belfry, Owl's Nook, Crystal Hollow, the Toy Works rooftop, Aurora Perch, Starfall Plateau). Build your way up with snow blocks, or find the trick: a springboard (${this.isTouch ? 'swipe up' : 'press jump'} just as you land to bounce higher each time), a geyser that erupts every few seconds, or the ice bridge that freezes at night. Each has a treasure box with the best loot.</p>
+      <p><b>Secret spots:</b> six hideouts are just too high to jump to (the Belfry, Owl's Nook, Crystal Hollow, the Toy Works rooftop, Aurora Perch, Starfall Plateau). Build steps up, or find the trick: a springboard (${this.isTouch ? 'swipe up' : 'press jump'} just as you land to bounce higher each time), a geyser that erupts every few seconds, or the ice bridge that freezes at night. Each has a treasure box with the best loot.</p>
       <p><b>Something new every day:</b> each real day has a wonder (Present Day, Ice Bridge Day, Aurora Night, Bouncy Day, Glitter Day). At night a trail of moonlight wisps leads to a moonlight gift. Santa's sleigh flies over now and then: listen for the bells, catch his gifts and his golden bell, and every present in the world gets wrapped up again.</p>
       <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
-      <p><b>Build:</b> tap the hammer (or press B), aim where you want a piece and place it. Blocks stack, floors bridge out from the side of a piece, ramps climb one block, walls hide you when you crouch. Pieces you build are solid for everyone and crumble when they're hit enough (anything resting only on a broken piece falls too). Snow refills by itself. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
+      <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Undo takes the last one down. Snow is free, except in battles.</p>
+      <p><b>Sky-high presents:</b> ten golden presents landed on top of things much too tall to jump on. Look for the gold light, stand at the bottom, and build your way up. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
       <p><b>Be kind:</b> the village plaza is a Cocoa Truce Zone where snowballs don't chill anyone.</p>
       <button class="btn blue" id="ok">Got it</button>`).querySelector('#ok').onclick = () => this.closeModal();
   }
@@ -1396,7 +1395,7 @@ export class UI {
     const gear = `<div class="invgrid">${(me.weapons || []).map((w) => { const W = LAUNCHERS[w], sn = game.mode.loot === 'world' ? (p.stars || {})[w] | 0 : -1; return `<button class="inv ${me.weapon === w ? 'sel' : ''}" data-w="${w}" style="--rar:${RARITIES[W.rarity].color}"><span class="invh"><span class="ic">${icon(w)}</span><span><b class="rar-${W.rarity}">${W.name}</b><small>${RARITIES[W.rarity].name}${sn >= 0 ? ' ' + starsHtml(sn) : ''}</small></span></span><small class="wtip">${esc(LAUNCHER_TIPS[w] || '')}</small>${st(W)}${PERKS[w] ? `<small class="perk">${icon('star')} ${esc(PERKS[w].name)}: ${esc(PERKS[w].desc)}</small>` : ''}</button>`; }).join('')}</div>
       <p style="color:var(--muted);font-size:14px">Tap to equip. ${game.mode.loot === 'arena' ? 'In battles everyone starts equal: launchers found in the arena last for the match.' : 'Launchers you find are kept forever. Finding one you already have powers it up: +8% damage per star, up to 5 stars.'}</p>
       <h3 style="margin:14px 0 8px">Collection</h3>
-      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden).length}/${Object.values(LAUNCHERS).filter((W) => !W.hidden).length}</span><span class="chip">Places ${p.discovered.filter((id) => ZONES.some((zn) => zn.id === id)).length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>`;
+      <div class="row"><span class="chip">${icon('snowflake', 'style="width:16px;height:16px"')} Golden snowflakes ${flakes}/20</span><span class="chip">${icon('chest', 'style="width:16px;height:16px"')} Sky-high presents ${p.collected.filter((c) => c.startsWith('sky_')).length}/10</span><span class="chip">${icon('star', 'style="width:16px;height:16px"')} Launchers ${p.launchers.filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden).length}/${Object.values(LAUNCHERS).filter((W) => !W.hidden).length}</span><span class="chip">Places ${p.discovered.filter((id) => ZONES.some((zn) => zn.id === id)).length}/${ZONES.length}</span><span class="chip">Quests done ${Object.values(p.quests || {}).filter((q) => q.done).length}/${Object.keys(QUESTS).length}</span></div>`;
     const m = this.modal(`<h2 style="margin-bottom:10px">Backpack</h2>${tabs}<div class="bagbody">${tab === 'look' ? this.outfitHtml(game) : gear}</div>
       <button class="btn ghost small" id="cl" style="margin-top:14px">Close</button>`);
     m.dataset.k = 'inv';

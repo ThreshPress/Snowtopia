@@ -293,7 +293,7 @@ test('building pieces block snowballs and crumble', () => {
   room.message('a', { t: 'build', k: 'wall', x, y, z, r: 0 });
   const wall = [...room.ents.values()].find((e) => e.kind === 'build');
   assert.ok(wall, 'wall placed');
-  assert.equal(a.snow, 26, 'snow spent');
+  assert.equal(a.snow, 30, 'snow is free out in the world');
   for (let k = 0; k < 9; k++) {
     room.time += 1; a.ammo.snowball = 6; a.reloadT = 0;
     room.message('a', { t: 'throw', s: k + 1, w: 'snowball', c: 0, o: [x, a.m.y + 1.0, 60.5], v: [0, 0.5, 26] });
