@@ -86,7 +86,7 @@ export class CharacterView {
     const assets = game.assets;
     this.info = info;
     this.char = info.char;
-    this.root = new Node();
+    this.root = new Node(); this.root.live = !opts.npc; // (hidden in first person, but the snowball still leaves from the hand)
     const palIdx = (info.cos && info.cos.palette) | 0;
     // (the close-up build keeps its eyes, lids and mouth as their own pieces, so they can move: see buildFace)
     const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rigOnce(info.char, palIdx, { face: true });
@@ -198,15 +198,15 @@ export class CharacterView {
     const A = this.game.assets, fin = (g) => g.smoothNormals(72);
     const eyes = F.eyes.map((e, i) => {
       const n = new Node(A.cached(key + ':eye' + i, () => fin(e.geo)), this.mat);
-      n.setPos(...e.pos); n.setRot(...e.rot); n.setScale(...e.scale); this.head.add(n);
+      n.noCast = true; n.setPos(...e.pos); n.setRot(...e.rot); n.setScale(...e.scale); this.head.add(n); // (an eye has no shadow of its own to speak of)
       return { n, rot: e.rot, side: e.side };
     });
     const lids = {}; for (const k of LID_STATES) lids[k] = A.cached(key + ':lid:' + k, () => fin(F.lids[k]));
-    const lidN = new Node(lids.open, this.mat); this.head.add(lidN);
+    const lidN = new Node(lids.open, this.mat); lidN.noCast = true; this.head.add(lidN);
     let mouths = null, mouthN = null;
     if (F.mouths && 'smile' in F.mouths) {
       mouths = {}; for (const k of MOUTH_SHAPES) mouths[k] = A.cached(key + ':mouth:' + k, () => fin(F.mouths[k]));
-      mouthN = new Node(mouths.smile, this.mat); this.head.add(mouthN);
+      mouthN = new Node(mouths.smile, this.mat); mouthN.noCast = true; this.head.add(mouthN);
     }
     this.face = { eyes, lids, lidN, mouths, mouthN, lid: 'open', mouth: 'smile' };
   }

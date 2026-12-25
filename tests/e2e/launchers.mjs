@@ -126,6 +126,7 @@ ok('Adventure: a launcher you own powering up shows the chip with its stars', /P
 const fl = await p.evaluate(() => {
   const A = window.__snowtopia, g = A.game, R = A.renderer, T = g.world.T;
   document.querySelectorAll('.loot,.lootchip,#hud,.hud,#toasts').forEach((l) => (l.style.display = 'none'));
+  A.governor.setLevel(0); A.governor.update = () => false; // (the picture this Graphics setting asks for, not what a slow test machine settles on)
   const ws = g.L.props.find((q) => q.type === 'workshop');
   const orig = R.__o || R.render.bind(R); let cam = null, buf = null;
   R.render = (s, c, e) => { c.pos[0] = cam[0]; c.pos[1] = cam[1]; c.pos[2] = cam[2]; c.target[0] = cam[3]; c.target[1] = cam[4]; c.target[2] = cam[5]; orig(s, c, e); const gl = R.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; buf = { w, h, d: new Uint8Array(w * h * 4) }; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf.d); };

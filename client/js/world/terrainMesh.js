@@ -37,8 +37,8 @@ export function colorAt(T, x, y, z, slopeY) {
   c = mixRgb(c, SNOW_WARM, smoothstep(0.55, 0.9, n) * 0.35);
   // ground under Aurora Lake's see-through ice (round the island and at the shore) is lakebed, not snow or pale
   // ice, or it shows through as squares
-  if (y < ICE_Y + 0.06 && lakeDist(x, z) < 1) return mixRgb([0.13, 0.35, 0.5], [0.18, 0.42, 0.57], n);
-  if (T.surfaceAt(x, z) === 'ice') return mixRgb(ICE, ICE_D, n);
+  if (y < ICE_Y + 0.06 && lakeDist(x, z) < 0.95) return mixRgb([0.13, 0.35, 0.5], [0.18, 0.42, 0.57], n);
+  if (T.surfaceAt(x, z) === 'ice' && !(y > ICE_Y + 0.07 && lakeDist(x, z) < 1.05)) return mixRgb(ICE, ICE_D, n); // (up on the lake's shore, or its island, it's snow)
   const pd = pathDist(x, z);
   if (Math.hypot(x, z) < 14.5) c = mixRgb(STONE, SNOW, 0.25 + n * 0.2);
   else if (pd < 3.4) c = mixRgb(c, PATH, smoothstep(3.4, 1.6, pd) * 0.85);
@@ -52,7 +52,10 @@ export function buildTerrainChunk(T, ci, cj) {
   const N = GRID_N, H = T.h, { nrm, col } = vertexData(T);
   const V = (i, j) => {
     const o = (j * N + i) * 3;
-    g.vert(-WORLD_HALF + i * GRID_STEP, H[j * N + i], -WORLD_HALF + j * GRID_STEP, nrm[o], nrm[o + 1], nrm[o + 2], col[o], col[o + 1], col[o + 2]);
+    // (what's under the lake's ice goes well under it, v0.41: level with it, the triangles along the shore came up through
+    // the ice as a row of dark teeth. You stand on the ice there, so nothing you can feel has moved.)
+    const x = -WORLD_HALF + i * GRID_STEP, z = -WORLD_HALF + j * GRID_STEP, h = H[j * N + i], y = h < ICE_Y + 0.07 && lakeDist(x, z) < 0.945 ? ICE_Y - 0.35 : h; // (the ice ends at 0.965)
+    g.vert(x, y, z, nrm[o], nrm[o + 1], nrm[o + 2], col[o], col[o + 1], col[o + 2]);
   };
   const inLake = (i, j) => {
     const a = H[j * N + i], b = H[j * N + i + 1], c = H[(j + 1) * N + i], d = H[(j + 1) * N + i + 1];

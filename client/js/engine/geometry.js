@@ -46,8 +46,9 @@ function jit(amount) {
 // read as smooth, rounded toys instead of faceted low-poly shapes.
 // bevel (0..1): world props are built with softly bevelled boxes, cylinder rims and thick rounded roofs, so the
 // scenery matches the sculpted characters (WorldView turns it on while building, except on Graphics: Low).
-export const GQ = { seg: 1, detail: 0, minR: 0.12, jit: 1, cap: undefined, bevel: 0 };
-export function withQuality(q, fn) { const prev = { ...GQ }; Object.assign(GQ, { cap: undefined, bevel: 0 }, q); try { return fn(); } finally { Object.assign(GQ, prev); } }
+// far (v0.41): the lighter build of the scenery that's shown from further off: same shapes and colours, fewer triangles.
+export const GQ = { seg: 1, detail: 0, minR: 0.12, jit: 1, cap: undefined, bevel: 0, far: 0 };
+export function withQuality(q, fn) { const prev = { ...GQ }; Object.assign(GQ, { cap: undefined, bevel: 0, far: 0 }, q); try { return fn(); } finally { Object.assign(GQ, prev); } }
 const segs = (n) => (GQ.seg === 1 ? n : Math.max(3, Math.round(n * GQ.seg)));
 
 export class GB {
@@ -76,35 +77,30 @@ export class GB {
   }
   // Raw triangle with colour [r,g,b] and emissive code e. Optional per-vertex normals.
   tri(a, b, c, col, e = 0, na, nb, nc, uva, uvb, uvc) {
-    const A = this._v(a[0], a[1], a[2]), B = this._v(b[0], b[1], b[2]), C = this._v(c[0], c[1], c[2]);
-    let fn;
-    if (!na) {
-      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
-      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz); if (l < 1e-12) return;
-      fn = [nx / l, ny / l, nz / l];
-    }
-    const N = [na ? this._n(...na) : fn, nb ? this._n(...nb) : fn, nc ? this._n(...nc) : fn];
-    const P = [A, B, C];
-    for (let i = 0; i < 3; i++) {
-      this.p.push(P[i][0], P[i][1], P[i][2]);
-      this.n.push(N[i][0], N[i][1], N[i][2]);
-      this.c.push(col[0], col[1], col[2], e);
-      this.pids.push(this.pid);
-    }
+    if (!this.put(a, b, c, col, col, col, e, na, nb, nc, 1e-12)) return;
     if (uva) { if (!this.uv) this.uv = new Array((this.count - 3) * 2).fill(0); this.uv.push(...uva, ...uvb, ...uvc); }
     else if (this.uv) this.uv.push(0, 0, 0, 0, 0, 0);
   }
   // Triangle with a colour per vertex (soft gradients: blush, bellies, baked edges) and per-vertex normals.
   tri3(a, b, c, ca, cb, cc, e = 0, na, nb, nc) {
-    const A = this._v(a[0], a[1], a[2]), B = this._v(b[0], b[1], b[2]), Cv = this._v(c[0], c[1], c[2]);
-    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Cv[0] - A[0], vy = Cv[1] - A[1], vz = Cv[2] - A[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz); if (l < 1e-14) return;
-    const fn = [nx / l, ny / l, nz / l];
-    const N = [na ? this._n(...na) : fn, nb ? this._n(...nb) : fn, nc ? this._n(...nc) : fn], P = [A, B, Cv], Cl = [ca, cb, cc];
-    for (let i = 0; i < 3; i++) { this.p.push(P[i][0], P[i][1], P[i][2]); this.n.push(N[i][0], N[i][1], N[i][2]); this.c.push(Cl[i][0], Cl[i][1], Cl[i][2], e); this.pids.push(this.pid); }
-    if (this.uv) this.uv.push(0, 0, 0, 0, 0, 0);
+    if (this.put(a, b, c, ca, cb, cc, e, na, nb, nc, 1e-14) && this.uv) this.uv.push(0, 0, 0, 0, 0, 0);
+  }
+  // (a million triangles go through here while the game loads, so it makes no little arrays on the way)
+  put(a, b, c, ca, cb, cc, e, na, nb, nc, thin) {
+    const m = this.xf; let ax = a[0], ay = a[1], az = a[2], bx = b[0], by = b[1], bz = b[2], cx = c[0], cy = c[1], cz = c[2];
+    if (m) {
+      let x = ax, y = ay, z = az; ax = m[0] * x + m[4] * y + m[8] * z + m[12]; ay = m[1] * x + m[5] * y + m[9] * z + m[13]; az = m[2] * x + m[6] * y + m[10] * z + m[14];
+      x = bx; y = by; z = bz; bx = m[0] * x + m[4] * y + m[8] * z + m[12]; by = m[1] * x + m[5] * y + m[9] * z + m[13]; bz = m[2] * x + m[6] * y + m[10] * z + m[14];
+      x = cx; y = cy; z = cz; cx = m[0] * x + m[4] * y + m[8] * z + m[12]; cy = m[1] * x + m[5] * y + m[9] * z + m[13]; cz = m[2] * x + m[6] * y + m[10] * z + m[14];
+    }
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (!na || thin < 1e-13) { if (l < thin) return false; } if (l > 0) { nx /= l; ny /= l; nz /= l; }
+    this.p.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    if (na || nb || nc) { const A = na ? this._n(na[0], na[1], na[2]) : [nx, ny, nz], B = nb ? this._n(nb[0], nb[1], nb[2]) : [nx, ny, nz], C = nc ? this._n(nc[0], nc[1], nc[2]) : [nx, ny, nz]; this.n.push(A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]); }
+    else this.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    this.c.push(ca[0], ca[1], ca[2], e, cb[0], cb[1], cb[2], e, cc[0], cc[1], cc[2], e); this.pids.push(this.pid, this.pid, this.pid);
+    return true;
   }
   quad(a, b, c, d, col, e = 0, uv) {
     if (uv) { this.tri(a, b, c, col, e, null, null, null, uv[0], uv[1], uv[2]); this.tri(a, c, d, col, e, null, null, null, uv[0], uv[2], uv[3]); }
@@ -417,28 +413,19 @@ export class GB {
         fu[o] = nx / l; fu[o + 1] = ny / l; fu[o + 2] = nz / l;
       }
     }
-    const buckets = new Map();
-    const Q = 2000;
+    // corners in the same place, chained together (plain number arrays: this runs over every corner in the game while
+    // it's loading, and used to be the slowest part of it)
+    const Q = 2000; let cap = 256; while (cap < cnt * 2) cap *= 2; const head = new Int32Array(cap).fill(-1), next = new Int32Array(cnt), at = new Int32Array(cnt * 3), heads = new Int32Array(cnt); let nh = 0;
     for (let i = 0; i < cnt; i++) {
-      const o = (start + i) * 3;
-      const key = (Math.round(P[o] * Q) * 73856093) ^ (Math.round(P[o + 1] * Q) * 19349663) ^ (Math.round(P[o + 2] * Q) * 83492791);
-      let b = buckets.get(key);
-      if (!b) buckets.set(key, (b = []));
-      b.push(i);
+      const o = (start + i) * 3, x = Math.round(P[o] * Q), y = Math.round(P[o + 1] * Q), z = Math.round(P[o + 2] * Q); at[i * 3] = x; at[i * 3 + 1] = y; at[i * 3 + 2] = z;
+      let h = Math.imul(Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791), 0x9e3779b1); h = (h ^ (h >>> 15)) & (cap - 1);
+      for (;;) { const j = head[h]; if (j < 0) { head[h] = i; next[i] = -1; heads[nh++] = h; break; } if (at[j * 3] === x && at[j * 3 + 1] === y && at[j * 3 + 2] === z) { next[i] = next[j]; next[j] = i; break; } h = (h + 1) & (cap - 1); }
     }
-    for (const b of buckets.values()) {
-      for (const i of b) {
-        const oi = i * 3, pi = (start + i) * 3;
-        let sx = 0, sy = 0, sz = 0;
-        for (const j of b) {
-          const oj = j * 3, pj = (start + j) * 3;
-          if (Math.abs(P[pi] - P[pj]) + Math.abs(P[pi + 1] - P[pj + 1]) + Math.abs(P[pi + 2] - P[pj + 2]) > 1e-3) continue;
-          if (fu[oi] * fu[oj] + fu[oi + 1] * fu[oj + 1] + fu[oi + 2] * fu[oj + 2] < cosT) continue;
-          sx += fa[oj]; sy += fa[oj + 1]; sz += fa[oj + 2];
-        }
-        const l = Math.hypot(sx, sy, sz);
-        if (l > 1e-9) { N[pi] = sx / l; N[pi + 1] = sy / l; N[pi + 2] = sz / l; }
-      }
+    for (let k = 0; k < nh; k++) for (let i = head[heads[k]], first = i; i >= 0; i = next[i]) {
+      const oi = i * 3, pi = (start + i) * 3, ax = fu[oi], ay = fu[oi + 1], az = fu[oi + 2]; let sx = 0, sy = 0, sz = 0;
+      for (let j = first; j >= 0; j = next[j]) { const oj = j * 3; if (ax * fu[oj] + ay * fu[oj + 1] + az * fu[oj + 2] < cosT) continue; sx += fa[oj]; sy += fa[oj + 1]; sz += fa[oj + 2]; }
+      const l = Math.sqrt(sx * sx + sy * sy + sz * sz);
+      if (l > 1e-9) { N[pi] = sx / l; N[pi + 1] = sy / l; N[pi + 2] = sz / l; }
     }
     return this;
   }
@@ -450,17 +437,17 @@ export class GB {
   // Pack into typed arrays: 20-byte interleaved vertices (pos f32x3, normal i8x4, colour u8x4)
   pack() {
     const n = this.count, buf = new ArrayBuffer(n * 20), f = new Float32Array(buf), i8 = new Int8Array(buf), u8 = new Uint8Array(buf);
-    let minx = Infinity, miny = Infinity, minz = Infinity, maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
+    let minx = Infinity, miny = Infinity, minz = Infinity, maxx = -Infinity, maxy = -Infinity, maxz = -Infinity; const P = this.p, N = this.n, K = this.c, by = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
     for (let i = 0; i < n; i++) {
-      const x = this.p[i * 3], y = this.p[i * 3 + 1], z = this.p[i * 3 + 2];
+      const a = i * 3, k = i * 4, o = i * 20, x = P[a], y = P[a + 1], z = P[a + 2];
       f[i * 5] = x; f[i * 5 + 1] = y; f[i * 5 + 2] = z;
       if (x < minx) minx = x; if (y < miny) miny = y; if (z < minz) minz = z; if (x > maxx) maxx = x; if (y > maxy) maxy = y; if (z > maxz) maxz = z;
-      i8[i * 20 + 12] = Math.round(this.n[i * 3] * 127); i8[i * 20 + 13] = Math.round(this.n[i * 3 + 1] * 127); i8[i * 20 + 14] = Math.round(this.n[i * 3 + 2] * 127);
-      for (let k = 0; k < 4; k++) u8[i * 20 + 16 + k] = Math.max(0, Math.min(255, Math.round(this.c[i * 4 + k] * 255)));
+      i8[o + 12] = Math.round(N[a] * 127); i8[o + 13] = Math.round(N[a + 1] * 127); i8[o + 14] = Math.round(N[a + 2] * 127);
+      u8[o + 16] = by(K[k]); u8[o + 17] = by(K[k + 1]); u8[o + 18] = by(K[k + 2]); u8[o + 19] = by(K[k + 3]);
     }
     const c = [(minx + maxx) / 2, (miny + maxy) / 2, (minz + maxz) / 2];
     let r = 0;
-    for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(this.p[i * 3] - c[0], this.p[i * 3 + 1] - c[1], this.p[i * 3 + 2] - c[2]));
+    for (let i = 0; i < n * 3; i += 3) { const x = P[i] - c[0], y = P[i + 1] - c[1], z = P[i + 2] - c[2], q = x * x + y * y + z * z; if (q > r) r = q; } r = Math.sqrt(r);
     return { buf, count: n, bounds: { c, r }, uv: this.uv ? new Float32Array(this.uv) : null };
   }
 }

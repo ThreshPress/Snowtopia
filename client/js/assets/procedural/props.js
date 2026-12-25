@@ -229,7 +229,7 @@ export function workshop(L, p) {
 // ---------- nature ----------
 // One rounded, drooping branch tier (lathe) with a snow cap on top.
 export function pineTier(g, y, r, h, col, snow, seg = 9, a0 = 0) {
-  if (GQ.bevel) return branchTier(g, y, r, h, col, snow, seg, a0);
+  if (GQ.bevel || GQ.far) return branchTier(g, y, r, h, col, snow, seg, a0);
   g.pushT(0, y, 0, a0);
   g.lathe(0, 0, 0, [[r, 0.0], [r * 0.82, h * 0.25], [r * 0.4, h * 0.68], [0, h]], seg, col, { jitter: 0.06 });
   g.lathe(0, 0, 0, [[0, 0.15], [r, 0.0]], seg, col, { jitter: 0.04 });
@@ -270,6 +270,15 @@ function branchTier(g, y, r, h, col, snow, seg, a0) {
     if (nx * mx + ny * my + nz * mz < 0) g.tri3(A, Cc, B, ca, cc, cb); else g.tri3(A, B, Cc, ca, cb, cc);
   };
   const inTop = y + h * 0.2, inUnder = y + h * 0.4;
+  // from further off: the same ring of branch tips (so the same outline), straight up to the top and in to the trunk
+  if (GQ.far) {
+    const low = [0, y + h * 0.2, 0], top = snow ? white : lite;
+    for (let k = 0; k < n; k++) {
+      const k1 = (k + 1) % n, a = k % 2 ? green : lite, b = k % 2 ? lite : green, A = snow ? mix(a, white, 0.3) : a, B = snow ? mix(b, white, 0.3) : b;
+      T(rim(k), tip, rim(k1), A, top, B, inTop); T(rim(k), rim(k1), low, mix(a, dark, 0.6), mix(b, dark, 0.6), dark, inUnder);
+    }
+    return;
+  }
   for (let k = 0; k < n; k++) {
     const k1 = (k + 1) % n, isTip = k % 2 === 0;
     // the rim up to the shoulder: green, lighter at the tips; a snowy tier has snow sitting on the shoulder

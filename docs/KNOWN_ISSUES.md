@@ -1,5 +1,8 @@
-# Known issues and limits (v0.38)
+# Known issues and limits (v0.41)
 
+- **The old-iPad work was measured, not felt** (v0.41): counted and timed in desktop Chrome at an old iPad's size, with no iPad here to try it on. How much is drawn fell to between a quarter and a half; how much faster that makes a particular iPad only that iPad can say. Settings → Speed check gives the numbers.
+- **Loading takes a little longer** (v0.41, about a seventh in a desktop browser): the village is built twice, once lighter for far off.
+- **Shadows of the village follow the sun in small steps**, about one a second (v0.41), rather than every frame. Shadows of things that move are drawn every frame, within 28 m.
 - **The new title screen and building haven't been tried on a real phone or iPad** (v0.38, v0.39), nor the Big Delivery (v0.40), only in desktop Chrome at phone sizes. The title scene costs about as much to draw as the village.
 - **Steps go to the first tall thing in front of you** (v0.38). If two are close together, turn a little to choose. Steps reach 9 m; higher than that takes two flights, or a bridge.
 - **An installed app keeps its old icon until the phone refreshes it** (v0.38). Removing it and adding it again does it straight away; your progress stays (it's kept by the browser, not the icon).
@@ -55,7 +58,7 @@
 - **Sound plays in Silent Mode on iPhones and iPads** (v0.20.2): the game asks to play like a media app. Turn it down or off in Settings → Sound; on iPhones and iPads it also pauses music playing in another app while the game makes sound.
 - **On a tablet, two fingers in the camera area within 1.5 s are a pinch** (the second finger may come late). A finger resting still on the camera area plus a tap elsewhere in the camera area doesn't pick a target then.
 
-- **Big tablets and older devices trade looks for speed automatically** (v0.20.1). On Auto an iPad draws a slightly softer picture than a phone, and if it's still slow the game lowers resolution, then turns off the glow pass, then shadows, then shortens the view, until it's smooth; looks come back when there's room. The frame-rate counter (Settings → Show frame rate) shows what it's saving. It was tuned on a software renderer at iPad size, not on a real iPad.
+- **Big tablets and older devices trade looks for speed automatically** (v0.20.1, reworked in v0.41). On Auto an iPad draws a slightly softer picture than a phone, and if it's still slow the game lowers resolution, then turns off the glow pass, then shadows, then shortens the view, until it's smooth; looks come back when there's room. The frame-rate counter (Settings → Show frame rate) shows what it's saving. It was tuned on a software renderer at iPad size, not on a real iPad.
 - **The title text font comes from Google Fonts** (Fredoka), so each visit asks Google's font servers for it; with no connection the game falls back to a system font.
 
 - **Installing:** Chrome and Edge only offer **Get the app** once they've decided the site can be installed (after a few seconds on the page, over https). Firefox on Android has no install offer: use its menu → Add to Home screen. On iPhones, only Safari (and, on iOS 16.4+, other browsers' share menus) can add to the home screen, and it must be done by hand.

@@ -43,6 +43,9 @@ export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help,
 const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
 const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34', jackfrost: '#a8dcff' };
 
+// Words on the screen, only when they've changed: writing the same ones again still makes the page lay itself out
+const put = (e, t) => { t = String(t); if (e.textContent !== t) e.textContent = t; };
+
 export class UI {
   constructor(app) {
     this.app = app; this.root = document.getElementById('ui');
@@ -255,6 +258,7 @@ export class UI {
           ${this.toggle('reducedMotion', 'Reduce motion and camera shake')}
           ${this.toggle('colorblind', 'Colour-blind friendly team colours')}
           ${this.toggle('showFps', 'Show frame rate')}
+          ${inModal && this.app.game ? '<div class="field"><button class="btn ghost small" id="spd">Speed check</button> <small id="spdt" style="color:var(--muted)">Five seconds: finds out what slows this device down.</small></div>' : ''}
           <div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>
           <div class="field" style="margin-top:12px"><label>Move my progress</label><div class="row" style="gap:10px"><button class="btn ghost small" id="svout">To another device</button><button class="btn ghost small" id="svin">Bring it in</button></div><small style="color:var(--muted)">Progress is saved on this device. New phone? Take it with you.</small></div>
           <div class="field" style="margin-top:12px"><label>Controls</label><p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Touch: the move pad (bottom left) drags to walk, taps to talk, double-taps for your power; hold your thumb still on it to crouch (keep holding and drag to sneak, let go to stand). The action pad (bottom right) taps to throw at the target in red brackets, holds to pack harder, swipes up to jump (again to flip), down to slide and sideways to roll; jump mid-slide for a long jump. Swipe anywhere else to turn the camera, or tap an enemy to lock on. Pinch with two fingers to move the camera in or out (all the way in is first person). Standing still in Adventure, swipe down hops on your sled. Tap the hammer to build: aim with the camera, tap the right side to place (hold to keep placing), jump and place to build up under yourself. Frozen? Tap fast to wiggle free.</p><p style="margin:0;font-size:14px;color:var(--muted)">Keyboard: WASD move · Mouse look · Click throw (hold to pack harder) · Space jump (twice to double jump) · Shift sprint · C crouch (hold; while running it slides) · Ctrl slide · Q ability · E interact · R reload or scoop snow · G sled · B build (aim + click to place, 1-5 pieces, X turns) · V first person · Ctrl + wheel (or trackpad pinch) camera distance · 1-5 equipment · Z cocoa · T emotes · Tab scores · M map · Esc menu. Controllers work too: click in the left stick to crouch.</p></div>
@@ -277,6 +281,12 @@ export class UI {
       const g = this.app.game; if (g) { g.setCamDist(CAM_DIST[b.dataset.cd], false); g.rig.fp = false; }
       camSync();
     }));
+    const spd = wrap.querySelector('#spd');
+    if (spd) spd.onclick = async () => {
+      const t = wrap.querySelector('#spdt'); spd.disabled = true; t.textContent = 'Checking…'; const q = await this.app.speedCheck(); spd.disabled = false; if (!q) return; const n = (v) => v.toFixed(1);
+      // (one line to photograph: it says what this device spends its time on)
+      t.textContent = `Everything ${n(q.all)} ms at ${q.size.join('×')} (${q.draws} draws, ${q.tris}k). Tiny picture ${n(q.tiny)}, no shadows ${n(q.noShadows)}, plain finish ${n(q.plainFinish)}, no village ${n(q.noVillage)}, game code ${n(q.code)}. With savings (${q.level}) ${n(q.now)}. Under 16 is 60 fps. ${VERSION} · ${innerWidth}×${innerHeight} @${devicePixelRatio} · ${((navigator.userAgent.match(/(Version|Chrome|CriOS|Firefox)\/[\d.]+/) || [''])[0]).replace('Version/', 'Safari ')}`;
+    };
     { const a = wrap.querySelector('#svout'), b = wrap.querySelector('#svin'); if (a) a.onclick = () => this.saveSheet(); if (b) b.onclick = () => this.loadSheet(); }
     const nf = wrap.querySelector('#newfam');
     if (nf) nf.onclick = () => { this.app.settings.set('familyCode', randomFamilyCode()); nf.previousElementSibling.outerHTML = picsHtml(this.app.familyCode(), true); this.toast('New family code: ' + codeWords(this.app.familyCode()), 'good'); };
@@ -431,12 +441,12 @@ export class UI {
     this.updateTags(game);
     if (this.hudT > 0) return;
     this.hudT = 0.1;
-    h.wnum.textContent = Math.max(0, Math.round(me.warmth));
+    put(h.wnum, Math.max(0, Math.round(me.warmth)));
     h.wfill.style.width = Math.max(0, wr * 100).toFixed(1) + '%';
     h.wbar.classList.toggle('cold', wr < 0.3);
     const lv = this.app.profile.levelInfo();
-    h.lvl.textContent = 'Lv ' + lv.level; h.xpb.style.width = Math.round((lv.into / lv.need) * 100) + '%';
-    h.coins.textContent = (me.coins ?? this.app.profile.data.coins) + ' coins';
+    put(h.lvl, 'Lv ' + lv.level); h.xpb.style.width = Math.round((lv.into / lv.need) * 100) + '%';
+    put(h.coins, (me.coins ?? this.app.profile.data.coins) + ' coins');
     // mode box
     const M = game.mode;
     if (this.hud.classList.contains('teams') !== !!M.teams) this.hud.classList.toggle('teams', !!M.teams);
@@ -458,7 +468,7 @@ export class UI {
     const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
-    h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
+    put(h.zone, (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : ''));
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
     if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
@@ -502,7 +512,7 @@ export class UI {
       // the real frame rate (it can show below 20), the picture size, CPU time per frame and any automatic savings:
       // a screenshot of this line says where a slow device is struggling
       const app = this.app, r = game.r, gov = app.governor, sv = gov ? gov.label() : '';
-      this.fpsEl.textContent = app.fps.toFixed(0) + ' fps' + (app.settings.get('batterySaver') ? ' (60 max)' : '') + ' · ' + r.canvas.width + '×' + r.canvas.height + ' · cpu ' + (app.cpuMs || 0).toFixed(1) + ' ms · ' + r.stats.calls + ' draws · ' + Math.round(r.stats.tris / 1000) + 'k tris' + (game.ping ? ' · ' + Math.round(game.ping) + ' ms ping' : '') + (sv ? ' · auto: ' + sv : '') + ' · ' + app.quality;
+      this.fpsEl.textContent = app.fps.toFixed(0) + ' fps' + (app.settings.get('batterySaver') ? ' (60 max)' : '') + ' · ' + (r.sceneW === r.canvas.width ? '' : r.sceneW + '×' + r.sceneH + ' → ') + r.canvas.width + '×' + r.canvas.height + ' · cpu ' + (app.cpuMs || 0).toFixed(1) + ' ms · ' + r.stats.calls + ' draws · ' + Math.round(r.stats.tris / 1000) + 'k tris' + (game.ping ? ' · ' + Math.round(game.ping) + ' ms ping' : '') + (sv ? ' · auto: ' + sv : '') + ' · ' + app.quality;
     }
   }
 
@@ -519,7 +529,7 @@ export class UI {
     const me = game.me, h = this.h;
     const wkey = me.weapon + (me.weapons || []).length;
     if (h.wi.dataset.k !== wkey) { h.wi.dataset.k = wkey; h.wi.innerHTML = icon(me.weapon); h.wi.parentElement.classList.toggle('multi', (me.weapons || []).length > 1); h.wi.parentElement.style.setProperty('--rar', RARITIES[W.rarity].color); }
-    h.wn.textContent = me.eff.frenzy > 0 ? '∞' : me.reloadT > 0 ? '…' : String(me.ammo[me.weapon] | 0);
+    put(h.wn, me.eff.frenzy > 0 ? '∞' : me.reloadT > 0 ? '…' : String(me.ammo[me.weapon] | 0));
     const ab = ABILITIES[CHARACTERS[me.info.char].ability];
     if (h.ai.dataset.k !== ab.id) { h.ai.dataset.k = ab.id; h.ai.innerHTML = icon(ab.id); }
     const frac = me.abilityMax ? Math.min(1, Math.max(0, me.abilityCd / me.abilityMax)) : 0;
@@ -716,7 +726,7 @@ export class UI {
       if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
       t.e.style.display = '';
       t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
-      t.mk.textContent = this.npcMarker(game, n.id);
+      put(t.mk, this.npcMarker(game, n.id));
       t.e.style.opacity = d < 14 ? 1 : 0.6;
     }
     // bubbles & floats

@@ -4,7 +4,8 @@ import { Node, Material, Instanced } from '../engine/scene.js';
 import { DECK } from '../assets/procedural/sled.js';
 import { settle } from '../assets/procedural/settle.js';
 import { m4, hexToRgb } from '../engine/math3d.js';
-import { getTerrain, LAKE, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } from '../../../shared/world/terrain.js';
+import { dropSmall } from '../engine/weld.js';
+import { getTerrain, LAKE, ISLAND, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } from '../../../shared/world/terrain.js';
 import { zipPoint } from '../../../shared/world/zipline.js';
 import { zipTrolley } from '../game/CharacterView.js';
 import { getLayout } from '../../../shared/world/layout.js';
@@ -23,6 +24,11 @@ const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 // how far under the cable somebody on the chairlift is (their feet; the seat is DECK above that)
 export const CHAIR = 1.55 + DECK;
 
+// the village in squares of 30 metres (v0.41; they were 60): fewer things drawn that aren't in view, and each square
+// changes to its lighter build on its own
+const PATCHES = 10, PATCH = (WORLD_HALF * 2) / PATCHES, inPatch = (v) => Math.max(0, Math.min(PATCHES - 1, Math.floor((v + WORLD_HALF) / PATCH)));
+const patchAt = (x, z) => inPatch(z) * PATCHES + inPatch(x), newLayers = () => ({ main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() });
+
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {
     this.r = renderer; this.assets = assets; this.quality = quality;
@@ -30,7 +36,7 @@ export class WorldView {
     this.T = getTerrain(); this.L = getLayout();
     this.root = new Node();
     this.mats = {
-      terrain: new Material({ sparkle: 0.7, castShadow: false, toon: 0, rim: 0.1, snow: 1, noFade: true }), // the ground never dissolves near the camera
+      terrain: new Material({ sparkle: 0.7, castShadow: false, toon: 0, rim: 0.1, snow: 1, ground: true, noFade: true }), // the ground never dissolves near the camera
       props: new Material({ toon: 0.06, rim: 0.4, snow: 0.6 }),
       ice: new Material({ spec: 0.4, sparkle: 0.3, toon: 0.05, rim: 0.4, blocks: 1, tint: [0.9, 0.95, 1.0] }), // packed ice: solid, not glowing
       cave: new Material({ cull: false, toon: 0.05, noFade: true }),
@@ -45,52 +51,78 @@ export class WorldView {
     this.treeLit = false; this.arena = null;
   }
 
-  geo(gb) { return this.r.geometry(gb.pack()); }
+  geo(gb, o) { return this.r.geometry(gb.pack(), o); }
   setArena(on) { if (this.barriers) this.barriers.visible = !!on; }
-  node(gb, mat, parent = this.root) { if (!gb.count) return null; const n = new Node(this.geo(gb), mat); n.static = true; parent.add(n); return n; }
+  node(gb, mat, parent = this.root) { if (!gb.count) return null; const n = new Node(this.geo(gb, { shadow: mat.castShadow }), mat); n.static = true; parent.add(n); return n; }
+
+  // One prop onto its patch's layers. far: the lighter build (no bevels, fewer sides, nothing smaller than a hand).
+  putProp(Ls, p, far, parts) {
+    const b = BUILDERS[p.type], ext = this.assets && this.assets.propOverride(p.type, p), st = {};
+    for (const k in Ls) { st[k] = Ls[k].count; Ls[k].pushT(p.x, p.y, p.z, p.rot || 0); }
+    // soft world: bevelled boxes and rims, thick rounded roofs, branchy pines (not on Graphics: Low)
+    if (ext) Ls.main.merge(ext); else withQuality(far ? { bevel: 0, seg: 0.65, far: 1 } : { bevel: this.soft }, () => b(Ls, p));
+    for (const k in Ls) Ls[k].pop();
+    // snow piles are height maps above a flat base: drape them onto the real ground so every edge meets it
+    if (!ext) { settle(Ls.main, st.main, p, this.T); settle(Ls.ice, st.ice, p, this.T); }
+    if (far) for (const k in Ls) dropSmall(Ls[k], 0.2, st[k]);
+    Ls.main.smoothNormals(SMOOTH[p.type] ?? 50, st.main); for (const k of ['ice', 'inside']) if (Ls[k].count > st[k]) Ls[k].smoothNormals(50, st[k]);
+    if (parts) { // (the box round it, so only what's really beside the camera has to dissolve out of its way)
+      const B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const k in Ls) { const P = Ls[k].p; for (let i = st[k] * 3; i < P.length; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < B[j]) B[j] = v; if (v > B[j + 3]) B[j + 3] = v; } }
+      if (B[0] < 1e9) parts.push(...B);
+    }
+  }
+  // How far things are drawn, and from how far off the lighter build will do, at each Graphics setting
+  setQuality(q) {
+    this.quality = q; const lo = q === 'low', hi = q === 'high';
+    // (the ice-block castle is a landmark: drawn far enough that the fog has it before it dissolves, v0.19; and the rooms
+    // of the walk-in buildings far enough that you never see through an open doorway)
+    const D = { main: lo ? 110 : hi ? 175 : 145, ice: 330, cave: 140, inside: lo ? 55 : 80 };
+    for (const Q of this.patches) for (const k in Q.nodes) { Q.nodes[k].maxDist = D[k]; Q.nodes[k].loAt = lo ? 14 : hi ? 36 : 28; }
+  }
+  // Graphics went up from a plainer setting while playing: the village gets its soft, rounded build after all, a patch at
+  // a time and a few thousandths of a second a frame, nearest to the camera first. (Until v0.41 that waited for a restart:
+  // an iPad set to High kept its plain trees.)
+  async soften() {
+    if (this.soft || this.softening) return; this.softening = true; this.soft = 1;
+    const rest = this.patches.map((Q, k) => ({ Q, x: -WORLD_HALF + (k % PATCHES + 0.5) * PATCH, z: -WORLD_HALF + (Math.floor(k / PATCHES) + 0.5) * PATCH })).filter((e) => e.Q.props.length);
+    while (rest.length) {
+      const c = this.eye || [0, 0, 0]; rest.sort((a, b) => Math.hypot(b.x - c[0], b.z - c[2]) - Math.hypot(a.x - c[0], a.z - c[2])); const { Q } = rest.pop(), near = newLayers(); let t = performance.now();
+      for (const p of Q.props) { this.putProp(near, p, false); if (performance.now() - t > 5) { await new Promise((r) => requestAnimationFrame(r)); t = performance.now(); } }
+      for (const k in Q.nodes) { if (!near[k].count) continue; await new Promise((r) => requestAnimationFrame(r)); const n = Q.nodes[k], old = n.geo; n.geo = this.geo(near[k]); this.r.deleteGeometry(old); }
+    }
+    this.softening = false;
+  }
 
   async build(progress = () => {}) {
     const T = this.T, L = this.L;
     // terrain chunks
     for (let cj = 0; cj < CHUNKS; cj++) for (let ci = 0; ci < CHUNKS; ci++) {
       const n = this.node(buildTerrainChunk(T, ci, cj), this.mats.terrain);
-      if (n) n.order = -1;
+      if (n) { n.order = -1; n.fixed = true; }
     }
     progress(0.12, 'Shaping snowdrifts'); await yieldFrame();
-    this.buildLake(); this.buildFar(); this.buildFjord(); this.buildZipline();
-    // props merged per chunk + layer
-    const size = (WORLD_HALF * 2) / CHUNKS;
-    const layers = [];
-    for (let k = 0; k < CHUNKS * CHUNKS; k++) layers.push({ main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() });
-    const special = new Set(['giantTree', 'snowman', 'target', 'barrier']);
+    this.buildLake(); this.buildShores(); this.buildFar(); this.buildFjord(); this.buildZipline();
+    // props merged per patch + layer, twice over: as they look close by, and lighter for further off
+    const layers = this.patches = []; const special = new Set(['giantTree', 'snowman', 'target', 'barrier']);
+    for (let k = 0; k < PATCHES * PATCHES; k++) layers.push({ props: [], near: null, far: newLayers(), nodes: {} });
+    for (const p of L.props) if (BUILDERS[p.type] && !(special.has(p.type) && (p.type !== 'snowman' || p.react))) layers[patchAt(p.x, p.z)].props.push(p);
     let done = 0;
-    for (const p of L.props) {
-      if (special.has(p.type) && (p.type !== 'snowman' || p.react)) { done++; continue; }
-      const b = BUILDERS[p.type];
-      if (!b) { done++; continue; }
-      const ci = Math.max(0, Math.min(CHUNKS - 1, Math.floor((p.x + WORLD_HALF) / size)));
-      const cj = Math.max(0, Math.min(CHUNKS - 1, Math.floor((p.z + WORLD_HALF) / size)));
-      const Ls = layers[cj * CHUNKS + ci];
-      const ext = this.assets && this.assets.propOverride(p.type, p);
-      const st0 = Ls.main.count, st1 = Ls.ice.count, st2 = Ls.inside.count;
-      for (const g of Object.values(Ls)) g.pushT(p.x, p.y, p.z, p.rot || 0);
-      // soft world: bevelled boxes and rims, thick rounded roofs, branchy pines (not on Graphics: Low)
-      if (ext) Ls.main.merge(ext); else withQuality({ bevel: this.soft }, () => b(Ls, p));
-      for (const g of Object.values(Ls)) g.pop();
-      // snow piles are height maps above a flat base: drape them onto the real ground so every edge meets it
-      if (!ext) { settle(Ls.main, st0, p, this.T); settle(Ls.ice, st1, p, this.T); }
-      Ls.main.smoothNormals(SMOOTH[p.type] ?? 50, st0); if (Ls.ice.count > st1) Ls.ice.smoothNormals(50, st1); if (Ls.inside.count > st2) Ls.inside.smoothNormals(50, st2);
-      if (p.type === 'campfire') this.fires.push(p);
-      if ((p.type === 'cottage' || p.type === 'gingerHouse') && p.lit !== false && !p.old) {
-        const cx = p.w * 0.22, cz = -p.d * 0.18, c = Math.cos(p.rot), s = Math.sin(p.rot);
-        if (p.type === 'cottage') this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 0.6, p.z - cx * s + cz * c]);
+    for (const Q of layers) {
+      Q.near = newLayers(); Q.parts = [];
+      for (const p of Q.props) {
+        this.putProp(Q.near, p, false, Q.parts); this.putProp(Q.far, p, true);
+        if (p.type === 'campfire') this.fires.push(p);
+        if ((p.type === 'cottage' || p.type === 'gingerHouse') && p.lit !== false && !p.old) {
+          const cx = p.w * 0.22, cz = -p.d * 0.18, c = Math.cos(p.rot), s = Math.sin(p.rot);
+          if (p.type === 'cottage') this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 0.6, p.z - cx * s + cz * c]);
+        }
+        if (p.type === 'logCabin') { const cx = -p.w * 0.26, cz = -p.d * 0.15, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 1.1, p.z - cx * s + cz * c]); }
+        if (p.type === 'workshop') { for (const sx of [-1, 1]) { const lx = sx * p.w * 0.3, lz = -p.d * 0.2, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + lx * c + lz * s, p.y + p.wallH + p.roofH * 1.3 + 1.5, p.z - lx * s + lz * c]); } }
+        if (++done % 60 === 0) { progress(0.12 + 0.6 * (done / L.props.length), 'Building the village'); await yieldFrame(); }
       }
-      if (p.type === 'logCabin') { const cx = -p.w * 0.26, cz = -p.d * 0.15, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + cx * c + cz * s, p.y + p.wallH + p.roofH * 1.15 + 1.1, p.z - cx * s + cz * c]); }
-      if (p.type === 'workshop') { for (const sx of [-1, 1]) { const lx = sx * p.w * 0.3, lz = -p.d * 0.2, c = Math.cos(p.rot), s = Math.sin(p.rot); this.smoke.push([p.x + lx * c + lz * s, p.y + p.wallH + p.roofH * 1.3 + 1.5, p.z - lx * s + lz * c]); } }
-      if (++done % 60 === 0) { progress(0.12 + 0.6 * (done / L.props.length), 'Building the village'); await yieldFrame(); }
     }
     // chairlift cables
-    const lift = L.lift, lc = layers[Math.floor((lift.base[1] + WORLD_HALF) / size) * CHUNKS + Math.floor((lift.base[0] + WORLD_HALF) / size)].main;
+    const lift = L.lift, home = layers[patchAt(...lift.base)], lcs = [home.near.main, home.far.main];
     this.liftPath = [];
     const pts = [[lift.base[0] + 2.2, lift.y0 + 3.4, lift.base[1]], ...lift.towers.map((t) => [t.x, t.y + 8.9, t.z]), [lift.top[0] + 2.2, lift.y1 + 3.4, lift.top[1]]];
     for (const side of [-1.6, 1.6]) {
@@ -99,20 +131,20 @@ export class WorldView {
         const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
         const mid = [(a[0] + b[0]) / 2 + side, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
         const yaw = Math.atan2(dx, dz), pitch = -Math.asin(dy / len);
-        lc.pushT(mid[0], mid[1], mid[2], yaw, pitch); lc.box(0, -0.02, 0, 0.04, 0.04, len, C.iron, { jitter: 0 }); lc.pop();
+        for (const lc of lcs) { lc.pushT(mid[0], mid[1], mid[2], yaw, pitch); lc.box(0, -0.02, 0, 0.04, 0.04, len, C.iron, { jitter: 0 }); lc.pop(); }
       }
     }
     this.liftPts = pts; this.riders = [];
-    for (let k = 0; k < layers.length; k++) {
-      const Ls = layers[k];
-      const m = this.node(Ls.main, this.mats.props); if (m) m.maxDist = this.quality === 'low' ? 110 : this.quality === 'high' ? 175 : 145;
-      // the ice-block castle is a landmark: drawn far enough that the fog has it before it dissolves (v0.19)
-      const ic = this.node(Ls.ice, this.mats.ice); if (ic) ic.maxDist = 330;
-      const cv = this.node(Ls.cave, this.mats.cave); if (cv) cv.maxDist = 140;
-      // inside the walk-in buildings: the indoor material (less sky light). The inner walls are in here too, so it
-      // reaches far enough that you never see through an open doorway; it fades into the fog before it goes (v0.19)
-      const ins = this.node(Ls.inside, this.mats.inside); if (ins) ins.maxDist = this.quality === 'low' ? 55 : 80;
-    }
+    layers.forEach((Q, k) => {
+      const x0 = -WORLD_HALF + (k % PATCHES) * PATCH, z0 = -WORLD_HALF + Math.floor(k / PATCHES) * PATCH;
+      // (inside the walk-in buildings: the indoor material, less sky light; the inner walls are in there too)
+      for (const [name, mat] of [['main', this.mats.props], ['ice', this.mats.ice], ['cave', this.mats.cave], ['inside', this.mats.inside]]) {
+        const n = this.node(Q.near[name], mat); if (!n) continue; Q.nodes[name] = n; n.fixed = true; n.parts = Float32Array.from(Q.parts);
+        if (Q.far[name].count) { n.lo = this.geo(Q.far[name]); n.box = [x0, z0, x0 + PATCH, z0 + PATCH]; }
+      }
+      Q.near = Q.far = null; // (over on the graphics chip now)
+    });
+    this.setQuality(this.quality);
     // ice curtains that seal the arena gates: shown in battles only
     this.barriers = new Node(); this.barriers.visible = false; this.root.add(this.barriers);
     const bg = new GB();
@@ -129,7 +161,7 @@ export class WorldView {
     // the ice: clear in the middle, frostier toward the shore (rings, so the colour fades smoothly; one colour
     // per ring, since alternating wedges showed as pie slices). Its cracks, bubbles and skate trails are drawn
     // inside it by the ice shading (Material.ice), so they sit in the ice rather than on it.
-    const rings = [[0, [0.4, 0.64, 0.8]], [0.5, [0.42, 0.66, 0.81]], [0.8, [0.47, 0.7, 0.84]], [0.92, [0.66, 0.82, 0.92]], [0.965, [0.86, 0.93, 0.98]]];
+    const rings = [[0, [0.4, 0.64, 0.8]], [0.5, [0.42, 0.66, 0.81]], [0.8, [0.47, 0.7, 0.84]], [0.92, [0.66, 0.82, 0.92]], [0.965, [0.86, 0.93, 0.98]], [0.99, [0.88, 0.94, 0.98]]];
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * TAU, b = ((i + 1) / seg) * TAU, y = ICE_Y + 0.025;
       for (let r = 0; r < rings.length - 1; r++) {
@@ -139,8 +171,8 @@ export class WorldView {
         g.vert(...A0, 0, 1, 0, ...c0); g.vert(...B0, 0, 1, 0, ...c0); g.vert(...B1, 0, 1, 0, ...c1);
         g.vert(...A0, 0, 1, 0, ...c0); g.vert(...B1, 0, 1, 0, ...c1); g.vert(...A1, 0, 1, 0, ...c1);
       }
-      bed.tri([LAKE.x, ICE_Y - 1.3, LAKE.z], pt(b, 0.97, ICE_Y - 1.0), pt(a, 0.97, ICE_Y - 1.0), [0.12, 0.34, 0.5]);
-      bed.quad(pt(a, 0.97, ICE_Y - 1.0), pt(b, 0.97, ICE_Y - 1.0), pt(b, 0.97, ICE_Y + 0.02), pt(a, 0.97, ICE_Y + 0.02), [0.2, 0.45, 0.6]);
+      bed.tri([LAKE.x, ICE_Y - 1.3, LAKE.z], pt(b, 0.955, ICE_Y - 1.0), pt(a, 0.955, ICE_Y - 1.0), [0.12, 0.34, 0.5]);
+      bed.quad(pt(a, 0.955, ICE_Y - 1.0), pt(b, 0.955, ICE_Y - 1.0), pt(b, 0.985, ICE_Y + 0.015), pt(a, 0.985, ICE_Y + 0.015), [0.2, 0.45, 0.6]);
     }
     // the bed is unlit (it sits under the ice) but must not glow: unlit surfaces feed the bloom by default
     const bedN = this.node(bed, new Material({ unlit: true, castShadow: false, receiveShadow: false, glow: 0 }));
@@ -158,10 +190,31 @@ export class WorldView {
     void RIVER;
   }
 
+  // Snow blown up along the edge of the lake and round its island (v0.41). The ground is made of triangles two and a half
+  // metres long, so where it dipped under the ice the shore was a row of dark blue teeth. A soft, wandering bank a few
+  // centimetres deep lies over that now: up on the ground on one side, tucked under the ice on the other.
+  buildShores() {
+    const T = this.T, col = [hexToRgb(C.snowShade), hexToRgb(C.snow), hexToRgb(C.snow)], wob = (a, k) => Math.sin(a * 5 + k) * 0.5 + Math.sin(a * 11 + k * 2.3) * 0.3 + Math.sin(a * 23 + k * 4.1) * 0.2;
+    // at(a, t, w): the point t of the way from the ice (0) to the ground (1) at angle a, on a bank w times as wide
+    const bank = (n, rows, at, over = false) => { // (over: right up and over the top, for the island)
+      const g = new GB(), P = [], ang = (i) => (i / n) * TAU, W = [];
+      // where a stream runs in there's no bank: it narrows to nothing either side. Where a hillside comes down it stays low
+      const open = Array.from({ length: n }, (_, i) => { const q = at(ang(i), 1, 1); return T.surfaceAt(...q) === 'ice' || T.heightAt(...q) < ICE_Y - 0.1; });
+      const high = Array.from({ length: n }, (_, i) => { let t = over ? 1 : 0.45; while (t < 1 && T.heightAt(...at(ang(i), t, 1)) < ICE_Y + 0.45) t += 0.05; return Math.min(1, t); });
+      for (let i = 0; i < n; i++) { let far = 5; for (let k = -5; k <= 5; k++) if (open[(i + k + n) % n]) far = Math.min(far, Math.abs(k)); const w = Math.min(1, far / 5); W.push({ w: w * w * (3 - 2 * w), h: Math.min(...[-2, -1, 0, 1, 2].map((k) => high[(i + k + n) % n])) }); }
+      for (let i = 0; i <= n; i++) { const a = ang(i), { w, h: top } = W[i % n], R = []; for (let j = 0; j <= rows; j++) { const t = (j / rows) * top, [x, z] = at(a, t, w), h = T.heightAt(x, z); R.push([x, j === 0 ? ICE_Y - 0.03 : j === rows ? h - 0.05 : Math.max(h, ICE_Y + 0.02) + 0.07 * w, z]); } R.free = w > 0.01; P.push(R); }
+      for (let i = 0; i < n; i++) { const A = P[i], B = P[i + 1]; if (!A.free && !B.free) continue; for (let j = 0; j < rows; j++) { const c0 = col[Math.min(2, j)], c1 = col[Math.min(2, j + 1)]; g.tri3(A[j], A[j + 1], B[j], c0, c1, c0); g.tri3(B[j], A[j + 1], B[j + 1], c0, c1, c1); } }
+      for (let i = 0; i < g.n.length; i += 9) if (g.n[i + 1] < 0) { for (const V of [g.p, g.n]) for (let k = 0; k < 3; k++) { const v = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = v; } for (let k = 0; k < 4; k++) { const o = (i / 3) * 4, v = g.c[o + 4 + k]; g.c[o + 4 + k] = g.c[o + 8 + k]; g.c[o + 8 + k] = v; } for (let k = 0; k < 9; k++) g.n[i + k] = -g.n[i + k]; }
+      const m = this.node(g.smoothNormals(80), this.mats.terrain); if (m) m.fixed = true;
+    };
+    bank(150, 5, (a, t, w) => { const k = 0.96 + (-0.055 + 0.014 * wob(a, 1) + t * (0.135 + 0.012 * wob(a, 2))) * w; return [LAKE.x + Math.cos(a) * LAKE.rx * k, LAKE.z + Math.sin(a) * LAKE.rz * k]; });
+    bank(48, 5, (a, t) => { const r = 8.3 + 0.5 * wob(a, 3) - t * 4; return [ISLAND.x + Math.cos(a) * r, ISLAND.z + Math.sin(a) * r]; }, true);
+  }
+
   // The land beyond the playable edge: the same snowfields, drifts and mountain range carry on into the haze,
   // with a forest just past the edge thinning out up the far slopes. Seen, never walked on.
   buildFar() {
-    for (const g of buildOuterTerrain(this.T)) { const n = this.node(g, this.mats.terrain); if (n) n.order = -1; }
+    for (const g of buildOuterTerrain(this.T)) { const n = this.node(g, this.mats.terrain); if (n) { n.order = -1; n.fixed = true; } }
     // forest: instanced low-poly pines (two levels of detail), placed deterministically
     const near = new GB(), far = new GB();
     // three levels of detail: the tree line right at the edge looks like the pines inside (about 120 triangles),
@@ -202,10 +255,14 @@ export class WorldView {
     }
     spots.forEach((list, li) => {
       if (!list.length) return;
-      const inst = new Instanced(this.geo(li === 2 ? edge : li ? far : near), mat, list.length);
-      list.forEach(([x, y, z, sc, ry, tint], i) => { m4.compose(M, x, y, z, 0, ry, 0, sc, sc * (0.9 + tint * 0.2), sc); inst.set(i, M, tint, tint, tint, 0); });
-      inst.count = list.length; inst.static = true;
-      this.root.add(inst);
+      // (in twelve wedges round the village, so the ones behind you aren't drawn)
+      const geo = this.geo(li === 2 ? edge : li ? far : near, { shadow: false }), W = Array.from({ length: 12 }, () => []); for (const t of list) W[Math.floor(((Math.atan2(t[2], t[0]) / TAU + 1) % 1) * 12)].push(t);
+      for (const w of W) {
+        if (!w.length) continue; const inst = new Instanced(geo, mat, w.length), B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+        w.forEach(([x, y, z, sc, ry, tint], i) => { m4.compose(M, x, y, z, 0, ry, 0, sc, sc * (0.9 + tint * 0.2), sc); inst.set(i, M, tint, tint, tint, 0); [x, y, z].forEach((v, k) => { B[k] = Math.min(B[k], v); B[k + 3] = Math.max(B[k + 3], v); }); });
+        inst.count = w.length; inst.static = inst.fixed = true; inst.ball = { c: [(B[0] + B[3]) / 2, (B[1] + B[4]) / 2 + 4, (B[2] + B[5]) / 2], r: Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]) / 2 + 10 };
+        this.root.add(inst);
+      }
     });
     this.farTreeCount = spots[0].length + spots[1].length + spots[2].length;
   }
@@ -513,6 +570,7 @@ export class WorldView {
   wobbleTarget(id) { const t = this.targets.get(id); if (t) t.t = 1; }
 
   update(dt, env, effects) {
+    this.eye = env.shadowCenter;
     this.time += dt;
     const t = this.time;
     // the lighthouse beam sweeps round after dark

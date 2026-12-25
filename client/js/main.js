@@ -20,12 +20,12 @@ import { TitleScene } from './game/TitleScene.js';
 import { getTerrain } from '../../shared/world/terrain.js';
 import { getLayout } from '../../shared/world/layout.js';
 import { PhysicsWorld } from '../../shared/world/physics.js';
-import { ANIM } from '../../shared/constants.js';
+import { ANIM, VERSION } from '../../shared/constants.js';
 import { MODES } from '../../shared/content/modes.js';
 import { isFamilyCode, normFamilyCode, randomFamilyCode } from '../../shared/content/family.js';
 import { C } from './assets/palette.js';
 import { paceFrame } from './engine/pacing.js';
-import { Governor, TEST_STEPS, isTouchDevice, PIXEL_BUDGET, MIN_BUDGET_DPR } from './engine/governor.js';
+import { Governor, TEST_STEPS, isTouchDevice, PIXEL_BUDGET, MIN_BUDGET_DPR, screenRate } from './engine/governor.js';
 
 // Installing as an app (v0.20). Chrome and Edge offer to install once the page qualifies (a manifest, icons,
 // https); the offer can come before the game has loaded, so it's kept here for our own Install button.
@@ -36,9 +36,13 @@ window.addEventListener('appinstalled', () => { installEvt = null; const a = win
 const TITLE_SKY = { ...WEATHER.clear, clouds: 0.04, fog: 0.0056, fall: 0.8, density: 0.12, aurora: 1.15 }; // (a clear, still night for the title screen)
 const QUALITY = {
   low: { shadow: 0, dpr: 1, aa: false, post: false },
-  medium: { shadow: 1024, dpr: 1.4, aa: false, post: true, bloom: 0.8, taps: 4, ao: 1 },
+  // (scene: how big the 3D scene is drawn next to the finished picture. It's smoothed, brought up to size and sharpened by
+  // the finishing pass, so this looks like 1.75 times and costs what 1.4 did)
+  medium: { shadow: 1536, dpr: 1.75, scene: 0.8, aa: false, post: true, bloom: 0.8, taps: 4, ao: 1 },
   high: { shadow: 2048, dpr: 2, aa: false, post: true, bloom: 0.9, taps: 8, ao: 1 },
 };
+// (phones and tablets: five soft taps for a shadow's edge instead of eight; on a screen that sharp you can't tell)
+const tapsOf = (Q) => (isTouchDevice() ? Math.min(5, Q.taps || 4) : Q.taps || 4);
 
 class App {
   async boot() {
@@ -60,7 +64,7 @@ class App {
       this.ui.fatal('Your browser needs WebGL 2 to run Snowtopia. Try the latest Chrome, Safari, Firefox or Edge.');
       throw e;
     }
-    this.renderer.shadowTaps = Q.taps || 4; this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
+    this.renderer.setTaps(tapsOf(Q)); this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
     this.r = this.renderer;
     // keeps big tablets and older phones smooth: lower resolution and fewer effects while frames are slow
     this.governor = new Governor(this.renderer, /[?&]test/.test(location.search) && !/[?&]gov/.test(location.search) ? TEST_STEPS : undefined);
@@ -103,6 +107,8 @@ class App {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // (please don't clear this game's saves to make room)
     if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
     window.__snowtopia = this;
+    this.rememberSavings();
+    this.listen();
     let last = performance.now(), due = 0;
     const loop = (t) => {
       requestAnimationFrame(loop);
@@ -111,13 +117,47 @@ class App {
       const ms = t - last; last = t;
       const dt = Math.min(0.05, Math.max(0.001, ms / 1000)); // the game step is capped; the real time isn't
       this.audio.tune(this.game ? 2 : 5); // (the band's instruments, made a little at a time)
-      if (this.hold) return; // test scripts can hold the clock and step frames themselves (stepFrames)
+      if (this.hold || this.listening) return; // test scripts can hold the clock and step frames themselves (stepFrames)
       this.frame(dt);
-      this.governor.update(ms); if (this.governor.level > 5) this.audio.band.echo(false); // (a device that's struggling does without the hall's echo)
+      if (this.governor.update(ms)) this.savingsT = t; else if (this.savingsT && t - this.savingsT > 12000) { this.savingsT = 0; this.saveSavings(); }
+      if (this.governor.level > 6) this.audio.band.echo(false); // (a device that's struggling does without the hall's echo)
       this.fps = this.governor.fps();
     };
     requestAnimationFrame(loop);
-    document.addEventListener('visibilitychange', () => { this.governor.pause(); if (document.hidden && this.audio.ctx) this.audio.ctx.suspend(); else if (this.audio.ctx) this.audio.ctx.resume(); });
+    let away = 0;
+    document.addEventListener('visibilitychange', () => { this.governor.pause(); if (document.hidden) away = performance.now(); else if (away && performance.now() - away > 4000) this.listen(); // (Low Power Mode may have been switched since)
+      if (document.hidden && this.audio.ctx) this.audio.ctx.suspend(); else if (this.audio.ctx) this.audio.ctx.resume(); });
+  }
+
+  // An iPad that needs some savings needs them tomorrow too: it starts with the ones it had settled on (less one, in case
+  // things have got better) instead of crawling through the first ten seconds of every visit. Kept with this version of the game and this Graphics choice.
+  rememberSavings() {
+    if (/[?&]test/.test(location.search)) return;
+    try { const q = JSON.parse(localStorage.getItem('snowtopia.savings') || 'null'); if (q && q.v === VERSION && q.q === this.quality && q.n > 1) this.governor.setLevel(q.n - 1); } catch (e) { /* (private window) */ }
+  }
+  saveSavings() { try { localStorage.setItem('snowtopia.savings', JSON.stringify({ v: VERSION, q: this.quality, n: this.governor.level })); } catch (e) { /* (private window) */ } }
+  // how often does the screen ask for a picture when there's nothing to draw? (governor.js; a sixth of a second)
+  async listen() {
+    if (this.listening || /[?&]test/.test(location.search)) return; this.listening = true; let ms = 16.7;
+    try { ms = await screenRate(); if (ms > 25) ms = Math.min(ms, await screenRate(15)); } finally { this.listening = false; this.governor.pause(); }
+    this.governor.setScreen(ms);
+    if (this.governor.capped && isTouchDevice() && !this.toldCap) { this.toldCap = true; this.ui.toast('This ' + (/iPad|Macintosh/.test(navigator.userAgent) ? 'iPad' : 'device') + ' is saving power, which holds games to ' + Math.round(1000 / ms) + ' frames a second. For smoother play, turn off Low Power Mode in Settings, Battery.', '', 'lowpower'); }
+  }
+  // Settings → Speed check: what a frame costs, in thousandths of a second, with one thing at a time left out. Each is
+  // drawn a few times over with the graphics chip made to finish before the clock stops, so it isn't held to the
+  // screen's 60 a second. A photo of the line says what's holding a device up.
+  async speedCheck() {
+    if (!this.game || this.checking) return null; this.checking = this.hold = true;
+    const r = this.renderer, G = this.governor, gl = r.gl, px = new Uint8Array(4), lv = G.level, env = this.game.env, world = this.worldView.root, out = {};
+    const wait = () => new Promise((q) => requestAnimationFrame(q));
+    const time = async (n = 7) => { const T = []; for (let i = 0; i < n + 2; i++) { await wait(); const t = performance.now(); r.render(this.scene, this.cam, env); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); T.push(performance.now() - t); } return T.slice(2).sort((a, b) => a - b)[n >> 1]; };
+    try {
+      G.level = 0; G.apply(); out.all = await time(); out.size = [r.sceneW, r.sceneH]; out.draws = r.stats.calls; out.tris = Math.round(r.stats.tris / 1000);
+      r.scale = 0.2; out.tiny = await time(); G.apply(); r.noShadows = true; out.noShadows = await time(); G.apply(); r.postAO = 0; r.postBloom = 0; out.plainFinish = await time(); G.apply(); world.visible = false; out.noVillage = await time(); world.visible = true;
+      { const T = []; for (let i = 0; i < 30; i++) { const t = performance.now(), keep = this.render; this.render = () => {}; this.frame(1 / 60); this.render = keep; T.push(performance.now() - t); } out.code = T.sort((a, b) => a - b)[15]; }
+      G.level = lv; G.apply(); out.now = await time(); out.level = lv;
+    } finally { world.visible = true; G.level = lv; G.apply(); this.checking = this.hold = false; G.pause(); }
+    return out;
   }
 
   // Test hook: advance the game by n frames of dt seconds each (with the normal loop held), e.g. to film a
@@ -142,8 +182,9 @@ class App {
     this.quality = this.pickQuality();
     const Q = QUALITY[this.quality];
     this.renderer.dprCap = Q.dpr; this.renderer.postBloom = Q.bloom || 0;
-    this.renderer.shadowTaps = Q.taps || 4; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
+    this.renderer.setTaps(tapsOf(Q)); this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
     if ((this.renderer.shadowSize || 0) !== Q.shadow) this.renderer.setShadowSize(Q.shadow);
+    this.worldView.setQuality(this.quality); if (this.softWorld()) this.worldView.soften(); // (the village's soft, rounded build, if it started out plain)
     this.governor.setLevel(0); // a new Graphics choice starts from its own full look
     this.setQualityBase(Q);
   }
@@ -151,7 +192,7 @@ class App {
   setQualityBase(Q) {
     const r = this.renderer;
     r.pixelBudget = isTouchDevice() ? PIXEL_BUDGET[this.quality] || 0 : 0; r.minBudgetDpr = MIN_BUDGET_DPR;
-    this.governor.setBase({ scale: 1, post: !!Q.post, postAO: Q.ao || 0, noShadows: false, distMul: 1 });
+    this.governor.setBase({ scale: Q.scene || 1, post: !!Q.post, postAO: Q.ao || 0, noShadows: false, distMul: 1, lodMul: 1, outMul: 1, postBloom: Q.bloom || 0 });
   }
 
   halos() {

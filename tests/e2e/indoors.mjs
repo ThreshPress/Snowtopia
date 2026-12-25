@@ -69,7 +69,7 @@ const chest = await p.evaluate(() => { const g = window.__snowtopia.game, c = g.
 await stand('home', chest.lx + 1.0, chest.lz + 0.6, -1, 0); await step(12);
 const prompt = await p.evaluate((id) => { const g = window.__snowtopia.game; return g.world_view.chests.get(id).open ? 'the chest popped open by itself' : g.prompt ? g.prompt.label : ''; }, chest.id); // (right up close they open themselves: whichever comes first)
 ok('next to the chest inside, it opens, or the prompt offers to', /chest/i.test(prompt), prompt);
-await p.evaluate(() => { const g = window.__snowtopia.game; if (g.prompt) g.prompt.act(); });
+await p.evaluate(() => { const g = window.__snowtopia.game; g.openTried.clear(); if (g.prompt) g.prompt.act(); }); // (openTried: it doesn't ask again within 1.2 real seconds, and the stepped clock runs much faster than that)
 await step(30);
 const opened = await p.evaluate((id) => window.__snowtopia.game.world_view.chests.get(id).open, chest.id);
 ok('the chest opens', opened);

@@ -12,6 +12,17 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.41: "Smooth on old iPads"
+A photo from an old iPad on High showed the trouble: 22 frames a second with the picture already shrunk to 763 by 557 and the shadows off. Shrinking the picture wasn't helping, it was only making it ugly.
+- **Far less to draw for the same picture.** Shapes share their corners (about six times fewer for the graphics chip to work out in the village square), the village's shadows are drawn once and kept instead of every frame, scenery further off has a lighter build that melts into the full one as you get near, and what's behind you isn't drawn. The square went from 1.2 million triangles a frame to under half a million, the forest from 0.8 to a quarter of a million.
+- **A quarter to a half of the instructions** to the graphics chip (each one costs a lot in Safari), and nothing sent over in the middle of a picture.
+- **The lake's ice is painted once** instead of worked out for every pixel of every frame. Each surface only pays for what it is: snow, ice, wood, faces.
+- **Always finished at full size.** When a device needs savings the scene is drawn a bit smaller, but its edges are smoothed and it's sharpened up to full size, so it never turns to blocks. The savings that show least go first, they aim for 60 (not 41), and a device starts next time with the ones it had settled on.
+- **High means High straight away**: choosing it while playing brings in the full village, trees and all (it used to wait for a restart, so that iPad had the plain one).
+- **A soft, snowy shore** round Aurora Lake and its island, where there was a row of dark teeth.
+- Says so when Low Power Mode is what's holding the frame rate to 30. Settings → Speed check says what a frame costs on this device, in one line to photograph.
+- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
+
 ## Done in v0.40: the Big Delivery
 - **Santa's pulled a shoulder, so you take the reins.** His sleigh's parked by the road to the Toy Works, with a sign: *Tonight's Round*. Hop in and it's a clear night: out round everybody who lives a long way off, then once round the village roofs, and home as the sun comes up. About a minute.
 - **Presents down chimneys.** Line up, and let go just before. A ring shows where a present would land that very moment: white, green, then gold. Perfect, Good or On the Roof; three good ones in a row count double, then triple, up to five times.

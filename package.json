@@ -1,6 +1,6 @@
 {
   "name": "snowtopia",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "description": "Snowtopia - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
   "type": "module",
   "private": true,
@@ -39,6 +39,7 @@
     "test:whoosh": "node tests/e2e/whoosh.mjs",
     "test:build": "node tests/e2e/build.mjs",
     "test:santa": "node tests/e2e/santa.mjs",
+    "test:smooth": "node tests/e2e/smooth.mjs",
     "test:handy": "node tests/e2e/handy.mjs",
     "test:score": "node tests/e2e/score.mjs",
     "test:palace": "node tests/e2e/palace.mjs",
