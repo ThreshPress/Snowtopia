@@ -12,6 +12,15 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.38: just Snowtopia
+- **The name** is Snowtopia. (No more "Snowball Showdown", anywhere.)
+- **A proper front door**: a new logo (snow-topped letters with a gold star), a new app icon (Jingle, snowball ready), and a title screen that's a real scene: the whole gang in the square on a clear night, the Great Tree lit up behind them. They wave, hop, look at you, and now and then one of them throws a snowball at the glass. Whoever you play as stands at the front, in their own hat and scarf. The loading screen is the same picture, so the game seems to wake up.
+- **The app looks like one thing**: our own copy of the font (it used to fall back to a plain one inside Claude and offline), real portraits for the characters, colourful menu tiles, proper switches and sliders, better light in the character picker.
+- **Building is easy**: pick a whole thing, look where you want it, tap once. **Steps** size themselves to whatever tall thing you're facing, **Bridge** reaches across the gap, **Bouncer** throws you six metres up, **Fort** goes up all round you, plus Snowman and the old single Blocks. Everything's drawn in blue before you tap, builds itself a step at a time with a little tune, and Undo takes it down. Snow is free, except in battles.
+- **Somewhere to build to**: ten **sky-high presents**, each on top of something too tall to jump on, under a beam of gold light. Walk up to one and the steps are already sketched in, with a button. Three need a bridge as well. Three presents: a title. Six: a scarf. All ten: the Golden Builder Helmet. Tinker Tock's quest is now about them.
+- **The build bar fits every phone**, checked on nine sizes. On an upright phone the thumb pads move up out of its way.
+- Fixed: scarves went through round tummies and left a loose white bit in mid-air (they hang properly on everybody now); Sprinkles' nose was a plain white disc at night; no outside website is asked for anything any more.
+
 ## Done in v0.37: "Mind the Gap" (the Whoosh)
 - **The Whoosh, the penguins' underground**: a hole in the ice in six places (the Village, the Summit, Aurora Lake, the Forest, the Hamlet and the Keep), all joined up underneath by five and a half kilometres of ice slides. Hop in at any of them, slide on your behind (penguins go on their bellies), and the steam at the bottom blows you out of another one. A ride is about forty seconds.
 - **You choose the way**: every ride splits twice, and you lean left or right where it does; signs say what's down each. Any hole leads to any of four others.

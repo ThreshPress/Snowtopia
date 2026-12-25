@@ -46,7 +46,7 @@ let p = await page({ width: 844, height: 390 });
 await p.goto(`http://localhost:${PORT}/?test`);
 await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, 'app-loading.png') });
 ok('loading screen: the logo over the picture of the gang, and nothing says Showdown any more', await p.evaluate(() => !!document.querySelector('#loading .logo-art') && /title-wide\.jpg/.test(getComputedStyle(document.querySelector('#loading')).backgroundImage) && document.title === 'Snowtopia' && !/showdown/i.test(document.documentElement.outerHTML)));
-ok('our own copy of the font, and no other site asked for anything', (await get('/fonts/fredoka.woff2')).t === 'font/woff2' && !/googleapis/.test(home));
+const font = await get('/fonts/fredoka.woff2'); ok('our own copy of the font, and no other site asked for anything', font.t === 'font/woff2' && !/googleapis/.test(home), font.t);
 await p.waitForSelector('#b-play', { timeout: 60000 });
 const before = await p.evaluate(() => !document.querySelector('#b-install').classList.contains('hidden'));
 // Chrome offers to install

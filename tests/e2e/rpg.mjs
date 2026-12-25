@@ -168,7 +168,7 @@ await p.waitForTimeout(400); await shot('beam');
 // bounty progress through the server
 const bty = await p.evaluate(async () => {
   const g = window.__snowtopia.game, room = g.transport.room, me = room.players.get(g.me.id);
-  const k = me.bounty.ids[0];
+  const k = me.bounty.ids.find((q) => !me.bounty.done.includes(q)); // (one that isn't done yet: the Imp Chief may have been one of today's)
   const coins0 = me.coins;
   for (let i = 0; i < 40 && !me.bounty.done.includes(k); i++) room.bountyEvent(me, k); // (whatever today's first one needs)
   await new Promise((r) => setTimeout(r, 300));

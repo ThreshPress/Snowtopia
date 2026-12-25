@@ -12,7 +12,7 @@ export class SkyGifts {
   left() { const col = this.g.profile.data.collected || []; return (this.g.L.sky || []).filter((s) => !col.includes(s.id)); }
   update(dt) {
     const g = this.g, me = g.me; if (!me || !me.m || g.mode.id !== 'freeRoam') return; const m = me.m;
-    if (me.building || me.frozen || g.rails || m.y > 900 || !g.world_view) { this.drop(!!me.building); return; }
+    if (me.building || me.frozen || g.rails || m.y > 900 || g.interiorAt(m.x, m.z, m.y)) { this.drop(!!me.building); return; }
     this.t -= dt; if (this.t > 0) return; this.t = 0.16;
     const s = this.nearest(m); if (!s) { this.drop(); return; }
     // already got a way up? (yours or anybody's) Then there's nothing to build
@@ -40,8 +40,9 @@ export class SkyGifts {
   drop(quiet) { this.plan = null; if (this.shown) { this.shown = false; if (!quiet) this.g.batch.preview(null); } }
   glow(t) { if (this.shown) { const k = 0.85 + Math.sin(t * 4) * 0.15; this.g.ghostMat.tint = [0.62 * k, 1.05 * k, 1.5 * k]; } }
   prompts(opts) {
-    if (!this.plan) return; const P = this.plan, steps = this.kind === 'steps';
-    opts.push({ d: 0.9, label: steps ? 'Build steps up!' : 'Build a bridge!', icon: steps ? 'bSteps' : 'bBridge', act: () => this.build(P) });
+    if (!this.plan) return; // (anything else you could do right here comes first)
+    const P = this.plan, steps = this.kind === 'steps';
+    opts.push({ d: 4.5, label: steps ? 'Build steps up!' : 'Build a bridge!', icon: steps ? 'bSteps' : 'bBridge', act: () => this.build(P) });
   }
   build(P) {
     const g = this.g, m = g.me.m, r = (v) => Math.round(v * 100) / 100; this.drop(); this.t = 1.4;

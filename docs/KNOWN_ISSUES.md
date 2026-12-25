@@ -1,5 +1,9 @@
-# Known issues and limits (v0.37)
+# Known issues and limits (v0.38)
 
+- **The new title screen and building haven't been tried on a real phone or iPad** (v0.38), only in desktop Chrome at phone sizes. The title scene costs about as much to draw as the village.
+- **Steps go to the first tall thing in front of you** (v0.38). If two are close together, turn a little to choose. Steps reach 9 m; higher than that takes two flights, or a bridge.
+- **An installed app keeps its old icon until the phone refreshes it** (v0.38). Removing it and adding it again does it straight away; your progress stays (it's kept by the browser, not the icon).
+- **A world full of long staircases costs more to draw** (v0.38): forty of them side by side is about as heavy as the village itself. A world keeps its newest 120 pieces.
 - **The Whoosh hasn't been tried on a real phone or iPad** (v0.37). In a desktop browser at phone size it costs a third to a half of what the village does to draw, but the steering was tuned with a scripted thumb. The ice is made just ahead of you while you slide; on a slow phone that could show as a tiny hitch.
 - **The slides aren't really under the places they're named after** (v0.37), they're near enough to look right on the map. They're in a space of their own, so nothing up top can be seen or heard from inside.
 - **No turning back** (v0.37): once you're in, the only way is down (the whole ride is under a minute). On a very slow device a ride slows down with the frames.

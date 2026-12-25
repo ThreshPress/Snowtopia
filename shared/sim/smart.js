@@ -50,10 +50,10 @@ export function clearSpots(L) {
 }
 
 // the highest place you could stand at (x, z), up to `max`
-const Q = [];
-export function standAt(world, x, z, max = Infinity) {
+const Q = [], thin = (c) => (c.t === 'c' ? c.r < 0.85 && c.piece !== 'snowman' : Math.min(c.hw, c.hd) < 0.3 && !c.para);
+export function standAt(world, x, z, max = Infinity, wide = false) { // (wide: not on top of a tree or a lamp post)
   let y = world.T.heightAt(x, z), col = null;
-  for (const c of world.query(x, z, 0.05, Q)) { if (c.roof || c.ceiling || c.npc || c.soft) continue; const t = topAt(c, x, z, 0); if (t > y && t <= max) { y = t; col = c; } }
+  for (const c of world.query(x, z, 0.05, Q)) { if (c.roof || c.ceiling || c.npc || c.soft || (wide && thin(c))) continue; const t = topAt(c, x, z, 0); if (t > y && t <= max) { y = t; col = c; } }
   return { y, col };
 }
 
@@ -105,6 +105,12 @@ export function checkSmart(world, k, s, ctx = {}) {
 function lineDist(ox, oz, dx, dz, len) { const u = clamp(ox * dx + oz * dz, 0, len); return Math.hypot(ox - dx * u, oz - dz * u); }
 
 // ---- where does it go?
+// can you get to the bottom step? (there has to be room for a person in front of it)
+function foot(world, s) {
+  const [dx, dz] = dir(s.r), x = s.x - dx * 0.75, z = s.z - dz * 0.75;
+  for (const c of world.query(x, z, 0.6, [])) { if (c.roof || (c.t === 'r' ? Math.max(c.y1a, c.y1b) : c.y1) < s.y + 0.6 || c.y0 > s.y + 1.5) continue; if (pushCircle(c, x, z, 0.45)) return false; }
+  return Math.abs(standAt(world, x, z, s.y + 0.9).y - s.y) < 1.1;
+}
 // Steps: look along the way you're facing for the first place that's higher than you can hop, and run a flight up to
 // it: straight at it if there's room, along the wall if not. Nothing up there? Then a flight of its own, going up.
 export function planSteps(world, me, yaw, ctx = {}, want = null) {
@@ -119,7 +125,7 @@ export function planSteps(world, me, yaw, ctx = {}, want = null) {
     if (want) hit = want;
     else for (let s = 0.7, py = me.y; s < SM.look; s += 0.2) {
       const x = me.x + dx * s, z = me.z + dz * s, q = standAt(world, x, z, me.y + 30); if (!q.col) { py = q.y; continue; }
-      const thin = q.col.t === 'c' ? q.col.r < 0.85 : Math.min(q.col.hw, q.col.hd) < 0.3 && !q.col.para; if (thin || q.col.piece === 'steps') continue;
+      if (thin(q.col) || q.col.piece === 'steps') continue;
       if (q.y - Math.max(me.y, py) >= SM.minRise) { hit = { x, z, y: q.y, col: q.col, px: x - dx * 0.4, pz: z - dz * 0.4 }; break; } py = q.y;
     }
     if (!hit) continue;
@@ -132,13 +138,17 @@ export function planSteps(world, me, yaw, ctx = {}, want = null) {
     let ex = hit.x - nx * 0.5, ez = hit.z - nz * 0.5, ey = hit.y; for (let i = 0; i < 40; i++) { const qx = ex + nx * 0.06, qz = ez + nz * 0.06, q = standAt(world, qx, qz, hit.y + 1.2); if (q.y < hit.y - 0.7) break; ex = qx; ez = qz; ey = q.y; }
     if (ey - me.y > SM.maxRise + 0.3) { why = why || "That's too high for one flight"; continue; }
     const tx = nz, tz = -nx, into = Math.atan2(-nx, -nz);
+    if (hit.col.t === 'c') for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) { // (round things: straight at the middle, from a little further round if need be)
+      const c = Math.cos(q), s = Math.sin(q), mx = nx * c + nz * s, mz = nz * c - nx * s, R = hit.col.r - 0.03; tries.push([hit.col.x + mx * R, hit.col.z + mz * R, ey, Math.atan2(-mx, -mz)]);
+    } else {
     for (const v of [0, 0.8, -0.8, 1.6, -1.6, 2.6, -2.6, 3.8, -3.8]) { // straight at it, sliding along the wall till it fits
-      const qx = ex + tx * v, qz = ez + tz * v, q = standAt(world, qx - nx * 0.15, qz - nz * 0.15, ey + 1); if (Math.abs(q.y - ey) > 0.5) continue; tries.push([qx, qz, q.y, into, Math.abs(v)]);
+      const qx = ex + tx * v, qz = ez + tz * v, q = standAt(world, qx - nx * 0.15, qz - nz * 0.15, ey + 1); if (Math.abs(q.y - ey) > 0.5) continue; tries.push([qx, qz, q.y, into]);
     }
     for (const sg of [1, -1]) for (const v of [0, 1.5, -1.5, 3, -3]) { // or along it, to one side
-      const qx = ex + tx * v + nx * (SM.stepW / 2 + 0.04), qz = ez + tz * v + nz * (SM.stepW / 2 + 0.04), q = standAt(world, ex + tx * v - nx * 0.15 - tx * sg * 0.5, ez + tz * v - nz * 0.15 - tz * sg * 0.5, ey + 1); if (Math.abs(q.y - ey) > 0.5) continue; tries.push([qx, qz, q.y, Math.atan2(tx * sg, tz * sg), 4 + Math.abs(v)]);
+      const qx = ex + tx * v + nx * (SM.stepW / 2 + 0.04), qz = ez + tz * v + nz * (SM.stepW / 2 + 0.04), q = standAt(world, ex + tx * v - nx * 0.15 - tx * sg * 0.5, ez + tz * v - nz * 0.15 - tz * sg * 0.5, ey + 1); if (Math.abs(q.y - ey) > 0.5) continue; tries.push([qx, qz, q.y, Math.atan2(tx * sg, tz * sg)]);
     }
-    for (const [qx, qz, qy, r] of tries) { const s = flight(qx, qz, qy, r); if (!s) continue; const c = checkSmart(world, 'steps', s, ctx); if (c.ok) return { ok: true, ...s, to: [qx, qy, qz] }; why = why || c.reason; }
+    }
+    for (const [qx, qz, qy, r] of tries) { const s = flight(qx, qz, qy, r); if (!s || !foot(world, s)) continue; const c = checkSmart(world, 'steps', s, ctx); if (c.ok) return { ok: true, ...s, to: [qx, qy, qz] }; why = why || c.reason; }
     tries.length = 0;
   }
   if (want) return { ok: false, reason: why || "It won't fit there" };
@@ -156,10 +166,12 @@ function depth(world, x, y, z, dx, dz, n) { let lo = y; for (let u = 0; u <= n *
 export function planBridge(world, me, yaw, ctx = {}) {
   let why = 'Stand at the edge of a gap and look across';
   for (const off of [0, 0.09, -0.09, 0.2, -0.2, 0.34, -0.34]) {
-    const r = yaw + off, [dx, dz] = dir(r), at = (s) => standAt(world, me.x + dx * s, me.z + dz * s, me.y + 1.9).y; let e = -1, y0 = me.y;
-    for (let s = 0; s <= 4.5; s += 0.15) { const h = at(s); if (h < y0 - 0.9) { e = s; break; } if (Math.abs(h - y0) < 0.6) y0 = h; }
+    const r = yaw + off, [dx, dz] = dir(r), at = (s) => standAt(world, me.x + dx * s, me.z + dz * s, me.y + 2.5, true).y; let e = -1, y0 = me.y;
+    for (let s = 0; s <= 4.5; s += 0.15) { // (a gentle slope is still the ground you're on; anything steeper is the edge)
+      const h = at(s); if (h > y0 - 0.06 && h < y0 + 0.6) y0 = h; else if (h < y0 - 0.35 && at(s + 1.5) < y0 - 0.9) { e = s; break; } else if (h < y0 - 0.35) y0 = h;
+    }
     if (e < 0) continue;
-    let far = -1, yf = 0; for (let s = e + SM.minGap; s <= SM.maxSpan + e; s += 0.15) { const h = at(s), h2 = at(s + 0.7); if (h - y0 > Math.min(1.9, (s - e) * SM.tilt) || h < y0 - Math.min(2.6, (s - e) * SM.tilt) || Math.abs(h2 - h) > 0.6) continue; far = s; yf = h; break; }
+    let far = -1, yf = 0; for (let s = e + SM.minGap; s <= SM.maxSpan + e; s += 0.15) { const h = at(s), h2 = at(s + 0.7); if (h - y0 > Math.min(2.6, (s - e) * SM.tilt) || h < y0 - Math.min(2.6, (s - e) * SM.tilt) || Math.abs(h2 - h) > 0.6) continue; far = s; yf = h; break; }
     if (far < 0) { why = "There's nothing to land on over there"; continue; }
     const s0 = Math.max(0, e - 0.45), n = Math.ceil((far + 0.45 - s0) / SM.slab), q = { k: 'bridge', x: r2(me.x + dx * s0), y: r2(y0 + 0.02), z: r2(me.z + dz * s0), r: r2(r), a: n, b: Math.round((yf - y0) * 10) }, c = checkSmart(world, 'bridge', q, ctx);
     if (c.ok) return { ok: true, ...q, to: [me.x + dx * far, yf, me.z + dz * far] }; why = c.reason;

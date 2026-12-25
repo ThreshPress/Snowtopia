@@ -5,7 +5,7 @@
 //   h: how tall the stack is (a double jump gets about 4.5 m), v: 0 giant sweets, 1 giant snowballs, 2 rock
 export const STACK_R = 1.7;
 export const SKY = [
-  { id: 'sky_shop', name: 'the Toy Shop sweets', x: 40.5, z: 13, h: 6.0, v: 0 },
+  { id: 'sky_belfry', name: 'the Belfry sweets', x: 20, z: -27, h: 6.2, v: 0 },
   { id: 'sky_path', name: 'the Forest Road snowballs', x: -46, z: -14.5, h: 6.6, v: 1 },
   { id: 'sky_forest', name: 'the Two Towers', x: -62, z: -38, h: 10.2, v: 2, via: { x: -52.5, z: -40.5, h: 7.8, v: 2 } },
   { id: 'sky_pines', name: 'the Deep Pines sweets', x: -98, z: 48, h: 7.8, v: 0 },

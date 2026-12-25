@@ -36,10 +36,10 @@ test('every sky-high present: too high to jump, but steps (and a bridge where th
     { const m = newMover(first.x + 4, T.heightAt(first.x + 4, first.z), first.z); walk(W, m, first.x, first.z, 6, 0.5, true); assert.ok(m.y < first.top - 0.5, s.id + ': you can just jump up there'); }
     let done = 0;
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2, me = at(first.x + Math.sin(a) * 8.5, first.z + Math.cos(a) * 8.5), P = planSteps(W, me, a + Math.PI, { me, L, players: [] }); if (!P.ok || !P.to) continue;
+      const a = (i / 8) * Math.PI * 2 + 0.2, me = at(first.x + Math.sin(a) * 8.5, first.z + Math.cos(a) * 8.5), P = planSteps(W, me, a + Math.PI, { me, L, players: [] }); if (!P.ok || !P.to || Math.hypot(P.to[0] - first.x, P.to[2] - first.z) > 3) continue; // (from there it's a roof in between that you're facing)
       const cols = [W.addDynamic(smartCollider('steps', P.x, P.y, P.z, P.r, P.a, P.b))], m = newMover(P.x - Math.sin(P.r) * 0.8, T.heightAt(P.x, P.z) + 0.4, P.z - Math.cos(P.r) * 0.8), run = P.a * SM.run;
       walk(W, m, P.x + Math.sin(P.r) * run, P.z + Math.cos(P.r) * run, 5); walk(W, m, first.x, first.z, 3); assert.ok(Math.abs(m.y - first.top) < 0.1, `${s.id} from ${i}: got to ${m.y.toFixed(1)}, not ${first.top.toFixed(1)}`);
-      if (s.via) { const B = planBridge(W, m, Math.atan2(s.x - m.x, s.z - m.z), { me: m, L, players: [] }); assert.ok(B.ok, s.id + ': no bridge: ' + B.reason); cols.push(W.addDynamic(smartCollider('bridge', B.x, B.y, B.z, B.r, B.a, B.b))); walk(W, m, s.x, s.z, 6); assert.ok(Math.abs(m.y - s.top) < 0.1 && Math.hypot(m.x - s.x, m.z - s.z) < 0.6, s.id + ': fell off the bridge'); }
+      if (s.via) { const B = planBridge(W, m, Math.atan2(s.x - m.x, s.z - m.z), { me: m, L, players: [] }); assert.ok(B.ok, s.id + ': no bridge: ' + B.reason); cols.push(W.addDynamic(smartCollider('bridge', B.x, B.y, B.z, B.r, B.a, B.b))); walk(W, m, s.x, s.z, 6); assert.ok(Math.abs(m.y - s.top) < 0.1 && Math.hypot(m.x - s.x, m.z - s.z) < 0.6, `${s.id} from ${i}: fell off the bridge: ${JSON.stringify([m.x, m.y, m.z, s.top, B])}`); }
       for (const c of cols) W.removeDynamic(c.id); done++;
     }
     assert.ok(done >= 6, `${s.id}: only from ${done} of 8 sides`);

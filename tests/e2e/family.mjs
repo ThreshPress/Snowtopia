@@ -92,8 +92,8 @@ async function waitSel(pg, sel, name) { try { await pg.waitForSelector(sel, { ti
 
 // ================= on this device =================
 const p = await phone('&solo');
-const title = await g(p, () => ({ play: !!document.querySelector('#b-play'), join: !!document.querySelector('#b-join'), chip: !!document.querySelector('#pc'), gear: !!document.querySelector('#b-settings'), modes: document.querySelectorAll('.mode').length, buttons: document.querySelectorAll('#title .btn').length, char: window.__snowtopia.profile.data.char }));
-ok('title: one big Play button, a small Join family link, your character and a gear; no list of modes', title.play && title.join && title.chip && title.gear && title.modes === 0 && title.buttons === 1, JSON.stringify(title));
+const title = await g(p, () => ({ play: !!document.querySelector('#b-play'), join: !!document.querySelector('#b-join'), chip: !!document.querySelector('#pc'), gear: !!document.querySelector('#b-settings'), modes: document.querySelectorAll('.mode').length, buttons: document.querySelectorAll('#title .btn').length, big: document.querySelector('#b-play').offsetWidth, char: window.__snowtopia.profile.data.char }));
+ok('title: one big Play button, a small Join family link, your character and a gear; no list of modes', title.play && title.join && title.chip && title.gear && title.modes === 0 && title.buttons === 0 && title.big > 300, JSON.stringify(title));
 await p.tap('#b-play');
 await inGame(p, 'freeRoam');
 await p.waitForTimeout(800);

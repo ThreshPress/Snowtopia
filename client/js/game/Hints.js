@@ -87,7 +87,7 @@ export const STEP_HINTS = {
   'star:0': ['Star shards shine through the snow. There are five of them, and everybody\'s finds count.', 'The gold marker goes to the nearest one. Walk into it to pick it up.'],
   'star:1': ['Back to the middle of the village, right under the Great Tree. Then {do:Light the Great Tree!}'],
   'flakes:0': ['Golden snowflakes hide up on roofs, behind waterfalls and round corners. Look for a gold glow.', 'Can\'t reach one? {build}, look up at the roof it\'s on, and build steps.'],
-  'builder:0': ['The golden presents are up on tall stacks, with a beam of light over them. The nearest one\'s by the Toy Shop.', 'Walk right up to the stack. When you see glowing steps, {do:Build steps up!} Then up you go.'],
+  'builder:0': ['The golden presents are up on tall stacks, with a beam of light over them. The nearest one\'s by the Belfry, right in the village.', 'Walk right up to the stack. When you see glowing steps, {do:Build steps up!} Then up you go.'],
   'builder:1': ['{build}, pick the snowman, and put it down wherever you like.', 'If the bar goes red, turn a little or step back.'],
   'builder:2': ['Follow the gold marker to the nearest one. You can see their beams of light from miles away.', 'Two stacks next to each other? Steps up the short one first, then {do:Build a bridge!}'],
   'icebound:0': ['The frosted door is at the back of Santa\'s Toy Works. Tinsel\'s standing right by it.', 'Go into the Toy Works, up to the frosted door, then {do:Go down to the machine floor}.'],

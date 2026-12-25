@@ -107,7 +107,7 @@ export const QUESTS = {
     id: 'builder', name: 'Snow Architect', giver: 'tinker', requires: 'welcome',
     intro: ['Santa\'s sleigh went over a bump on the way in, and ten golden presents fell out the back!', 'And where did they land? On top of the ten tallest, silliest things in Snowtopia. Far too high to jump.', 'But snow is just steps that haven\'t been built yet! Walk up to a stack and build yourself a way up.'],
     steps: [
-      { type: 'sky', count: 1, text: 'Build your way up to a sky-high present', nag: ['See the gold light over by the Toy Shop? Stand at the bottom, and build!'] },
+      { type: 'sky', count: 1, text: 'Build your way up to a sky-high present', nag: ['See the gold light by the Belfry? Stand at the bottom, and build!'] },
       { type: 'build', piece: 'snowman', count: 1, text: 'Build a snowman to celebrate' },
       { type: 'sky', count: 3, text: 'Reach three sky-high presents' },
       { type: 'talk', npc: 'tinker', text: 'Show Tinker Tock' },
