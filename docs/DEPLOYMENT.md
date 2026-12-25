@@ -58,5 +58,7 @@ The installed web app is the app. To list it in Google Play, [PWABuilder](https:
 ## The logo and icons
 `python3 tools/brand.py` draws the logo, icon and link-preview art as SVG (`assets/brand/`) and writes the title screen's copy (`client/js/ui/brand.js`) and the loading screen's (in `client/index.html`). `node tools/brand-png.mjs` renders the PNG icons in `client/icons/` (needs Playwright). `assets/brand/icon-1024.png` is the large icon for store listings.
 
+Phones only fetch an installed app's icon again when its **address** changes (Chrome 144 and later never compares the pictures), so each icon's address ends in a stamp made from the picture (`icons/icon-192.png?v=3e25b6e6`). `brand-png.mjs` updates the stamps in the manifest, the page and the service worker; `node tools/stamp-icons.mjs` does only that, and `tests/icons.test.js` fails if one is out of date. On Android a new icon arrives as "Review app update" in Chrome's menu. iPhones and iPads never change the icon of an installed web app: remove it and add it again (Settings, Move my progress first).
+
 ## Single-file build (optional)
 `npm i -D esbuild && npm run build:single` writes `dist/snowtopia.html`, a self-contained solo/offline version (no server, so no family worlds).

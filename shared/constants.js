@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.38.0';
+export const VERSION = '0.38.1';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // world spans -150..150 on X and Z

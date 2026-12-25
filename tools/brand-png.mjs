@@ -19,9 +19,9 @@ const jobs = [
   ['icon.svg', 'client/icons/icon-512.png', 512, 512, true],
   ['icon-full.svg', 'client/icons/icon-maskable-192.png', 192, 192, false],
   ['icon-full.svg', 'client/icons/icon-maskable-512.png', 512, 512, false],
-  ['icon-full.svg', 'client/icons/apple-touch-icon.png', 180, 180, false],
+  ['icon-ios.svg', 'client/icons/apple-touch-icon.png', 180, 180, false],
   ['favicon.svg', 'client/icons/favicon-32.png', 32, 32, true],
-  ['icon-full.svg', 'assets/brand/icon-1024.png', 1024, 1024, false],
+  ['icon-ios.svg', 'assets/brand/icon-1024.png', 1024, 1024, false],
   ...(process.argv.includes('--icons') ? [] : [
     ['logo.svg', 'assets/brand/logo.png', 1600, 0, true],
     ['social.svg', 'assets/brand/social.png', 1200, 630, false],
@@ -46,3 +46,5 @@ if (fs.existsSync(path.join(ROOT, 'assets/brand/social.png'))) {
 }
 console.log('copied client/icons/favicon.svg');
 await b.close();
+// new pictures need new addresses, or phones keep the old icon
+(await import('node:child_process')).execFileSync(process.execPath, [path.join(ROOT, 'tools/stamp-icons.mjs')], { stdio: 'inherit' });

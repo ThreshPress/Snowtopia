@@ -147,14 +147,32 @@ def sky(p, size=1024):
 <circle cx="520" cy="470" r="470" fill="url(#{p}w)"/>
 """ + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff" fill-opacity="{o}"/>' for x,y,r,o in dots)
 
-def icon_svg(full):
-    """The app icon: Jingle, arm back, snowball ready. full: the whole square is painted (the phone rounds it)."""
-    w, h = HERO.size; W = 880 if full else 1010; H = W * h / w
-    x, y = 512 - W * 0.505, (78 if full else 12)
-    clip = '' if full else '<clipPath id="cl"><rect width="1024" height="1024" rx="228"/></clipPath>'
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>{clip}</defs><g{'' if full else ' clip-path="url(#cl)"'}>{sky('i')}
-<image href="{png64(HERO)}" x="{x:.0f}" y="{y:.0f}" width="{W:.0f}" height="{H:.0f}" filter="url(#id)"/>
-<path d="M-20 948C180 880 360 930 540 926 720 922 860 872 1050 910L1050 1050-20 1050Z" fill="#cfe2fb"/><path d="M-20 980C200 930 420 976 620 962 800 950 920 930 1050 952L1050 1050-20 1050Z" fill="#fff"/></g></svg>"""
+def icon_ball(p):
+    """The snowball in Jingle's hand, painted over the cut-out's plain one (units: the cut-out's own pixels)."""
+    r = 172; x, y = 168, 474
+    # patted together by hand: a slightly lumpy edge, and real snow's fine lumps, lit from the top left
+    edge = 'M' + 'L'.join(f'{math.cos(t)*q:.1f} {math.sin(t)*q:.1f}' for t, q in [(i*math.pi/90, r*(1 + .014*math.sin(5*i*math.pi/90 + .6) + .010*math.sin(9*i*math.pi/90 + 2))) for i in range(180)]) + 'Z'
+    return f"""<g transform="translate({x} {y})"><clipPath id="{p}bc"><path d="{edge}"/></clipPath><path d="{edge}" fill="url(#{p}sb)"/>
+<g clip-path="url(#{p}bc)"><rect x="-190" y="-190" width="380" height="380" filter="url(#{p}sf)" style="mix-blend-mode:multiply" opacity=".42"/></g></g>"""
+
+def icon_svg(kind):
+    """The app icon: Jingle, snowball ready, as big as the shape allows. kind: 'round' has its own rounded corners,
+    'ios' is the same picture to the edges (iPhones round it themselves), 'mask' keeps everything that matters inside
+    the circle Android may cut it to."""
+    w, h = HERO.size; W, x, y, turn = {'round': (1090, 46, -14, -5), 'ios': (1090, 46, -14, -5), 'mask': (880, 112, 104, -5)}[kind]
+    k = W / w; clip = '<clipPath id="cl"><rect width="1024" height="1024" rx="228"/></clipPath>' if kind == 'round' else ''
+    # (the round cut shows more of the right arm, so the snow drifts up over the mitten there)
+    back, front = ('M-20 930C150 862 330 902 520 912 690 916 800 838 1050 806', 'M-20 958C190 900 400 952 610 940 780 930 860 862 1050 838') if kind == 'mask' else ('M-20 930C150 862 330 902 520 912 720 922 860 858 1050 890', 'M-20 958C190 900 400 952 610 940 800 930 920 900 1050 926')
+    rays = ''.join(f'<path d="M512 470L{512+math.cos(a-.095)*1100:.0f} {470+math.sin(a-.095)*1100:.0f}L{512+math.cos(a+.095)*1100:.0f} {470+math.sin(a+.095)*1100:.0f}Z"/>' for a in [i*math.pi/8+.1 for i in range(16)])
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>{clip}
+<radialGradient id="isb" cx=".36" cy=".3" r=".82"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f1f7ff"/><stop offset=".82" stop-color="#bfd6fb"/><stop offset="1" stop-color="#8fb0ee"/></radialGradient>
+<radialGradient id="iry" gradientUnits="userSpaceOnUse" cx="512" cy="470" r="720"><stop offset=".2" stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="isf" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".017" numOctaves="2" seed="7" result="n"/><feDiffuseLighting in="n" surfaceScale="13" diffuseConstant="1.27" lighting-color="#dce8ff"><feDistantLight azimuth="228" elevation="52"/></feDiffuseLighting></filter>
+<linearGradient id="isn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c4dafb"/></linearGradient>
+<filter id="irim" x="-12%" y="-12%" width="124%" height="124%"><feMorphology in="SourceAlpha" operator="dilate" radius="11" result="f"/><feGaussianBlur in="f" stdDeviation="2.2" result="g"/><feComponentTransfer in="g" result="h"><feFuncA type="linear" slope="3" intercept="-1"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="h" operator="in" result="r"/><feDropShadow in="r" dx="0" dy="14" stdDeviation="17" flood-color="#0b0f45" flood-opacity=".6" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g{' clip-path="url(#cl)"' if clip else ''}>{sky('i')}<g fill="url(#iry)">{rays}</g>
+<g filter="url(#irim)"><g transform="rotate({turn} 512 560) translate({x} {y}) scale({k:.4f})"><image href="{png64(HERO)}" width="{w}" height="{h}"/>{icon_ball('i')}</g></g>
+<path d="{back}L1050 1060-20 1060Z" fill="#a9c8f6"/><path d="{front}L1050 1060-20 1060Z" fill="url(#isn)"/></g></svg>"""
 
 def favicon_svg():
     """Browser tabs: only the face, as big as it goes."""
@@ -174,7 +192,7 @@ def write(name, s):
 
 if __name__ == '__main__':
     write('logo.svg', svg('red', 'w', 'wide')); write('logo-stack.svg', svg('red', 't', 'stack'))
-    write('icon.svg', icon_svg(False)); write('icon-full.svg', icon_svg(True)); write('favicon.svg', favicon_svg())
+    write('icon.svg', icon_svg('round')); write('icon-ios.svg', icon_svg('ios')); write('icon-full.svg', icon_svg('mask')); write('favicon.svg', favicon_svg())
     if os.path.exists(os.path.join(OUT_DIR, 'keyart-wide.jpg')): write('social.svg', social_svg())
     # the copies the game draws (inlined, so the one-file version has them too); the loading screen has its own ids
     art = lambda s, cls: s.replace('<svg ', f'<svg class="logo-art {cls}" aria-hidden="true" focusable="false" ', 1)
