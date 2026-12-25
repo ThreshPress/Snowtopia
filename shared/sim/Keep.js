@@ -7,7 +7,7 @@
 //   out: {t:'keepq'} (send me yours), {t:'keep', w} (the latest copy), {t:'home', ...} (the cabin changed)
 // A copy is one line with no quotes in it: number|owned items|items in place|pieces (kind,x,y,z,quarter turns)
 import { BUILD_PIECES, BUILD_ORDER } from '../content/items.js';
-import { checkPlace, snapXZ, snapRot } from './build.js';
+import { checkPlace, snapRot, onGrid } from './build.js';
 import { SMART, checkSmart } from './smart.js';
 import { HOME_SPOTS, HOME_ITEMS, homeDefault } from '../content/home.js';
 import { toWorld } from '../world/interiors.js';
@@ -25,7 +25,7 @@ export class Keep {
   text() {
     const D = homeDefault(), q = Math.PI / 2;
     return [this.rev, [...this.own].join(), Object.entries(this.put).filter(([s, i]) => D[s] !== i).map(([, i]) => i).join(),
-      this.builds().slice(-KEEP.max).map((e) => [BUILD_ORDER.indexOf(e.piece), r2(e.x), r2(e.y), r2(e.z), ...(SMART[e.piece] ? [Math.round(e.r * 100), e.a | 0, e.b | 0] : [Math.round(e.r / q) & 3])].join()).join(';')].join('|');
+      this.builds().slice(-KEEP.max).map((e) => [BUILD_ORDER.indexOf(e.piece), r2(e.x), r2(e.y), r2(e.z), ...(SMART[e.piece] ? [Math.round(e.r * 100), e.a | 0, e.b | 0] : Math.abs(e.r / q - Math.round(e.r / q)) < 0.01 ? [Math.round(e.r / q) & 3] : [0, Math.round(e.r * 1000)])].join()).join(';')].join('|');
   }
   // something changed: everyone's copy is brought up to date a moment later
   touch() { if (!this.on || this.loading) return; this.touched = true; if (this.t <= 0) this.t = KEEP.delay; }
@@ -50,15 +50,15 @@ export class Keep {
     for (const id of own.split(',')) if (HOME_ITEMS[id]) this.own.add(id);
     for (const id of put.split(',')) { const it = HOME_ITEMS[id]; if (it && (!it.price || this.own.has(id)) && !(this.touched && this.put[it.spot] !== homeDefault()[it.spot])) this.put[it.spot] = id; }
     if (!this.touched) for (const e of this.builds()) R.removeEnt(e.id, 'quiet');
-    let todo = pieces.split(';').slice(0, KEEP.max).map((s) => { const [k, x, y, z, q, a, b] = s.split(',').map(Number), kind = BUILD_ORDER[k]; return SMART[kind] ? { k: kind, x, y, z, r: r2((q || 0) / 100), a: a | 0, b: b | 0 } : { k: kind, x, y, z, r: snapRot(q * Math.PI / 2) }; })
+    let todo = pieces.split(';').slice(0, KEEP.max).map((s) => { const [k, x, y, z, q, a, b] = s.split(',').map(Number), kind = BUILD_ORDER[k]; return SMART[kind] ? { k: kind, x, y, z, r: r2((q || 0) / 100), a: a | 0, b: b | 0 } : { k: kind, x, y, z, r: a ? a / 1000 : snapRot(q * Math.PI / 2) }; })
       .filter((b) => BUILD_PIECES[b.k] && [b.x, b.y, b.z].every(Number.isFinite) && Math.abs(b.x) < 150 && Math.abs(b.z) < 150 && b.y > -30 && b.y < 100)
-      .filter((b) => { if (SMART[b.k]) return true; const [x, z] = snapXZ(b.k, b.x, b.z, b.r); return Math.hypot(x - b.x, z - b.z) < 0.05; }).sort((a, b) => a.y - b.y);
+      .filter((b) => { if (SMART[b.k]) return true; return Number.isFinite(b.r) && Math.abs(b.r) < 7; }).sort((a, b) => a.y - b.y);
     const ctx = { players: [...R.players.values()].filter((q) => q.connected && !q.imp).map((q) => q.m) };
     // (lowest first, and again for bridges that hang on a neighbour that goes in later)
     for (let pass = 0; pass < 5 && todo.length; pass++) {
       const left = [];
       for (const b of todo) {
-        const c = this.builds().length < KEEP.max ? (SMART[b.k] ? checkSmart(R.world, b.k, b, { ...ctx, L: R.L }) : checkPlace(R.world, b.k, b.x, b.y, b.z, b.r, ctx)) : { ok: false };
+        const c = this.builds().length < KEEP.max ? (SMART[b.k] ? checkSmart(R.world, b.k, b, { ...ctx, L: R.L }) : onGrid(R.world, b.k, b.x, b.z, b.r) ? checkPlace(R.world, b.k, b.x, b.y, b.z, b.r, ctx) : { ok: false }) : { ok: false }; // (off the grid only next to what it lines up with)
         if (c.ok) R.addEnt({ kind: 'build', piece: b.k, x: b.x, y: b.y, z: b.z, r: b.r, a: b.a | 0, b: b.b | 0, owner: '', hp: BUILD_PIECES[b.k].hp, ttl: 0, ground: !!c.ground }); else left.push(b);
       }
       if (left.length === todo.length) break; todo = left;

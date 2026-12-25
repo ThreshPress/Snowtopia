@@ -241,6 +241,8 @@ export const BUILD_PIECES = {
 export const BUILD_ORDER = ['block', 'wall', 'ramp', 'floor', 'snowman', 'steps', 'bridge', 'bouncer'];
 // what the build bar offers: whole things first, and the single pieces behind "Blocks"
 export const BUILD_MENU = ['steps', 'bridge', 'bouncer', 'fort', 'snowman', 'blocks'], BLOCK_MENU = ['block', 'wall', 'ramp', 'floor'];
+// in a battle: something to duck behind, nothing big (the Room checks)
+export const BATTLE_MENU = ['wall', 'block', 'ramp', 'floor'];
 export const FORT = { id: 'fort', name: 'Snow Fort', short: 'Fort', cost: 14 };
 export const MAX_SNOW = 30;
 

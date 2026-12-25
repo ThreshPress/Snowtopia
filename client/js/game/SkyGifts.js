@@ -4,7 +4,6 @@
 // one go; after that the hammer does the same thing anywhere.
 import { planSteps, planBridge } from '../../../shared/sim/smart.js';
 import { STACK_R } from '../../../shared/world/skygifts.js';
-import { smartParts } from './SnowParts.js';
 
 const NEAR = 10.5;
 export class SkyGifts {
@@ -25,7 +24,7 @@ export class SkyGifts {
     else { const d = Math.hypot(dx, dz) || 1, wall = g.world.query(to.x, to.z, 0.3, []).find((c) => c.t === 'c' && Math.abs(c.r - STACK_R) < 0.01), ex = to.x - dx / d * (STACK_R - 0.05), ez = to.z - dz / d * (STACK_R - 0.05); if (wall) P = planSteps(g.world, ctx.me, yaw, ctx, { x: ex, z: ez, y: to.top, col: wall, px: ex - dx / d * 0.4, pz: ez - dz / d * 0.4 }); }
     if (!P || !P.ok) { this.drop(); return; }
     this.plan = P; this.kind = s.kind; this.key = s.gift.id + s.kind; this.at = [m.x, m.z]; this.shown = true;
-    g.batch.preview([{ parts: smartParts(P.k, P.x, P.y, P.z, P.r, P.a, P.b) }]);
+    g.batch.preview([{ parts: g.batch.partsOf(P, P.k) }]);
   }
   // the stack you're at the bottom of (or on, if it's the lower of two)
   nearest(m) {

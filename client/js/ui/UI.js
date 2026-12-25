@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../../../shared/content/characters.js';
-import { LAUNCHERS, LAUNCHER_TIPS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, FORT, MAX_SNOW } from '../../../shared/content/items.js';
+import { LAUNCHERS, LAUNCHER_TIPS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, FORT, MAX_SNOW } from '../../../shared/content/items.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { showLetter, showEnd, flightCard } from './ending.js';
 import { QUESTS, questReady } from '../../../shared/content/quests.js';
@@ -532,20 +532,20 @@ export class UI {
   buildHint(text, flash) { if (flash && text) { this.bsay = { text, t: performance.now() + 1700 }; const e = this.h && this.h.hotbar.querySelector('.bb-say'); if (e) { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); } } }
   buildSay(game) {
     const e = this.h.hotbar.querySelector('.bb-say'); if (!e) return; const b = game.me.building, P = b.plan, touch = this.isTouch, tap = touch ? 'Tap' : 'Click', now = performance.now();
-    let t = '', bad = false; if (this.bsay && now < this.bsay.t) { t = this.bsay.text; bad = true; } else if (b.cheer && now < b.cheer[1]) t = b.cheer[0]; else if (b.why && !b.ok) { t = b.why; bad = true; }
-    else if (b.piece === 'steps') t = P && P.to ? `${tap} to build steps up there!` : P ? `Face something tall, or ${tap.toLowerCase()} for steps right here` : 'Look at somewhere high up';
-    else if (b.piece === 'bridge') t = P ? `${tap} to build across!` : 'Look across a gap'; else if (b.piece === 'bouncer') t = `${tap}, then jump on it. Boing!`; else if (b.piece === 'fort') t = `${tap} for a fort all round you`;
-    else if (b.piece === 'snowman') t = `${tap} to build a snowman`; else t = touch ? 'Aim, then tap. Hold for more' : 'Click to place, hold for more, X turns';
+    let t = '', bad = false; if (this.bsay && now < this.bsay.t) { t = this.bsay.text; bad = true; } else if (b.cheer && now < b.cheer[1]) t = b.cheer[0]; else if (!P && game.now < (b.restT || 0)) t = 'Up it goes!'; else if (b.why && !b.ok) { t = b.why; bad = true; }
+    else if (b.piece === 'steps') t = P && P.to ? `${tap} to build steps up there!` : P && P.on ? `${tap} again to carry on up!` : P ? `Face something tall, or ${tap.toLowerCase()} for steps right here` : 'Look at somewhere high up';
+    else if (b.piece === 'bridge') t = P && P.to ? `${tap} to build across!` : P ? `${tap}${P.on ? ' again to carry on out!' : ' to go out that way'}` : 'Look across a gap'; else if (b.piece === 'bouncer') t = `${tap}, then jump on it. Boing!`; else if (b.piece === 'fort') t = `${tap} for a fort all round you`;
+    else if (b.piece === 'snowman') t = `${tap} to build a snowman`; else t = b.last && b.last.by && b.last.by.piece ? `Clicks on here! ${tap}` : touch ? 'Aim, then tap. Hold for more' : 'Click to place, hold for more, X turns';
     if (e.textContent !== t) e.textContent = t; e.classList.toggle('bad', bad);
     if (game.mode.teams) { const n = this.h.hotbar.querySelector('.bb-snow'), v = Math.max(0, me_snow(game.me)) + ''; if (n && n.lastChild.textContent !== v) n.lastChild.textContent = v; }
   }
   // The build bar (v0.38): six whole things to build, big enough for a thumb, and a line that says what will happen
   buildBar(game) {
     const b = game.me.building, PI = { steps: 'bSteps', bridge: 'bBridge', bouncer: 'bBouncer', fort: 'bFort', snowman: 'pSnowman', blocks: 'pBlock', block: 'pBlock', wall: 'pWall', ramp: 'pRamp', floor: 'pFloor' }, name = (k) => (k === 'blocks' ? 'Blocks' : k === 'fort' ? FORT.short : BUILD_PIECES[k].short);
-    const list = b.blocks ? BLOCK_MENU : BUILD_MENU, key = 'build' + JSON.stringify([b.piece, b.blocks]); if (key === this.hotbarKey) return; this.hotbarKey = key;
-    const tile = (k, i) => `<button class="bbt bt-${k} ${b.piece === k ? 'sel' : ''}" data-b="${k}" aria-pressed="${b.piece === k}" aria-label="${name(k)}"><i>${icon(PI[k])}</i><span>${name(k)}</span><kbd>${i + 1 + (b.blocks ? 1 : 0)}</kbd></button>`;
-    this.h.hotbar.innerHTML = `<div class="bbar"><div class="bb-top">${game.mode.teams ? `<b class="bb-snow">${icon('snowflake')}<u></u></b>` : ''}<span class="bb-say" role="status"></span>${b.blocks ? `<button class="bb-x" data-b="turn">${icon('turn')}Turn</button>` : ''}<button class="bb-x" data-b="undo">${icon('undo')}Undo</button><button class="bb-x go" data-b="done">${icon('check')}Done</button></div>
-      <div class="bb-row">${b.blocks ? `<button class="bbt bt-back" data-b="back" aria-label="Back"><i>${icon('back')}</i><span>Back</span><kbd>1</kbd></button>` : ''}${list.map(tile).join('')}</div></div>`;
+    const war = game.mode.teams, list = war ? BATTLE_MENU : b.blocks ? BLOCK_MENU : BUILD_MENU, back = b.blocks && !war, key = 'build' + JSON.stringify([b.piece, b.blocks]); if (key === this.hotbarKey) return; this.hotbarKey = key;
+    const tile = (k, i) => `<button class="bbt bt-${k} ${b.piece === k ? 'sel' : ''}" data-b="${k}" aria-pressed="${b.piece === k}" aria-label="${name(k)}"><i>${icon(PI[k])}</i><span>${name(k)}</span><kbd>${i + 1 + (back ? 1 : 0)}</kbd></button>`;
+    this.h.hotbar.innerHTML = `<div class="bbar"><div class="bb-top">${game.mode.teams ? `<b class="bb-snow">${icon('snowflake')}<u></u></b>` : ''}<span class="bb-say" role="status"></span>${b.blocks || war ? `<button class="bb-x" data-b="turn">${icon('turn')}Turn</button>` : ''}<button class="bb-x" data-b="undo">${icon('undo')}Undo</button><button class="bb-x go" data-b="done">${icon('check')}Done</button></div>
+      <div class="bb-row">${back ? `<button class="bbt bt-back" data-b="back" aria-label="Back"><i>${icon('back')}</i><span>Back</span><kbd>1</kbd></button>` : ''}${list.map(tile).join('')}</div></div>`;
     this.h.hotbar.querySelectorAll('[data-b]').forEach((e) => press(e, () => { const k = e.dataset.b; if (k === 'done') game.toggleBuild(); else if (k === 'undo') game.undoBuild(); else if (k === 'turn') game.turnPiece(); else game.pickBuild(k); }));
     this.buildSay(game);
   }
@@ -1349,7 +1349,7 @@ export class UI {
       <p><b>Secret spots:</b> six hideouts are just too high to jump to (the Belfry, Owl's Nook, Crystal Hollow, the Toy Works rooftop, Aurora Perch, Starfall Plateau). Build steps up, or find the trick: a springboard (${this.isTouch ? 'swipe up' : 'press jump'} just as you land to bounce higher each time), a geyser that erupts every few seconds, or the ice bridge that freezes at night. Each has a treasure box with the best loot.</p>
       <p><b>Something new every day:</b> each real day has a wonder (Present Day, Ice Bridge Day, Aurora Night, Bouncy Day, Glitter Day). At night a trail of moonlight wisps leads to a moonlight gift. Santa's sleigh flies over now and then: listen for the bells, catch his gifts and his golden bell, and every present in the world gets wrapped up again.</p>
       <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
-      <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Undo takes the last one down. Snow is free, except in battles.</p>
+      <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Everything clicks together: ${this.isTouch ? 'tap' : 'click'} again and steps carry on up, bridges carry on out, and blocks line up with whatever they're next to. Undo takes the last one down. Out here snow is free. In a battle it isn't, and there it's only walls and blocks to duck behind.</p>
       <p><b>Sky-high presents:</b> ten golden presents landed on top of things much too tall to jump on. Look for the gold light, stand at the bottom, and build your way up. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
       <p><b>Be kind:</b> the village plaza is a Cocoa Truce Zone where snowballs don't chill anyone.</p>
       <button class="btn blue" id="ok">Got it</button>`).querySelector('#ok').onclick = () => this.closeModal();

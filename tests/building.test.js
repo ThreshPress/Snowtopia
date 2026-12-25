@@ -2,14 +2,16 @@
 // sky-high presents they're for. Everything here goes through the same rules the preview uses (shared/sim/smart.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Room } from '../shared/sim/Room.js';
 import { getLayout } from '../shared/world/layout.js';
 import { getTerrain } from '../shared/world/terrain.js';
 import { PhysicsWorld, newMover, moveCharacter } from '../shared/world/physics.js';
-import { SM, planSteps, planBridge, planBouncer, planFort, checkSmart, smartCollider, smartShape } from '../shared/sim/smart.js';
+import { SM, planSteps, planBridge, planBouncer, planFort, checkSmart, smartCollider, smartShape, openEnds } from '../shared/sim/smart.js';
+import { snapXZ, supportY, placeNear } from '../shared/sim/build.js';
 import { SKY, SKY_IDS, STACK_R, skyCount } from '../shared/world/skygifts.js';
 import { smartParts } from '../client/js/game/SnowParts.js';
-import { COSMETICS, BUILD_MENU, BLOCK_MENU, BUILD_PIECES, BUILD_ORDER } from '../shared/content/items.js';
+import { COSMETICS, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, BUILD_PIECES, BUILD_ORDER } from '../shared/content/items.js';
 import { QUESTS } from '../shared/content/quests.js';
 
 const L = getLayout(), T = getTerrain();
@@ -86,6 +88,10 @@ test('a fort goes up in one tap and comes down in one Undo, and Undo never touch
   room.message('a', { t: 'unbuild' }); assert.equal(all().length, n); room.message('a', { t: 'unbuild' }); for (let i = 0; i < 20; i++) room.tick(0.05); assert.equal(all().length, 1); room.message('a', { t: 'unbuild' }); assert.equal(all().length, 1); assert.equal(all()[0].owner, 'b');
 });
 
+test('no two animations in the styles share a name (the title\'s splat once took over the one for getting hit)', () => {
+  const names = [...readFileSync(new URL('../client/css/game.css', import.meta.url), 'utf8').matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]); assert.ok(names.length > 20); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
+
 test('the bouncer sends you over six metres up, higher if you jump just as you land', () => {
   const W = new PhysicsWorld(L, T), me = at(52, 60), P = planBouncer(W, me, 0.4, { me, L, players: [] }); assert.ok(P.ok, P.reason); W.addDynamic(smartCollider('bouncer', P.x, P.y, P.z, 0, 0, 0));
   const m = newMover(P.x, P.y + 1.2, P.z); let top = 0; for (let i = 0; i < 120; i++) { moveCharacter(m, { mx: 0, mz: 0 }, 1 / 60, W, {}); top = Math.max(top, m.y - P.y); } assert.ok(top > 6 && top < 9, 'up ' + top.toFixed(1));
@@ -99,9 +105,51 @@ test('steps and bridges are still there tomorrow, and a doctored save can\'t sne
   const bad = mk().room, k = BUILD_ORDER.indexOf('steps'); bad.keep.load(`9||||`.slice(0, 4) + [`${k},0,0,0,0,900,1`, `${k},${L.npcs[0].x},${T.heightAt(L.npcs[0].x, L.npcs[0].z)},${L.npcs[0].z},0,9,1`, `${k},NaN,0,0,0,9,1`, `99,1,1,1,1`].join(';')); assert.equal([...bad.ents.values()].filter((e) => e.kind === 'build').length, 0);
 });
 
-test('in a battle it costs snow and stays in the arena; out in the world snow is free', () => {
-  const { room, msgs } = mk('teamBattle'), a = room.join('a', { name: 'Ann', char: 'jingle' }); for (let i = 0; i < 200 && room.state !== 'playing'; i++) room.tick(0.1); const A = L.arena; put(a, A.x + 14, A.z + 4); a.snow = 30;
-  for (let i = 0; i < 8 && a.snow === 30; i++) { const P = planBouncer(room.world, a.m, i * 0.8, { me: a.m, L, players: [], arena: A }); if (P.ok) room.message('a', { t: 'build', ...P, k: 'bouncer' }); } assert.equal(a.snow, 30 - BUILD_PIECES.bouncer.cost, JSON.stringify(msgs('a', 'nobuild')));
-  a.snow = 2; room.message('a', { t: 'build', k: 'bouncer', x: a.m.x + 3, y: a.m.y, z: a.m.z, r: 0, a: 0, b: 0 }); assert.match(msgs('a', 'nobuild').pop().why, /Need/);
-  assert.ok(BUILD_MENU.length <= 6 && BLOCK_MENU.length <= 5, 'too many tiles for a phone'); assert.equal(SKY_IDS.length, new Set(SKY_IDS).size); assert.ok(STACK_R > 1.4);
+test('in a battle there\'s nothing big: walls and blocks for snow, inside the arena; out in the world snow is free', () => {
+  for (const mode of ['teamBattle', 'capturePresent', 'freezeTag']) {
+    const { room, msgs } = mk(mode), a = room.join('a', { name: 'Ann', char: 'jingle' }); for (let i = 0; i < 200 && room.state !== 'playing'; i++) room.tick(0.1); const A = L.arena, all = () => [...room.ents.values()].filter((e) => e.kind === 'build'); put(a, A.x + 14, A.z + 4); a.snow = 30;
+    for (const k of ['steps', 'bridge', 'bouncer', 'fort', 'snowman']) { room.message('a', { t: 'build', k, x: a.m.x + 2, y: a.m.y, z: a.m.z, r: 0, a: 9, b: 1 }); assert.match(msgs('a', 'nobuild').pop().why, /Only walls and blocks/, k); } assert.equal(all().length, 0); assert.equal(a.snow, 30);
+    for (let i = 0; i < 8 && !all().length; i++) { const [x, z] = snapXZ('wall', a.m.x + Math.sin(i * 0.8) * 3, a.m.z + Math.cos(i * 0.8) * 3, 0); room.message('a', { t: 'build', k: 'wall', x, y: supportY(room.world, 'wall', x, z, 0, a.m.y + 1), z, r: 0 }); } assert.equal(all().length, 1); assert.equal(a.snow, 30 - BUILD_PIECES.wall.cost);
+    a.snow = 2; room.message('a', { t: 'build', k: 'wall', x: a.m.x + 3, y: a.m.y, z: a.m.z, r: 0 }); assert.match(msgs('a', 'nobuild').pop().why, /Need/);
+  }
+  assert.deepEqual([...BATTLE_MENU].sort(), [...BLOCK_MENU].sort()); assert.ok(BUILD_MENU.length <= 6 && BLOCK_MENU.length <= 5, 'too many tiles for a phone'); assert.equal(SKY_IDS.length, new Set(SKY_IDS).size); assert.ok(STACK_R > 1.4);
+});
+
+// ---- v0.39: everything clicks onto what's there
+const bare = (x, z, r) => { const W = bare.W ||= new PhysicsWorld(L, T); return !W.query(x, z, r, []).some((c) => c.t !== 'b' || c.y1 > T.heightAt(c.x, c.z) + 0.5) && [...Array(8)].every((_, i) => Math.abs(T.heightAt(x + Math.cos(i) * r, z + Math.sin(i * 0.8) * r) - T.heightAt(x, z)) < 2); };
+const OPEN = (() => { for (let i = 0; i < 6000; i++) { const a = i * 2.4, d = 20 + i * 0.015, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d); if (bare(x + 5, z + 5, 11)) return [x, z]; } return null; })(); // (open snow: flat enough, and nothing about)
+const doBuild = (room, id, k, P) => { const n = [...room.ents.values()].length; room.message(id, { t: 'build', k, x: P.x, y: P.y, z: P.z, r: P.r, a: P.a, b: P.b }); room.tick(0.05); const e = [...room.ents.values()].filter((q) => q.kind === 'build').pop(); return [...room.ents.values()].length === n + 1 ? e : null; };
+
+test('steps carry on from steps, bridges from steps, bridges from bridges: tap, tap, tap, and you can walk all of it', () => {
+  const { room, msgs } = mk(), a = room.join('a', { name: 'Ann', char: 'jingle' }), W = room.world, ctx = { me: a.m, L, players: [] }, why = () => JSON.stringify(msgs('a', 'nobuild')); put(a, ...OPEN); room.tick(0.05);
+  let P = planSteps(W, a.m, 0.7, ctx); assert.ok(P.ok && !P.to && !P.on); assert.ok(Math.abs(P.r / (Math.PI / 8) - Math.round(P.r / (Math.PI / 8))) < 0.02, 'square: ' + P.r); const s1 = doBuild(room, 'a', 'steps', P); assert.ok(s1, why());
+  // wobbling the camera about at the bottom doesn't move the next one an inch
+  const next = new Set(); for (const w of [-0.3, -0.12, 0, 0.1, 0.27]) { const q = planSteps(W, a.m, 0.7 + w, ctx); assert.ok(q.ok && q.on, w + ' ' + q.reason); next.add([q.x, q.y, q.z, q.r].join()); } assert.equal(next.size, 1);
+  P = planSteps(W, a.m, 0.7, ctx); const u = s1.a * SM.run; assert.ok(Math.hypot(P.x - s1.x - Math.sin(s1.r) * u, P.z - s1.z - Math.cos(s1.r) * u) < 0.02 && Math.abs(P.y - s1.y - s1.a * SM.rise) < 0.02 && P.r === s1.r, 'not joined up'); const s2 = doBuild(room, 'a', 'steps', P); assert.ok(s2, why());
+  const again = planSteps(W, a.m, 0.7, ctx); assert.ok(!again.ok || Math.hypot(again.x - s1.x, again.z - s1.z) > 1.5, 'a second flight inside the first');
+  const top = { x: s2.x + Math.sin(s2.r) * s2.a * SM.run, z: s2.z + Math.cos(s2.r) * s2.a * SM.run, y: s2.y + s2.a * SM.rise }; put(a, top.x - Math.sin(s2.r) * 0.3, top.z - Math.cos(s2.r) * 0.3, top.y - 0.3);
+  // nothing over there: out it goes anyway, on a pillar, then on again, then off to the side
+  P = planBridge(W, a.m, 0.75, ctx); assert.ok(P.ok && P.on && !P.to, P.reason); assert.ok(Math.hypot(P.x - top.x, P.z - top.z) < 0.15 && P.r === s2.r); const b1 = doBuild(room, 'a', 'bridge', P); assert.ok(b1 && b1.leg, why()); assert.ok(Math.abs(b1.leg.y0 + 0.4 - T.heightAt(b1.leg.x, b1.leg.z)) < 0.01, 'the pillar stands on the snow');
+  const end = () => openEnds(W, a.m, 9)[0], at2 = (e) => put(a, e.x - Math.sin(e.r) * 0.6, e.z - Math.cos(e.r) * 0.6, e.y); at2(end()); P = planBridge(W, a.m, b1.r + Math.PI / 2 - 0.2, ctx); assert.ok(P.ok && P.on, P.reason); assert.ok(Math.abs(P.r - b1.r - Math.PI / 2) < 0.02, 'square to the side'); const b2 = doBuild(room, 'a', 'bridge', P); assert.ok(b2, why());
+  // up the lot, on foot
+  const m = newMover(OPEN[0], T.heightAt(...OPEN), OPEN[1]), pt = (e, f) => [e.x + Math.sin(e.r) * f, e.z + Math.cos(e.r) * f]; for (const [x, z] of [pt(s1, -0.5), pt(s2, s2.a * SM.run - 0.2), pt(b1, b1.a * SM.slab - 1.05), pt(b2, b2.a * SM.slab - 0.8)]) walk(W, m, x, z, 6, 0.25); assert.ok(Math.abs(m.y - b2.y) < 0.12, `got to ${m.y.toFixed(1)}, not ${b2.y.toFixed(1)}`);
+  // take the first flight away: what stands on the snow stays, and nothing's left behind in the air
+  const cols = W.query(b1.leg.x, b1.leg.z, 0.2, []).filter((c) => c.piece === 'leg').length; assert.equal(cols, 1); for (let i = 0; i < 4; i++) { room.message('a', { t: 'unbuild' }); room.tick(0.05); } for (let i = 0; i < 20; i++) room.tick(0.05); assert.equal([...room.ents.values()].filter((e) => e.kind === 'build').length, 0); assert.equal(W.query(b1.leg.x, b1.leg.z, 0.2, []).filter((c) => c.build).length, 0, 'its pillar is still there');
+});
+
+test('blocks, walls, ramps and floors line up with whatever they\'re next to, whichever way it\'s turned, and stay that way tomorrow', () => {
+  const { room, msgs } = mk(), a = room.join('a', { name: 'Ann', char: 'jingle' }), W = room.world; put(a, ...OPEN); room.tick(0.05); a.m.y += 0.01;
+  const P = planSteps(W, a.m, 0.4, { me: a.m, L, players: [] }), st = doBuild(room, 'a', 'steps', P); assert.ok(st && Math.abs(st.r % (Math.PI / 2)) > 0.2); const side = [Math.cos(st.r), -Math.sin(st.r)], fwd = [Math.sin(st.r), Math.cos(st.r)];
+  // pointing at the snow beside the steps
+  let last = null; const got = [], point = (k, x, z, yaw = 0.4, turns = 0) => { const q = placeNear(W, k, yaw + turns, { x, y: T.heightAt(x, z), z, n: [0, 1, 0], col: null }, a.m, fwd, { me: a.m, players: [a.m] }, last, turns); return q; };
+  const px = st.x + side[0] * 1.7 + fwd[0] * 1.2, pz = st.z + side[1] * 1.7 + fwd[1] * 1.2; for (const k of ['wall', 'block']) { const f = k === 'block' ? 1.3 : 0, q = point(k, px - fwd[0] * f, pz - fwd[1] * f); assert.ok(q.chk.ok, k + ': ' + q.chk.reason); assert.ok(Math.abs(Math.sin((q.r - st.r) * 2)) < 0.02, k + ' isn\'t square with the steps'); const e = doBuild(room, 'a', k, q); assert.ok(e, k + ' ' + JSON.stringify(msgs('a', 'nobuild'))); got.push(e); const u = (e.x - st.x) * side[0] + (e.z - st.z) * side[1]; assert.ok(e.ground && Math.abs(e.y - T.heightAt(e.x, e.z)) < 0.7 && u > SM.stepW / 2 + (k === 'block' ? 0.55 : 0.2), `${k}: ${u.toFixed(2)} m from the middle of the steps, ${(e.y - T.heightAt(e.x, e.z)).toFixed(2)} up`); }
+  // on top of that block, dead level and dead straight
+  { const c = got[1], q = placeNear(W, 'block', 1.2, { x: c.x, y: c.y + 1.2, z: c.z, n: [0, 1, 0], col: c.col }, a.m, fwd, { me: a.m, players: [a.m] }); assert.ok(q.chk.ok && Math.hypot(q.x - c.x, q.z - c.z) < 0.01 && Math.abs(q.y - c.y - 1.2) < 0.01, JSON.stringify(q.chk)); assert.ok(doBuild(room, 'a', 'block', q)); }
+  // pointing right at something that's taken finds the next place along instead of a red outline
+  { const c = got[0], q = point('wall', c.x, c.z); assert.ok(q.chk.ok, q.chk.reason); }
+  // the preview holds still while your thumb wobbles over the line between two places
+  { put(a, -40, 70); last = null; const y = 0; let x0 = -40.6, moves = 0; last = placeNear(W, 'block', y, { x: x0, y: T.heightAt(x0, 72), z: 72.6, n: [0, 1, 0], col: null }, a.m, [0, 1], { me: a.m, players: [a.m] }); const edge = Math.round(x0 / 1.2) * 1.2; for (let i = 0; i < 20; i++) { const x = edge + (i % 2 ? 0.07 : -0.07), q = placeNear(W, 'block', y, { x, y: T.heightAt(x, 72.6), z: 72.6, n: [0, 1, 0], col: null }, a.m, [0, 1], { me: a.m, players: [a.m] }, last); if (last && q.x !== last.x) moves++; last = q; } assert.ok(moves <= 1, moves + ' jumps'); }
+  // off the grid with nothing to line up with is still refused, and the whole lot is there tomorrow
+  put(a, 40, 30); const n = [...room.ents.values()].length; room.message('a', { t: 'build', k: 'block', x: 41.13, y: T.heightAt(41.13, 32.2), z: 32.2, r: 0.4 }); assert.equal([...room.ents.values()].length, n); assert.match(msgs('a', 'nobuild').pop().why, /grid/);
+  room.keep.rev = 5; const other = mk().room, list = (R) => [...R.ents.values()].filter((e) => e.kind === 'build'); assert.ok(other.keep.load(room.keep.text())); assert.equal(list(other).length, list(room).length); for (const e of list(room)) assert.ok(list(other).some((q) => q.piece === e.piece && Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z) < 0.02 && Math.abs(q.r - e.r) < 0.02), e.piece + ' went missing');
 });

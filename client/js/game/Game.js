@@ -8,10 +8,9 @@ import { Snowballs } from './Snowballs.js';
 import { CameraRig, CAM_DIST } from './CameraRig.js';
 import { buildPresent, buildPickupRing, buildPet } from '../assets/procedural/items.js';
 import { buildPiece, buildCracks } from '../assets/procedural/props.js';
-import { SMART, planSteps, planBridge, planBouncer, planFort, smartKey } from '../../../shared/sim/smart.js';
-import { smartParts } from './SnowParts.js';
+import { SMART, planSteps, planBridge, planBouncer, planFort, smartKey, legCollider } from '../../../shared/sim/smart.js';
 import { SkyGifts } from './SkyGifts.js';
-import { snapRot, snapXZ, supportY, castBuild, aimPlacement, checkPlace, pieceCollider, pieceKey, BUILD_REACH } from '../../../shared/sim/build.js';
+import { castBuild, placeNear, pieceCollider, pieceKey, BUILD_REACH } from '../../../shared/sim/build.js';
 import { newMover, moveCharacter } from '../../../shared/world/physics.js';
 import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RADIUS, WORLD_HALF, STAMINA, BLOCK, HEAVY, THAW } from '../../../shared/constants.js';
 import { throwFx } from './LauncherFX.js';
@@ -36,7 +35,7 @@ import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
 const aimY = (p, k = 0.95) => p.anim === ANIM.under ? p.y + 0.3 : p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
-import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
+import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
 import { CRIT, CRIT_WORDS, streakName } from '../../../shared/content/progression.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { QUESTS } from '../../../shared/content/quests.js';
@@ -826,11 +825,12 @@ export class Game {
       node.add(beam);
       this.audio.play('whoosh', { pos: [e.x, e.y, e.z], vol: 0.6 });
     }
-    let col = null, parts = null;
+    let col = null, parts = null, leg = null;
     if (e.k === 'build') {
       // (drawn by BuildBatch: this node is only where it stands)
       // the same collider the server uses, so you bump into (and stand on) what you and others build
       col = this.world.addDynamic(pieceCollider(e.p, e.x, e.y, e.z, e.r || 0, { build: e.id, sink: !!e.g }, e.a | 0, e.b | 0));
+      if (e.p === 'bridge') { const g = legCollider(this.world, e.x, e.y, e.z, e.r || 0, e.a | 0, e.b | 0, { build: e.id }); if (g) leg = this.world.addDynamic(g); }
       if (this.me && this.me.building && this.me.building.pending) this.me.building.pending.delete(pieceKey(e.p, e.x, e.y, e.z));
       if (SMART[e.p]) parts = this.batch.partsOf(e); // (pops up a step at a time, with a note for each: updateEnts)
       else { this.effects.puff(e.x, e.y + 0.4, e.z, 0.8, 14); this.audio.play('build', { pos: [e.x, e.y, e.z] }); }
@@ -850,12 +850,12 @@ export class Game {
       node.add(new Node(this.assets.cached('trap', () => { const g = new GB(); g.cyl(0, 0, 0, 1.5, 1.6, 0.06, 14, '#ff9fd0', { jitter: 0.05 }); for (let i = 0; i < 9; i++) g.sphere(Math.cos(i * 2.4) * 1.0, 0.06, Math.sin(i * 2.4) * 1.0, 0.16, ['#ff5c8a', '#ffffff', '#5cc8ff'][i % 3], { detail: 0, sy: 0.5 }); return g; }), this.mats.flat));
     }
     this.scene.add(node);
-    this.ents.set(e.id, { e, node, hp: e.hp, t: 0, col, parts, popped: 0 });
+    this.ents.set(e.id, { e, node, hp: e.hp, t: 0, col, leg, parts, popped: 0 });
   }
   removeEnt(id, fx) {
     const r = this.ents.get(id); if (!r) return;
     this.scene.remove(r.node); this.ents.delete(id);
-    if (r.col) this.world.removeDynamic(r.col.id);
+    if (r.col) this.world.removeDynamic(r.col.id); if (r.leg) this.world.removeDynamic(r.leg.id);
     if (r.e.k === 'build') this.batch.dirty = true;
     if (fx === 'crumble' && r.parts) { const n = r.parts.length, st = Math.max(1, Math.floor(n / 7)); for (let i = 0; i < n; i += st) this.effects.puff(r.parts[i][1], r.parts[i][2] - 0.2, r.parts[i][3], 0.9, 9); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
     else if (fx === 'crumble') { this.effects.puff(r.e.x, r.e.y + 0.6, r.e.z, 1.2, 30); this.audio.play('crumble', { pos: [r.e.x, r.e.y, r.e.z] }); }
@@ -1012,7 +1012,7 @@ export class Game {
     if (me.frozen || this.input.uiOpen || this.rails) return; // (in a race there's only steering and hopping: HarbourView.drive)
     if (P.has('build')) this.toggleBuild();
     if (me.building) {
-      const b = me.building, list = b.blocks ? ['back', ...BLOCK_MENU] : BUILD_MENU, at = list.indexOf(b.piece);
+      const b = me.building, list = this.mode.teams ? BATTLE_MENU : b.blocks ? ['back', ...BLOCK_MENU] : BUILD_MENU, at = list.indexOf(b.piece);
       for (let i = 0; i < list.length; i++) if (P.has('slot' + (i + 1))) this.pickBuild(list[i]);
       if (P.has('nextSlot')) this.pickBuild(list[(at + 1) % list.length]); if (P.has('prevSlot')) this.pickBuild(list[(at + list.length - 1) % list.length]);
       if (P.has('reload') && !this.mode.teams) this.undoBuild();
@@ -1143,14 +1143,14 @@ export class Game {
     if (me.building) { this.cancelBuild(); return; }
     if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'palace' ? 'No building in here: Jack\'s only just polished the floor!' : at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
-    const piece = this.lastPiece || 'steps'; me.building = { piece, blocks: BLOCK_MENU.includes(piece), rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0, plan: null };
+    const piece = this.mode.teams ? (BATTLE_MENU.includes(this.lastPiece) ? this.lastPiece : 'wall') : this.lastPiece || 'steps'; me.building = { piece, blocks: BLOCK_MENU.includes(piece), rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0, plan: null };
     this.audio.play('click');
   }
   // a tile in the build bar (or its number key)
   pickBuild(k) {
-    const b = this.me && this.me.building; if (!b) return; this.audio.play('click', { vol: 0.4 });
+    const b = this.me && this.me.building; if (!b || (this.mode.teams && !BATTLE_MENU.includes(k))) return; this.audio.play('click', { vol: 0.4 });
     if (k === 'blocks') { b.blocks = true; k = 'block'; this.ui.toast('Jump, then place one: it goes under you. That\'s how you build a tower!', 'tip', 'pillar'); } else if (k === 'back') { b.blocks = false; k = 'steps'; }
-    if (b.piece !== k) { b.piece = k; b.cheer = null; b.plan = null; b.at = null; b.planT = -9; this.batch.preview(null); }
+    if (b.piece !== k) { b.piece = k; b.last = null; b.snapKey = null; b.cheer = null; b.plan = null; b.at = null; b.planT = -9; this.batch.preview(null); }
   }
   undoBuild() { this.send({ t: 'unbuild' }); this.audio.play('click', { vol: 0.5 }); }
   turnPiece() { if (this.me.building) { this.me.building.rot += Math.PI / 2; this.audio.play('click', { vol: 0.5 }); } }
@@ -1718,12 +1718,18 @@ export class Game {
       b.planT = now; b.at = [m.x, m.z, yaw, b.piece];
       const ctx = { ...this.buildCtx(), L: this.L }, at = { x: m.x, y: m.grounded ? m.y : this.world.groundAt(m.x, m.z, m.y, 0.3).y, z: m.z }, plan = { steps: planSteps, bridge: planBridge, bouncer: planBouncer, fort: planFort }[b.piece]; ctx.me = at; ctx.players = ctx.players.filter((q) => q !== m);
       b.plan = plan(this.world, at, yaw, ctx);
-      this.batch.preview(!b.plan.ok ? null : b.piece === 'fort' ? b.plan.parts : [{ parts: smartParts(b.piece, b.plan.x, b.plan.y, b.plan.z, b.plan.r, b.plan.a | 0, b.plan.b | 0) }]);
+      this.batch.preview(!b.plan.ok ? null : b.piece === 'fort' ? b.plan.parts : [{ parts: this.batch.partsOf(b.plan, b.piece) }]);
+      if (b.plan.ok) this.snapTick(b.plan.to || b.plan.on ? b.piece + Math.round(b.plan.x * 4) + ',' + Math.round(b.plan.z * 4) + ',' + Math.round(b.plan.r * 8) : null);
     }
     if (now < (b.restT || 0)) { b.plan = null; b.at = null; }
     const P = b.plan, cost = this.mode.teams ? (b.piece === 'fort' ? FORT : BUILD_PIECES[b.piece]).cost : 0, poor = me.snow + me.snowPred < cost;
     b.ok = !!P && P.ok && !poor; b.why = poor ? `Need ${cost} snow` : P && !P.ok ? P.reason : '';
     const pulse = 0.85 + Math.sin(performance.now() / 160) * 0.15; this.ghostMat.tint = poor ? [1.5, 0.55, 0.55] : [0.62 * pulse, 1.05 * pulse, 1.5 * pulse];
+  }
+  // it's just clicked onto something: a tick you can hear and feel (not a rattle: only so often)
+  snapTick(key) {
+    const b = this.me.building; if (key === b.snapKey) return; const first = !b.snapKey; b.snapKey = key; if (!key || first || this.now - (b.snapT || 0) < 0.22) return; b.snapT = this.now;
+    this.audio.play('snap', { vol: 0.5 }); if (this.ui.isTouch && navigator.vibrate) try { navigator.vibrate(6); } catch (e) { /* ignore */ }
   }
   buildCtx() {
     const m = this.me.m, A = this.mode.arena;
@@ -1735,7 +1741,7 @@ export class Game {
     this.send({ t: 'st', s: [r(m.x), r(m.y), r(m.z), r(m.vx), r(m.vy), r(m.vz), r(me.yaw), r(this.rig.pitch), me.anim, me.flagsOut] });
     this.send(b.piece === 'fort' ? { t: 'build', k: 'fort', x: P.x, y: P.y, z: P.z, r: P.r } : { t: 'build', k: b.piece, x: P.x, y: P.y, z: P.z, r: P.r, a: P.a, b: P.b });
     if (this.mode.teams) me.snowPred -= (b.piece === 'fort' ? FORT : BUILD_PIECES[b.piece]).cost;
-    me.view.onThrow(); this.batch.preview(null); b.restT = this.now + 0.9; b.plan = null; b.cheer = [{ fort: 'Ta-daa! Duck behind it and throw over the top', bouncer: 'Jump on it! Boing!', steps: 'Up you go!', bridge: 'Mind the edge!' }[b.piece], performance.now() + 4500]; if (this.ui.isTouch && navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* ignore */ }
+    me.view.onThrow(); this.batch.preview(null); b.restT = this.now + 0.9; b.plan = null; b.cheer = [{ fort: 'Ta-daa! Duck behind it and throw over the top', bouncer: 'Jump on it! Boing!', steps: 'Up you go!', bridge: 'Mind the edge!' }[b.piece], performance.now() + (SMART[b.piece] && b.piece !== 'bouncer' ? 0 : 4500)]; // (steps and bridges say "tap again to carry on" straight away) if (this.ui.isTouch && navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* ignore */ }
     // steps up to somewhere, or a bridge across: you'll want to use it now, so the bar gets out of the way
     if (P.to && b.piece !== 'fort') { this.cancelBuild(); this.ui.toast(b.piece === 'steps' ? 'Up you go!' : 'Mind the edge!', 'good', 'built'); }
   }
@@ -1756,17 +1762,15 @@ export class Game {
     const cam = this.cam, f = this.rig.f, start = this.rig.fp ? 0.3 : this.rig.curDist + 0.3;
     const ox = cam.pos[0] + f[0] * start, oy = cam.pos[1] + f[1] * start, oz = cam.pos[2] + f[2] * start;
     const hit = castBuild(this.world, ox, oy, oz, f[0], f[1], f[2], BUILD_REACH + 1.5);
-    const r = snapRot(this.rig.yaw + b.rot);
-    const fl = Math.hypot(f[0], f[2]) || 1;
-    let spot = aimPlacement(this.world, b.piece, r, hit, m, [f[0] / fl, f[2] / fl]);
+    const fl = Math.hypot(f[0], f[2]) || 1, yaw = this.rig.yaw + b.rot, ctx = { ...this.buildCtx(), pending: b.pending.keys() }, cost = this.mode.teams ? B.cost : 0;
+    // (it lines up with what's there, holds still till you point somewhere else, and finds the nearest place that works)
+    ctx.pending = [...ctx.pending]; let spot = placeNear(this.world, b.piece, yaw, hit, m, [f[0] / fl, f[2] / fl], ctx, b.last, b.rot), chk = spot.chk;
     // in the air and looking down (or aiming right at your own feet): build under yourself
     if (!m.grounded && b.piece !== 'snowman' && (this.rig.pitch < -0.7 || Math.hypot(spot.x - m.x, spot.z - m.z) < 1.3)) {
-      const [ux, uz] = snapXZ(b.piece, m.x, m.z, r);
-      spot = { x: ux, y: supportY(this.world, b.piece, ux, uz, r, m.y - 0.05), z: uz, r };
+      const q = placeNear(this.world, b.piece, yaw, { x: m.x, y: m.y - 0.4, z: m.z, n: [0, 1, 0], col: null }, m, [0, 0], ctx, null, b.rot); if (q.chk.ok && Math.hypot(q.x - m.x, q.z - m.z) < 1.3) { spot = q; chk = q.chk; }
     }
-    const ctx = { ...this.buildCtx(), pending: b.pending.keys() }, cost = this.mode.teams ? B.cost : 0;
-    let chk = checkPlace(this.world, b.piece, spot.x, spot.y, spot.z, spot.r, ctx);
-    if (!chk.ok && /standing there/.test(chk.reason) && checkPlace(this.world, b.piece, spot.x, spot.y, spot.z, spot.r, { ...ctx, players: ctx.players.filter((q) => q !== m) }).ok) chk = { ok: false, reason: 'Jump, then place: it goes under you' };
+    if (!chk.ok && /standing there/.test(chk.reason)) chk = { ok: false, reason: 'Jump, then place: it goes under you' };
+    b.last = chk.ok ? spot : null; this.snapTick(chk.ok && spot.by && spot.by.build ? b.piece + spot.x.toFixed(1) + ',' + spot.y.toFixed(1) + ',' + spot.z.toFixed(1) : null);
     const snow = me.snow + me.snowPred;
     b.x = spot.x; b.y = spot.y; b.z = spot.z; b.r = spot.r; if (chk.ok) b.ground = chk.ground;
     b.ok = chk.ok && snow >= cost;

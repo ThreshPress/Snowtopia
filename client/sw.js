@@ -1,6 +1,6 @@
 // Service worker: lets Snowtopia be installed and start fast. Network-first so updates
 // always arrive; falls back to the cache when offline (solo play works offline).
-const CACHE = 'snowtopia-v50';
+const CACHE = 'snowtopia-v51';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'css/game.css', 'fonts/fredoka.woff2', 'img/title-wide.jpg', 'img/title-tall.jpg', 'img/faces.webp', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png?v=3e25b6e6', 'icons/icon-512.png?v=2b478f5e', 'icons/favicon.svg?v=6befa6d1', 'icons/apple-touch-icon.png?v=cacd18f0']).catch(() => {}))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

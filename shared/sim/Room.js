@@ -3,7 +3,7 @@
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
 import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
-import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, FORT, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
+import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, BATTLE_MENU, FORT, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
 import { getTerrain } from '../world/terrain.js';
@@ -26,8 +26,8 @@ import { Whoosh, lostCount } from './Whoosh.js';
 import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
-import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported } from './build.js';
-import { SMART, checkSmart, planFort } from './smart.js';
+import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from './build.js';
+import { SMART, checkSmart, planFort, legCollider } from './smart.js';
 import { SKY_IDS, SKY_MILESTONES, SKY_REWARD, skyCount } from '../world/skygifts.js';
 import { TAU, rng } from '../math.js';
 import { CRIT, PERFECT_DODGE, isStreakStep, starMult, STARS, BOUNTIES, bountiesFor, dayKey } from '../content/progression.js';
@@ -1485,6 +1485,7 @@ export class Room {
     if (!B || p.frozen || this.state !== 'playing' || ![m.x, m.y, m.z].every((v) => typeof v === 'number' && isFinite(v))) return;
     if (p.m.y > POCKET_MIN_Y || m.y > POCKET_MIN_Y) { this.send(p.id, { t: 'nobuild', why: 'No building in here' }); return; } // (no snow-block stairs round a delve's gates)
     const no = (why) => { this.send(p.id, { t: 'nobuild', why }); this.send(p.id, { t: 'snow', n: p.snow }); };
+    if (this.mode.teams && !BATTLE_MENU.includes(m.k)) return no('Only walls and blocks in a battle'); // (nobody steps over the castle, or bounces out of it)
     // snow is only something to run out of in a battle: out in the world there's plenty (v0.38)
     const cost = this.mode.teams ? B.cost : 0; if (p.snow < cost) return no('Need ' + cost + ' snow');
     const ctx = { ...this.buildCtx(p), L: this.L }, ttl = this.mode.buildDecay || 0, grp = ++this.buildGrp;
@@ -1497,8 +1498,7 @@ export class Room {
       if (!chk.ok) return no(chk.reason);
       this.placePiece(p, m.k, q.x, q.y, q.z, q.r, ttl, false, true, q.a, q.b, grp);
     } else {
-      const r = snapRot(+m.r || 0), [x, z] = snapXZ(m.k, m.x, m.z, r);
-      if (Math.hypot(x - m.x, z - m.z) > 0.05) return no('Not on the grid');
+      const at = onGrid(this.world, m.k, m.x, m.z, +m.r || 0); if (!at) return no('Not on the grid'); const [x, z, r] = at; // (or lined up with something next to it)
       const chk = checkPlace(this.world, m.k, x, m.y, z, r, ctx);
       if (!chk.ok) return no(chk.reason);
       this.placePiece(p, m.k, x, m.y, z, r, ttl, false, chk.ground, 0, 0, grp);
@@ -1542,6 +1542,7 @@ export class Room {
     const e = { id: 'e' + this.nextId++, ...o };
     if (e.kind === 'build') {
       e.col = this.world.addDynamic(pieceCollider(e.piece, e.x, e.y, e.z, e.r, { build: e.id, sink: e.ground }, e.a, e.b));
+      if (e.piece === 'bridge') { const g = legCollider(this.world, e.x, e.y, e.z, e.r, e.a, e.b, { build: e.id }); if (g) e.leg = this.world.addDynamic(g); } // (the pillar under its far end)
     }
     this.ents.set(e.id, e);
     this.broadcast({ t: 'ent+', e: this.pubEnt(e) });
@@ -1551,7 +1552,7 @@ export class Room {
   removeEnt(id, fx) {
     const e = this.ents.get(id);
     if (!e) return;
-    if (e.col) this.world.removeDynamic(e.col.id);
+    if (e.col) this.world.removeDynamic(e.col.id); if (e.leg) this.world.removeDynamic(e.leg.id);
     this.ents.delete(id);
     this.broadcast({ t: 'ent-', id, fx });
     if (e.kind === 'build') { this.keep.touch(); const o = this.players.get(e.owner); if (o) o.builds = o.builds.filter((b) => b !== id); this.settleBuilds(e); }

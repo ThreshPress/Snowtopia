@@ -1025,9 +1025,9 @@ body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
 @media (max-width:400px){#title .top .ibtn{width:42px;height:42px}#title .top .row{gap:6px}#title .profilechip{padding-right:12px}}
 @media (max-height:460px) and (min-aspect-ratio:115/100){#title .hero{padding-bottom:20px;gap:10px}#title .menu-btns{gap:8px}#title .logo .logo-art{width:min(44vw,calc((100vh - 172px) * 1.62))}#title .bigplay{min-height:54px;font-size:26px}#title .glass{min-height:42px;font-size:15.5px}#title .foot{font-size:11.5px}#loading .tip{font-size:13px;margin-top:5px}}
 /* a snowball at the glass (TitleScene): it splats, slides and melts */
-.lens{position:fixed;left:62%;top:44%;width:min(46vh,46vw);aspect-ratio:1;z-index:1;pointer-events:none!important;transform:translate(-50%,-50%);animation:splat 2.6s ease-in both}
+.lens{position:fixed;left:62%;top:44%;width:min(46vh,46vw);aspect-ratio:1;z-index:1;pointer-events:none!important;transform:translate(-50%,-50%);animation:lensplat 2.6s ease-in both}
 .lens svg{display:block;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(8,16,70,.35))}
-@keyframes splat{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}5%{transform:translate(-50%,-50%) scale(1.08)}9%{transform:translate(-50%,-50%) scale(1)}45%{transform:translate(-50%,-46%) scale(1);opacity:.95}100%{transform:translate(-50%,10%) scale(.94,1.12);opacity:0}}
+@keyframes lensplat{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}5%{transform:translate(-50%,-50%) scale(1.08)}9%{transform:translate(-50%,-50%) scale(1)}45%{transform:translate(-50%,-46%) scale(1);opacity:.95}100%{transform:translate(-50%,10%) scale(.94,1.12);opacity:0}}
 /* v0.38: switches instead of tick boxes, and a colour for every tile in the menu */
 .toggle input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:29px;margin:0;border-radius:99px;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16);transition:background .18s;cursor:pointer}
 .toggle input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .18s cubic-bezier(.3,1.5,.5,1)}

@@ -12,6 +12,14 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.39: "Click!" (building that joins up)
+- **Everything clicks onto what's there.** Tap again and steps carry on up from the last flight (from the bottom, or standing on it), bridges carry on from steps and from other bridges, straight on or round a corner, and a floor makes a landing at the top.
+- **Bridges go out over nothing**: no far side needed any more. The end stands on a pillar of packed snow, ready for the next piece.
+- **Blocks, walls, ramps and floors line up with whatever they're next to**, whichever way it's turned. Off the end of a wall, another wall carries on the line. Point at a place that's taken and it finds the nearest one that works.
+- **The preview holds still** while your thumb wobbles, clicks along a wall half a metre at a time, and ticks when it catches on something.
+- **Battles are for snowballs**: no steps, bridges, bouncers, forts or snowmen in the castle, only walls, blocks, ramps and floors to duck behind.
+- Fixed: getting hit splatted far too much snow on the screen since v0.38 (the title screen's splat had the same name). You can't build a second flight of steps inside the first.
+
 ## Done in v0.38: just Snowtopia
 - **The name** is Snowtopia. (No more "Snowball Showdown", anywhere.)
 - **A proper front door**: a new logo (snow-topped letters with a gold star), a new app icon (Jingle, snowball ready), and a title screen that's a real scene: the whole gang in the square on a clear night, the Great Tree lit up behind them. They wave, hop, look at you, and now and then one of them throws a snowball at the glass. Whoever you play as stands at the front, in their own hat and scarf. The loading screen is the same picture, so the game seems to wake up.

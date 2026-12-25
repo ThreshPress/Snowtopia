@@ -6,6 +6,7 @@ import { Instanced } from '../engine/scene.js';
 import { m4 } from '../engine/math3d.js';
 import { KEEP } from '../../../shared/sim/Keep.js';
 import { smartParts, partGeo } from './SnowParts.js';
+import { bridgeLeg } from '../../../shared/sim/smart.js';
 
 const POP = 0.2, back = (k) => { const c = 1.9, q = k - 1; return 1 + (c + 1) * q * q * q + c * q * q; };
 // sets of instanced shapes, filled afresh each time something changes
@@ -22,7 +23,7 @@ class Sets {
   end() { for (const s of Object.values(this.sets)) { s.visible = s.count > 0; s.needsUpload = true; } }
   dispose() { for (const s of Object.values(this.sets)) this.g.scene.remove(s); this.sets = {}; }
 }
-const PART = /^(cap|core|flag|slab|under|post|drum|skin)$/;
+const PART = /^(cap|core|flag|slab|under|post|leg|knob|drift|drum|skin)$/, LONG = { core: 1, under: 1, leg: 1 }; // (LONG: stretched down as far as they have to go)
 
 export class BuildBatch {
   constructor(game, geoOf) {
@@ -31,7 +32,7 @@ export class BuildBatch {
     this.ghost = new Sets(game, game.ghostMat, geo, () => 80, 2);
   }
   get sets() { return this.all.sets; }
-  partsOf(e) { return smartParts(e.p, e.x, e.y, e.z, e.r || 0, e.a | 0, e.b | 0); }
+  partsOf(e, k = e.p) { return smartParts(k, e.x, e.y, e.z, e.r || 0, e.a | 0, e.b | 0, k === 'bridge' ? bridgeLeg(this.g.world, e.x, e.y, e.z, e.r || 0, e.a | 0, e.b | 0) : null); }
   update(ents) {
     let any = false; for (const r of ents.values()) if (r.e.k === 'build' && (r.node.dirty || r.popping)) { any = true; r.node.dirty = false; }
     if (!any && !this.dirty) return;
@@ -42,7 +43,7 @@ export class BuildBatch {
       const ox = n.pos[0] - r.e.x, oz = n.pos[2] - r.e.z, tint = r.worn ? 0.84 : 1; let busy = false;
       for (const p of r.parts) {
         const k = (r.t - p[6]) / POP; if (k <= 0) { busy = true; continue; } if (k < 1) busy = true; const s = k >= 1 ? 1 : Math.max(0.05, back(k)), sq = p[0] === 'skin' && r.boing > 0 ? 1 - r.boing * 2 : 1;
-        S.put(p[0], p[1] + ox, p[2] - (1 - s) * 0.35, p[3] + oz, p[4], s, (p[0] === 'core' || p[0] === 'under' ? p[5] : 1) * (s > 1 ? 1 : s) * sq, s, tint);
+        S.put(p[0], p[1] + ox, p[2] - (1 - s) * 0.35, p[3] + oz, p[4], s, (LONG[p[0]] ? p[5] : 1) * (s > 1 ? 1 : s) * sq, s, tint);
       }
       r.popping = busy || r.boing > 0;
     }
@@ -51,7 +52,7 @@ export class BuildBatch {
   // the preview: whatever `list` says, see-through ([{ parts }] for the ones that size themselves, or [{ k, x, y, z, r, ground }])
   preview(list) {
     const S = this.ghost; S.begin();
-    for (const q of list || []) if (q.parts) { for (const p of q.parts) S.put(p[0], p[1], p[2], p[3], p[4], 1, p[0] === 'core' || p[0] === 'under' ? p[5] : 1, 1); } else S.put(q.k + (q.ground === false ? '' : ':g'), q.x, q.y, q.z, q.r || 0, 1, 1, 1);
+    for (const q of list || []) if (q.parts) { for (const p of q.parts) S.put(p[0], p[1], p[2], p[3], p[4], 1, LONG[p[0]] ? p[5] : 1, 1); } else S.put(q.k + (q.ground === false ? '' : ':g'), q.x, q.y, q.z, q.r || 0, 1, 1, 1);
     S.end();
   }
   dispose() { this.all.dispose(); this.ghost.dispose(); }
