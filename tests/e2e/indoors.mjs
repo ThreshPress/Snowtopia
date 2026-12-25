@@ -67,8 +67,8 @@ await p.screenshot({ path: path.join(OUT, 'indoors-home.png') });
 // the chest inside
 const chest = await p.evaluate(() => { const g = window.__snowtopia.game, c = g.L.chests.find((q) => q.indoor === 'home'), b = g.L.props.find((q) => q.open === 'home'), r = b.rot || 0, dx = c.x - b.x, dz = c.z - b.z; return { id: c.id, lx: dx * Math.cos(r) - dz * Math.sin(r), lz: dx * Math.sin(r) + dz * Math.cos(r) }; });
 await stand('home', chest.lx + 1.0, chest.lz + 0.6, -1, 0); await step(12);
-const prompt = await p.evaluate(() => { const g = window.__snowtopia.game; return g.prompt ? g.prompt.label : ''; });
-ok('next to the chest inside, the prompt offers to open it', /chest/i.test(prompt), prompt);
+const prompt = await p.evaluate((id) => { const g = window.__snowtopia.game; return g.world_view.chests.get(id).open ? 'the chest popped open by itself' : g.prompt ? g.prompt.label : ''; }, chest.id); // (right up close they open themselves: whichever comes first)
+ok('next to the chest inside, it opens, or the prompt offers to', /chest/i.test(prompt), prompt);
 await p.evaluate(() => { const g = window.__snowtopia.game; if (g.prompt) g.prompt.act(); });
 await step(30);
 const opened = await p.evaluate((id) => window.__snowtopia.game.world_view.chests.get(id).open, chest.id);

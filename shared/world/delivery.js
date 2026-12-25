@@ -141,7 +141,7 @@ export function scoreMiss(S) { S.missed++; S.run = 0; }
 export function scoreGrab(S, k) { S[k + 's']++; const p = DROP.pts[k]; S.n += p; return p; }
 function bestScore(F) { const S = newScore(); for (let i = 0; i < F.stops.length; i++) scoreDrop(S, 'perfect'); return S.n + F.cookies.length * DROP.pts.cookie + F.rings.length * DROP.pts.ring + F.imps.length * DROP.pts.imp; }
 // one, two or three stars (three takes a good eye, not a perfect one)
-export const starsOf = (F, n) => (n >= F.best * 0.66 ? 3 : n >= F.best * 0.36 ? 2 : n >= F.best * 0.12 ? 1 : 0);
+export const starsOf = (F, n) => (n >= F.best * 0.66 ? 3 : n >= F.best * 0.3 ? 2 : n >= F.best * 0.1 ? 1 : 0);
 
 // ---- flying it
 export const newSleigh = (F) => ({ s: F.start, u: 0, h: 0, v: 0, vu: 0, vh: 0, boostT: 0, slowT: 0, gust: 0, got: new Uint8Array(F.cookies.length), rung: new Uint8Array(F.rings.length), popped: new Uint8Array(F.imps.length), cold: new Uint8Array(F.clouds.length), ev: null, i: -1, cookie: -1 });

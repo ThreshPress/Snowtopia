@@ -53,7 +53,7 @@ export class Delivery {
     }
   }
   finish(p) {
-    const R = this.room, q = p.race, F = q.F, S = q.S, early = Math.round(clamp(F.par - (R.time - q.t0), 0, 20)); q.done = R.time; S.n += early * DROP.pts.early; const stars = S.given ? starsOf(F, S.n) : 0;
+    const R = this.room, q = p.race, F = q.F, S = q.S, early = Math.round(clamp(F.par - (R.time - q.t0), 0, 20)); q.done = R.time; S.n += early * DROP.pts.early; const stars = S.given ? Math.max(1, starsOf(F, S.n)) : 0; // (one present down one chimney is worth a star: somebody woke up to it)
     R.send(p.id, { t: 'santarun', k: 'end', n: S.n, stars, given: S.given, of: F.stops.length, perfect: S.perfect, early, night: q.night });
     if (S.given) { R.reward(p, { xp: 40 + S.given * 8 + stars * 20, coins: 5 + S.given + stars * 8 }, 'The Big Delivery!'); R.questEvent(p, 'santarun', { n: S.given }); }
     if (S.given === F.stops.length) R.broadcast({ t: 'toast', text: p.name + ' delivered every single present tonight!' }, p.id);
