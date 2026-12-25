@@ -576,7 +576,7 @@ export class DelveView {
       for (const D of Object.values(DELVES)) {
         const d = this.L.delves[D.id].door, dd = Math.hypot(m.x - d.x, m.z - d.z);
         if (dd < (D.door.kind === 'sleigh' ? 3 : 2.3) && Math.abs(m.y - d.y) < 1.6) {
-          const can = (g.quests && g.quests[D.quest]) || col.has('delve_' + D.id);
+          const can = (g.quests && g.quests[D.quest]) || col.has('delve_' + D.id); if (!can && D.door.kind === 'sleigh') continue; // (till there's a palace to fly to, it's only for deliveries)
           opts.push({ d: dd * 0.8, label: can ? D.text.enter : D.text.locked, icon: 'door', act: () => (can ? g.ui.irisOut(() => send('enter', { d: D.id })) : send('enter', { d: D.id })) });
         }
       }

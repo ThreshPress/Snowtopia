@@ -189,13 +189,13 @@ export class SkyView {
   riders(dt) {
     const g = this.g, seen = this.seen || (this.seen = new Set()); seen.clear(); let legs = null;
     for (const p of g.players.values()) {
-      if (p.isMe || !(p.flags & FLAG.ride) || !p.view) continue; seen.add(p.id); const ids = Object.keys(PLACE), id = ids[[...String(p.id)].reduce((s, c) => s + c.charCodeAt(0), 0) % 8]; let o = this.others.get(p.id);
+      if (p.isMe || !(p.flags & FLAG.ride) || !p.view || g.delivery.up.has(p.id)) continue; // (out in the sleigh: DeliveryView) seen.add(p.id); const ids = Object.keys(PLACE), id = ids[[...String(p.id)].reduce((s, c) => s + c.charCodeAt(0), 0) % 8]; let o = this.others.get(p.id);
       if (!o) { const D = g.herd.rig('pip').constructor; o = { r: new D(g, id), x: p.x, y: p.y, z: p.z, yaw: p.yaw }; g.scene.add(o.r.root); this.others.set(p.id, o); }
       legs = legs || this.oLegs || (this.oLegs = new (g.herd.legs().constructor)(g, 6)); if (seen.size === 1) legs.begin(); const vy = (p.y - o.y) / Math.max(dt, 0.001); o.y = p.y; o.tilt = (o.tilt || 0) + (clamp(vy * 0.05, -0.6, 0.6) - (o.tilt || 0)) * Math.min(1, dt * 4);
       o.r.update(dt, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: o.tilt, speed: p.speed, mode: 'fly', glad: true }, legs); p.ridden = o.r; if (R() < dt * 16) g.effects.glow.add(p.x, p.y + 0.4, p.z, 0, -0.2, 0, 1.2, 0.13, GOLD, { grav: 0.2, drag: 0.5 });
     }
     if (this.oLegs) { if (!seen.size) this.oLegs.begin(); this.oLegs.end(); }
-    for (const [id, o] of this.others) if (!seen.has(id)) { o.r.dispose(); this.others.delete(id); const p = g.players.get(id); if (p) p.ridden = null; }
+    for (const [id, o] of this.others) if (!seen.has(id)) { o.r.dispose(); this.others.delete(id); const p = g.players.get(id); if (p && !g.delivery.up.has(id)) p.ridden = null; }
   }
   // how much higher than their hooves a rider sits
   seatOf(size) { return 1.36 * size - SIT; }

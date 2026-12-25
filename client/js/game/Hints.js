@@ -98,6 +98,7 @@ export const STEP_HINTS = {
   'herd:0': [], // (each reindeer has a clue of its own)
   'herd:1': ['Pip\'s waiting at his springboard by the stables. Walk up, then {do:Fly with Pip!}', 'Steer side to side, and up and down too. Catch as much starlight as you can.'],
   'herd:2': ['Something\'s up in the hay loft, over Pip\'s stall.', 'Jump on the springboard by his stall and push towards the loft while you\'re in the air.'],
+  'santarun:0': ['Santa\'s sleigh is by the road between the village and the Toy Works.', 'Walk up to it, then {do:Fly tonight\'s round}. When the ring on the ground goes gold, that\'s the moment!'],
   'whoosh:0': [], // (says which caverns still have something in them)
   'palace:0': ['Santa\'s sleigh is by the road down to the village.', 'Walk up to the sleigh, then climb in.'],
   'palace:2': ['Listen for the party! The table is right under the Great Tree.', 'Jack\'s in the big chair. Go and say hello.'],
@@ -144,7 +145,7 @@ export class Hints {
     // getting closer to the marker counts as getting somewhere
     if (N.d !== null && N.d !== undefined && N.d < this.best - 7) { this.best = N.d; this.wait = Math.max(0, this.wait - 30); }
     // (the wait only runs while you're really playing: not in a menu, a chat, a game of somebody's, or frozen)
-    if (g.settings.get('guide') === false || g.input.uiOpen || me.frozen || me.building || me.riding || me.zip || g.rails || g.cine || (g.flight && g.flight.on) || (g.sky && g.sky.on) || (g.harbour && g.harbour.race) || (g.herd && g.herd.bar) || g.coach || !N.list.length) return;
+    if (g.settings.get('guide') === false || g.input.uiOpen || me.frozen || me.building || me.riding || me.zip || g.rails || g.cine || (g.flight && g.flight.on) || (g.sky && g.aloft) || (g.harbour && g.harbour.race) || (g.herd && g.herd.bar) || g.coach || !N.list.length) return;
     if (N.kind === 'world' && g.score && g.score.fight) return;
     this.wait += step; const W = WAITS[N.kind], i = Math.min(this.n, N.list.length - 1), due = this.n < N.list.length ? W[this.n] ?? W[W.length - 1] + WAITS.again : W[Math.min(N.list.length, W.length) - 1] + WAITS.again * (this.n - N.list.length + 1) * (N.kind === 'world' ? 2.5 : 1);
     if (this.wait >= due) { this.n++; g.ui.hint(say(N.list[i], g.ui.isTouch), N.who); }

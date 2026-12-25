@@ -118,6 +118,8 @@ export const COSMETICS = {
   scarf_lantern: { id: 'scarf_lantern', slot: 'scarf', name: 'Lantern Scarf', color: '#ff9e3d', stripe: '#ffe7a3', unlock: 'Achievement: Team Spirit' },
   hat_station: { id: 'hat_station', slot: 'hat', name: 'Whoosh Crew Cap', unlock: 'Quest: Lost Property' },
   hat_copilot: { id: 'hat_copilot', slot: 'hat', name: "Co-Pilot's Goggles", unlock: 'Quest: Round Up the Reindeer' },
+  hat_driver: { id: 'hat_driver', slot: 'hat', name: "Santa's Spare Driving Cap", unlock: 'Quest: The Big Delivery' },
+  scarf_sleigh: { id: 'scarf_sleigh', slot: 'scarf', name: 'Sleigh Driver Scarf', color: '#c8303f', stripe: '#f3bd3a', unlock: 'Achievement: Every House in Snowtopia' },
   scarf_keeper: { id: 'scarf_keeper', slot: 'scarf', name: "Grumbleton's Knitted Scarf", color: '#24427c', stripe: '#f6ecd6', unlock: 'Quest: The Lighthouse Keeper' },
   // snowball trails: colours the sparkles your snowballs leave behind
   trail_sparkle: { id: 'trail_sparkle', slot: 'trail', name: 'Twinkle Trail', colors: ['#fff6c8', '#ffffff'], unlock: 'Toy shop', price: 100 },
@@ -126,6 +128,7 @@ export const COSMETICS = {
   trail_frost: { id: 'trail_frost', slot: 'trail', name: 'Frost Trail', colors: ['#7fd4ff', '#e6f7ff'], unlock: 'Achievement: Regular' },
   trail_candy: { id: 'trail_candy', slot: 'trail', name: 'Candy Cane Trail', colors: ['#ff4d6d', '#ffffff'], unlock: 'Achievement: Maxed Out' },
   trail_glitter: { id: 'trail_glitter', slot: 'trail', name: 'Golden Glitter Trail', colors: ['#ffd23f', '#ffe9a6', '#ffffff'], unlock: 'Find 5 golden snowflakes' },
+  trail_sleigh: { id: 'trail_sleigh', slot: 'trail', name: 'Sleigh Dust Trail', colors: ['#ffd23f', '#ff6b7d', '#fff6d8'], unlock: 'Achievement: Three Star Night' },
   trail_moon: { id: 'trail_moon', slot: 'trail', name: 'Moonbeam Trail', colors: ['#bcd6ff', '#f2f7ff', '#8fb4ff'], unlock: 'Moonlight gifts (night trail)' },
   // freeze finishers: the burst that plays when you freeze someone
   fin_confetti: { id: 'fin_confetti', slot: 'fin', name: 'Confetti Pop', fx: 'confetti', unlock: 'Achievement: Payback' },
@@ -151,6 +154,7 @@ export const COSMETICS = {
   title_bounce: { id: 'title_bounce', slot: 'title', name: 'Sky Bouncer', unlock: 'Achievement: Sky High' },
   title_star: { id: 'title_star', slot: 'title', name: 'Star Catcher', unlock: 'Achievement: Magic Together' },
   title_guest: { id: 'title_guest', slot: 'title', name: 'Guest of Honour', unlock: 'Quest: The Last Guest' },
+  title_santa: { id: 'title_santa', slot: 'title', name: "Santa's Right Hand", unlock: 'Achievement: Right Down the Chimney' },
   title_night: { id: 'title_night', slot: 'title', name: 'Night Owl', unlock: 'Achievement: Moonlit Wanderer' },
 };
 // Character mastery rewards: an Aurora colour set and two titles per character.

@@ -21,7 +21,7 @@ export function choose(s) {
   if (s.gave && s.d === 'palace') return { cue: 'letter', e: 0.5, how: soft, now: 1 };
   if (s.race) return { cue: 'race', e: s.race.on ? 2 + C((s.race.sp - 14) / 10) : 1, how: quick, now: 1 };
   if (s.slide) return { cue: 'whoosh', e: s.slide.big ? 3 : 1.2 + 1.6 * C((s.slide.sp - 16) / 14), how: quick, now: 1 }; // (down the penguins' underground)
-  if (s.fly) return { cue: 'sky', e: 1 + 2 * C((s.fly.sp - 16) / 6), how: soft, now: 1 };
+  if (s.fly) return { cue: 'sky', e: s.fly.run === undefined ? 1 + 2 * C((s.fly.sp - 16) / 6) : s.fly.end ? 3 : 1.2 + Math.min(1.8, s.fly.run * 0.2), how: soft, now: 1 };
   if (s.teams) {
     if (s.over) return { cue: s.won ? 'party' : 'home', e: s.won ? 1 : 0, how: soft, now: 1 };
     return { cue: 'battle', e: s.last ? 3 : 1.1 + 1.6 * C(s.heat), how: quick, now: 1 };
@@ -61,6 +61,7 @@ export class ScoreDirector {
     const dv = g.delve, inPocket = m.y > POCKET_MIN_Y, at = inPocket ? delveAt(m.x, m.y, m.z) : null, bi = dv && dv.bossInfo && dv.bossInfo();
     if (at) { const st = dv.st[at.D.id] || {}, pal = dv.v && dv.v.palace && dv.v.palace.palace; s.d = at.D.id; s.room = at.room.id; s.dwon = !!st.w; s.wound = !!(st.b & 1); s.gave = !!(pal && pal.gave && st.w); if (bi) { s.boss = this.watchBoss(at.D.id, st, bi, dt); this.heat = 0; this.fight = s.fight = false; this.truce = g.now + 5; /* (so it isn't still fighting music once they've gone) */ } else this.boss = null; } else this.boss = null;
     if (g.flight && g.flight.on) s.fly = { sp: 16 }; else if (g.sky && g.sky.on && g.sky.r) s.fly = { sp: g.sky.r.v };
+    const DL = g.delivery; if (DL && DL.on && DL.r) s.fly = { sp: DL.r.v, run: DL.S.run, end: !!DL.end };
     const W = g.whoosh; if (W && W.on && W.r) s.slide = { sp: W.r.v, big: W.big() };
     const R = g.harbour && g.harbour.race; if (R) s.race = { on: g.now > R.t0, sp: (R.r && R.r.v) || 0 };
     this.sledT = m.sled && sp > 8 ? Math.min(3.2, this.sledT + dt) : Math.max(0, this.sledT - dt); s.sled = this.sledT > (this.cue === 'sled' ? 0.1 : 1); s.zip = !!me.zip;

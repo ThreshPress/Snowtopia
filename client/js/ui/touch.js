@@ -165,11 +165,11 @@ export function setupTouch(ui, game) {
         if (ptrs.get(p.id) === p && p.moved < MOVE_PX && !(game.me && game.me.frozen) && !game.rails) { p.crouch = true; input.hold('crouch', true); padM.classList.add('crouch'); flash('Crouch', p.ax, p.ay - 70); }
       }, CROUCH_MS);
     } else if (side === 'R') {
-      actId = e.pointerId; padA.classList.add('on');
+      actId = e.pointerId; padA.classList.add('on'); if (game.delivery && game.delivery.on) input.press('padDown'); // (a present goes the moment you touch it, not when you let go)
       p.holdTimer = setTimeout(() => {
         if (p.mode === 'pending' && p.moved < MOVE_PX) { p.mode = 'charge'; input.hold('throw', true); padA.classList.add('charging'); }
       }, HOLD_MS);
-    } else p.mode = 'cam';
+    } else { p.mode = 'cam'; if (game.delivery && game.delivery.on) input.press('padDown'); }
   };
 
   const move = (e) => {

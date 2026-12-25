@@ -12,6 +12,16 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.40: the Big Delivery
+- **Santa's pulled a shoulder, so you take the reins.** His sleigh's parked by the road to the Toy Works, with a sign: *Tonight's Round*. Hop in and it's a clear night: out round everybody who lives a long way off, then once round the village roofs, and home as the sun comes up. About a minute.
+- **Presents down chimneys.** Line up, and let go just before. A ring shows where a present would land that very moment: white, green, then gold. Perfect, Good or On the Roof; three good ones in a row count double, then triple, up to five times.
+- **A different round every night** (the same one for everybody): eleven to sixteen homes, either way round, with gingerbread to catch, star rings to zoom through, imps who've tied somebody's present to a balloon, gusts, and frosty clouds.
+- **Everybody gets one**, even the Frost Imps. A few of them have something to say about it.
+- Four calves in training pull it at first; bring Santa's eight home and it's their job. Friends see each other's sleighs go over.
+- Santa's quest (*The Big Delivery*), his spare driving cap, a scarf, a trail, a title and three trophies.
+- Lighter to draw than a walk through the village. The Room works out where every present lands for itself.
+- Next, in this order: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
+
 ## Done in v0.39: "Click!" (building that joins up)
 - **Everything clicks onto what's there.** Tap again and steps carry on up from the last flight (from the bottom, or standing on it), bridges carry on from steps and from other bridges, straight on or round a corner, and a floor makes a landing at the top.
 - **Bridges go out over nothing**: no far side needed any more. The end stands on a pillar of packed snow, ready for the next piece.

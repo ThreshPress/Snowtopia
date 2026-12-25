@@ -1074,3 +1074,14 @@ body:not(.touch) .bbt kbd{display:block;position:absolute;top:3px;right:5px;padd
 body.building .pad.act .pad-b{display:block}
 body.building .pad.act{opacity:1}
 body.building .pad.act .knob{background:linear-gradient(#ffe08a,#ffb52e);box-shadow:0 3px 10px rgba(0,0,0,.3),0 0 0 3px rgba(255,255,255,.55)}
+/* ---- the Big Delivery (v0.40): the ring where a present would land, whose chimney's next, and the right pad says Drop! */
+.dropring{position:absolute;left:0;top:0;width:64px;height:42px;pointer-events:none!important;z-index:2;will-change:transform}
+.dropring::before,.dropring i{content:"";position:absolute;inset:0;border-radius:50%;border:3px dashed rgba(255,255,255,.85);filter:drop-shadow(0 0 3px rgba(10,16,60,.8))}
+.dropring i{inset:13px 21px;border-style:solid;border-width:3px;opacity:.9}
+.dropring.green::before,.dropring.green i{border-color:#6ff09a;border-style:solid}
+.dropring.gold{width:84px;height:56px}
+.dropring.gold::before,.dropring.gold i{border-color:#ffd23f;border-style:solid;border-width:5px;filter:drop-shadow(0 0 9px rgba(255,200,60,.95))}
+.dropname{position:absolute;left:0;top:0;pointer-events:none!important;white-space:nowrap;font-weight:700;font-size:15px;color:#fff3cf;text-shadow:0 1px 3px rgba(8,12,50,.95),0 0 8px rgba(8,12,50,.7);will-change:transform}
+body.dropping .pad.act .pad-b{display:block}
+body.dropping .pad.act{opacity:1}
+body.dropping .pad.act .knob{background:linear-gradient(#ff8a9b,#e0304c);box-shadow:0 3px 10px rgba(0,0,0,.3),0 0 0 3px rgba(255,255,255,.55)}

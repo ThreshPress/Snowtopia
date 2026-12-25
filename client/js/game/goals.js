@@ -3,6 +3,7 @@
 import { QUESTS } from '../../../shared/content/quests.js';
 import { DELVES } from '../../../shared/world/delves.js';
 import { BARN, LOFT_SCRAP } from '../../../shared/world/herd.js';
+import { SLEIGH_AT } from '../../../shared/world/delivery.js';
 import { FINDS, holes } from '../../../shared/world/whoosh.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 
@@ -33,6 +34,7 @@ export function questGoals(game, only) {
     if (step.type === 'lost' && FINDS.some((f) => !col.has(f.id))) for (const h of holes()) add(h.x, h.y + 2.6, h.z, 'star', 'The Whoosh: ' + h.name, 'star');
     // sky-high presents (v0.38): the nearest ones you haven't got
     if (step.type === 'sky') for (const s of L.sky || []) if (!col.has(s.id)) add(s.x, s.y + 2, s.z, 'star', 'Sky-high present', 'star');
+    if (step.type === 'santarun') add(SLEIGH_AT[0], T.heightAt(...SLEIGH_AT) + 2.9, SLEIGH_AT[1], 'gift', "Santa's sleigh", 'star');
     if (step.type === 'fly') { const n = L.npcs.find((q) => q.id === 'pip'); if (n) add(n.x, n.y + n.tagH, n.z, 'star', 'Fly with Pip', 'star', true); }
     if (step.type === 'collect' && step.kind === 'scrap' && step.item === 4) add(LOFT_SCRAP[0], BARN.y + LOFT_SCRAP[2] + 1.6, LOFT_SCRAP[1], 'star', 'The hay loft', 'star');
     // the family cabin: its door (or, inside, the sofa: anything you choose will do)

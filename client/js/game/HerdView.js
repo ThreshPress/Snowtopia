@@ -32,7 +32,7 @@ export class HerdView {
   rig(id) { let r = this.rigs[id]; if (!r) { r = this.rigs[id] = new DeerRig(this.g, id); this.g.scene.add(r.root); r.hide(); } return r; }
   legs() { return this.leg || (this.leg = new HerdLegs(this.g, 14)); }
   ground(x, z, y = 900) { return this.g.world.groundAt(x, z, y).y; }
-  flying() { return !!(this.g.sky && this.g.sky.on); }
+  flying() { return !!(this.g.sky && this.g.aloft); }
   // a word from one of them: a bubble over their head on a computer; on a phone or tablet it goes at the side with the
   // other messages, so the middle stays clear. (small: only worth a word on a big screen)
   say(id, text, small) {
@@ -155,7 +155,7 @@ export class HerdView {
     if (!this.on) return;
     const g = this.g, me = g.me; this.t += dt; if (!me || !me.m) return;
     const m = me.m, ground = m.y < 900, legs = this.legs();
-    if (this.flying()) { this.root.visible = true; this.build(); for (const k in this.rigs) if (!g.sky.uses(k)) this.rigs[k].hide(); for (const c of this.calves) c.r.hide(); if (this.bar) { this.bar = false; g.ui.bossBar(null); } return; } // (SkyView has them)
+    if (this.flying()) { this.root.visible = true; this.build(); for (const k in this.rigs) if (!(g.sky.on ? g.sky : g.delivery).uses(k)) this.rigs[k].hide(); for (const c of this.calves) c.r.hide(); if (this.bar) { this.bar = false; g.ui.bossBar(null); } return; } // (SkyView has them)
     legs.begin();
     this.stars(dt);
     if (!ground) { for (const k in this.rigs) this.rigs[k].hide(); for (const c of this.calves || []) c.r.hide(); this.root.visible = false; legs.end(); return; }

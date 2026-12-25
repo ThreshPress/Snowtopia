@@ -38,7 +38,7 @@ export class Guide {
   // ---------------------------------------------------------------- what to head for
   pick(m) {
     const g = this.g;
-    if ((g.harbour && g.harbour.race) || (g.sky && g.sky.on) || (g.whoosh && g.whoosh.on)) return null; // (out on the Fjord Run: the way is down)
+    if ((g.harbour && g.harbour.race) || (g.sky && g.aloft) || (g.whoosh && g.whoosh.on)) return null; // (out on the Fjord Run: the way is down)
     if (m.y > POCKET_MIN_Y) return this.inDelve(m);
     // first things first: somebody's running off with your hat
     const thief = g.mobs.myThief(); if (thief) return { ref: thief, dy: 2.3, icon: 'crown', label: 'Your hat!', x: thief.x, y: thief.y, z: thief.z };

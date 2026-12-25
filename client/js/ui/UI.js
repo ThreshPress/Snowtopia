@@ -460,7 +460,7 @@ export class UI {
     const zname = zone ? zone.name : 'The Wilds';
     h.zone.textContent = (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : '');
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
-    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.sky.on) && !(game.whoosh && game.whoosh.on)) { // (flying over somewhere isn't visiting it)
+    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on)) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
       if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('discover'); }
@@ -712,7 +712,7 @@ export class UI {
     }
     for (const t of this.npcTags) {
       const n = t.n, d = Math.hypot(n.x - me.m.x, n.z - me.m.z);
-      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && !(game.sky && game.sky.on) && !(game.whoosh && game.whoosh.on) && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
+      const scr = d < (n.tagH > 4 ? 45 : 30) && Math.abs(me.m.y - n.y) < 30 && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on) && game.npcShown(n) ? cam.project(n.x, n.y + (n.tagH || 2.3), n.z, w, hgt, out) : null;
       if (!scr || game.mode.id !== 'freeRoam') { t.e.style.display = 'none'; continue; }
       t.e.style.display = '';
       t.e.style.transform = `translate(${scr[0].toFixed(0)}px,${scr[1].toFixed(0)}px) translate(-50%,-100%)`;
@@ -1350,7 +1350,7 @@ export class UI {
       <p><b>Something new every day:</b> each real day has a wonder (Present Day, Ice Bridge Day, Aurora Night, Bouncy Day, Glitter Day). At night a trail of moonlight wisps leads to a moonlight gift. Santa's sleigh flies over now and then: listen for the bells, catch his gifts and his golden bell, and every present in the world gets wrapped up again.</p>
       <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
       <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Everything clicks together: ${this.isTouch ? 'tap' : 'click'} again and steps carry on up, bridges carry on out, and blocks line up with whatever they're next to. Undo takes the last one down. Out here snow is free. In a battle it isn't, and there it's only walls and blocks to duck behind.</p>
-      <p><b>Sky-high presents:</b> ten golden presents landed on top of things much too tall to jump on. Look for the gold light, stand at the bottom, and build your way up. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
+      <p><b>Sky-high presents:</b> ten golden presents landed on top of things much too tall to jump on. Look for the gold light, stand at the bottom, and build your way up. <b>The Big Delivery:</b> Santa's sleigh is parked by the road to the Toy Works, and there's a new round every night. Steer over the rooftops and let go of each present just before the chimney, when the ring goes gold. Three in a row and they count double. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
       <p><b>Be kind:</b> the village plaza is a Cocoa Truce Zone where snowballs don't chill anyone.</p>
       <button class="btn blue" id="ok">Got it</button>`).querySelector('#ok').onclick = () => this.closeModal();
   }

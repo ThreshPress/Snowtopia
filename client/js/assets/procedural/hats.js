@@ -58,8 +58,8 @@ export function towerHat(g, n = 3) {
   g.pop();
 }
 // A leather flying cap: stitched seams, fleece all round, ear flaps, and brass goggles pushed up ready on top (v0.32).
-export function copilotHat(g) {
-  const hide = '#9a5b34', dark = '#5e3520', wool = '#fff4e0', brass = '#e9b03a';
+export function copilotHat(g, { hide = '#9a5b34', dark = '#5e3520' } = {}) {
+  const wool = '#fff4e0', brass = '#e9b03a';
   latheS(g, [[0, 0.172], [0.11, 0.163], [0.195, 0.12], [0.246, 0.035], [0.258, -0.045], [0.261, -0.08]], { seg: 32, col: (t, a) => mixc(hide, dark, 0.1 + t * 0.18 + (Math.abs(Math.sin(a)) < 0.05 ? 0.35 : 0)), e: SURF.BASE });
   // seams: over the top from ear to ear, and front to back
   tube(g, [[-0.253, 0.0, 0], [-0.17, 0.138, 0], [0, 0.178, 0], [0.17, 0.138, 0], [0.253, 0.0, 0]], 0.0085, { seg: 6, col: dark, e: SURF.BASE });
@@ -82,6 +82,13 @@ export function copilotHat(g) {
     g.pop();
   }
   tube(g, [[-0.026, 0.062, 0.266], [0, 0.07, 0.272], [0.026, 0.062, 0.266]], 0.011, { seg: 8, col: brass, e: SURF.GLOSS });
+}
+
+// Santa's spare driving cap (v0.40): the same good old shape in Santa's red, and a sprig of holly over one ear
+export function driverHat(g) {
+  copilotHat(g, { hide: '#c62f40', dark: '#7a1526' });
+  for (const [a, y] of [[-0.5, 0.05], [0.55, 0.0]]) { g.pushT(0.262, 0.045 + y, 0.06 + a * 0.09, 1.35, a * 0.8, 0); blob(g, { c: [0, 0, 0], r: [0.034, 0.012, 0.075], seg: 14, rings: 8, col: '#2f8a4a', e: SURF.GLOSS, push: (d) => 1 + 0.16 * Math.cos(Math.atan2(d[0], d[2]) * 6) }); g.pop(); }
+  for (const [y, z] of [[0.05, 0.05], [0.026, 0.085], [0.074, 0.08]]) blob(g, { c: [0.283, y, z], r: 0.02, seg: 12, rings: 8, col: '#ff3b52', e: SURF.GLOSS });
 }
 
 // the Whoosh crew's cap (v0.37): red, with a shiny peak, gold braid, and a snowflake badge with a whoosh across it

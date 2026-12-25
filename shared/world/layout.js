@@ -873,6 +873,7 @@ function buildLayout() {
   {
     const f = add('feast', FEAST.x, FEAST.z, { rot: FEAST.rot, id: 'feast' }), at = (lx, lz) => [f.x + lx * Math.cos(f.rot) + lz * Math.sin(f.rot), f.z - lx * Math.sin(f.rot) + lz * Math.cos(f.rot)];
     add('santaSleigh', DELVES.palace.door.x, DELVES.palace.door.z, { rot: Math.PI - 0.25, id: 'santaSleigh' });
+    { const [x, z] = [-6.9, -41.2]; add('sign', x, z, { text: "Tonight's Round", v: 6, rot: faceTo(x, z, 1, -37), id: 'santaRun' }); } // (the Big Delivery, v0.40: shared/world/delivery.js)
     const guest = (id, name, model, lx, lz, more) => { const [x, z] = at(lx, lz); npcs.push({ id, name, model, look: 0, x, z, y: T.heightAt(x, z), rot: f.rot, noCol: true, show: 'party', ...more }); };
     guest('jack_home', 'Jack Frost', 'jack', 0, FEAST.seat + 0.12, { show: 'friend', sit: 0.56, tagH: 2.75, talkR: 4.2 });
     guest('party_santa', 'Santa', 'santa', 1.75, -1.55, { tagH: 2.55, talkR: 4 }); guest('party_mrsclaus', 'Mrs. Claus', 'mrsclaus', 3.2, -1.5, { tagH: 2.3, talkR: 4 });

@@ -1,6 +1,6 @@
 # Known issues and limits (v0.38)
 
-- **The new title screen and building haven't been tried on a real phone or iPad** (v0.38, v0.39), only in desktop Chrome at phone sizes. The title scene costs about as much to draw as the village.
+- **The new title screen and building haven't been tried on a real phone or iPad** (v0.38, v0.39), nor the Big Delivery (v0.40), only in desktop Chrome at phone sizes. The title scene costs about as much to draw as the village.
 - **Steps go to the first tall thing in front of you** (v0.38). If two are close together, turn a little to choose. Steps reach 9 m; higher than that takes two flights, or a bridge.
 - **An installed app keeps its old icon until the phone refreshes it** (v0.38). Removing it and adding it again does it straight away; your progress stays (it's kept by the browser, not the icon).
 - **A world full of long staircases costs more to draw** (v0.38): forty of them side by side is about as heavy as the village itself. A world keeps its newest 120 pieces.

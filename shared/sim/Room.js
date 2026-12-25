@@ -22,6 +22,7 @@ import { Delves, BOSS } from './delve.js';
 import { Race } from './Race.js';
 import { Herd } from './Herd.js';
 import { Flight, FLY_KEY } from './Flight.js';
+import { Delivery } from './Delivery.js';
 import { Whoosh, lostCount } from './Whoosh.js';
 import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
@@ -96,7 +97,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.whoosh = new Whoosh(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -377,6 +378,7 @@ export class Room {
       // the reindeer round-up and the flight on Starlight Night (v0.32)
       case 'deer': return this.herd.message(p, m);
       case 'fly': return this.flight.message(p, m);
+      case 'santarun': return this.santaRun.message(p, m); // (the Big Delivery, v0.40)
       // the Whoosh, the penguins' underground (v0.37): in at a hole
       case 'whoosh': return this.whoosh.message(p, m);
     }
@@ -394,7 +396,7 @@ export class Room {
     const d = Math.hypot(x - p.m.x, z - p.m.z);
     // racing (v0.31): out on the fjord, past the edge of the world, only along the run (Race.moved)
     if (p.race) {
-      if ((p.race.fly ? this.flight : p.race.whoosh ? this.whoosh : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly ? FLAG.ride : 0); p.blocking = false; }
+      if ((p.race.fly ? this.flight : p.race.gift ? this.santaRun : p.race.whoosh ? this.whoosh : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly || p.race.gift ? FLAG.ride : 0); p.blocking = false; }
       p.lastStateT = this.time;
       return;
     }
@@ -504,7 +506,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.whoosh.tick();
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick();
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -1330,7 +1332,7 @@ export class Room {
       if (type === 'mob' && step.kind !== data.kind) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
-      st.n = fixed !== null ? fixed : st.n + 1;
+      st.n = fixed !== null ? fixed : st.n + ((data && data.n) || 1);
       changed = true;
       if (step.count && st.n >= step.count) this.advanceQuest(p, qid);
     }

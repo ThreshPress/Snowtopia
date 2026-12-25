@@ -22,6 +22,7 @@ import { ScoreDirector } from './ScoreDirector.js';
 import { Things } from './Things.js';
 import { Hints } from './Hints.js';
 import { HerdView } from './HerdView.js';
+import { DeliveryView } from './DeliveryView.js';
 import { WhooshView } from './WhooshView.js';
 import { SkyView } from './SkyView.js';
 import { MobView } from './MobView.js';
@@ -79,7 +80,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.skyGifts = new SkyGifts(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.delivery = new DeliveryView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.skyGifts = new SkyGifts(this);
     this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
@@ -135,7 +136,7 @@ export class Game {
     this.setObjectives(m.obj || []);
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
-    this.roll.welcome(m.ro); this.harbour.welcome(); this.herd.welcome(); this.sky.welcome(); this.whoosh.welcome();
+    this.roll.welcome(m.ro); this.harbour.welcome(); this.herd.welcome(); this.sky.welcome(); this.whoosh.welcome(); this.delivery.welcome();
     this.home.welcome(m.ho);
     this.ui.irisIn();
     this.ui.onWelcome(this, m);
@@ -667,9 +668,10 @@ export class Game {
     if (m.k === 'weather') {
       this.weather = m.w; this.effects.setWeather(m.w);
       const say = { blizzard: 'A magical blizzard rolls in!', snow: 'Big fluffy snowflakes start to fall', flurries: 'A few snowflakes drift down', windy: 'The wind picks up! Watch the snow blow', clear: 'The clouds part. Blue skies!', sparkle: 'Diamond dust! The air is full of glitter' }[m.w];
-      if (say && !this.sky.on && !this.delve.pocket) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
+      if (say && !this.aloft && !this.delve.pocket) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
     }
-    if (m.k === 'santa') { this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
+    if (m.k === 'santa' && !this.delivery.on) { // (unless you've got his sleigh)
+      this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
     this.explore.onEv(m);
   }
   on_bell(m) { this.explore.onBell(m); }
@@ -693,10 +695,12 @@ export class Game {
   // the reindeer round-up and the flight (v0.32)
   on_deer(m) { this.herd.on_deer(m); }
   on_fly(m) { this.sky.on_fly(m); }
+  on_santarun(m) { this.delivery.on_santarun(m); }
+  get aloft() { return this.sky.on || this.delivery.on; } // (up in the air with reindeer, one way or the other)
   // down the Whoosh, the penguins' underground (v0.37)
   on_whoosh(m) { this.whoosh.on_whoosh(m); }
   // out on the Fjord Run or up in the sky with Pip: something else is doing the driving
-  get rails() { return this.harbour.race ? this.harbour : this.sky.on ? this.sky : this.whoosh.on ? this.whoosh : null; }
+  get rails() { return this.harbour.race ? this.harbour : this.sky.on ? this.sky : this.whoosh.on ? this.whoosh : this.delivery.on ? this.delivery : null; }
   on_bsay(m) { this.delve.on_bsay(m); }
   // where something is on the map: someone up in a delve shows at its door
   mapXZ(x, y, z) {
@@ -908,7 +912,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt); this.flight.update(dt);
-    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt);
+    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt);
     this.home.update(dt);
     this.skyGifts.update(dt); this.skyGifts.glow(this.now); this.batch.update(this.ents);
     this.guide.update(dt); this.hints.update(dt);
@@ -932,7 +936,7 @@ export class Game {
     let phase = this.delve && this.delve.pocket ? this.delve.phase() : ((this.now + this.dayOffset) / DAY_LENGTH) % 1;
     this.wx = blendWeather(this.wx, this.weather, dt);
     // Starlight Night (up with Pip), and looking for Comet's stars: the clearest night of the year, just for you
-    const starlit = Math.max(this.sky.night, this.herd.sky); if (starlit > 0) { const away = ((phase + 0.5) % 1) - 0.5; phase = (1 + away * (1 - starlit)) % 1; }
+    const starlit = Math.max(this.sky.night, this.herd.sky, this.delivery.night); if (starlit > 0) { const away = ((phase + 0.5) % 1) - 0.5; phase = (1 + away * (1 - starlit) + (this.delivery.on ? this.delivery.dawn * 0.262 : 0)) % 1; } // (the last present's down, and here comes the sun)
     computeEnv(phase, starlit > 0.5 ? 'clear' : this.wx, this.now, this.env);
     if (starlit > 0) { this.env.snowDensity *= 1 - starlit; this.env.gusts *= 1 - starlit; this.env.clouds *= 1 - starlit * 0.8; this.env.aurora = Math.max(this.env.aurora, 1.25 * starlit); }
     // no snow falling indoors (the camera inside a walk-in building)
@@ -941,13 +945,13 @@ export class Game {
     if (this.scope) { this.env.fogDensity *= 0.3; this.env.snowDensity *= 0.3; }
     // down in a delve: no snow falling and only a little haze (the big caverns would look washed out in the day's fog)
     if (this.delve && this.delve.pocket && this.delve.starry()) this.env.aurora = Math.max(this.env.aurora, 1.25);
-    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.starry() ? 1.3 : this.delve.outdoors() ? 1.12 : 0.98) : starlit > 0.5 ? 1.32 : undefined; // (lamplight, a little brighter than outdoors)
+    this.env.exposure = this.delve && this.delve.pocket ? (this.delve.starry() ? 1.3 : this.delve.outdoors() ? 1.12 : 0.98) : starlit > 0.5 ? 1.32 - 0.26 * this.delivery.dawn : undefined; // (lamplight, a little brighter than outdoors)
     if (this.delve && this.delve.pocket) { this.env.fogDensity *= 0.35; this.env.snowDensity = 0; this.env.gusts = 0; }
     // (out on the lighthouse's gallery the last of the light comes from high up, so shadows fall right under whoever's
     // flying over; the sunset stays where it is in the sky)
     if (this.delve && this.delve.pocket && this.delve.outdoors()) this.env.sunDir = [0.2, 0.96, 0.196];
     pickLights(this.L, this.env, this.cam, this.now);
-    if (this.sky.on) this.sky.glow(this.env.lights);
+    if (this.sky.on) this.sky.glow(this.env.lights); if (this.delivery.on) this.delivery.glow(this.env.lights);
     if (this.whoosh.on) this.whoosh.env(this.env);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];
     const me = this.me;
@@ -961,7 +965,7 @@ export class Game {
       if (this.scope) { const s = this.scope; this.rig.yaw = s.look + clamp(wrapAngle(this.rig.yaw - s.look), -1.3, 1.3); this.rig.pitch = clamp(this.rig.pitch, -0.6, 0.35); }
       this.rig.update(dt, [me.m.x, me.m.y, me.m.z], me.view.height * (1 - 0.26 * (me.view.crouchK || 0)), sp, { scope: this.scope ? this.scope.eye : null, scopeFov: this.scope ? this.scope.fov : 0, noClip: !!me.zip || !!this.rails, sled: me.m.sled || !!me.zip || !!this.rails, calm: !!this.app.settings.get('reducedMotion'), grounded: me.m.grounded, combat: !!this.lockTarget, side: this.side || 1, charge: this.app.settings.get('reducedMotion') ? 0 : me.charge || 0, ceil: room ? room.y + room.h - 0.15 : undefined });
       this.env.shadowCenter = [me.m.x + this.rig.f[0] * 12, me.m.y, me.m.z + this.rig.f[2] * 12];
-      if (this.sky.on) this.sky.camera(dt); else if (this.whoosh.on) this.whoosh.camera(dt);
+      if (this.sky.on) this.sky.camera(dt); else if (this.whoosh.on) this.whoosh.camera(dt); else if (this.delivery.on) this.delivery.camera(dt);
       if (this.cine) this.cineCam(dt);
       // props right beside the third-person camera dissolve instead of blocking the view (more room when it's further back)
       this.env.nearFade = this.rig.fp ? 0 : clamp(this.rig.curDist * 0.33, 1.4, 3);
@@ -1082,7 +1086,7 @@ export class Game {
       this.rig.yaw += wrapAngle(this.harbour.look() - this.rig.yaw) * Math.min(1, dt * 4.5); this.rig.pitch += (-0.24 - this.rig.pitch) * Math.min(1, dt * 2);
       return;
     }
-    if (this.scope || this.sky.on || this.whoosh.on) return;
+    if (this.scope || this.aloft || this.whoosh.on) return;
     if (t) {
       const d = wrapAngle(Math.atan2(t.x - m.x, t.z - m.z) - this.rig.yaw);
       if (Math.abs(d) > 0.05) this.rig.yaw += clamp(d, -0.9, 0.9) * Math.min(1, dt * 2.4);
@@ -1471,7 +1475,7 @@ export class Game {
     let anim = ANIM.idle;
     if (me.frozen) anim = ANIM.frozen;
     else if (me.zip) anim = ANIM.zip;
-    else if (racing) anim = rails !== this.sky && me.info.char === 'waddles' ? (sp > 2 ? ANIM.slide : ANIM.idle) : ANIM.sled; // (penguins go on their bellies)
+    else if (racing) anim = rails !== this.sky && rails !== this.delivery && me.info.char === 'waddles' ? (sp > 2 ? ANIM.slide : ANIM.idle) : ANIM.sled; // (penguins go on their bellies)
     else if (me.riding || m.sled) anim = ANIM.sled;
     else if (m.rollT > 0) anim = ANIM.roll;
     else if (me.slideT > 0 || m.slideT > 0) anim = ANIM.slide;
@@ -1558,7 +1562,7 @@ export class Game {
     const carryTeam = me.team === 'peppermint' ? 'frost' : 'peppermint';
     const counter = (this.counterUntil || 0) > this.now;
     const myLook = (aiming || me.charge > 0) && this.aimPoint ? this.aimPoint : this.lookFor(me, m.x, m.z, me.yaw);
-    const fly = this.flight.on && this.flight.p, seat = this.sky.on ? this.sky.mySeat() : fly ? this.flight.seat() : null; // (up on Pip's back, or in Santa's sleigh)
+    const fly = this.flight.on && this.flight.p, seat = this.sky.on ? this.sky.mySeat() : this.delivery.on ? this.delivery.mySeat() : fly ? this.flight.seat() : null; // (up on Pip's back, or in Santa's sleigh)
     if (me.riding) this.world_view.riders.push([m.x, m.y, m.z, me.yaw]);
     me.view.update(dt * (this.vs ?? 1), { look: fly ? null : myLook, ride: (!!seat && !fly) || this.whoosh.on, x: seat ? seat[0] : m.x, y: seat ? seat[1] : m.y, z: seat ? seat[2] : m.z, vx: fly ? 0 : m.vx, vz: fly ? 0 : m.vz, yaw: fly ? this.flight.yaw : me.yaw, pitch: this.rig.pitch, speed: sp, vy: m.vy, grounded: m.grounded || !!fly, anim: fly ? ANIM.sled : anim, flags: ((me.flags || 0) & ~FLAG.crouch) | flags, crouch: !!m.crouch && !me.riding, warmth: me.warmth / me.max, charge: me.charge, aiming, carryTeam, chair: !!me.riding || !!fly, side: this.side || 1, lean: this.lean || 0, block: !!me.blocking, counter });
     if (this.whoosh.on) this.whoosh.pose(me.view);
@@ -1896,7 +1900,7 @@ export class Game {
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
     this.whoosh.prompts(opts, m); this.skyGifts.prompts(opts);
-    this.herd.prompts(opts, m);
+    this.herd.prompts(opts, m); this.delivery.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
     // Frostwatch Overlook (v0.17): the zipline from the lookout deck, and the telescopes (here and on the summit)
@@ -1929,7 +1933,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.home.dispose(); this.skyGifts.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.delivery.dispose(); this.home.dispose(); this.skyGifts.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

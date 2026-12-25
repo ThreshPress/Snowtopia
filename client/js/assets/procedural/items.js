@@ -3,7 +3,7 @@ import { GB, GQ, EMIT, withQuality } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { COSMETICS, LAUNCHERS, RARITIES } from '../../../../shared/content/items.js';
 import { stripedPole, bulb, pole } from './props.js';
-import { panHat, cookieHat, minerHat, towerHat, copilotHat, stationHat } from './hats.js';
+import { panHat, cookieHat, minerHat, towerHat, copilotHat, driverHat, stationHat } from './hats.js';
 import { blob, blobZ, eye, mouth, tube, SURF } from './sculpt.js';
 import { deerWhole } from './deer.js';
 
@@ -125,6 +125,7 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
     case 'hat_cookie': cookieHat(g); break;
     case 'hat_miner': minerHat(g); break;
     case 'hat_copilot': copilotHat(g); break;
+    case 'hat_driver': driverHat(g); break;
     case 'hat_station': stationHat(g); break;
     case 'hat_tower': towerHat(g); break;
     case 'hat_bobble':

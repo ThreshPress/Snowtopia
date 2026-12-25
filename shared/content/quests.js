@@ -216,6 +216,21 @@ export const QUESTS = {
       'Here. Official Whoosh crew. There are only two of these caps in the world, and I\'m wearing the other one.'],
     reward: { xp: 600, coins: 160, cosmetic: 'hat_station' }, unlock: 'whoosh_crew',
   },
+  // ---------- the Big Delivery (v0.40): a different round every night (shared/world/delivery.js) ----------
+  santarun: {
+    id: 'santarun', name: 'The Big Delivery', giver: 'santa', requires: 'welcome',
+    intro: ['Ho, ho... OW. Four hundred years of chimneys, and tonight of ALL nights I pull something reaching for a mince pie.',
+      'The sleigh\'s packed. The reindeer are raring to go. All it needs is somebody with a steady hand and a head for heights. You\'ve got a head! And TWO hands!',
+      'Line up with the chimney, and let go just before it. Not over it. BEFORE it. That took me a hundred years to learn, so there\'s a hundred years I\'ve saved you.'],
+    steps: [
+      { type: 'santarun', count: 10, text: 'Fly Santa\'s round and deliver 10 presents', nag: ['The sleigh\'s down the road, by the sign that says Tonight\'s Round. Hop in, and mind the paint!'] },
+      { type: 'talk', npc: 'santa', text: 'Tell Santa how it went' },
+    ],
+    outro: ['Straight down the chimney, every one? Not one in a gutter? I put ONE in a gutter in 1823. They still bring it up.',
+      'Here. My spare driving cap. It\'s seen every rooftop in the world, that cap.',
+      'There\'s a different round every night, you know. And I\'ve a feeling this shoulder\'s going to be sore for AGES.'],
+    reward: { xp: 500, coins: 120, cosmetic: 'hat_driver' },
+  },
   palace: {
     id: 'palace', name: 'The Last Guest', giver: 'santa', requires: 'herd', needs: 'letter_4',
     intro: [
