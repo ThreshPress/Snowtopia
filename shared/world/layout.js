@@ -359,7 +359,7 @@ function buildLayout() {
   }
 
   // ===== Signposts =====
-  [[17, -1, 'Aurora Lake', 0], [-17, -3, 'Frostpine Forest', 1], [3, -20, 'Toy Works & Snowcap', 2], [-14, 18, 'Gingerbread Hamlet', 3], [3, 22, 'Glacier Keep', 4], [14, -12, 'The Stables', 5]].forEach(([x, z, text, v]) => add('sign', x, z, { text, v, rot: faceTo(x, z, 0, 0) }));
+  [[17, -1, 'Aurora Lake', 0], [-17, -3, 'Frostpine Forest', 1], [3, -20, 'Toy Works & Snowcap', 2], [-14, 18, 'Gingerbread Hamlet', 3], [3, 22, 'Glacier Keep', 4], [16.8, -9, 'The Stables', 5]].forEach(([x, z, text, v]) => add('sign', x, z, { text, v, rot: faceTo(x, z, 0, 0) }));
 
   // ===== Frostpine Forest =====
   add('cabin', -88, -32, { rot: faceTo(-88, -32, -96, -28), w: 6, d: 5, wallH: 2.8, roofH: 2.2, color: '#6b4f3a', v: 30, old: true, id: 'cabin' });

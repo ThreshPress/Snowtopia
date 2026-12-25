@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "Snowtopia: Snowball Showdown",
+  "name": "Snowtopia",
   "short_name": "Snowtopia",
   "description": "A cosy snowball adventure for the whole family. Explore, collect, build forts and play snowball battles together. No ads, no purchases, no strangers.",
   "lang": "en",
@@ -12,8 +12,8 @@
     "standalone"
   ],
   "orientation": "landscape",
-  "background_color": "#14204a",
-  "theme_color": "#14204a",
+  "background_color": "#23237f",
+  "theme_color": "#23237f",
   "categories": [
     "games",
     "kids",
@@ -44,12 +44,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/title-wide.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Snowtopia"
     },
     {
-      "src": "icons/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "img/title-tall.jpg",
+      "sizes": "760x1351",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Snowtopia"
     }
   ]
 }

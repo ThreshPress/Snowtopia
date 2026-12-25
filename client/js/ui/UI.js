@@ -36,6 +36,8 @@ const el = (html) => { const t = document.createElement('template'); t.innerHTML
 // a family code as pictures (with their names underneath, unless small)
 export const picsHtml = (code, small) => `<span class="pics${small ? ' small' : ''}">${codePics(code).map((p) => `<span class="pic"><i>${p.emoji}</i>${small ? '' : `<small>${p.name}</small>`}</span>`).join('')}</span>`;
 const MODE_ART = { teamBattle: ['#ff4d6d', '#3d9bff', 'ball'], capturePresent: ['#ffc93c', '#ff4d6d', 'chest'], freezeTag: ['#7fd4ff', '#b56bff', 'snowflake'] };
+const LOADING_TIPS = ['Hold a snowball a little longer and it packs harder.', 'Frozen friends thaw faster when you stand next to them.', 'Lean left or right in the Whoosh to choose your slide.', 'Swipe up twice for a double jump.', 'See something shiny up high? Build your way there.', 'Penguins never say no to a race.', 'Look up now and then. Somebody left presents in odd places.', 'Golden snowflakes hide up on roofs and behind waterfalls.'];
+const FACES = ['jingle', 'frosty', 'flurry', 'waddles', 'gingersnap', 'sprinkles', 'jackfrost'], FACE_BG = { jingle: '#ff6f61', frosty: '#4b86f0', flurry: '#3f63d8', waddles: '#ffb84d', gingersnap: '#5cc48a', sprinkles: '#7c6bf0', jackfrost: '#38589f' };
 export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help, thaw me!', 'Good game!', "Let's build!", 'Thank you!', 'Watch out!', 'Treasure here!'];
 const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
 const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34', jackfrost: '#a8dcff' };
@@ -70,8 +72,17 @@ export class UI {
   loading(p, text) {
     const L = document.getElementById('loading');
     if (!L) return;
+    const tip = L.querySelector('.tip'); if (tip && !tip.textContent) tip.textContent = 'Tip: ' + LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
     L.querySelector('.bar i').style.width = Math.round(p * 100) + '%';
     if (text) L.querySelector('.msg').textContent = text;
+  }
+  // a snowball at the glass on the title screen: splat, slide, melt
+  lensSplat(side = 1) {
+    const s = document.getElementById('title'); if (!s) return; this.app.audio.play('splat', { vol: 0.5 });
+    const R = (a, b) => a + Math.random() * (b - a), blob = []; for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2 + R(-0.15, 0.15), r = R(24, 45); blob.push(`<circle cx="${(50 + Math.cos(a) * r * 0.72).toFixed(1)}" cy="${(50 + Math.sin(a) * r * 0.72).toFixed(1)}" r="${R(6, 13).toFixed(1)}"/>`); }
+    for (let i = 0; i < 9; i++) { const a = R(0, 6.28), r = R(38, 47); blob.push(`<circle cx="${(50 + Math.cos(a) * r).toFixed(1)}" cy="${(50 + Math.sin(a) * r).toFixed(1)}" r="${R(1.2, 3.4).toFixed(1)}"/>`); }
+    const d = el(`<div class="lens" aria-hidden="true" style="margin-left:${side * 7}vw"><svg viewBox="0 0 100 100"><g fill="#cfe2f8"><circle cx="50" cy="51.5" r="29"/>${blob.join('')}</g><g fill="#fff" transform="translate(-1.2 -1.8)"><circle cx="50" cy="50" r="28"/>${blob.join('')}</g><g fill="#dcebfb"><circle cx="42" cy="58" r="5"/><circle cx="60" cy="44" r="4"/><circle cx="56" cy="62" r="3"/></g></svg></div>`);
+    s.prepend(d); setTimeout(() => d.remove(), 2700);
   }
   hideLoading() { const L = document.getElementById('loading'); if (L) { L.style.transition = 'opacity .5s'; L.style.opacity = 0; setTimeout(() => L.remove(), 520); } }
   fatal(msg) {
@@ -91,19 +102,18 @@ export class UI {
     const p = this.app.profile, lv = p.levelInfo(), inv = this.app.invite;
     const s = this.screen(`
       <div class="top">
-        <button class="profilechip" id="pc" aria-label="Change your character">${this.avatar(p.data.char)}<div><b>${esc(p.data.name)}</b><span>Level ${lv.level} · tap to change</span></div></button>
+        <button class="profilechip" id="pc" aria-label="Change your character">${this.avatar(p.data.char)}<div><b>${esc(p.data.name)}</b><span>Level ${lv.level}</span></div></button>
         <div class="row"><claude-people></claude-people><claude-share></claude-share><button class="ibtn fs-btn" id="b-fs"></button><button class="ibtn" id="snd" aria-label="Sound on or off">${icon('sound')}</button><button class="ibtn" id="b-settings" aria-label="Settings">${icon('gear')}</button></div>
       </div>
       <div class="hero">
-        <div class="logo" role="img" aria-label="Snowtopia: Snowball Showdown">${LOGO_SVG}</div>
+        <div class="logo" role="img" aria-label="Snowtopia">${LOGO_SVG}</div>
         <div class="menu-btns">
           ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
-          <button class="btn bigplay" id="b-play">${icon('play')}${inv ? 'Join them' : 'Play'}</button>
-          ${inv ? '<button class="linkbtn" id="b-own">Play in my own world instead</button>' : `<button class="linkbtn" id="b-join">${icon('people')}Join family</button>`}
-          <button class="linkbtn hidden" id="b-install">${icon('install')}<span>Get the app</span></button>
+          <button class="bigplay" id="b-play">${icon('play')}<span>${inv ? 'Join them' : 'Play'}</span></button>
+          <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : `<button class="glass" id="b-join">${icon('people')}Join family</button>`}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
         </div>
       </div>
-      <div class="foot">Made for families · no ads, no purchases, no strangers · v${VERSION}</div>`, '');
+      <div class="foot"><span>No ads · No purchases · No strangers</span><span>v${VERSION}</span></div>`, '');
     s.id = 'title';
     s.querySelector('#b-play').onclick = () => this.app.play();
     const j = s.querySelector('#b-join'); if (j) j.onclick = () => this.showJoin();
@@ -164,7 +174,8 @@ export class UI {
   }
   // a character you haven't made friends with yet (Jack Frost)
   charLocked(id) { const C = CHARACTERS[id]; return !!C.unlock && !(this.app.profile.data.collected || []).includes(C.unlock); }
-  avatar(ch) { return `<span class="av" style="background:${CHAR_COLORS[ch] || '#e8364f'};color:${ch === 'frosty' ? '#14204a' : '#fff'}">${esc(CHARACTERS[ch].name[0])}</span>`; }
+  // a little round portrait (client/img/faces.webp, taken from the real models by tools/keyart.mjs)
+  avatar(ch) { const k = FACES.indexOf(ch); return `<span class="av${k >= 0 ? ' pic' : ''}" style="--bg:${FACE_BG[ch] || '#e8364f'};${k >= 0 ? `background-position:${(k / (FACES.length - 1)) * 100}% 0,0 0` : ''}">${esc(CHARACTERS[ch].name[0])}</span>`; }
 
 
 
@@ -176,7 +187,7 @@ export class UI {
       <header><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2>Characters</h2><button class="btn gold small" id="done">Done</button></header>
       <div class="charpanel">
         <div>
-          <div class="chars" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,46%),1fr))">${PLAYABLE.map((id) => { const no = this.charLocked(id); return `<button class="char ${no ? 'locked' : ''}" data-c="${id}" aria-pressed="${id === ch}"><div class="dot" style="background:${CHAR_COLORS[id]}"></div><b>${CHARACTERS[id].name}</b><span>${no ? CHARACTERS[id].unlockText : CHARACTERS[id].kind}</span></button>`; }).join('')}</div>
+          <div class="chars" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,46%),1fr))">${PLAYABLE.map((id) => { const no = this.charLocked(id); return `<button class="char ${no ? 'locked' : ''}" data-c="${id}" aria-pressed="${id === ch}">${this.avatar(id)}<b>${CHARACTERS[id].name}</b><span>${no ? CHARACTERS[id].unlockText : CHARACTERS[id].kind}</span></button>`; }).join('')}</div>
           <div class="field" style="margin-top:14px"><label for="nm">Your name</label><div class="row"><input type="text" id="nm" maxlength="16" value="${esc(d.name)}" autocomplete="off"><button class="ibtn" id="dice" aria-label="Random name">${icon('dice')}</button></div></div>
         </div>
         <div id="info"></div>
@@ -556,7 +567,7 @@ export class UI {
     const now = game.mode.id === 'freeRoam' ? this.nowDo(game) : null;
     const m = this.modal(`<div class="tmenu-h"><h2>Menu</h2>${fam ? `<span class="code">${picsHtml(fam, true)}</span>` : ''}<button class="ibtn fs-btn" id="tm-fs"></button><button class="ibtn" id="tm-x" aria-label="Close">${icon('close')}</button></div>
       ${now ? `<button class="tm-now" id="tm-now">${icon('compass')}<span><small>What to do now</small><b>${esc(now.line)}</b></span><i>How?</i></button>` : ''}
-      <div class="tiles">${tiles.map(([ic, l], i) => `<button class="tile" data-i="${i}">${icon(ic)}<span>${l}</span></button>`).join('')}</div>
+      <div class="tiles">${tiles.map(([ic, l], i) => `<button class="tile" data-i="${i}"><i class="tb tb-${ic}">${icon(ic)}</i><span>${l}</span></button>`).join('')}</div>
       <button class="btn small ghost" id="tm-quit" style="margin-top:12px;width:100%">Leave game</button>`);
     m.dataset.k = 'tmenu'; m.classList.add('tmenu');
     m.querySelector('#tm-x').onclick = () => this.closeModal(); if (now) m.querySelector('#tm-now').onclick = () => this.questSheet(game);

@@ -17,10 +17,13 @@ const out = await esbuild.build({
   legalComments: 'none', define: { 'window.__SNOWTOPIA_SINGLE_FILE__': 'true' },
 });
 let js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const css = fs.readFileSync(path.join(ROOT, 'client/css/game.css'), 'utf8');
+const MIME = { '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png' };
+// (the font and the pictures the styles use go in as well: one file really is one file)
+const css = fs.readFileSync(path.join(ROOT, 'client/css/game.css'), 'utf8').replace(/url\(\.\.\/([^)]+)\)/g, (_, f) => `url(data:${MIME[path.extname(f)]};base64,${fs.readFileSync(path.join(ROOT, 'client', f)).toString('base64')})`);
 let html = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
 html = html
   .replace(/<link rel="manifest"[^>]*>\n?/, '')
+  .replace(/<link rel="preload"[^>]*>\n?/g, '')
   .replace(/<link rel="icon"[^>]*>\n?/g, '')
   .replace(/<link rel="apple-touch-icon"[^>]*>\n?/, () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(ROOT, 'client/icons/favicon.svg'), 'utf8'))}">\n`)
   .replace(/<meta (property="og:image[^"]*"|name="twitter:card")[^>]*>\n?/g, '')

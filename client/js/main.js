@@ -3,7 +3,7 @@ import { Renderer } from './engine/renderer.js';
 import { Node, Material, Camera } from './engine/scene.js';
 import { AssetManager } from './assets/AssetManager.js';
 import { WorldView } from './world/WorldView.js';
-import { computeEnv } from './world/Sky.js';
+import { computeEnv, WEATHER } from './world/Sky.js';
 import { pickLights } from './world/lights.js';
 import { Effects } from './game/Effects.js';
 import { Input } from './game/Input.js';
@@ -16,6 +16,7 @@ import { Profile, Settings } from './profile.js';
 import { LocalTransport, WsTransport, serverUrl } from './net/transports.js';
 import { Worlds } from './keep.js';
 import { SantaSleigh } from './game/SantaSleigh.js';
+import { TitleScene } from './game/TitleScene.js';
 import { getTerrain } from '../../shared/world/terrain.js';
 import { getLayout } from '../../shared/world/layout.js';
 import { PhysicsWorld } from '../../shared/world/physics.js';
@@ -32,6 +33,7 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (window.__snowtopia) window.__snowtopia.ui.refreshInstall(); });
 window.addEventListener('appinstalled', () => { installEvt = null; const a = window.__snowtopia; if (a) { a.ui.refreshInstall(); a.ui.toast('Snowtopia is on your home screen!', 'good'); } });
 
+const TITLE_SKY = { ...WEATHER.clear, clouds: 0.04, fog: 0.0056, fall: 0.8, density: 0.12, aurora: 1.15 }; // (a clear, still night for the title screen)
 const QUALITY = {
   low: { shadow: 0, dpr: 1, aa: false, post: false },
   medium: { shadow: 1024, dpr: 1.4, aa: false, post: true, bloom: 0.8, taps: 4, ao: 1 },
@@ -174,7 +176,7 @@ class App {
 
   // ---------- menus ----------
   menuView(kind, ch, cos) {
-    this.menuKind = kind;
+    this.menuKind = kind; if (kind === 'none' && this.titleScene) this.titleScene.hide();
     if (kind === 'chars') {
       const key = ch + JSON.stringify(cos || {});
       if (this.previewKey !== key) {
@@ -202,32 +204,14 @@ class App {
 
   menuFrame(dt) {
     this.menuT += dt;
-    const env = computeEnv(this.menuPhase ?? 0.79 + Math.sin(this.menuT * 0.01) * 0.01, 'snow', this.menuT, this.menuEnv);
+    const env = computeEnv(this.menuPhase ?? 0.9, TITLE_SKY, this.menuT, this.menuEnv);
     pickLights(this.L, env, this.cam, this.menuT);
     const cam = this.cam, T = this.T;
+    this.titleScene ||= new TitleScene(this);
     if (this.menuKind === 'chars' && this.preview) {
-      const wide = innerWidth > 760;
-      const px = 4.5, pz = 13.5, py = T.heightAt(px, pz);
-      // (looking at you: head and eyes follow the camera)
-      this.preview.update(dt, { look: [cam.pos[0], cam.pos[1], cam.pos[2]], x: px, y: py, z: pz, yaw: Math.PI + Math.sin(this.menuT * 0.6) * 0.45 - (wide ? 0.2 : 0), pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
-      if (this.previewPet) { this.previewPet.setPos(px + 1.1, py, pz - 0.6); this.previewPet.setRot(0, Math.PI + 0.4, 0); }
-      const h = this.preview.height;
-      if (wide) {
-        cam.pos[0] = px + 0.9; cam.pos[1] = py + h * 0.7 + 0.3; cam.pos[2] = pz - 5.4;
-        cam.target[0] = px + 1.6; cam.target[1] = py + h * 0.5; cam.target[2] = pz;
-        cam.fov = 42 * Math.PI / 180;
-      } else {
-        cam.pos[0] = px; cam.pos[1] = py + h * 0.5 + 0.4; cam.pos[2] = pz - 8.5;
-        cam.target[0] = px; cam.target[1] = py + h * 0.5 - 1.5; cam.target[2] = pz;
-        cam.fov = 50 * Math.PI / 180;
-      }
-      env.shadowCenter = [px, py, pz];
+      this.titleScene.hide(); this.titleScene.solo(dt, env, this.preview, this.previewPet);
     } else {
-      const a = this.menuT * 0.05 + 2.2, r = 34;
-      cam.pos[0] = Math.cos(a) * r; cam.pos[2] = Math.sin(a) * r; cam.pos[1] = 11 + Math.sin(this.menuT * 0.1) * 2;
-      cam.target[0] = 0; cam.target[1] = 7; cam.target[2] = 0;
-      cam.fov = 55 * Math.PI / 180;
-      env.shadowCenter = [cam.pos[0] * 0.5, 0, cam.pos[2] * 0.5];
+      this.titleScene.show(); this.titleScene.update(dt, env);
     }
     this.npcs.update(dt, { x: cam.pos[0], z: cam.pos[2] });
     if (this.menuHook) this.menuHook(dt, env); // test scripts (character lineups) hook in here

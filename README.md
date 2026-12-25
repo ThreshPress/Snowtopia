@@ -1,6 +1,6 @@
-# Snowtopia: Snowball Showdown
+# Snowtopia
 
-![Snowtopia: Snowball Showdown, a cosy snowball adventure for the whole family](assets/brand/social.png)
+![Snowtopia, a cosy snowball adventure for the whole family](assets/brand/social.png)
 
 A cosy, kid-friendly 3D winter game for the browser. Explore a snowy Christmas village, a frosty forest with a hidden grotto, a frozen lake with fish under the ice, mountains with a sled run and a chairlift, an ice castle, and a gingerbread hamlet. Throw snowballs (nobody gets hurt: you just get chilly and turn into an ice block in a funny pose until a friend thaws you), find treasure, do quests, build snow forts, collect launchers, pets and hats, and play team battles with your family.
 

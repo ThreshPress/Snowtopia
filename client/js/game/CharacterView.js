@@ -72,6 +72,11 @@ function strideLeg(o, u, D, sA, A, m, liftH) {
   o.lift = liftH * Math.pow(Math.sin(Math.PI * v), 0.7); o.p = -1;
   return o;
 }
+// how far out somebody's front is at (x, y), measured from their scarf (for its ends to lie on)
+function chestOf(rig) {
+  const p = rig.parts.body.p, near = []; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0 && Math.abs(p[i]) < 0.36 && p[i + 1] < rig.scarfY + 0.12 && p[i + 1] > rig.scarfY - 0.6) near.push(p[i], p[i + 1] - rig.scarfY, p[i + 2]);
+  return (x, y) => { let z = 0; for (let i = 0; i < near.length; i += 3) if (Math.abs(near[i] - x) < 0.085 && Math.abs(near[i + 1] - y) < 0.075 && near[i + 2] > z) z = near[i + 2]; return z; };
+}
 const PARTS = ['legL', 'legR', 'body', 'head', 'armL', 'armR'];
 
 export class CharacterView {
@@ -237,7 +242,7 @@ export class CharacterView {
     if (team === 'peppermint') scarf = '#ff4d6d'; else if (team === 'frost') scarf = '#3d9bff';
     const col = scarf && scarf.startsWith('#') ? scarf : scarf ? cosmeticColor(scarf) : rig.scarfAlways ? (pal.trim || C.red) : null;
     const stripe = team !== 'peppermint' && team !== 'frost' && scarf && COSMETICS[scarf] ? COSMETICS[scarf].stripe : null;
-    if (col) this.scarfNode.add(new Node(assets.cached('scarf:' + col + (stripe || '') + rig.scarfR.toFixed(2), () => { const g = new GB(); buildScarf(g, rig.scarfR, col, stripe); return surf(g, SURF.FABRIC).smoothNormals(70); }), this.mat));
+    if (col) this.scarfNode.add(new Node(assets.cached('scarf:' + col + (stripe || '') + (this.npcKey || this.char), () => { const g = new GB(); buildScarf(g, rig.scarfR, col, stripe, rig.external ? null : chestOf(rig)); return surf(g, SURF.FABRIC).smoothNormals(70); }), this.mat));
   }
 
   setLauncher(id) {

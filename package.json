@@ -1,7 +1,7 @@
 {
   "name": "snowtopia",
   "version": "0.37.0",
-  "description": "Snowtopia: Snowball Showdown - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
+  "description": "Snowtopia - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
   "type": "module",
   "private": true,
   "engines": {

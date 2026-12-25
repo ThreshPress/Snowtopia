@@ -354,7 +354,7 @@ export function buildSprinkles(pal, o = {}) {
   const ho = { c: [0, 0.22, 0], r: [0.22, 0.215, 0.205], push: (d) => 1 + 0.36 * snout(d) };
   blob(h, { ...ho, seg: 34, rings: 24, e: SURF.FUR, col: (d) => mixc(fur, cream, sstep(0.3, 0.7, snout(d) * 1.4)) });
   const zf = blobZ(ho);
-  blob(h, { c: [0, 0.16, zf(0, 0.16) - 0.012], r: [0.058, 0.05, 0.05], seg: 20, rings: 14, col: pal.skin, e: EMIT.WINDOW });
+  blob(h, { c: [0, 0.16, zf(0, 0.16) - 0.012], r: [0.058, 0.05, 0.05], seg: 20, rings: 14, col: pal.skin, e: EMIT.SOFT });
   blob(h, { c: [-0.02, 0.18, zf(0, 0.16) + 0.03], r: [0.016, 0.014, 0.006], seg: 10, rings: 6, col: '#ffffff', e: EMIT.GLOW });
   for (const s of [-1, 1]) eye(h, s * 0.088, 0.275, zf(s * 0.088, 0.275) - 0.03, 0.054, { side: s, iris: o.iris || '#7a4a2a', lidCol: fur, lidE: SURF.FUR, lash: '#1a0d06', lid: 0.98, lower: 0.38, lashes: true });
   for (const s of [-1, 1]) brow(h, zf, s * 0.09, 0.36, 0.06, 0.015, dk, { tilt: -s * 0.2 });

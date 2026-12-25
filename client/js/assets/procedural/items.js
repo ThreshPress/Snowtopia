@@ -148,12 +148,20 @@ export function star(g, R, depth, col, e = 0) {
 }
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
 
-export function buildScarf(g, r, color, stripe) {
+// `front(x, y)`: how far out the chest is there (measured from the scarf's own middle), so the two ends hang down over
+// it, whoever's wearing it, instead of going through (until v0.38 only the white fringe stuck out of round tummies).
+export function buildScarf(g, r, color, stripe, front) {
   g.torus(0, 0, 0, r, 0.06, stripe ? 16 : 12, 5, color, stripe ? { stripe } : {});
-  g.pushT(r * 0.5, -0.05, r * 0.75, 0.3, 0.2).box(0, -0.28, 0, 0.12, 0.3, 0.04, color);
-  if (stripe) for (let i = 0; i < 3; i++) g.box(0, -0.18 - i * 0.09, 0.002, 0.124, 0.03, 0.044, stripe, { jitter: 0 });
-  g.pop();
-  g.box(r * 0.5, -0.36, r * 0.82, 0.13, 0.04, 0.05, stripe || C.white, { jitter: 0 });
+  const at = (x, y) => Math.max(front ? front(x, y) : 0, Math.sqrt(Math.max(0, r * r - x * x))) + 0.034, kx = r * 0.38;
+  g.sphere(kx, -0.02, Math.sqrt(r * r - kx * kx) + 0.035, 0.072, color, { detail: 1, sy: 0.92, jitter: 0 });
+  for (const [dir, len, n] of [[1, 0.3, 4], [-0.35, 0.2, 3]]) {
+    let x = kx, y = -0.05, z = at(x, y); const st = len / n;
+    for (let i = 0; i <= n; i++) { // (the last little bit is the fringe)
+      const h = i < n ? st : 0.045, nx = x + dir * h * 0.32, ny = y - h, nz = Math.max(at(nx, ny), z - 0.02), L = Math.hypot(ny - y, nz - z);
+      g.pushT((x + nx) / 2, (y + ny) / 2, (z + nz) / 2, 0, -Math.atan2(nz - z, y - ny), dir * 0.32).box(0, -L / 2 - 0.012, 0, 0.12, L + 0.024, 0.036, i === n ? stripe || C.white : stripe && i % 2 ? stripe : color, { jitter: 0 }).pop();
+      x = nx; y = ny; z = nz;
+    }
+  }
 }
 
 // ---- launchers (held in the right hand; barrel points +Z) ----

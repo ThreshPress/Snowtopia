@@ -1,267 +1,187 @@
 #!/usr/bin/env python3
-"""Snowtopia brand art (v0.20): the snowball buddy mascot, the app icon and the wordmark, written as plain SVG
-(no fonts needed: the wordmark's letters are Poppins Bold outlines, an OFL font, turned into paths here).
-Run: python3 tools/brand.py   -> assets/brand/*.svg and client/js/ui/brand.js (the same art for the game's
-title screen). Then node tools/brand-png.mjs renders the PNG icons."""
-import math, os, json
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'assets', 'brand')
-os.makedirs(OUT, exist_ok=True)
-
-NAVY = '#1b2552'
-
-def mascot_defs(p):
-    """Gradients the mascot uses; p prefixes the ids so several copies can share a page."""
-    return f'''
-  <radialGradient id="{p}ball" cx="0.36" cy="0.3" r="0.8">
-    <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f1f8ff"/>
-    <stop offset="0.8" stop-color="#c9e2fb"/><stop offset="1" stop-color="#94bdea"/>
-  </radialGradient>
-  <linearGradient id="{p}hat" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#ff5a68"/><stop offset="1" stop-color="#c81f3c"/>
-  </linearGradient>
-  <radialGradient id="{p}pom" cx="0.38" cy="0.32" r="0.75">
-    <stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#f3f7ff"/><stop offset="1" stop-color="#c5d8ef"/>
-  </radialGradient>
-  <radialGradient id="{p}cheek" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="#ff8fa6" stop-opacity="0.85"/><stop offset="1" stop-color="#ff8fa6" stop-opacity="0"/>
-  </radialGradient>'''
-
-def mascot(p, cx, cy, r, streaks=True):
-    """The snowball buddy: a round snowball with a big grin, rosy cheeks and a red knit beanie with a
-    snowflake and a pom-pom, flying left to right (speed streaks behind). Centre cx,cy, radius r."""
-    s = r / 300.0
-    out = [f'<g transform="translate({cx} {cy}) scale({s:.5f})">']
-    if streaks:
-        # speed streaks and puffs of snow behind it
-        for (y, x0, x1, w, o) in [(-120, -620, -330, 34, 0.55), (-10, -700, -345, 44, 0.75), (105, -600, -320, 34, 0.55)]:
-            out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="#ffffff" stroke-opacity="{o}" stroke-width="{w}" stroke-linecap="round"/>')
-        for (x, y, rr, o) in [(-390, -200, 26, 0.7), (-460, 190, 20, 0.6), (-300, 215, 16, 0.5), (-520, 50, 14, 0.5)]:
-            out.append(f'<circle cx="{x}" cy="{y}" r="{rr}" fill="#ffffff" fill-opacity="{o}"/>')
-    # the snowball, its soft shadow side and a little snow texture
-    out.append(f'<circle cx="0" cy="0" r="300" fill="url(#{p}ball)" stroke="#5f8fd0" stroke-opacity="0.45" stroke-width="10"/>')
-    out.append('<path d="M -250 170 A 300 300 0 0 0 250 170 A 330 330 0 0 1 -250 170 Z" fill="#a9cbef" fill-opacity="0.35"/>')
-    for (x, y, rr) in [(-180, -60, 16), (190, 40, 12), (-120, 210, 14), (130, 210, 10), (220, -120, 11), (-235, 90, 9)]:
-        out.append(f'<circle cx="{x}" cy="{y}" r="{rr}" fill="#cfe4fa" fill-opacity="0.9"/>')
-    out.append('<ellipse cx="-110" cy="-150" rx="70" ry="38" transform="rotate(-30 -110 -150)" fill="#ffffff" fill-opacity="0.9"/>')
-    # face: eyes looking ahead (to the right), brows up, cheeks, a big open grin
-    for (x, y) in [(-70, 20), (100, 15)]:
-        out.append(f'<ellipse cx="{x}" cy="{y}" rx="34" ry="46" fill="{NAVY}"/>')
-        out.append(f'<circle cx="{x + 11}" cy="{y - 17}" r="13" fill="#ffffff"/><circle cx="{x - 10}" cy="{y + 16}" r="6" fill="#ffffff" fill-opacity="0.8"/>')
-    out.append(f'<path d="M -110 -52 Q -72 -78 -36 -56" fill="none" stroke="{NAVY}" stroke-width="15" stroke-linecap="round"/>')
-    out.append(f'<path d="M 66 -60 Q 102 -82 138 -58" fill="none" stroke="{NAVY}" stroke-width="15" stroke-linecap="round"/>')
-    out.append(f'<ellipse cx="-150" cy="100" rx="58" ry="40" fill="url(#{p}cheek)"/><ellipse cx="190" cy="92" rx="54" ry="38" fill="url(#{p}cheek)"/>')
-    out.append(f'<path d="M -60 92 Q 20 104 110 86 Q 100 200 30 202 Q -50 202 -60 92 Z" fill="{NAVY}"/>')
-    out.append('<path d="M -18 168 Q 30 140 78 166 Q 62 198 28 199 Q -6 198 -18 168 Z" fill="#ff7a8f"/>')
-    out.append('<path d="M -44 100 Q 22 110 94 96 L 90 118 Q 22 128 -40 120 Z" fill="#ffffff"/>')
-    # the beanie, tipped back a little: knit dome, ribbed cuff, snowflake, pom-pom
-    out.append('<g transform="rotate(-10 0 -220)">')
-    out.append(f'<path d="M -232 -150 C -230 -330 -90 -420 10 -420 C 120 -420 236 -330 232 -150 Z" fill="url(#{p}hat)"/>')
-    for x in (-150, -75, 0, 75, 150):
-        out.append(f'<path d="M {x} -160 C {x * 0.9} -260 {x * 0.6} -360 {x * 0.3} -405" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="16" stroke-linecap="round"/>')
-    # snowflake on the front
-    fx, fy = 10, -280
-    for k in range(3):
-        a = k * 60
-        # an arm each way, each with a little V of branches opening outward (a proper snowflake, not a web)
-        out.append(f'<g transform="translate({fx} {fy}) rotate({a})"><line x1="-56" y1="0" x2="56" y2="0" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/>'
-                   f'<path d="M 26 0 L 44 -15 M 26 0 L 44 15 M -26 0 L -44 -15 M -26 0 L -44 15" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/></g>')
-    out.append(f'<circle cx="{fx}" cy="{fy}" r="12" fill="#ffffff"/>')
-    out.append('<rect x="-262" y="-185" width="524" height="92" rx="46" fill="#fff4ea"/>')
-    for x in range(-220, 240, 40):
-        out.append(f'<line x1="{x}" y1="-170" x2="{x}" y2="-108" stroke="#e6d4c3" stroke-width="11" stroke-linecap="round"/>')
-    out.append('<rect x="-262" y="-185" width="524" height="92" rx="46" fill="none" stroke="#e8d6c6" stroke-width="6"/>')
-    # pom-pom: fluffy edge of little circles
-    px, py = 18, -440
-    for k in range(14):
-        a = k / 14 * 2 * math.pi
-        out.append(f'<circle cx="{px + math.cos(a) * 62:.1f}" cy="{py + math.sin(a) * 62:.1f}" r="30" fill="#eef4fc"/>')
-    out.append(f'<circle cx="{px}" cy="{py}" r="74" fill="url(#{p}pom)"/>')
-    out.append('</g></g>')
-    return '\n'.join(out)
-
-def sparkle(x, y, s, col='#ffffff', o=1):
-    return (f'<path transform="translate({x} {y}) scale({s})" d="M 0 -50 C 6 -12 12 -6 50 0 C 12 6 6 12 0 50 C -6 12 -12 6 -50 0 C -12 -6 -6 -12 0 -50 Z" fill="{col}" fill-opacity="{o}"/>')
-
-def icon_svg(full=True, size=1024):
-    """The app icon. full=True: the whole square is painted (maskable icons, iPhone; the phone rounds it).
-    full=False: our own rounded square with clear corners (computers, the browser's install dialog)."""
-    p = 'i'
-    clip = '' if full else '<clipPath id="icl"><rect width="1024" height="1024" rx="230"/></clipPath>'
-    body = f'''
-  <rect width="1024" height="1024" fill="url(#isky)"/>
-  <path d="M -80 330 C 180 200 360 380 600 250 C 820 130 960 230 1110 140 L 1110 300 C 960 390 820 300 600 420 C 360 550 180 380 -80 500 Z" fill="url(#iaur)" opacity="0.55" filter="url(#iblur)"/>
-  {''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#ffffff" fill-opacity="{o}"/>' for (x, y, r, o) in [(150, 150, 9, 0.9), (300, 95, 6, 0.7), (820, 120, 10, 0.9), (905, 300, 7, 0.7), (720, 220, 5, 0.6), (110, 420, 6, 0.6), (240, 260, 5, 0.6), (950, 520, 6, 0.6)])}
-  {sparkle(850, 210, 0.9)}{sparkle(180, 300, 0.55, '#dff3ff', 0.9)}
-  <path d="M -20 880 C 180 800 380 830 540 870 C 720 915 880 850 1050 800 L 1050 1050 L -20 1050 Z" fill="#dcecff"/>
-  <path d="M -20 930 C 220 880 420 900 620 930 C 800 958 920 920 1050 890 L 1050 1050 L -20 1050 Z" fill="#ffffff"/>
-  <ellipse cx="560" cy="905" rx="200" ry="26" fill="#9cc0e8" fill-opacity="0.5"/>
-  {mascot(p, 560, 560, 232)}'''
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 1024 1024">
-<defs>{mascot_defs(p)}
-  <linearGradient id="isky" x1="0" y1="0" x2="0.3" y2="1">
-    <stop offset="0" stop-color="#16246a"/><stop offset="0.5" stop-color="#2d62d8"/><stop offset="1" stop-color="#7fc6ff"/>
-  </linearGradient>
-  <linearGradient id="iaur" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#4dffc3"/><stop offset="0.55" stop-color="#5fd8ff"/><stop offset="1" stop-color="#b48cff"/>
-  </linearGradient>
-  <filter id="iblur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
-  {clip}
-</defs>
-<g{'' if full else ' clip-path="url(#icl)"'}>{body}</g>
-</svg>'''
-
-with open(os.path.join(OUT, 'icon.svg'), 'w') as f: f.write(icon_svg(full=False))
-with open(os.path.join(OUT, 'icon-full.svg'), 'w') as f: f.write(icon_svg(full=True))
-with open(os.path.join(OUT, 'mascot.svg'), 'w') as f:
-    f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-760 -560 1100 900"><defs>{mascot_defs("m")}</defs>{mascot("m", 0, 0, 300)}</svg>')
-print('wrote icon.svg, icon-full.svg, mascot.svg')
-
-# ---------------- the wordmark ----------------
+"""Snowtopia brand art (v0.38): the logo, the app icon, the browser tab icon and the link preview picture.
+The logo is Titan One (an open-licence font, tools/fonts) turned into shapes, bent into an arch, given an edge, a
+back and a face like cut candy, and then snowed on: the snow is worked out from the letters (every edge that faces
+up gets some). Two versions: `wide` (one line) and `stack` (SNOW over TOPIA, for screens on their side).
+The icon's character is a cut-out of the game's own Jingle (assets/brand/hero.png); the pictures of the gang are
+the real title screen (tools/keyart.mjs takes them).
+  python3 tools/brand.py          (needs: pip install fonttools brotli shapely numpy pillow)
+  node tools/brand-png.mjs        then makes the PNGs and JPEGs"""
+import math, os, json, io, base64
 from fontTools.ttLib import TTFont
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.boundsPen import BoundsPen
-FONT = '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf'
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+from shapely import affinity
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_DIR = os.path.join(ROOT, 'assets', 'brand')
+f=TTFont(os.path.join(ROOT,'tools','fonts','titan-one.woff2')); gs=f.getGlyphSet(); cm=f.getBestCmap(); UPM=f['head'].unitsPerEm
+def glyph(ch, n=14):
+    pen=DecomposingRecordingPen(gs); gs[cm[ord(ch)]].draw(pen); rings=[]; cur=[]
+    for op,a in pen.value:
+        if op=='moveTo': cur=[a[0]]
+        elif op=='lineTo':
+            p=cur[-1]; q=a[0]; L=math.dist(p,q); k=max(1,int(L/40)); cur+= [(p[0]+(q[0]-p[0])*i/k,p[1]+(q[1]-p[1])*i/k) for i in range(1,k+1)]
+        elif op=='curveTo':
+            p=cur[-1]; b,c,d=a
+            for i in range(1,n+1):
+                t=i/n;u=1-t; cur.append(tuple(u**3*p[j]+3*u*u*t*b[j]+3*u*t*t*c[j]+t**3*d[j] for j in (0,1)))
+        elif op=='qCurveTo':
+            pts=list(a)
+            if pts[-1] is None:
+                pts=pts[:-1]; m=((pts[-1][0]+pts[0][0])/2,(pts[-1][1]+pts[0][1])/2); cur=[m]; pts=pts+[m]
+            p=cur[-1]
+            for i in range(len(pts)-1):
+                c=pts[i]; e=pts[i+1] if i==len(pts)-2 else ((pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2)
+                for k in range(1,n+1):
+                    t=k/n;u=1-t; cur.append(tuple(u*u*p[j]+2*u*t*c[j]+t*t*e[j] for j in (0,1)))
+                p=e
+        elif op in('closePath','endPath'):
+            if len(cur)>2: rings.append(cur)
+    out=None
+    for r in rings:
+        P=Polygon(r).buffer(0); out=P if out is None else out.symmetric_difference(P)
+    return out, gs[cm[ord(ch)]].width
+from shapely import transform
+import numpy as np
+CAP=-min(affinity.scale(glyph(c)[0],1,-1,origin=(0,0)).bounds[1] for c in 'SNOWTPIA')
+def line(word, kern=-6):
+    x=0; L=[]
+    for ch in word:
+        g,w=glyph(ch); L.append((ch,affinity.translate(affinity.scale(g,1,-1,origin=(0,0)),x,0))); x+=w+kern
+    return L,x-kern
+def wide():
+    # one line: an arch, the letters growing towards the ends, like a sign over a gate
+    L,W=line('SNOWTOPIA')
+    def w(p):
+        u=(p[0]-W/2)/(W/2); h=-p[1]/CAP; return (p[0]+u*18*h, CAP*0.30*u*u - h*CAP*(1.0+0.30*abs(u)**1.8))
+    return [(c,transform(g,lambda a:np.array([w(p) for p in a])).buffer(3).buffer(0)) for c,g in L]
+def stack():
+    # two lines: SNOW over TOPIA, both on the same bow
+    A,wa=line('SNOW'); B,wb=line('TOPIA'); W=wb; ka=W*0.93/wa; out=[]
+    def wB(p):
+        u=(p[0]-W/2)/(W/2); h=-p[1]/CAP; return (p[0]+u*26*h, CAP*0.16*u*u - h*CAP*(1.0+0.16*abs(u)**1.8))
+    def wA(p):
+        x=(p[0]-wa/2)*ka; u=x/(W/2); h=-p[1]/CAP; return (W/2+x*(1+0.03*h), -CAP*1.0-96 + CAP*0.02*u*u*8 - h*CAP*ka*(1.0-0.10*abs(u)**2))
+    out+=[(c,transform(g,lambda a:np.array([wA(p) for p in a])).buffer(3).buffer(0)) for c,g in A]
+    out+=[(c,transform(g,lambda a:np.array([wB(p) for p in a])).buffer(3).buffer(0)) for c,g in B]
+    return out
+def polys(g): return [g] if g.geom_type=='Polygon' else [p for p in getattr(g,'geoms',[]) if p.geom_type=='Polygon']
+def d(g, tol=2.6):
+    s=[]
+    for p in polys(g):
+        p=p.simplify(tol)
+        for r in [p.exterior,*p.interiors]:
+            c=list(r.coords)[:-1]; s.append('M'+'L'.join(f'{a:.0f} {b:.0f}' for a,b in c)+'Z')
+    return ''.join(s)
+def smooth(g,r): return g.buffer(r).buffer(-2*r).buffer(r)
+OUT=26; DEPTH=74
+# --- snow on everything that faces up
+def snowcap(g, i):
+    ph=i*1.9
+    def drop(a):
+        o=[]
+        for p in a: o.append((p[0], p[1]+44+13*math.sin(p[0]/27+ph)+9*math.sin(p[0]/13+ph*2)))
+        return np.array(o)
+    g2=transform(g, drop)
+    band=g.difference(g2)
+    band=unary_union([q for q in polys(band.buffer(-5)) if q.area>700])
+    s=band.buffer(17).buffer(-6)
+    return smooth(s,5)
+def star(cx,cy,R,r,rot=-math.pi/2,n=5): return Polygon([(cx+math.cos(rot+i*math.pi/n)*(R if i%2==0 else r), cy+math.sin(rot+i*math.pi/n)*(R if i%2==0 else r)) for i in range(2*n)])
+OUT=26; DEPTH=74
+def build(style, p='w', kind='wide'):
+    letters=wide() if kind=='wide' else stack(); allp=unary_union([g for _,g in letters])
+    outline=allp.buffer(OUT, join_style=1); rim=allp.buffer(OUT+16, join_style=1)
+    ext=unary_union([affinity.translate(rim,0,k) for k in range(0,DEPTH+1,6)]).buffer(16).buffer(-16) # (one solid piece)
+    snow=[snowcap(g,i) for i,(_,g) in enumerate(letters)]; snowall=unary_union(snow)
+    if kind=='wide': tb=[g for c,g in letters if c=='T'][0].bounds; sx=(tb[0]+tb[2])/2; sy=tb[1]-96
+    else:
+        b=allp.bounds; sx=(b[0]+b[2])/2; t=min(g.bounds[1] for c,g in letters if c in 'NO'); sy=t-70
+    S0=star(sx,sy,150,72); S=S0.buffer(16,join_style=1).buffer(-6)
+    A={'ice':('#ffffff','#bfe6ff','#4aa3ff','#1f5fd6'),'red':('#ff8a78','#f8384f','#d01336','#93062a')}[style]
+    o=[]; defs=f'''<linearGradient id="{p}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{A[0]}"/><stop offset=".38" stop-color="{A[1]}"/><stop offset=".8" stop-color="{A[2]}"/><stop offset="1" stop-color="{A[3]}"/></linearGradient>
+<linearGradient id="{p}e" gradientUnits="userSpaceOnUse" x1="0" y1="{ext.bounds[1]:.0f}" x2="0" y2="{ext.bounds[3]:.0f}"><stop offset="0" stop-color="#23307c"/><stop offset="1" stop-color="#0c1240"/></linearGradient>
+<linearGradient id="{p}s" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe6fb"/></linearGradient>
+<linearGradient id="{p}g" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#f08c00"/></linearGradient>
+<radialGradient id="{p}h"><stop offset="0" stop-color="#ffe58a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>'''
+    o.append(f'<circle cx="{sx:.0f}" cy="{sy:.0f}" r="185" fill="url(#{p}h)"/>')
+    so=S.buffer(24,join_style=1); sext=unary_union([affinity.translate(so,0,k) for k in range(0,44,6)])
+    o.append(f'<path d="{d(ext.union(sext))}" fill="url(#{p}e)"/>')
+    o.append(f'<path d="{d(rim)}" fill="#f4faff"/><path d="{d(outline.buffer(4))}" fill="#16225f"/>')
+    for i,(c,g) in enumerate(letters):
+        o.append(f'<path d="{d(g)}" fill="url(#{p}f)"/>')
+        lite=g.buffer(-7).difference(affinity.translate(g.buffer(-7),10,13)); dark=g.difference(affinity.translate(g,-7,-15))
+        o.append(f'<path d="{d(dark.buffer(-1))}" fill="#0b1a66" fill-opacity=".30"/>')
+        o.append(f'<path d="{d(lite.buffer(-1.5).buffer(1.5))}" fill="#fff" fill-opacity=".7"/>')
+        sh=affinity.translate(snow[i],2,15).intersection(g); o.append(f'<path d="{d(sh)}" fill="#0c2a86" fill-opacity=".33"/>')
+    for s in snow:
+        for q in polys(s): o.append(f'<path d="{d(q)}" fill="url(#{p}s)"/>')
+    lo=snowall.difference(affinity.translate(snowall,0,-9)); o.append(f'<path d="{d(lo.buffer(-1.5))}" fill="#9cc6ee" fill-opacity=".75"/>')
+    # the star on the T, cut like a jewel
+    o.append(f'<path d="{d(so)}" fill="#f4faff"/><path d="{d(S.buffer(12,join_style=1))}" fill="#16225f"/><path d="{d(S)}" fill="url(#{p}g)"/>')
+    for i in range(5):
+        a=-math.pi/2+i*2*math.pi/5; b=a+math.pi/5; R,r=146,72
+        o.append(f'<path d="M{sx:.0f} {sy:.0f}L{sx+math.cos(a)*R:.0f} {sy+math.sin(a)*R:.0f}L{sx+math.cos(b)*r:.0f} {sy+math.sin(b)*r:.0f}Z" fill="#a84a00" fill-opacity=".28"/>')
+    def spk(x,y,s,o_=1): return f'<path transform="translate({x:.0f} {y:.0f}) scale({s})" d="M0 -50C6 -12 12 -6 50 0C12 6 6 12 0 50C-6 12 -12 6 -50 0C-12 -6 -6 -12 0 -50Z" fill="#fff" fill-opacity="{o_}"/>'
+    b=allp.bounds; o.append(spk(b[0]+70,b[1]+150,1.5)); o.append(spk(b[2]-60,b[1]+330,1.15)); o.append(spk(sx+110,sy-70,1.0))
+    e=ext.union(sext).bounds; pad=26; vb=(e[0]-pad,min(e[1],sy-190)-pad,e[2]-e[0]+2*pad,e[3]-min(e[1],sy-190)+2*pad)
+    return ''.join(o),defs,vb
+def svg(style,p='w',kind='wide'):
+    b,df,vb=build(style,p,kind); return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(str(round(v)) for v in vb)}"><defs>{df}</defs>{b}</svg>'
 
-def glyphs(font_path):
-    f = TTFont(font_path); gs = f.getGlyphSet(); cmap = f.getBestCmap()
-    def g(ch):
-        name = cmap[ord(ch)]
-        pen = SVGPathPen(gs); gs[name].draw(pen)
-        bp = BoundsPen(gs); gs[name].draw(bp)
-        return pen.getCommands(), gs[name].width, bp.bounds
-    return g
+def png64(im, fmt='PNG', **k):
+    b = io.BytesIO(); im.save(b, fmt, **k); return 'data:image/%s;base64,%s' % (fmt.lower(), base64.b64encode(b.getvalue()).decode())
+from PIL import Image
+HERO = Image.open(os.path.join(OUT_DIR, 'hero.png'))
 
-def wordmark(p='w'):
-    """'Snowtopia' in chunky icy letters with a navy outline and snow on their tops, the snowball buddy as the
-    first o, and a red 'SNOWBALL SHOWDOWN' ribbon under it. Returns (svg body, defs, viewBox)."""
-    g = glyphs(FONT)
-    word = 'Sn*wtopia'                      # * = the mascot
-    x, parts, defs = 0, [], []
-    bounce = [(-4, 0), (3, -14), (0, 0), (-3, -10), (4, 6), (-3, -12), (3, 0), (-2, -8), (4, 4)]
-    for i, ch in enumerate(word):
-        rot, dy = bounce[i % len(bounce)]
-        if ch == '*':
-            w = 600
-            parts.append(('m', x + w / 2 - 10, -262 + dy, 262))
-            x += w + 20
-            continue
-        d, adv, (x0, y0, x1, y1) = g(ch)
-        cx, cy = x + (x0 + x1) / 2, -(y0 + y1) / 2
-        parts.append(('g', d, x, dy, rot, cx, cy, y1, x0, x1, i))
-        x += adv + 26
-    W = x
-    body, under, over = [], [], []
-    for pt in parts:
-        if pt[0] == 'm':
-            _, mx, my, r = pt
-            over.append(mascot(p + 'm', mx, my, r, streaks=False))
-            continue
-        _, d, gx, dy, rot, cx, cy, top, x0, x1, i = pt
-        tf = f'translate({gx} {dy}) rotate({rot} {cx - gx} {cy}) scale(1 -1)'
-        gid = f'{p}g{i}'
-        defs.append(f'<path id="{gid}" d="{d}"/><clipPath id="{gid}c"><use href="#{gid}"/></clipPath>')
-        # a deep blue block shadow, then the outline, then the icy letter, then snow resting on top
-        under.append(f'<use href="#{gid}" transform="translate({gx} {dy + 34}) rotate({rot} {cx - gx} {cy}) scale(1 -1)" fill="#21357f" stroke="#21357f" stroke-width="70" stroke-linejoin="round"/>')
-        body.append(f'<use href="#{gid}" transform="{tf}" fill="url(#{p}ice)" stroke="{NAVY}" stroke-width="44" stroke-linejoin="round" paint-order="stroke"/>')
-        # snow: a wavy white cap over the top 110 units of this letter (glyph space is y-up)
-        waves = []
-        n = 6
-        for k in range(n + 1):
-            t = k / n; xx = x0 - 20 + (x1 - x0 + 40) * t
-            yy = top - 125 + (26 if k % 2 else -10) + (22 if k in (2, 5) else 0)
-            waves.append(f'{xx:.0f} {yy:.0f}')
-        cap = f'M {x0 - 40} {top + 60} L {x1 + 40} {top + 60} L {x1 + 40} {top - 100} L ' + ' L '.join(reversed(waves)) + ' Z'
-        body.append(f'<g transform="{tf}" clip-path="url(#{gid}c)"><path d="{cap}" fill="#ffffff"/></g>')
-        # a little gleam on each letter
-        body.append(f'<g transform="{tf}" clip-path="url(#{gid}c)"><path d="M {x0} {top - 150} L {x1} {top - 120} L {x1} {top - 160} L {x0} {top - 190} Z" fill="#ffffff" fill-opacity="0.35"/></g>')
-    # the ribbon
-    rw, ry = W * 0.8, 175
-    rx = (W - rw) / 2
-    sub = 'SNOWBALL SHOWDOWN'
-    sx, sp = 0, []
-    for ch in sub:
-        if ch == ' ':
-            sx += 260; continue
-        d, adv, bb = g(ch)
-        sp.append((d, sx)); sx += adv + 60
-    sc = 0.165
-    tw = sx * sc
-    ribbon = f'''
-  <path d="M {rx - 120} {ry + 30} L {rx + 40} {ry + 30} L {rx + 40} {ry + 210} L {rx - 120} {ry + 210} L {rx - 60} {ry + 120} Z" fill="#a51a33" stroke="#1b2552" stroke-width="14" stroke-linejoin="round"/>
-  <path d="M {rx + rw + 120} {ry + 30} L {rx + rw - 40} {ry + 30} L {rx + rw - 40} {ry + 210} L {rx + rw + 120} {ry + 210} L {rx + rw + 60} {ry + 120} Z" fill="#a51a33" stroke="#1b2552" stroke-width="14" stroke-linejoin="round"/>
-  <path d="M {rx} {ry} Q {W / 2} {ry + 170} {rx + rw} {ry} L {rx + rw} {ry + 215} Q {W / 2} {ry + 385} {rx} {ry + 215} Z" fill="url(#{p}rib)" stroke="{NAVY}" stroke-width="18" stroke-linejoin="round"/>
-  <g transform="translate({(W - tw) / 2} {ry + 107 + 85 + 58}) scale({sc} {-sc})">{''.join(f'<path d="{d}" transform="translate({ox} 0)" fill="#fff6e8"/>' for d, ox in sp)}</g>'''
-    defs_s = mascot_defs(p + 'm') + f'''
-  <linearGradient id="{p}ice" x1="0" y1="1" x2="0" y2="0">
-    <stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="#d9f0ff"/><stop offset="1" stop-color="#6db8ff"/>
-  </linearGradient>
-  <linearGradient id="{p}rib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a68"/><stop offset="1" stop-color="#d42642"/></linearGradient>
-  ''' + ''.join(defs)
-    vb = (-200, -930, W + 400, 1520)
-    return ''.join(under) + ''.join(body) + ''.join(over) + ribbon, defs_s, vb
+def sky(p, size=1024):
+    """The icon's night: deep blue to violet, northern lights, soft snow."""
+    dots = [(120,150,11,.95),(250,70,7,.7),(905,170,12,.95),(800,70,7,.7),(960,430,8,.7),(60,430,8,.7),(935,640,10,.8),(90,700,9,.75),(880,330,5,.6),(700,40,5,.6),(40,280,5,.6)]
+    return f"""<defs><radialGradient id="{p}n" cx=".5" cy=".42" r=".78"><stop offset="0" stop-color="#6d8bff"/><stop offset=".42" stop-color="#3b4fd8"/><stop offset=".8" stop-color="#23237f"/><stop offset="1" stop-color="#171552"/></radialGradient>
+<linearGradient id="{p}a" x1="0" x2="1"><stop offset="0" stop-color="#36ffd0"/><stop offset=".5" stop-color="#5cc8ff"/><stop offset="1" stop-color="#d56bff"/></linearGradient>
+<radialGradient id="{p}w"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="{p}b" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="30"/></filter><filter id="{p}d" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#0b0f45" flood-opacity=".55"/></filter></defs>
+<rect width="1024" height="1024" fill="url(#{p}n)"/>
+<path d="M-90 300C170 110 330 330 560 190 780 60 930 170 1120 60L1120 300C950 420 800 270 600 400 380 520 190 340-90 520Z" fill="url(#{p}a)" opacity=".62" filter="url(#{p}b)"/>
+<circle cx="520" cy="470" r="470" fill="url(#{p}w)"/>
+""" + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff" fill-opacity="{o}"/>' for x,y,r,o in dots)
 
-def logo_svg(p='w'):
-    body, defs, vb = wordmark(p)
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(str(round(v)) for v in vb)}"><defs>{defs}</defs>{body}</svg>'
+def icon_svg(full):
+    """The app icon: Jingle, arm back, snowball ready. full: the whole square is painted (the phone rounds it)."""
+    w, h = HERO.size; W = 880 if full else 1010; H = W * h / w
+    x, y = 512 - W * 0.505, (78 if full else 12)
+    clip = '' if full else '<clipPath id="cl"><rect width="1024" height="1024" rx="228"/></clipPath>'
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>{clip}</defs><g{'' if full else ' clip-path="url(#cl)"'}>{sky('i')}
+<image href="{png64(HERO)}" x="{x:.0f}" y="{y:.0f}" width="{W:.0f}" height="{H:.0f}" filter="url(#id)"/>
+<path d="M-20 948C180 880 360 930 540 926 720 922 860 872 1050 910L1050 1050-20 1050Z" fill="#cfe2fb"/><path d="M-20 980C200 930 420 976 620 962 800 950 920 930 1050 952L1050 1050-20 1050Z" fill="#fff"/></g></svg>"""
 
-with open(os.path.join(OUT, 'logo.svg'), 'w') as f: f.write(logo_svg())
-print('wrote logo.svg')
-
-# ---------------- favicon, social preview, and the copy the game uses ----------------
 def favicon_svg():
-    """Small sizes (browser tabs): just the buddy, big, on the blue."""
-    p = 'f'
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>{mascot_defs(p)}
-  <linearGradient id="fsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3590"/><stop offset="1" stop-color="#4f9bff"/></linearGradient></defs>
-  <rect width="1024" height="1024" rx="230" fill="url(#fsky)"/>{mascot(p, 512, 640, 330, streaks=False)}</svg>'''
-
-def poppins_text(txt, x, y, size, fill, g, spacing=0):
-    """Text as Poppins Bold outlines (no font needed), left edge x, baseline y."""
-    sc = size / 1000; out, cx = [], 0
-    for ch in txt:
-        if ch == ' ': cx += 280 + spacing; continue
-        d, adv, bb = g(ch); out.append(f'<path d="{d}" transform="translate({cx} 0)"/>'); cx += adv + spacing
-    return f'<g transform="translate({x} {y}) scale({sc} {-sc})" fill="{fill}">{"".join(out)}</g>', cx * sc
+    """Browser tabs: only the face, as big as it goes."""
+    w, h = HERO.size; f = HERO.crop((int(w * .26), int(w * .2), int(w * .84), int(w * .78))); f.thumbnail((144, 144), Image.LANCZOS)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f7dff"/><stop offset="1" stop-color="#23237f"/></linearGradient><clipPath id="c"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#c)"><rect width="128" height="128" fill="url(#g)"/><image href="{png64(f.quantize(128))}" x="-3" y="-3" width="134" height="{134*f.size[1]/f.size[0]:.0f}"/></g></svg>"""
 
 def social_svg():
-    """The picture shown when the game's link is shared (1200x630)."""
-    g = glyphs(FONT)
-    body, defs, vb = wordmark('s')
-    lw = 700; ls = lw / vb[2]; lh = vb[3] * ls
-    tag, tw = poppins_text('A cosy snowball adventure for the whole family', 0, 0, 27, '#eaf4ff', g, 6)
-    tag2, tw2 = poppins_text('No ads · No purchases · No strangers', 0, 0, 24, '#ffd36b', g, 6)
-    p = 'q'
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs>{mascot_defs(p)}{defs}
-  <linearGradient id="qsky" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#14215f"/><stop offset="0.6" stop-color="#2a5ccf"/><stop offset="1" stop-color="#76c0ff"/></linearGradient>
-  <linearGradient id="qaur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4dffc3"/><stop offset="0.55" stop-color="#5fd8ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
-  <filter id="qblur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="30"/></filter></defs>
-  <rect width="1200" height="630" fill="url(#qsky)"/>
-  <path d="M -100 200 C 200 100 420 260 700 150 C 960 50 1100 160 1300 90 L 1300 220 C 1100 290 960 190 700 300 C 420 410 200 250 -100 340 Z" fill="url(#qaur)" opacity="0.5" filter="url(#qblur)"/>
-  {''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff" fill-opacity="{o}"/>' for (x, y, r, o) in [(80, 70, 5, .9), (210, 40, 4, .7), (600, 60, 6, .8), (1100, 50, 5, .9), (1150, 260, 4, .6), (480, 140, 3, .6), (930, 120, 4, .7)])}
-  {sparkle(1110, 140, 0.7)}{sparkle(70, 250, 0.45, '#dff3ff', 0.9)}
-  <path d="M -20 520 C 220 470 420 500 640 520 C 860 540 1020 500 1220 470 L 1220 650 L -20 650 Z" fill="#dcecff"/>
-  <path d="M -20 560 C 260 530 480 545 700 565 C 900 582 1050 560 1220 540 L 1220 650 L -20 650 Z" fill="#ffffff"/>
-  <ellipse cx="270" cy="545" rx="140" ry="18" fill="#9cc0e8" fill-opacity="0.5"/>
-  {mascot(p, 285, 345, 160)}
-  <g transform="translate(455 {130 - vb[1] * ls}) scale({ls}) translate({-vb[0]} 0)">{body}</g>
-  <g transform="translate({455 + (lw - tw) / 2} {130 + lh + 58})">{tag}</g>
-  <g transform="translate({455 + (lw - tw2) / 2} {130 + lh + 100})">{tag2}</g>
-</svg>'''
+    """The picture people see when the game's link is shared (1200x630): the title screen, with the logo on it."""
+    im = Image.open(os.path.join(OUT_DIR, 'keyart-wide.jpg')).convert('RGB'); w, h = im.size; nh = int(w * 630 / 1200); im = im.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh)); im.thumbnail((1200, 630), Image.LANCZOS)
+    b, df, vb = build('red', 's', 'stack'); W = 540; k = W / vb[2]
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs>{df}<linearGradient id="v" x1="0" x2="1"><stop offset="0" stop-color="#0a1040" stop-opacity=".72"/><stop offset=".55" stop-color="#0a1040" stop-opacity="0"/></linearGradient></defs>
+<image href="{png64(im, 'JPEG', quality=88)}" width="1200" height="630"/><rect width="1200" height="630" fill="url(#v)"/><g transform="translate({40 - vb[0]*k:.1f} {120 - vb[1]*k:.1f}) scale({k:.5f})">{b}</g></svg>"""
 
-with open(os.path.join(OUT, 'favicon.svg'), 'w') as f: f.write(favicon_svg())
-with open(os.path.join(OUT, 'social.svg'), 'w') as f: f.write(social_svg())
-# the title screen's logo, inlined into the game's code (so it also works in the one-file version)
-logo = logo_svg().replace('<svg ', '<svg class="logo-art" aria-hidden="true" focusable="false" ', 1)
-with open(os.path.join(ROOT, 'client', 'js', 'ui', 'brand.js'), 'w') as f:
-    f.write('// Generated by tools/brand.py (v0.20): the Snowtopia wordmark with the snowball buddy as its o. Do not edit.\n')
-    f.write('export const LOGO_SVG = ' + json.dumps(logo) + ';\n')
-# ...and on the loading screen, which shows before any code has run (its own ids, as both can be on the page)
-idx = os.path.join(ROOT, 'client', 'index.html')
-html = open(idx).read()
-a, b = '<!--brand:logo-->', '<!--/brand:logo-->'
-if a in html:
+def write(name, s):
+    with open(os.path.join(OUT_DIR, name), 'w') as fh: fh.write(s)
+    print('wrote', name, len(s) // 1024, 'KB')
+
+if __name__ == '__main__':
+    write('logo.svg', svg('red', 'w', 'wide')); write('logo-stack.svg', svg('red', 't', 'stack'))
+    write('icon.svg', icon_svg(False)); write('icon-full.svg', icon_svg(True)); write('favicon.svg', favicon_svg())
+    if os.path.exists(os.path.join(OUT_DIR, 'keyart-wide.jpg')): write('social.svg', social_svg())
+    # the copies the game draws (inlined, so the one-file version has them too); the loading screen has its own ids
+    art = lambda s, cls: s.replace('<svg ', f'<svg class="logo-art {cls}" aria-hidden="true" focusable="false" ', 1)
+    with open(os.path.join(ROOT, 'client', 'js', 'ui', 'brand.js'), 'w') as fh:
+        fh.write('// Generated by tools/brand.py: the Snowtopia logo, in one line and in two. Do not edit.\n')
+        fh.write('export const LOGO_SVG = ' + json.dumps(art(svg('red', 'w', 'wide'), 'wide') + art(svg('red', 't', 'stack'), 'stack')) + ';\n')
+    idx = os.path.join(ROOT, 'client', 'index.html'); html = open(idx).read(); a, b = '<!--brand:logo-->', '<!--/brand:logo-->'
     i, j = html.index(a) + len(a), html.index(b)
-    html = html[:i] + logo_svg('L').replace('<svg ', '<svg class="logo-art" role="img" aria-label="Snowtopia: Snowball Showdown" ', 1) + html[j:]
-    open(idx, 'w').write(html)
-print('wrote favicon.svg, social.svg, client/js/ui/brand.js', len(logo), 'bytes, and the loading screen logo')
+    html = html[:i] + svg('red', 'L', 'stack').replace('<svg ', '<svg class="logo-art" role="img" aria-label="Snowtopia" ', 1) + html[j:]
+    with open(idx, 'w') as fh: fh.write(html)

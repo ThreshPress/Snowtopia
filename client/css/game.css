@@ -1,3 +1,4 @@
+@font-face{font-family:'Fredoka';src:url(../fonts/fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
 :root{--navy:#14204a;--navy2:#1d2c63;--ice:#7fd4ff;--icel:#d9f6ff;--red:#ff4d6d;--gold:#ffc93c;--green:#3ddc84;--ink:#fff;--muted:#b9c6ea;--panel:rgba(20,32,74,.82);--r:18px;--bs:1;
 --font:'Fredoka','Baloo 2','Trebuchet MS',system-ui,-apple-system,'Segoe UI',sans-serif;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
@@ -26,28 +27,12 @@ h1,h2,h3{margin:0;line-height:1.05}
 .rar-common{color:#cfd9e6}.rar-uncommon{color:#5fd068}.rar-rare{color:#3fa9ff}.rar-epic{color:#c48bff}.rar-legendary{color:#ffb627}.rar-mythic{color:#ff6fb5}
 
 /* ---------- loading ---------- */
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 10%,#2a3f8f,#0d1533 70%);z-index:50}
-#loading .inner{text-align:center;padding:24px;max-width:520px;width:100%}
-.logo{font-weight:700;font-size:clamp(46px,11vw,96px);letter-spacing:1px;color:#fff;text-shadow:0 4px 0 #6fb6ff,0 9px 0 #2f5fc4,0 16px 30px rgba(0,0,0,.4);line-height:.95}
-.logo small{display:block;font-size:.34em;letter-spacing:4px;color:var(--gold);text-shadow:0 3px 0 #9a5b00;margin-top:10px}
-.bar{height:16px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin:26px auto 12px;max-width:380px}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fd4ff,#fff);border-radius:99px;transition:width .2s}
-#loading p{color:var(--muted);margin:6px 0}
 
 /* ---------- menus ---------- */
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(16px + var(--safe-t)) calc(18px + var(--safe-r)) calc(16px + var(--safe-b)) calc(18px + var(--safe-l));overflow:auto;-webkit-overflow-scrolling:touch}
 .screen.center{align-items:stretch}
-#title{background:linear-gradient(180deg,rgba(10,18,52,.55),rgba(10,18,52,0) 40%,rgba(10,18,52,.5))}
-#title .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-#title .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10px 0}
-#title .menu-btns{display:grid;gap:14px;width:min(380px,100%);margin-top:18px}
-#title .menu-btns .btn{width:100%;font-size:clamp(16px,5.4vw,21px);min-height:60px}
-#title .menu-btns .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#title .menu-btns .row2 .btn{padding:10px 8px;gap:7px;font-size:clamp(15px,4.6vw,20px)}
-#title .menu-btns .row2 .btn svg{width:clamp(18px,5.4vw,24px);height:clamp(18px,5.4vw,24px)}
-#title .foot{text-align:center;color:var(--muted);font-size:13px}
 .profilechip{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:999px;background:rgba(20,32,74,.7)}
-.profilechip .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--red)}
+.profilechip .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700}
 .profilechip{min-width:0;max-width:100%}.profilechip b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profilechip span{font-size:12px;color:var(--muted)}
 .sheet{width:min(980px,100%);margin:auto;padding:22px;flex:none}
 @media (max-height:460px){.sheet{padding:14px}.sheet header{margin-bottom:10px}.mode{min-height:0;padding:12px}.mode .art{height:36px}.mode p{font-size:13px}}
@@ -75,7 +60,7 @@ input[type=range]{width:100%;accent-color:var(--ice);height:32px}
 .char[aria-pressed=true]{background:rgba(255,201,60,.2);box-shadow:inset 0 0 0 3px var(--gold)}
 .char{min-width:0;overflow-wrap:anywhere}
 .char b{display:block;font-size:clamp(15px,4.6vw,18px)}.char span{font-size:12.5px;color:var(--muted)}
-.char .dot{width:44px;height:44px;border-radius:50%;margin:0 auto 6px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.char .av{display:block;width:min(84px,100%);height:auto;aspect-ratio:1;border-radius:20px;margin:0 auto 7px}
 .charpanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:18px;align-items:start}
 @media (max-width:760px){.charpanel{grid-template-columns:1fr}}
 .stage{min-height:260px}
@@ -368,7 +353,7 @@ body.touch .prompt .tap svg{width:16px;height:16px}
 .tile svg{width:28px;height:28px}
 .tile:active{background:rgba(255,255,255,.2)}
 .qrow{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:8px}.qrow b{display:block;color:var(--gold);font-size:14px}.qrow span{font-size:14px}
-@media (max-height:460px){.tiles{grid-template-columns:repeat(5,1fr)}.tile{min-height:60px;font-size:12px}.tile svg{width:22px;height:22px}}
+@media (max-height:460px){.tiles{grid-template-columns:repeat(6,1fr)}.tile{min-height:60px;font-size:12px}.tile svg{width:22px;height:22px}}
 /* first-play gesture coach */
 .coach{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:1fr .8fr 1fr;background:rgba(8,14,40,.78);color:#fff;padding:calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(40px + var(--safe-b)) calc(12px + var(--safe-l));gap:10px;animation:fadein .3s}
 .coach-side{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:2px dashed rgba(255,255,255,.28);border-radius:22px;padding:10px;overflow:hidden}
@@ -418,9 +403,9 @@ body.cb .tag.t-peppermint{color:#ffb35c}
   .rotate-hint{bottom:calc(300px + var(--safe-b))}
 }
 /* character screen: panel on the left, 3D model on the right (wide) or above (narrow) */
-.chars-screen .sheet{width:min(640px,100%);margin:0 auto 0 0}
+.chars-screen .sheet{width:min(640px,74vw);margin:0 auto 0 0}
 .chars-stage{display:none}
-@media (max-width:760px){.chars-stage{display:block;height:38vh;flex:none}.chars-screen .sheet{margin:0}}
+@media (max-width:760px){.chars-stage{display:block;height:38vh;flex:none}.chars-screen .sheet{width:100%;margin:0}}
 
 /* active power-ups */
 .powchips{position:absolute;left:50%;top:calc(52px + var(--safe-t));transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
@@ -536,8 +521,6 @@ body.cb .tag.t-peppermint{color:#ffb35c}
 .quest .bt{color:#ffd23f}
 .hitmark.crit{width:48px;height:48px}
 .hitmark.crit::before,.hitmark.crit::after{background:#ffd23f;box-shadow:0 0 8px #ffb300}
-#title .menu-btns .row2{grid-template-columns:1fr 1fr auto}
-#title .menu-btns .row2 .ibtn{align-self:stretch;height:auto;min-height:48px}
 /* item cards on short (landscape phone) screens: art on the left, details on the right */
 @media (max-height:520px){
   .icard{width:min(560px,94vw);display:grid;grid-template-columns:120px 1fr;column-gap:14px;text-align:left;padding:14px 16px 12px;align-items:start}
@@ -550,16 +533,6 @@ body.cb .tag.t-peppermint{color:#ffb35c}
   .icard .ic-desc{display:none}
   .icard .ic-tag{left:70px}
 }
-/* landscape phones: logo beside the menu so Characters and Trophies are on screen without scrolling */
-@media (max-height:460px) and (min-aspect-ratio:4/3){
-  #title .hero{flex-direction:row;gap:28px;padding:4px 0}
-  #title .logo{font-size:clamp(40px,9vh,64px);text-align:center}
-  #title .menu-btns{margin-top:0;gap:10px;width:min(340px,48vw)}
-  #title .menu-btns .btn{min-height:50px}
-  #title .foot{font-size:11px}
-}
-#title .menu-btns .row2 .btn{white-space:nowrap}
-@media (max-width:480px),(max-height:460px) and (min-aspect-ratio:4/3){#title .menu-btns .row2 .btn svg{display:none}#title .menu-btns .row2 .btn{font-size:clamp(15px,4.3vw,19px);padding:10px 6px}}
 /* stamina (v0.9): thin bar under warmth; fades away when full */
 .sbar{height:6px;margin-top:4px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;position:relative;transition:opacity .5s}
 .sbar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,#b8f58a,#ffe27a);transition:width .12s}
@@ -680,8 +653,6 @@ body:not(.touch) .school{width:min(520px,80vw)}
 .scope p{position:absolute;left:50%;top:calc(50% + 43vmin);transform:translateX(-50%);margin:0;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000;background:rgba(10,14,30,.55);padding:6px 12px;border-radius:12px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 
 /* ---- v0.18: one Play button, family codes, castle battles ---- */
-#title .menu-btns .bigplay{min-height:78px;font-size:clamp(26px,7vw,34px);border-radius:22px;letter-spacing:.5px}
-#title .menu-btns .bigplay svg{width:34px;height:34px}
 .linkbtn{background:none;border:0;color:#fff;font-weight:700;font-size:17px;padding:10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.45);text-shadow:0 2px 6px rgba(0,0,0,.4)}
 .linkbtn svg{width:20px;height:20px}
 .invite-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;background:rgba(20,32,74,.72);box-shadow:inset 0 0 0 2px rgba(255,201,60,.6);font-weight:700}
@@ -742,8 +713,6 @@ body:has(.school) .horncard{top:calc(146px + var(--safe-t,0px))}
 @media (orientation:portrait){body:has(.school) .horncard{top:calc(196px + var(--safe-t,0px))}}
 .endscr .end-act{position:sticky;bottom:-22px;z-index:2;margin:10px -22px -22px;padding:10px 16px calc(12px + var(--safe-b,0px));display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;background:rgba(18,28,66,.96);border-top:1px solid rgba(255,255,255,.12)}
 .endscr .end-act .end-next{margin:0}
-/* v0.18.1: the title's top row (character chip + full screen, sound, settings) stays on one line on narrow phones */
-@media (max-width:440px){#title .top{flex-wrap:nowrap;gap:8px}#title .top .row{gap:6px;flex:none}#title .top .ibtn{width:42px;height:42px;border-radius:12px}#title .top .ibtn svg{width:22px;height:22px}#title .profilechip{flex:0 1 auto;padding:6px 10px 6px 6px;gap:8px}#title .profilechip .av{width:34px;height:34px}#title .profilechip>div{min-width:0}#title .profilechip span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
 /* v0.19: a small note for a launcher you already know (the big card is only for the first time) */
 .lootchip{position:fixed;left:50%;bottom:calc(24% + var(--safe-b,0px));transform:translateX(-50%);z-index:15;pointer-events:none;display:flex;align-items:center;gap:10px;padding:7px 16px 7px 8px;border-radius:999px;background:rgba(16,26,60,.86);border:2px solid var(--c,#fff);box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 14px color-mix(in srgb,var(--c,#fff) 45%,transparent);color:#fff;animation:chipin .28s cubic-bezier(.2,1.5,.4,1);transition:opacity .35s,transform .35s}
@@ -754,14 +723,6 @@ body:has(.school) .horncard{top:calc(146px + var(--safe-t,0px))}
 .lootchip b{font-size:15px;white-space:nowrap}.lootchip small{font-size:12px;opacity:.85;white-space:nowrap}
 @keyframes chipin{from{opacity:0;transform:translateX(-50%) translateY(10px) scale(.9)}to{opacity:1;transform:translateX(-50%)}}
 
-/* v0.20: the logo (art from tools/brand.py) on the loading and title screens */
-.logo .logo-art{display:block;width:min(640px,88vw);height:auto;margin:0 auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.28))}
-#loading .logo .logo-art{width:min(460px,84vw);margin-bottom:18px}
-@media (max-height:460px) and (min-aspect-ratio:4/3){
-  #title .logo .logo-art{width:auto;height:clamp(84px,30vh,150px);max-width:50vw}
-  #loading .logo .logo-art{width:auto;height:clamp(70px,24vh,120px)}
-}
-@media (orientation:portrait){ #title .logo .logo-art{width:min(560px,90vw)} }
 #b-install{margin-top:2px}
 .modal ol.steps{margin:0;padding-left:22px;line-height:1.5}
 .modal ol.steps li{margin:6px 0}.modal ol.steps svg{width:18px;height:18px;vertical-align:-3px;margin:0 2px}
@@ -987,7 +948,7 @@ body.noanim .wp-b{animation:none}
 .theend .btn{margin-top:6px;animation:lfade .6s 4.3s both}
 @keyframes tepop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 .theend.calm *,.theend.calm{animation:none}
-.char.locked .dot{filter:brightness(.45) saturate(.5)}.char.locked b{opacity:.75}
+.char.locked .av{filter:brightness(.45) saturate(.5)}.char.locked b{opacity:.75}
 
 /* --- v0.36: buttons that say what they do, hints, what to do now --- */
 .prompt *{pointer-events:none}
@@ -1021,3 +982,73 @@ body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
 /* (a phone on its side: the four bars two by two, so more launchers fit) */
 @media (max-height:480px){.inv{padding:10px}.inv .mini-stats{grid-template-columns:1fr 1fr;gap:3px 10px}.inv .mini-stats div{grid-template-columns:42px 1fr;font-size:10.5px}.invh b{font-size:14.5px;line-height:1.15}.invh small{font-size:11.5px}.inv .wtip{font-size:12.5px;line-height:1.25;margin-top:5px}.inv .perk{margin-top:5px;font-size:11px}}
 @media (max-width:480px){.qrow.qfol{flex-wrap:wrap}.qrow.qfol>div{flex:1 1 100%}.qrow.qfol .btn{margin-left:auto;padding-top:6px;padding-bottom:6px}}
+
+/* ---------- v0.38: the loading screen, the title and the logo ----------
+   Behind both is the same picture (client/img, taken from the real title scene), so the game seems to wake up. */
+.logo-art{display:block;height:auto;filter:drop-shadow(0 8px 14px rgba(4,8,40,.45))}
+.logo-art.wide{display:none}
+#loading{position:fixed;inset:0;z-index:50;background:#23237f url(../img/title-wide.jpg) center 60%/cover;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+#loading::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,14,58,.82),rgba(9,14,58,.25) 55%,rgba(9,14,58,0)),linear-gradient(0deg,rgba(9,14,58,.8),rgba(9,14,58,0) 45%)}
+#loading .inner{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(18px + var(--safe-t)) calc(26px + var(--safe-r)) calc(18px + var(--safe-b)) calc(26px + var(--safe-l))}
+#loading .logo .logo-art{width:min(46vw,600px,calc((100vh - 130px) * 1.62))}
+#loading .lbox{width:100%}
+#loading .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35);margin:8px 0 0}
+#loading .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb52e,#ffe27a);border-radius:99px;transition:width .2s;box-shadow:0 0 12px rgba(255,205,80,.8)}
+#loading p{margin:0;text-shadow:0 1px 4px rgba(0,0,30,.7)}
+#loading .msg{font-weight:600;font-size:17px;color:#fff}
+#loading .tip{color:#d6e2ff;font-size:14px;margin-top:8px}
+
+#title{padding:calc(14px + var(--safe-t)) calc(20px + var(--safe-r)) calc(12px + var(--safe-b)) calc(24px + var(--safe-l));background:linear-gradient(90deg,rgba(9,14,58,.72),rgba(9,14,58,.3) 38%,rgba(9,14,58,0) 60%),linear-gradient(0deg,rgba(9,14,58,.5),rgba(9,14,58,0) 24%)}
+#title .top{position:absolute;top:calc(14px + var(--safe-t));right:calc(16px + var(--safe-r));display:flex;align-items:center;gap:10px;z-index:2}
+#title .top .row{display:flex;gap:8px;flex-wrap:nowrap}
+#title .top .ibtn,.t-round{background:rgba(12,19,70,.55);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),0 4px 12px rgba(4,8,40,.3)}
+#title .hero{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(10px,3.2vh,30px);min-height:0}
+#title .logo .logo-art{width:min(46vw,620px,calc((100vh - 156px) * 1.62))}
+#title .logo{animation:logoin .7s cubic-bezier(.2,1.4,.4,1) both}
+#title .menu-btns{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(330px,40vw);animation:menuin .5s .25s ease-out both}
+#title .menu-btns .two{display:flex;gap:8px}
+#title .foot{position:absolute;left:calc(24px + var(--safe-l));right:calc(20px + var(--safe-r));bottom:calc(8px + var(--safe-b));display:flex;justify-content:space-between;color:rgba(222,232,255,.85);font-size:12.5px;font-weight:500;text-shadow:0 1px 3px rgba(0,0,40,.6);pointer-events:none}
+.bigplay{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;min-height:62px;border-radius:999px;font-weight:700;font-size:29px;letter-spacing:.3px;color:#4b2300;background:linear-gradient(#ffe88a,#ffc22e 55%,#ffab17);box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(214,110,0,.45),0 5px 0 #b86400,0 12px 24px rgba(4,8,40,.45);text-shadow:0 1px 0 rgba(255,255,255,.45);transition:transform .08s,box-shadow .08s;overflow:hidden}
+.bigplay:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(214,110,0,.45),0 1px 0 #b86400,0 5px 12px rgba(4,8,40,.4)}
+.bigplay svg{width:27px;height:27px}.bigplay svg path{fill:#4b2300;stroke:#4b2300}
+.bigplay::after{content:'';position:absolute;top:-20%;bottom:-20%;left:-30%;width:22%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.65),rgba(255,255,255,0));transform:skewX(-20deg);animation:sheen 5.5s 2s ease-in-out infinite}
+.glass{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 14px;border-radius:999px;font-weight:600;font-size:16.5px;color:#fff;white-space:nowrap;background:rgba(12,19,70,.55);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28),0 4px 12px rgba(4,8,40,.3)}
+.glass:active{background:rgba(40,58,140,.7)}.glass svg{width:20px;height:20px;flex:none}
+#title .profilechip{padding:5px 16px 5px 5px;background:rgba(12,19,70,.55);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),0 4px 12px rgba(4,8,40,.3);text-align:left}
+#title .profilechip span{display:block;white-space:nowrap}
+#title .profilechip .av,.famrow .av{min-width:0;width:40px;height:40px;border-radius:50%}
+.av{flex:none;background:var(--bg,#e8364f);color:#fff}.av.pic{background-image:url(../img/faces.webp),linear-gradient(var(--bg),var(--bg))!important;background-size:700% 100%,cover!important;font-size:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+@keyframes logoin{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes menuin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes sheen{0%,72%{left:-30%}100%{left:125%}}
+/* a tall screen: the logo over the tree, the buttons under the gang */
+@media (max-aspect-ratio:115/100){
+  #loading{background-image:url(../img/title-tall.jpg);background-position:center}
+  #loading::before{background:linear-gradient(0deg,rgba(9,14,58,.9),rgba(9,14,58,0) 34%),linear-gradient(180deg,rgba(9,14,58,.55),rgba(9,14,58,0) 30%)}
+  #loading .logo .logo-art{width:min(78vw,520px);margin:5vh auto 0}
+  #title{background:linear-gradient(180deg,rgba(9,14,58,.6),rgba(9,14,58,0) 32%),linear-gradient(0deg,rgba(9,14,58,.72),rgba(9,14,58,0) 30%)}
+  #title .top{position:static;justify-content:space-between}
+  #title .hero{align-items:center;justify-content:space-between;padding:clamp(6px,1.6vh,22px) 0 26px}
+  .logo-art.wide{display:block}.logo-art.stack{display:none}
+  #title .logo .logo-art{width:min(92vw,720px)}
+  #title .menu-btns{width:min(360px,100%)}
+  #title .foot{left:0;right:0;justify-content:center;gap:10px}
+}
+@media (max-width:400px){#title .top .ibtn{width:42px;height:42px}#title .top .row{gap:6px}#title .profilechip{padding-right:12px}}
+@media (max-height:460px) and (min-aspect-ratio:115/100){#title .hero{padding-bottom:20px;gap:10px}#title .menu-btns{gap:8px}#title .logo .logo-art{width:min(44vw,calc((100vh - 172px) * 1.62))}#title .bigplay{min-height:54px;font-size:26px}#title .glass{min-height:42px;font-size:15.5px}#title .foot{font-size:11.5px}#loading .tip{font-size:13px;margin-top:5px}}
+/* a snowball at the glass (TitleScene): it splats, slides and melts */
+.lens{position:fixed;left:62%;top:44%;width:min(46vh,46vw);aspect-ratio:1;z-index:1;pointer-events:none!important;transform:translate(-50%,-50%);animation:splat 2.6s ease-in both}
+.lens svg{display:block;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(8,16,70,.35))}
+@keyframes splat{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}5%{transform:translate(-50%,-50%) scale(1.08)}9%{transform:translate(-50%,-50%) scale(1)}45%{transform:translate(-50%,-46%) scale(1);opacity:.95}100%{transform:translate(-50%,10%) scale(.94,1.12);opacity:0}}
+/* v0.38: switches instead of tick boxes, and a colour for every tile in the menu */
+.toggle input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:29px;margin:0;border-radius:99px;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16);transition:background .18s;cursor:pointer}
+.toggle input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .18s cubic-bezier(.3,1.5,.5,1)}
+.toggle input[type=checkbox]:checked{background:#35c878}.toggle input[type=checkbox]:checked::after{transform:translateX(21px)}
+.settings-grid .field{margin-bottom:12px}
+input[type=range]{appearance:none;-webkit-appearance:none;height:30px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:rgba(255,255,255,.22)}input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:rgba(255,255,255,.22)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:linear-gradient(#fff,#d9ecff);box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 0 0 3px #7fd4ff}input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 0 0 3px #7fd4ff}
+.tile .tb{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(var(--a,#6fa8ff),var(--b,#3f74e0));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35),0 3px 8px rgba(4,8,40,.3)}
+.tile .tb svg{width:25px;height:25px;color:#fff}
+.tb-bag{--a:#ff9b6a;--b:#e8622f}.tb-emote{--a:#ffd45e;--b:#f0a11c}.tb-map{--a:#6fdc9b;--b:#2ba567}.tb-people{--a:#ff86a8;--b:#e1436f}.tb-trophy{--a:#ffc65a;--b:#dd8a13}.tb-star{--a:#b18cff;--b:#7a4fe0}.tb-crown{--a:#ffb35e;--b:#e07a1b}.tb-hammer{--a:#7fd9ff;--b:#2f9be0}.tb-sled{--a:#ff7d7d;--b:#d63c4c}.tb-user{--a:#8fb4ff;--b:#4a6fd6}.tb-gear{--a:#a9b8d8;--b:#64769f}.tb-snowflake{--a:#8fe6f2;--b:#3aa9c6}
+@media (max-height:460px){.tile .tb{width:34px;height:34px;border-radius:11px}.tile .tb svg{width:20px;height:20px}}
