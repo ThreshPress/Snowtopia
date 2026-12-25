@@ -1,6 +1,6 @@
 {
   "name": "snowtopia",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "Snowtopia - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
   "type": "module",
   "private": true,

@@ -1,5 +1,6 @@
 // Team-battle HUD pieces: the "who's winning" score bar, match callouts, the freeze feed,
 // and the scoreboard / end-of-match screen with medals.
+import { roadBar } from './rpg.js';
 import { icon } from './icons.js';
 import { TEAMS } from '../../../shared/constants.js';
 
@@ -111,6 +112,7 @@ export function endScreenHtml(game, msg) {
       <p>${esc(why)}</p></div>
     ${myMedals.length ? `<div class="end-medals">${myMedals.map((m) => `<div class="medal" style="--mc:${m.color}">${icon(m.icon)}<b>${m.name}</b><small>${m.desc}</small></div>`).join('')}</div>` : ''}
     <div class="end-reward">+${xp} XP · +${coins} coins</div>
+    ${roadBar(game.profile)}
     <div class="end-tables">${teamTables(game, msg.rows || [], msg.medals || [], sc)}</div>
     ${statKey(M)}
     ${msg.back ? `<div class="end-act"><span class="end-next">Back to the snow in <b id="endn">${msg.next || 12}</b> s</span><button class="btn small" id="back-now">Back to the snow now</button></div>` : `<p class="end-next">Next match in <b id="endn">${msg.next || 15}</b> s</p>

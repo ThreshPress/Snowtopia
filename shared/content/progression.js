@@ -123,7 +123,11 @@ export const BOUNTIES = {
   builds: { name: 'Snow Builder', desc: 'Place 10 build pieces', goal: 10, coins: 30, xp: 90 },
   crits: { name: 'Critical Thinking', desc: 'Land 15 critical hits', goal: 15, coins: 40, xp: 120 },
 };
-export const dayKey = (now = Date.now()) => Math.floor(now / 86400000);
+// A new day starts at 10:00 UTC (v0.42): the small hours of the morning across North America. It was midnight UTC, which is
+// teatime there: today's bounties changed halfway through the evening.
+export const dayKey = (now = Date.now()) => Math.floor((now - 36e6) / 864e5);
+// finishing all three of a day's bounties opens this chest
+export const BOUNTY_SET = { table: 'chest_gold', xp: 150 };
 export function bountiesFor(day) {
   const ids = Object.keys(BOUNTIES).sort();
   let s = (day * 2654435761) >>> 0;

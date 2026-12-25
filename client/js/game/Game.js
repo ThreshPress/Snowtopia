@@ -37,7 +37,8 @@ import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 const aimY = (p, k = 0.95) => p.anim === ANIM.under ? p.y + 0.3 : p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
 import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
-import { CRIT, CRIT_WORDS, streakName } from '../../../shared/content/progression.js';
+import { CRIT, CRIT_WORDS, streakName, dayKey } from '../../../shared/content/progression.js';
+import { GIFTS, giftText } from '../../../shared/content/road.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 import { ballStats, throwCooldown, LAUNCHER_IDS, POWERS, reloadTime, respawnDelay } from '../../../shared/sim/rules.js';
@@ -559,20 +560,21 @@ export class Game {
   on_loot(m) { for (const it of m.items) this.ui.lootReveal(m.refill ? { ...it, refill: 1 } : it, m.temp); }
 
   on_reward(m) {
-    const before = this.profile.level();
-    this.profile.applyReward(m, this.mode.loot === 'world');
-    const after = this.profile.level();
+    this.lvSeen ??= this.profile.level();
+    this.profile.applyReward(m, this.mode.loot === 'world'); const leveled = this.profile.level() > this.lvSeen;
     const bits = [];
     if (m.xp) bits.push('+' + m.xp + ' XP');
     if (m.coins) bits.push((m.coins > 0 ? '+' : '') + m.coins + ' coins');
     // a secret spot gets its own big card (see ExploreView.discover); anything else waits until that moment has played
     const busy = this.explore.busyFor() || (m.hideout ? 1900 : 0);
-    if ((m.why || bits.length) && !m.quiet && !m.hideout) { if (busy) setTimeout(() => this.alive && this.ui.reward(m.why || '', bits.join('  ')), busy); else this.ui.reward(m.why || '', bits.join('  ')); }
+    if ((m.why || bits.length) && !m.quiet && !m.hideout) { if (busy) setTimeout(() => this.alive && this.ui.reward(m.why || '', bits.join('  '), m.ch), busy); else this.ui.reward(m.why || '', bits.join('  '), m.ch); }
+    // (a chain climbs a note at a time)
+    if (m.ch > 1) this.audio.play('coin', { vol: 0.42, pitch: 0.92 + Math.min(m.ch, 9) * 0.075 });
     // right after a big discovery, let the moment play before the treasure card pops up
     if (m.loot || m.launcher || m.cosmetic || m.pet || m.consumable) { const wait = this.explore.busyFor(); if (wait > 0) setTimeout(() => this.alive && this.ui.lootReveal(m, false, !m.loot), wait); else this.ui.lootReveal(m, false, !m.loot); }
-    if (after > before) setTimeout(() => { if (!this.alive) return; this.ui.levelUp(after); this.audio.play('levelup'); this.effects.fireworks(this.me.m.x, this.me.m.y, this.me.m.z, 3); }, busy ? busy + 1200 : 0);
-    if (m.masteryUp) setTimeout(() => this.ui.banner(CHARACTERS[this.profile.data.char].name + ' mastery ' + m.masteryUp + '!', m.masteryUp === 2 ? 'Aurora colours unlocked in Characters' : m.masteryUp === 3 ? 'New title: ' + CHARACTERS[this.profile.data.char].name + ' Pro' : m.masteryUp === 5 ? 'New title: ' + CHARACTERS[this.profile.data.char].name + ' Legend' : 'Keep it up!'), after > before ? 3600 : 0);
-    for (const a of m.achieved || []) this.ui.achievement(a);
+    this.levelCheck(busy ? busy + 1200 : 0);
+    if (m.masteryUp) setTimeout(() => this.ui.banner(CHARACTERS[this.profile.data.char].name + ' mastery ' + m.masteryUp + '!', m.masteryUp === 2 ? 'Aurora colours unlocked in Characters' : m.masteryUp === 3 ? 'New title: ' + CHARACTERS[this.profile.data.char].name + ' Pro' : m.masteryUp === 5 ? 'New title: ' + CHARACTERS[this.profile.data.char].name + ' Legend' : 'Keep it up!'), leveled ? 3600 : 0);
+    for (const a of m.achieved || []) { this.ui.achievement(a); this.send({ t: 'ach', id: a.id }); }
     // exploring: secret spots, events finished together
     if (m.hideout) {
       const h = this.L.hideouts.find((q) => q.id === m.hideout);
@@ -582,7 +584,19 @@ export class Game {
     if (m.event) this.track('events');
   }
   // lifetime stats for achievements (local profile)
-  track(stat, n = 1, best = false) { for (const a of this.profile.bump(stat, n, best)) this.ui.achievement(a); }
+  track(stat, n = 1, best = false) { this.lvSeen ??= this.profile.level(); const got = this.profile.bump(stat, n, best); for (const a of got) { this.ui.achievement(a); this.send({ t: 'ach', id: a.id }); } if (got.length) { this.profile.levelGifts(); this.levelCheck(1200); } }
+  // gone up a level? Say so, with what it brought and what's next
+  levelCheck(wait = 0) {
+    const lv = this.profile.level(); if (lv <= this.lvSeen) return; this.lvSeen = lv;
+    setTimeout(() => { if (!this.alive || !this.me || !this.me.m) return; this.ui.levelUp(lv, this.mode.loot === 'world'); this.audio.play('levelup'); this.effects.fireworks(this.me.m.x, this.me.m.y, this.me.m.z, lv % 5 ? 3 : 7); }, wait);
+  }
+  on_road(m) { this.profile.data.paid = m.n; this.profile.save(); }
+  // one of Santa's twelve gifts (road.js): one for each day you play, no rush
+  on_gift(m) {
+    this.profile.data.gifts = { n: m.n, day: m.day }; this.profile.save(); const last = m.n >= GIFTS.length;
+    this.ui.banner(`Santa's gift ${m.n} of ${GIFTS.length}`, giftText(GIFTS[m.n - 1]) + (last ? '. That was the last one. Merry everything!' : '. The next one keeps till you\'re back another day'), 7500);
+    this.audio.play('jingle', { vol: 0.8 }); if (this.me && this.me.m) this.effects.fireworks(this.me.m.x, this.me.m.y, this.me.m.z, last ? 8 : 2);
+  }
   hitStop(t) { if (!this.app.settings.get('reducedMotion')) this.hitStopT = Math.max(this.hitStopT || 0, t); }
   slowMo(t) { if (!this.app.settings.get('reducedMotion')) this.slowT = Math.max(this.slowT || 0, t); }
   // Perfect dodge: slow-motion swirl, and your next throw is a counter-crit
@@ -727,7 +741,7 @@ export class Game {
     if (mine.length) this.track('medals', mine.length);
     if (mine.some((x) => x[1] === 'mvp')) this.track('mvps');
     // first win of the day: a bonus kept in your own profile
-    const day = Math.floor(Date.now() / 86400000);
+    const day = dayKey();
     if (won && d.lastWinDay !== day) { d.lastWinDay = day; this.profile.applyReward({ xp: 150 }); setTimeout(() => this.ui.reward('First win of the day!', '+150 XP'), 1500); }
     this.profile.save();
   }

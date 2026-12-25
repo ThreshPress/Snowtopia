@@ -12,6 +12,15 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.42: "What's next?"
+There was plenty to do and nothing ahead of you: levels stopped bringing anything at level 6, an hour or two in.
+- **Something at every level, all the way to 30**: coins each time, and new scarves, trails and titles never more than three levels apart. Going up says what you got and what's next, and so do the end of a battle and a new Levels page.
+- **Santa's twelve gifts**: one for each day you play, all on show from the start. There's no streak to break: miss a week and the next one's still there.
+- **Treasure chains**: a chest, an imp, a present or a rescue within fifteen seconds of the last one is worth more XP each time, and rings a note higher.
+- **All three of today's bounties open a golden chest.** The quest box shows the one you're closest to finishing.
+- **A new day starts in the small hours in America**, not at six in the evening.
+- The title screen says what's waiting for you.
+
 ## Done in v0.41: "Smooth on old iPads"
 A photo from an old iPad on High showed the trouble: 22 frames a second with the picture already shrunk to 763 by 557 and the shadows off. Shrinking the picture wasn't helping, it was only making it ugly.
 - **Far less to draw for the same picture.** Shapes share their corners (about six times fewer for the graphics chip to work out in the village square), the village's shadows are drawn once and kept instead of every frame, scenery further off has a lighter build that melts into the full one as you get near, and what's behind you isn't drawn. The square went from 1.2 million triangles a frame to under half a million, the forest from 0.8 to a quarter of a million.

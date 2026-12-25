@@ -1085,3 +1085,10 @@ body.building .pad.act .knob{background:linear-gradient(#ffe08a,#ffb52e);box-sha
 body.dropping .pad.act .pad-b{display:block}
 body.dropping .pad.act{opacity:1}
 body.dropping .pad.act .knob{background:linear-gradient(#ff8a9b,#e0304c);box-shadow:0 3px 10px rgba(0,0,0,.3),0 0 0 3px rgba(255,255,255,.55)}
+
+/* what's just ahead of you (v0.42): the line under Play, levels, Santa's twelve gifts, chains */
+.todayline{display:flex;align-items:center;justify-content:center;gap:8px;min-height:22px;font-size:15px;font-weight:700;color:#fff3cf;text-shadow:0 1px 4px rgba(8,12,50,.9)}.todayline svg{width:20px;height:20px;flex:none;color:#ffd23f}
+.toast .chn{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;font-style:normal;font-weight:800;font-size:12px;background:#ffd23f;color:#3a2a00;white-space:nowrap}
+.roadbar{display:flex;align-items:center;gap:10px;margin:0 auto 10px;max-width:520px;font-size:14px}.roadbar>b{white-space:nowrap}.roadbar>i{flex:1;min-width:60px;height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden}.roadbar>i>b{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#ffd23f,#ff9e3d)}.roadbar>small{color:var(--icel);font-size:13px}
+.gifts12{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:12px}.g12{padding:8px;border-radius:14px;background:rgba(255,255,255,.07);text-align:center;font-size:12px}.g12 svg{width:24px;height:24px;opacity:.55}.g12 b{margin-left:4px;font-size:15px}.g12 small{display:block;color:var(--muted);font-size:12px;line-height:1.25}.g12.got{background:rgba(61,220,132,.13)}.g12.got svg,.g12.due svg{opacity:1;color:#ffd23f}.g12.due{box-shadow:inset 0 0 0 2px #ffd23f}
+@media (max-height:460px){.todayline{font-size:13px;min-height:18px}.roadbar{margin-bottom:6px;font-size:13px}}

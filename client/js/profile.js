@@ -35,6 +35,7 @@ export class Profile {
     // launchers that no longer exist (or are never held) drop out of old saves
     this.data.launchers = (this.data.launchers || []).filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden);
     if (!PLAYABLE.includes(this.data.char) || (CHARACTERS[this.data.char].unlock && !(this.data.collected || []).includes(CHARACTERS[this.data.char].unlock))) this.data.char = 'jingle';
+    this.levelGifts(); // (things added to the levels you've already passed)
     this.isNew = !d;
     // a new player starts as a random character (change it any time from the title screen)
     // (test pages always start as Jingle, or `&char=<id>`: how high and fast you go depends on who you are)
@@ -48,11 +49,13 @@ export class Profile {
       v: 1, name: randomName(), char: 'jingle', cos: { palette: 0, hat: 'hat_default', scarf: 'scarf_red' }, xp: 0, coins: 0,
       launchers: [...STARTER.launchers], consumables: { ...STARTER.consumables }, cosmetics: [...STARTER.cosmetics], pets: [], pet: null,
       collected: [], quests: {}, discovered: [], weapon: 'snowball', tips: {}, seenL: [...STARTER.launchers],
-      life: {}, ach: {}, mastery: {}, stars: {}, bounty: null, lastWinDay: 0,
+      life: {}, ach: {}, mastery: {}, stars: {}, bounty: null, lastWinDay: 0, paid: 1, gifts: { n: 0, day: 0 },
     };
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* private mode: progress lasts this session */ } }
   level() { return levelForXp(this.data.xp).level; }
+  // what your level has earned you to wear
+  levelGifts() { const d = this.data, l = this.level(); for (const c of Object.values(COSMETICS)) if (c.level && c.level <= l && !c.price && !d.cosmetics.includes(c.id)) d.cosmetics.push(c.id); if (l >= 5 && !d.pets.includes('fox')) d.pets.push('fox'); }
   levelInfo() { return levelForXp(this.data.xp); }
   setName(n) { const c = cleanName(n); if (c) { this.data.name = c; this.save(); } return !!c; }
   addCollected(id) { if (!this.data.collected.includes(id)) { this.data.collected.push(id); this.save(); } }
@@ -88,10 +91,7 @@ export class Profile {
     if (r.cosmetic && !d.cosmetics.includes(r.cosmetic)) d.cosmetics.push(r.cosmetic);
     if (r.pet && !d.pets.includes(r.pet)) { d.pets.push(r.pet); if (!d.pet) d.pet = r.pet; }
     const after = this.level();
-    if (after > before) {
-      for (const c of Object.values(COSMETICS)) if (c.level && c.level <= after && !c.price && !d.cosmetics.includes(c.id)) d.cosmetics.push(c.id);
-      if (after >= 5 && !d.pets.includes('fox')) d.pets.push('fox');
-    }
+    if (after > before) this.levelGifts();
     // character mastery rewards
     const mAfter = this.mastery();
     r.masteryUp = null;
@@ -102,13 +102,13 @@ export class Profile {
         if (id && COSMETICS[id] && !d.cosmetics.includes(id)) d.cosmetics.push(id);
       }
     }
-    r.achieved = this.checkAchievements();
+    r.achieved = this.checkAchievements(); this.levelGifts();
     this.save();
   }
   syncInventory(inv) { if (!inv) return; this.data.consumables = { ...inv.cons }; this.data.coins = inv.coins; this.save(); }
   hello() {
     const d = this.data;
-    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty };
+    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty, xp: d.xp, paid: d.paid, gifts: d.gifts };
   }
 }
 

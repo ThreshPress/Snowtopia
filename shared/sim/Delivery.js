@@ -2,11 +2,12 @@
 // own sleigh; the Room follows where you are, keeps you to a believable speed, works out for itself where every
 // present comes down, counts what you catch, and pays you at the end. While you're up p.race is set (with `gift`), so
 // nobody can snowball you out of the sky, as in any race.
+import { dayKey } from '../content/progression.js';
 import { getRound, ridePoint, rideFind, rideAt, DROP, SLEIGH_AT, missBy, gradeOf, newScore, scoreDrop, scoreMiss, scoreGrab, starsOf } from '../world/delivery.js';
 import { newMover } from '../world/physics.js';
 
 const r2 = (v) => Math.round(v * 100) / 100, num = (v) => typeof v === 'number' && isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const nightNo = (now = Date.now()) => Math.floor(now / 86400000);
+export const nightNo = dayKey;
 
 export class Delivery {
   constructor(room) { this.room = room; this.on = room.mode.id === 'freeRoam'; this.night = room.opts.night; }

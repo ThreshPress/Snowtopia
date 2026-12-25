@@ -31,7 +31,8 @@ import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from 
 import { SMART, checkSmart, planFort, legCollider } from './smart.js';
 import { SKY_IDS, SKY_MILESTONES, SKY_REWARD, skyCount } from '../world/skygifts.js';
 import { TAU, rng } from '../math.js';
-import { CRIT, PERFECT_DODGE, isStreakStep, starMult, STARS, BOUNTIES, bountiesFor, dayKey } from '../content/progression.js';
+import { CRIT, PERFECT_DODGE, isStreakStep, starMult, STARS, BOUNTIES, BOUNTY_SET, bountiesFor, dayKey } from '../content/progression.js';
+import { Road } from './Road.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const newStats = () => ({ freezes: 0, thaws: 0, frozen: 0, hits: 0, throws: 0, assists: 0, dmg: 0, presents: 0, caps: 0, score: 0, xp: 0, crits: 0, bonks: 0, pdodges: 0, bestStreak: 0, shutdowns: 0, blocks: 0, parries: 0, teamThaws: 0 });
@@ -93,6 +94,7 @@ export class Room {
     this.targetsHit = new Map();
     this.emptyT = 0;
     this.explore = new Explore(this, opts);
+    this.road = new Road(this);
     this.buildGrp = 0; // (what was built in one go comes down in one go)
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
@@ -154,6 +156,7 @@ export class Room {
     this.syncQuests(p);
     if (this.castle.active) this.send(id, this.castle.state());
     if (p.bounty) this.send(id, { t: 'bty', b: p.bounty });
+    this.road.join(p, hello);
     return p;
   }
 
@@ -360,6 +363,7 @@ export class Room {
       case 'scoop': return this.onScoop(p);
       case 'light': return this.onLight(p);
       case 'ring': return this.explore.ring(p);
+      case 'ach': this.road.achieved(p, m.id); break;
       case 'emote': if (this.time - p.lastChat > 0.8 && typeof m.e === 'number') { p.lastChat = this.time; this.broadcast({ t: 'emote', id: p.id, e: m.e | 0 }); } return;
       case 'say': if (this.time - p.lastChat > 0.8 && typeof m.s === 'number') { p.lastChat = this.time; this.broadcast({ t: 'say', id: p.id, s: m.s | 0 }); } return;
       case 'move': p.allowT = Math.max(p.allowT, 1.2); return; // client announces sled/lift/leap movement
@@ -1246,9 +1250,11 @@ export class Room {
     if (r.launcher) { p.weapons.add(r.launcher); if (p.ammo[r.launcher] === undefined) p.ammo[r.launcher] = LAUNCHERS[r.launcher].clip; }
     if (r.consumable) p.cons[r.consumable] = Math.min(CONSUMABLES[r.consumable].max, (p.cons[r.consumable] | 0) + (r.qty || 1));
     if (r.cosmetic) p.cosOwned.add(r.cosmetic);
-    if (r.xp) p.stats.xp += r.xp;
-    this.send(p.id, { t: 'reward', ...r, why, loot: !!isLoot });
+    // (good things close together: a treasure chain, a bit more XP each time)
+    const ch = this.road.chain(p, r, why), xp = r.xp ? r.xp + (ch ? ch.xp : 0) : 0; if (xp) p.stats.xp += xp;
+    this.send(p.id, { t: 'reward', ...r, ...(ch ? { xp, ch: ch.n } : {}), why, loot: !!isLoot });
     if (r.launcher || r.consumable || r.coins) this.send(p.id, this.inv(p));
+    this.road.xp(p, xp);
   }
 
   // ---------- Adventure bounties (three a day, tracked here like quests) ----------
@@ -1260,6 +1266,7 @@ export class Room {
     if (!B || !b.ids.includes(kind) || b.done.includes(kind)) return;
     b.prog[kind] = Math.min(B.goal, (b.prog[kind] | 0) + n);
     if (b.prog[kind] >= B.goal) { b.done.push(kind); this.reward(p, { xp: B.xp, coins: B.coins, bounty: kind }, 'Bounty complete: ' + B.name); }
+    if (b.done.length === b.ids.length && !b.all) { b.all = 1; this.later(1.6, () => { if (this.players.get(p.id) === p) this.grantLoot(p, rollLoot(BOUNTY_SET.table, this.rand), { xp: BOUNTY_SET.xp }, "All of today's bounties!"); }); }
     this.send(p.id, { t: 'bty', b });
   }
 
@@ -1814,6 +1821,7 @@ function sanitizeBounty(b) {
   if (b && typeof b === 'object' && b.day === day) {
     for (const k of ids) o.prog[k] = Math.max(0, Math.min(BOUNTIES[k].goal, (b.prog && b.prog[k]) | 0));
     if (Array.isArray(b.done)) o.done = ids.filter((k) => b.done.includes(k));
+    if (b.all && o.done.length === ids.length) o.all = 1;
   }
   return o;
 }

@@ -21,7 +21,8 @@ import { timeLabel } from '../world/Sky.js';
 import { setupTouch } from './touch.js';
 import { MapScreen, paintStatic, bakeRelief } from './MapScreen.js';
 import { ScoreBar, teamTables, endScreenHtml, statKey } from './battle.js';
-import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml } from './rpg.js';
+import { itemCardHtml, trophiesHtml, achievementBanner, streakBanner, starsHtml, todayLine } from './rpg.js';
+import { roadNames, nextOnRoad, levelCoins } from '../../../shared/content/road.js';
 import { PERKS, BOUNTIES, masteryLevel } from '../../../shared/content/progression.js';
 import { PICS, codePics, codeWords, isFamilyCode, randomFamilyCode } from '../../../shared/content/family.js';
 import { DEER, deerById, deerKey } from '../../../shared/world/herd.js';
@@ -114,6 +115,7 @@ export class UI {
         <div class="menu-btns">
           ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
           <button class="bigplay" id="b-play">${icon('play')}<span>${inv ? 'Join them' : 'Play'}</span></button>
+          ${inv || p.isNew ? '' : `<div class="todayline">${todayLine(p)}</div>`}
           <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : `<button class="glass" id="b-join">${icon('people')}Join family</button>`}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
         </div>
       </div>
@@ -876,9 +878,10 @@ export class UI {
   }
   bountyText() {
     const b = this.app.profile.data.bounty; if (!b || !b.ids) return '';
-    const k = b.ids.find((id) => !(b.done || []).includes(id)); if (!k) return '<div style="height:6px"></div><div><b class="bt">BOUNTIES</b>All done for today!</div>';
+    // (the one you're nearest to finishing, and how many of the three are done: all three open a golden chest)
+    const near = (id) => ((b.prog || {})[id] | 0) / BOUNTIES[id].goal, left = b.ids.filter((id) => !(b.done || []).includes(id)).sort((x, y) => near(y) - near(x)), k = left[0]; if (!k) return '<div style="height:6px"></div><div><b class="bt">BOUNTIES</b>All done for today!</div>';
     const B = BOUNTIES[k];
-    return `<div style="height:6px"></div><div><b class="bt">BOUNTY · ${esc(B.name).toUpperCase()}</b>${esc(B.desc)} (${Math.min(B.goal, (b.prog || {})[k] | 0)}/${B.goal})</div>`;
+    return `<div style="height:6px"></div><div><b class="bt">BOUNTY ${b.ids.length - left.length + 1}/${b.ids.length} · ${esc(B.name).toUpperCase()}</b>${esc(B.desc)} (${Math.min(B.goal, (b.prog || {})[k] | 0)}/${B.goal})</div>`;
   }
 
   // ---------------- where messages go on phones and tablets (v0.30) ----------------
@@ -954,9 +957,9 @@ export class UI {
     const prog = N.kind === 'world' && step ? (step.count ? ` (${Math.min(st.n, step.count)}/${step.count})` : step.type === 'deliver' ? ` (${(st.got || []).length}/${step.npcs.length})` : '') : '';
     return { qid: N.qid, title: N.name, line: N.line + prog, how: N.list.slice(0, 2).map((h) => say(h, this.isTouch)), who: N.who };
   }
-  reward(why, bits) {
+  reward(why, bits, chain) {
     const t = el(`<div class="toast good"></div>`);
-    t.innerHTML = esc(why) + (bits ? ' <b>' + esc(bits) + '</b>' : '');
+    t.innerHTML = esc(why) + (bits ? ' <b>' + esc(bits) + '</b>' : '') + (chain > 1 ? `<i class="chn">Chain ×${chain | 0}</i>` : '');
     this.toastsEl.appendChild(t);
     while (this.toastsEl.children.length > (this.side ? 3 : 4)) this.toastsEl.firstChild.remove();
     setTimeout(() => t.remove(), 4600);
@@ -1140,7 +1143,10 @@ export class UI {
     this.h.frz.classList.toggle('hidden', !on);
     if (on) this.frozenAt = performance.now();
   }
-  levelUp(lv) { this.banner('Level ' + lv + '!', 'New rewards may be waiting in Characters'); }
+  levelUp(lv, coins = true) {
+    const got = roadNames(lv), next = nextOnRoad(lv);
+    this.banner('Level ' + lv + '!', [[...got, coins ? levelCoins(lv) + ' coins' : ''].filter(Boolean).join(' + '), next ? `Next: ${next.name} at level ${next.level}` : ''].filter(Boolean).join('. '), 6000);
+  }
   connection(s) {
     let c = document.querySelector('.conn');
     if (s.state === 'open') { if (c) c.remove(); return; }

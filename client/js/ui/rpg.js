@@ -3,7 +3,8 @@
 import { icon } from './icons.js';
 import { CHARACTERS, PLAYABLE } from '../../../shared/content/characters.js';
 import { LAUNCHERS, RARITIES, COSMETICS } from '../../../shared/content/items.js';
-import { PERKS, STARS, ACHIEVEMENTS, MASTERY, masteryLevel, BOUNTIES, starMult } from '../../../shared/content/progression.js';
+import { dayKey, PERKS, STARS, ACHIEVEMENTS, MASTERY, masteryLevel, BOUNTIES, starMult } from '../../../shared/content/progression.js';
+import { GIFTS, giftText, roadNames, nextOnRoad, levelCoins, ROAD_MAX } from '../../../shared/content/road.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -30,11 +31,31 @@ export function itemCardHtml(w, stars = 0, o = {}) {
   </div>`;
 }
 
+// one line under Play for somebody who's been before: what's waiting today, or what's next
+export function todayLine(profile) {
+  const d = profile.data, g = d.gifts || {}, b = d.bounty, day = dayKey(), next = nextOnRoad(profile.level());
+  if ((g.n | 0) < GIFTS.length && day > (g.day | 0)) return `${icon('gift')}<span>Santa's left you gift ${(g.n | 0) + 1} of ${GIFTS.length}</span>`;
+  const left = b && b.day === day ? b.ids.length - (b.done || []).length : 3;
+  if (left) return `${icon('map')}<span>${left === 1 ? 'One bounty' : left + ' bounties'} left for today's golden chest</span>`;
+  return next ? `${icon('star')}<span>Next up: ${esc(next.name)}, level ${next.level}</span>` : '';
+}
+// how far along the level you are, and what's next (the end of a battle)
+export function roadBar(profile) {
+  const v = profile.levelInfo(), n = nextOnRoad(v.level);
+  return `<div class="roadbar"><b>Level ${v.level}</b><i><b style="width:${Math.round((v.into / v.need) * 100)}%"></b></i><small>${n ? esc(n.name) + ' at level ' + n.level : v.need - v.into + ' XP to go'}</small></div>`;
+}
+function roadHtml(profile) {
+  const d = profile.data, v = profile.levelInfo(), g = d.gifts || {}, n = g.n | 0, due = n < GIFTS.length && dayKey() > (g.day | 0), rows = [];
+  for (let l = Math.max(2, v.level - 1); l <= ROAD_MAX && rows.length < 14; l++) { const names = roadNames(l); rows.push(`<div class="bty ${l <= v.level ? 'got' : ''}"><b>Level ${l}</b><span>${[...names.map(esc), levelCoins(l) + ' coins'].join(' · ')}</span></div>`); }
+  return `${roadBar(profile)}<p class="sub">Santa's twelve gifts: one for each day you play. No rush, they'll wait for you.</p>
+    <div class="gifts12">${GIFTS.map((q, i) => `<div class="g12 ${i < n ? 'got' : i === n && due ? 'due' : ''}" title="${esc(giftText(q))}">${icon('gift')}<b>${i + 1}</b><small>${esc(giftText(q))}</small></div>`).join('')}</div>
+    <p class="sub">${v.need - v.into} XP to level ${v.level + 1}. Good things close together make a chain, and a chain is worth more XP.</p><div class="bounties">${rows.join('')}</div>`;
+}
 // Trophies: achievements with progress, character mastery and today's bounties.
 export function trophiesHtml(profile, tab = 'ach') {
   const d = profile.data, L = d.life || {};
   const done = ACHIEVEMENTS.filter((a) => d.ach[a.id]).length;
-  const tabs = `<div class="tabs" role="tablist">${[['ach', 'Achievements'], ['mastery', 'Mastery'], ['bounty', 'Bounties']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs" role="tablist">${[['road', 'Levels'], ['ach', 'Trophies'], ['mastery', 'Mastery'], ['bounty', 'Bounties']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'ach') {
     body = `<p class="sub">${done} / ${ACHIEVEMENTS.length} unlocked</p><div class="achgrid">${ACHIEVEMENTS.map((a) => {
@@ -43,7 +64,8 @@ export function trophiesHtml(profile, tab = 'ach') {
         <div class="ap"><i><b style="width:${((have / a.goal) * 100).toFixed(0)}%"></b></i><small>${got ? 'Unlocked' : have + ' / ' + a.goal}</small></div>
         ${rw || a.reward.xp ? `<small class="ar">${rw ? 'Reward: ' + esc(rw.name) + slotWord(rw.slot) : ''}${rw && a.reward.xp ? ' · ' : ''}${a.reward.xp ? '+' + a.reward.xp + ' XP' : ''}</small>` : ''}</div></div>`;
     }).join('')}</div>`;
-  } else if (tab === 'mastery') {
+  } else if (tab === 'road') body = roadHtml(profile);
+  else if (tab === 'mastery') {
     body = `<p class="sub">XP you earn while playing a character also builds their mastery.</p><div class="mastery">${PLAYABLE.filter((c) => !CHARACTERS[c].unlock || (d.collected || []).includes(CHARACTERS[c].unlock)).map((c) => {
       const xp = d.mastery[c] | 0, lv = masteryLevel(xp), next = MASTERY[lv] ?? null, prev = MASTERY[lv - 1] | 0;
       const pct = next === null ? 100 : ((xp - prev) / (next - prev)) * 100;
@@ -53,7 +75,7 @@ export function trophiesHtml(profile, tab = 'ach') {
   } else {
     const b = d.bounty;
     const ids = b && b.ids ? b.ids : null;
-    body = `<p class="sub">Three new bounties every day in Adventure. Finish them for coins and XP.</p>${ids ? `<div class="bounties">${ids.map((k) => {
+    body = `<p class="sub">Three new bounties every day in Adventure. Finish all three and a golden chest opens too.</p>${ids ? `<div class="bounties">${ids.map((k) => {
       const B = BOUNTIES[k], n = Math.min(B.goal, (b.prog && b.prog[k]) | 0), ok = (b.done || []).includes(k);
       return `<div class="bty ${ok ? 'got' : ''}"><b>${esc(B.name)}</b><span>${esc(B.desc)}</span><div class="ap"><i><b style="width:${((n / B.goal) * 100).toFixed(0)}%"></b></i><small>${ok ? 'Done!' : n + ' / ' + B.goal}</small></div><small class="ar">+${B.coins} coins · +${B.xp} XP</small></div>`;
     }).join('')}</div>` : '<p style="color:var(--muted)">Play Adventure to see today\'s bounties.</p>'}`;
