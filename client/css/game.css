@@ -597,6 +597,9 @@ body.has-ev #toasts{top:calc(150px + var(--safe-t))}
 .school-t kbd,.school kbd{display:inline-block;min-width:20px;padding:1px 6px;margin:0 2px;border-radius:6px;background:#fff;color:#16244f;font:800 13px/1.35 system-ui;text-align:center;box-shadow:0 2px 0 #9fb4e8}
 .school-sub{font-size:13px;color:#d6e6ff;margin-top:3px;min-height:0}
 .school-sub:empty{display:none}
+/* a swipe that nearly was one: what to try, where you can't miss it (v0.44.1) */
+.school.nudge .school-sub{color:#ffe27a;font-weight:800;animation:nudge .45s ease-out}
+@keyframes nudge{0%{transform:scale(.9)}45%{transform:scale(1.07)}100%{transform:none}}
 .school-dots{display:flex;gap:5px;margin-top:8px}
 .school-dots i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.2)}
 .school-dots i.done{background:#7fe0a6}.school-dots i.now{background:#ffe27a}

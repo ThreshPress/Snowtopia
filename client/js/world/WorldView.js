@@ -32,6 +32,7 @@ export const CHAIR = 1.55 + DECK;
 const PATCHES = 10, PATCH = (WORLD_HALF * 2) / PATCHES, ROWS = Math.round((WORLD_HALF - NORTH) / PATCH), inPatch = (v, o, n) => Math.max(0, Math.min(n - 1, Math.floor((v - o) / PATCH)));
 const patchAt = (x, z) => inPatch(z, NORTH, ROWS) * PATCHES + inPatch(x, -WORLD_HALF, PATCHES), newLayers = () => ({ main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() });
 
+const WEST = 60; // (this side of here, most of Mount Marzipan is drawn in one go: buildMarzipan)
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {
     this.r = renderer; this.assets = assets; this.quality = quality;
@@ -283,12 +284,16 @@ export class WorldView {
     const geos = [this.geo(pineMid().smoothNormals(70), { shadow: false }), this.geo(pineFar().smoothNormals(60), { shadow: false }), this.geo(pineClump().smoothNormals(60), { shadow: false })]; const blocks = new Map();
     for (const s of spots) { const k = K(s[0], s[2], CELL); (cells.get(k) || cells.set(k, []).get(k)).push(s); const b = K(s[0], s[2], CELL * 4); (blocks.get(b) || blocks.set(b, []).get(b)).push(s); }
     for (const [, list] of cells) { const c = [0, 0]; for (const s of list) { c[0] += s[0] / list.length; c[1] += s[2] / list.length; } const b = Math.floor((c[0] - EAST.x0) / CELL / 4) * 1000 + Math.floor((c[1] - EAST.z0) / CELL / 4); this.woods.cells.push({ x: c[0], z: c[1], b, near: make(list, geos[lo ? 1 : 0]), far: make(list, geos[1]) }); }
-    for (const [k, list] of blocks) { let x = 0, z = 0; for (const s of list) { x += s[0] / list.length; z += s[2] / list.length; } this.woods.far.push({ k, x, z, n: make(list.filter((_, i) => i % 4 === 0), geos[2], 1.05), mid: make(list, geos[1]), r: Math.max(...list.map((s) => Math.hypot(s[0] - x, s[2] - z))) }); }
+    for (const [k, list] of blocks) { let x = 0, z = 0; for (const s of list) { x += s[0] / list.length; z += s[2] / list.length; } this.woods.far.push({ k, x, z, n: make(list.filter((_, i) => i % 4 === 0), geos[2], 1.05), list, mid: make(list, geos[1]), r: Math.max(...list.map((s) => Math.hypot(s[0] - x, s[2] - z))) }); }
     this.pineCount = spots.length;
+    // from the old world (anywhere west of WEST) most of the mountain is always a long way off: that part of it in two pieces of
+    // land and one of trees, rather than a couple of dozen (v0.44.1)
+    const half = (a, b) => { let g = null; for (let j = a; j < b; j++) for (let i = 1; i < BLOCKS; i++) { const q = landBlock(i, j, 1); if (g) g.merge(q); else g = q; } const n = this.node(g, this.mats.terrain); n.order = -1; n.fixed = true; n.visible = false; return n; }; this.landWest = [half(0, BLOCKS / 2), half(BLOCKS / 2, BLOCKS)];
+    const beyond = this.woods.far.filter((f) => f.x - f.r > WEST + 440); for (const f of beyond) f.beyond = true; this.woods.beyond = make(beyond.flatMap((f) => f.list.filter((_, i) => i % 4 === 0)), geos[2], 1.05); for (const f of this.woods.far) f.list = null;
   }
   // which trees of the mountain's woods to draw, from where the camera is
   woodsAt(p) {
-    const W = this.woods; if (!W) return; const q = W.at || (W.at = [1e9, 0]); if (Math.hypot(p[0] - q[0], p[2] - q[1]) < 5) return; q[0] = p[0]; q[1] = p[2]; const lo = this.quality === 'low'; if (this.tree) this.tree.visible = Math.hypot(p[0], p[2]) < 620; const A = lo ? 60 : 105, B = lo ? 260 : 380, shut = new Set(); for (const b of this.land) b.n.geo = Math.hypot(b.x - p[0], b.z - p[2]) > 430 ? b.away : b.near; for (const f of W.far) { const d = Math.hypot(f.x - p[0], f.z - p[2]), v = d > B + 60; f.n.visible = v; f.mid.visible = !v && d > A + 45 + f.r; if (v || f.mid.visible) shut.add(f.k); } // (a whole block at once, once it's far enough off)
+    const W = this.woods; if (!W) return; const q = W.at || (W.at = [1e9, 0]); if (Math.hypot(p[0] - q[0], p[2] - q[1]) < 5) return; q[0] = p[0]; q[1] = p[2]; const lo = this.quality === 'low'; if (this.tree) this.tree.visible = Math.hypot(p[0], p[2]) < 620; const A = lo ? 60 : 105, B = lo ? 260 : 380, shut = new Set(), west = p[0] < WEST; for (const n of this.landWest) n.visible = west; W.beyond.visible = west; for (const b of this.land) { b.n.visible = !(west && b.x > EAST.x0 + (EAST.x1 - EAST.x0) / BLOCKS); b.n.geo = Math.hypot(b.x - p[0], b.z - p[2]) > 430 ? b.away : b.near; } for (const f of W.far) { if (west && f.beyond) { f.n.visible = f.mid.visible = false; shut.add(f.k); continue; } const d = Math.hypot(f.x - p[0], f.z - p[2]), v = d > B + 60; f.n.visible = v; f.mid.visible = !v && d > A + 45 + f.r; if (v || f.mid.visible) shut.add(f.k); } // (a whole block at once, once it's far enough off)
     for (const c of W.cells) { const d = Math.hypot(c.x - p[0], c.z - p[2]), on = !shut.has(c.b); c.near.visible = on && d < A; c.far.visible = on && d >= A && d < B + 140; }
   }
 

@@ -66,6 +66,13 @@ const back = w.find((q) => !q.pin);
 ok('turned away, the marker waits at the edge of the screen with an arrow', back && back.edge && back.x > 30 && back.x < 814 && back.y > 30 && back.y < 360, JSON.stringify(w));
 await shot('2-behind');
 
+// ---- 1b. "Open a wrapped present" (v0.44.1): the marker is over the nearest real one, the ones by the tree say they're for show, and walking into it counts
+const pre = await p.evaluate(() => { const a = window.__snowtopia, g = a.game, q = window.__me(), R = g.transport.room, mayor = g.L.npcs.find((n) => n.id === 'mayor'); window.__was = JSON.parse(JSON.stringify(q.quests)); q.quests.welcome = { step: 1, n: 0, done: false, got: [] }; R.syncQuests(q); const tr = g.L.props.find((v) => v.type === 'presentPile'); window.__put(tr.x + 1.6, g.world.T.heightAt(tr.x + 1.6, tr.z) + 0.05, tr.z); a.stepFrames(40, 1 / 60); const o = g.guide.obj, near = [...g.L.presents].filter((c) => g.world_view.presentAlive.get(c.id)).sort((x, y) => Math.hypot(x.x - g.me.m.x, x.z - g.me.m.z) - Math.hypot(y.x - g.me.m.x, y.z - g.me.m.z))[0]; window.__face(near.x, near.z); a.stepFrames(20, 1 / 60); return { label: o && o.label, same: o && o.x === near.x && o.z === near.z, prompt: g.prompt && [g.prompt.note, g.prompt.label], quest: document.querySelector('#hud').textContent.includes('wrapped present') }; });
+await shot('1b-present');
+const opened = await p.evaluate(() => { const a = window.__snowtopia, g = a.game, o = g.guide.obj; window.__put(o.x + 1, g.world.T.heightAt(o.x + 1, o.z) + 0.05, o.z); a.stepFrames(40, 1 / 60); const st = window.__me().quests.welcome, v = g.guide.obj; const r = { step: st.step, next: v && v.label }; window.__me().quests = window.__was; g.transport.room.syncQuests(window.__me()); const mayor = g.L.npcs.find((n) => n.id === 'mayor'); window.__put(mayor.x + 12, g.world.T.heightAt(mayor.x + 12, mayor.z + 9) + 0.05, mayor.z + 9); a.stepFrames(30, 1 / 60); return r; });
+ok('"Open a wrapped present": the gold marker is over the nearest real one, and the piles by the tree say they\'re for show', pre.label === 'Wrapped present' && pre.same && pre.prompt && pre.prompt[0] && /just for show/.test(pre.prompt[1]), JSON.stringify(pre));
+ok('walking into that one counts, and the marker goes back to the Mayor', opened.step === 2 && /Mayor/.test(opened.next), JSON.stringify(opened));
+
 // ---- 2. Settings: the quest helper can be turned off (and back on)
 await p.evaluate(() => window.__snowtopia.settings.set('guide', false));
 await step(20);

@@ -1515,7 +1515,7 @@ export class Game {
     else if (sp > 7.5) anim = ANIM.run;
     else if (sp > 0.5) anim = ANIM.walk;
     me.anim = anim;
-    let flags = (m.glide ? FLAG.wing : 0) | (me.blocking ? FLAG.block : 0) | ((this.side || 1) < 0 ? FLAG.left : 0) | (this.lean > 0.5 ? FLAG.lean : 0) | (m.grounded ? FLAG.grounded : 0) | (inp.run && !m.crouch ? FLAG.sprint : 0) | (me.charge > 0 ? FLAG.charging : 0) | (me.building ? FLAG.build : 0) | (this.rig.fp ? FLAG.fp : 0) | (m.crouch && !me.riding ? FLAG.crouch : 0);
+    let flags = (m.glide ? FLAG.wing : 0) | (me.blocking ? FLAG.block : 0) | ((this.side || 1) < 0 ? FLAG.left : 0) | (this.lean > 0.5 ? FLAG.lean : 0) | (m.grounded ? FLAG.grounded : 0) | (inp.run && !m.crouch ? FLAG.sprint : 0) | (me.charge > 0 ? FLAG.charging : 0) | (me.building ? FLAG.build : 0) | (this.rig.fp ? FLAG.fp : 0) | (m.crouch && !me.riding ? FLAG.crouch : 0) | (this.ui.busy ? FLAG.busy : 0);
     me.flagsOut = flags;
     // combat
     this.computeAim();

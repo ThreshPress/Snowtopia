@@ -77,7 +77,7 @@ export const DELVE_HINTS = {
 // out in the world: by quest and step (0 is the first)
 export const STEP_HINTS = {
   'welcome:0': ['The practice snowmen are just by the Great Tree. Follow the gold marker.', 'Point at a snowman and {throw}.'],
-  'welcome:1': ['Presents glitter in the snow all over the place. Any one will do!', 'Just walk into a wrapped present and it opens by itself. The piles by the tree are only for show.'],
+  'welcome:1': ['The gold marker is over the nearest wrapped present. Any one out in the snow will do!', 'Just walk into a wrapped present and it opens by itself. The piles by the tree are only for show.'],
   'cocoa:0': ['Three thirsty people! The gold marker points to the nearest.', 'Old Floe is by the lake, Tinker Tock in front of the Toy Works, Holly by the stables. Walk up to each one and talk.'],
   'reindeer:0': ['One\'s in the forest, one\'s up the mountain, one\'s out past the lake.', 'Follow the gold marker to each calf and walk right up to it.'],
   'imps:0': ['The imps have moved into Glacier Keep, the big castle south of the village.', 'Look right at an imp so your aim sticks to it. A few snowballs and it\'s frozen!'],

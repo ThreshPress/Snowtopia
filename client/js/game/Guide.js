@@ -55,7 +55,8 @@ export class Guide {
     const track = g.profile.data.track, Q = track && g.quests && g.quests[track] && !g.quests[track].done ? track : null;
     let goals = questGoals(g, Q);
     if (!goals.length && Q) goals = questGoals(g);
-    if (!goals.length) goals = questGivers(g).map((v) => ({ ...v, label: 'New quest: ' + v.label }));
+    // (a new quest only when you haven't one on the go: a step with no place of its own must never send you to somebody else)
+    if (!goals.length && !Object.entries(g.quests || {}).some(([id, st]) => QUESTS[id] && !st.done)) goals = questGivers(g).map((v) => ({ ...v, label: 'New quest: ' + v.label }));
     // up on top of Mount Marzipan: only what's up there, or the way down (any gate will do)
     if (m.x > 200) { goals = goals.filter((v) => v.x > 200); if (!goals.length) goals = SLOPE_IDS.map((id) => { const [x, , z] = slopePoint(getSlope(id), 2, 0, 0); return { x, y: TOP.y + 6.2, z, icon: 'flag', label: 'The way down: ' + SLOPES[id].name }; }); }
     if (!goals.length) return null;

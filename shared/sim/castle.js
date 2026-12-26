@@ -13,9 +13,13 @@ import { CIRCLES, CASTLE_SPOT, BATTLE_MODES, circleAt } from '../world/castle.js
 import { newMover } from '../world/physics.js';
 import { sphereOverlaps } from '../world/colliders.js';
 import { TAU } from '../math.js';
+import { FLAG } from '../constants.js';
 import { toWorld } from '../world/interiors.js';
 
-export const COUNT = 20, ALL_ON = 4, HORN_CD = 20, TP_CD = 2;
+export const COUNT = 20, ALL_ON = 4, HORN_CD = 20, TP_CD = 2, WAIT_MAX = 30;
+// Nobody's ever pulled away in the middle of something (v0.44.1). While anyone on a circle is talking to a villager, in a
+// menu or looking at a new launcher (FLAG.busy), the countdown stops and waits for them. If somebody else is standing
+// there ready, it waits WAIT_MAX seconds and then goes without whoever's busy: they can hop in when they've finished.
 
 export class Castle {
   constructor(room) {
@@ -28,7 +32,11 @@ export class Castle {
     this.late = new Set(); // people already sent to join the battle that's on
     this.sent = new Map(); // player id -> when they were sent to a battle (they're on their way: don't count them)
     this.key = '';
+    this.waiting = [];     // who we're waiting for (on a circle, but busy)
+    this.waitT = 0;        // how long somebody ready has been kept waiting
   }
+  // (just after you say hello counts too: the words are on their way to your screen)
+  busy(p) { return !!(p.flags & FLAG.busy) || this.room.time - (p.talkT ?? -9) < 1.5; }
 
   get active() { return this.room.mode.id === 'freeRoam'; }
 
@@ -36,7 +44,7 @@ export class Castle {
     if (!this.active) return;
     const R = this.room;
     this.hornT = Math.max(0, this.hornT - dt);
-    const on = new Map();
+    const on = new Map(), busy = new Set();
     let humans = 0;
     for (const p of R.players.values()) {
       if (p.bot || p.imp || !p.connected) continue;
@@ -44,13 +52,13 @@ export class Castle {
       humans++;
       if (p.frozen) continue;
       const team = circleAt(p.m.x, p.m.z);
-      if (team && Math.abs(p.m.y - R.T.heightAt(p.m.x, p.m.z)) < 1.6) on.set(p.id, team);
+      if (team && Math.abs(p.m.y - R.T.heightAt(p.m.x, p.m.z)) < 1.6) { on.set(p.id, team); if (this.busy(p)) busy.add(p.id); }
     }
-    this.on = on;
+    this.on = on; this.waiting = [...busy]; if (!busy.size) this.waitT = 0;
     // a battle from here is already on: whoever steps on a circle now goes straight to it
     if (this.match && R.opts.onMatchJoin) {
       for (const [id, team] of on) {
-        if (this.late.has(id)) continue;
+        if (this.late.has(id) || busy.has(id)) continue;
         const tk = R.opts.onMatchJoin(this.match.code, team);
         if (!tk) { this.matchOver(); break; }
         this.late.add(id); this.sent.set(id, R.time);
@@ -59,6 +67,11 @@ export class Castle {
       if (this.match) { this.publish(); return; }
     }
     if (!on.size) { if (this.t > 0) this.t = 0; this.publish(); return; }
+    const ready = on.size - busy.size;
+    if (busy.size && (!ready || this.waitT < WAIT_MAX)) { // (and when they're done there's time to step off again)
+      if (ready) this.waitT += dt; if (this.t > 0) this.t = Math.max(this.t, ALL_ON);
+      this.publish(); return;
+    }
     if (this.t <= 0) this.t = COUNT;
     if (on.size >= humans) this.t = Math.min(this.t, ALL_ON);
     this.t -= dt;
@@ -67,8 +80,8 @@ export class Castle {
   }
 
   start() {
-    const R = this.room, entries = [...this.on].map(([id, team]) => ({ id, team }));
-    this.t = 0; this.on = new Map();
+    const R = this.room, entries = [...this.on].filter(([id]) => !this.waiting.includes(id)).map(([id, team]) => ({ id, team }));
+    this.t = 0; this.waitT = 0; this.on = new Map(); this.waiting = [];
     const res = R.opts.onMatch ? R.opts.onMatch(this.mode, entries) : { local: true };
     if (!res) { for (const e of entries) R.send(e.id, { t: 'toast', text: 'The castle is busy right now. Try again in a moment!' }); this.publish(true); return; }
     for (const e of entries) { this.sent.set(e.id, R.time); R.send(e.id, { t: 'match', mode: this.mode, team: e.team, code: res.code || null, ticket: res.tickets ? res.tickets[e.id] : null, local: res.local ? 1 : 0 }); }
@@ -81,10 +94,10 @@ export class Castle {
 
   // what everyone in the world sees: the countdown, who's on which circle, the game picked, and any battle on
   state() {
-    return { t: 'cb', n: Math.ceil(Math.max(0, this.t)), on: [...this.on], mode: this.mode, live: this.match ? { mode: this.match.mode } : null };
+    return { t: 'cb', n: Math.ceil(Math.max(0, this.t)), on: [...this.on], mode: this.mode, live: this.match ? { mode: this.match.mode } : null, ...(this.waiting.length ? { w: this.waiting } : {}) };
   }
   publish(force) {
-    const s = this.state(), key = s.n + '|' + s.on.map((e) => e.join(':')).join(',') + '|' + s.mode + '|' + (s.live ? s.live.mode : '');
+    const s = this.state(), key = s.n + '|' + s.on.map((e) => e.join(':')).join(',') + '|' + s.mode + '|' + (s.live ? s.live.mode : '') + '|' + (s.w || []).join();
     if (!force && key === this.key) return;
     this.key = key;
     this.room.broadcast(s);

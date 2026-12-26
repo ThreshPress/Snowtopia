@@ -12,6 +12,12 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.44.1: first impressions
+- **Nobody gets pulled into a battle mid-sentence.** Sergeant Sleet used to stand inside a battle circle; now he's beside the path. And wherever you are, the countdown waits while anyone on a circle is talking, in a menu or looking at a new launcher (if a friend's standing ready, for half a minute at most: then they go, and you hop in when you're done).
+- **The first quest points at a present.** "Open a wrapped present" has its marker over the nearest real one, the piles by the Great Tree say they're just for show, and the marker never points at a villager who has nothing to do with your quest.
+- **Swipes for small hands.** Slow swipes up and down count (nearly a second), a jump goes the moment the swipe's far enough, and the camera keeps still meanwhile. Snowball School says what to try when a swipe nearly worked. Slow sideways swipes count too with Easy swipes, which turns itself on for whoever needs it.
+- **No dead ends.** With no server to play on there's no Join family button, and nothing about servers anywhere. If the server was only napping, the button turns up by itself.
+
 ## Done in v0.44: Mount Marzipan
 A ski mountain in a place of its own: past Aurora Lake, through the gap in the hills, and up. You can see its peak from the village.
 - **Four slopes, about a minute each**, on a snowboard or on skis. *Marshmallow Mile* is wide and soft. *Candy Cane Alley* is a park: candy canes, chocolate bars and rainbows to grind, and a half-pipe. *Gumdrop Gully* has fields of giant gumdrops to soak up and gates to weave through. *Icicle Canyon* is steep, runs between walls of ice, and jumps three rivers of hot cocoa.

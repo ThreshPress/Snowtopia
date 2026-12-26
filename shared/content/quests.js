@@ -16,7 +16,7 @@ export const QUESTS = {
     intro: ["Well hello there, new neighbour! I'm Mayor Marzipan.", "Every good villager can throw a snowball. Show those practice snowmen what you've got!"],
     steps: [
       { type: 'hitTarget', count: 3, text: 'Hit the practice snowmen' },
-      { type: 'openPresent', count: 1, text: 'Open a wrapped present (they are hidden all over!)' },
+      { type: 'openPresent', count: 1, text: 'Open a wrapped present out in the snow' },
       { type: 'talk', npc: 'mayor', text: 'Return to Mayor Marzipan' },
     ],
     outro: ['Splendid! You are officially a Snowtopian. Take this hat, it suits you!'],

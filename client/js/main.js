@@ -206,13 +206,22 @@ class App {
   }
 
   async detectOnline() {
-    if (window.__SNOWTOPIA_SINGLE_FILE__) return { available: false, reason: 'Playing together needs the Snowtopia server. This version runs on this device only: when the game is hosted (for example on Render), Play opens your family world and family can join it with your picture code.', server: false };
-    if (location.protocol === 'file:') return { available: false, reason: 'Open the game from its web address (not a file) to play with family.', server: false };
+    if (window.__SNOWTOPIA_SINGLE_FILE__) return { available: false, server: false };
+    if (location.protocol === 'file:') return { available: false, server: false };
     try {
       const r = await fetch('/api/status', { cache: 'no-store' });
       if (r.ok) { const s = await r.json(); return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms }; }
     } catch (e) { /* no server */ }
-    return { available: false, reason: 'The Snowtopia server could not be reached right now, so family play is off. Play still works on this device.', server: false };
+    return { available: false, server: false };
+  }
+
+  // The server wasn't there when the game started (no signal, or it was having a nap)? The title asks again, and again
+  // every so often while it's up, so Join family turns up by itself. The one-file copy never has one.
+  async findServer() {
+    if (window.__SNOWTOPIA_SINGLE_FILE__ || this.forceSolo || location.protocol === 'file:' || this.canFamily()) return false;
+    const n = (this.seek = (this.seek || 0) + 1);
+    while (n === this.seek && !this.game) { const o = await this.detectOnline(); if (o.available) { this.online = o; return true; } await new Promise((r) => { const t = setTimeout(r, 15000); addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); }); }
+    return false;
   }
 
   // ---------- menus ----------

@@ -853,7 +853,7 @@ function buildLayout() {
     { id: 'keeper', name: 'Holly the Herder', model: 'elf', look: 3, x: barnAt(-5.4, 8.4)[0], z: barnAt(-5.4, 8.4)[1] },
     { id: 'tinker', name: 'Tinker Tock', model: 'elf', look: 4, x: 2, z: -54.5 },
     { id: 'fisher', name: 'Old Floe', model: 'snowman', look: 0, x: 73.5, z: 28.5 },
-    { id: 'sergeant', name: 'Sergeant Sleet', model: 'snowman', look: 1, x: 7, z: 41.5 },
+    { id: 'sergeant', name: 'Sergeant Sleet', model: 'snowman', look: 1, x: -2.1, z: 35.8 }, // beside the path to the Keep, well clear of both battle circles (v0.44.1: he used to stand inside one)
     { id: 'crumbs', name: 'Crumbs', model: 'ginger', look: 0, x: -75, z: 82 },
   ].map((n) => ({ ...n, y: T.heightAt(n.x, n.z), rot: faceTo(n.x, n.z, 0, 0) }));
   // Santa's Workshop (v0.22): inside the Toy Works (building-local spots; they stand on its floor)

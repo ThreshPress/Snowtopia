@@ -24,6 +24,10 @@ export const SCHOOL_STEPS = [
 ];
 const PRAISE = ['Nice!', 'Great!', 'You got it!', 'Perfect!', 'Awesome!', 'Super!', 'Brilliant!', 'Yes!'];
 const WALK_M = 6, LOOK_RAD = 1.3;
+// the three swipes (v0.44.1): which way each wants to go, and what to say to a thumb that nearly did it
+const SWIPES = { jump: ['U', 'up', 'jump'], roll: ['LR', 'sideways', 'roll'], slide: ['D', 'down', 'slide'] };
+const NEARLY = { slow: 'Almost! Try a quicker flick!', short: 'Almost! Make it a longer swipe.', held: 'Almost! Try a quicker flick, without holding first!', place: 'Good swipe! Now do it down on the round pad.', block: 'That\'s a block! Swipe down and let go to slide.' };
+const WAS = { throw: 'a throw', jump: 'a jump', roll: 'a roll', slide: 'a slide' };
 
 export class Coach {
   constructor(ui, game) {
@@ -43,14 +47,14 @@ export class Coach {
 
   show() {
     const s = this.step;
-    this.card.classList.remove('ok');
+    this.card.classList.remove('ok', 'nudge');
     this.card.querySelector('.school-t').innerHTML = this.touch ? s.touch : s.keys;
     this.card.querySelector('.school-sub').textContent = '';
     this.card.querySelector('.school-n').textContent = `${this.i + 1}/${SCHOOL_STEPS.length}`;
     this.card.querySelectorAll('.school-dots i').forEach((d, k) => { d.className = k < this.i ? 'done' : k === this.i ? 'now' : ''; });
     this.hint.className = 'school-hint' + (this.touch && s.hint ? ' on h-' + s.hint : '');
     this.placeHint();
-    this.walked = 0; this.looked = 0; this.sledTold = false; this.powerTold = false;
+    this.walked = 0; this.looked = 0; this.sledTold = false; this.powerTold = false; this.waitT = 0;
   }
   sub(t) { this.card.querySelector('.school-sub').textContent = t; }
 
@@ -64,6 +68,16 @@ export class Coach {
     if (!pad || !pad.classList.contains('on')) { this.hint.style.left = x + 'px'; this.hint.style.top = y + 'px'; }
   }
 
+  // is this step waiting for a swipe that way?
+  wants(dir) { const S = SWIPES[this.step && this.step.id]; return !!S && !this.doneT && !this.finished && !this.away && S[0].includes(dir); }
+  // a thumb that nearly swiped (ui/touch.js, ui/flick.js): say what to try, once you've had a look at it
+  miss(dir, why) {
+    const S = SWIPES[this.step && this.step.id]; if (!S || this.doneT || this.finished || this.away) return;
+    const right = S[0].includes(dir); if (!right && (why === 'place' || why === 'block')) return;
+    this.sub(right ? NEARLY[why] : `Nearly! This one goes ${S[1]}.`); this.waitT = 0;
+    this.card.classList.remove('nudge'); void this.card.offsetWidth; this.card.classList.add('nudge'); this.game.audio.play('chime', { vol: 0.3 });
+  }
+
   // ---- what the game reports
   look(dx, dy) { if (!this.finished && !this.away && !this.doneT && this.step.id === 'look') { this.looked += Math.abs(dx) + Math.abs(dy) * 0.5; if (this.looked >= LOOK_RAD) this.pass(); } }
   event(name, v) {
@@ -72,7 +86,8 @@ export class Coach {
     if (name === 'sled' && id === 'slide' && !this.sledTold) { this.sledTold = true; this.sub(this.touch ? "That's your sled! Swipe down again to hop off, then walk and swipe down." : "That's your sled! Press G to hop off, then walk and press Ctrl."); return; }
     if (id === 'throw' && name === 'throw') return this.pass();
     if (id === 'pack' && name === 'throw') { if (v >= 0.85) return this.pass(); this.sub('Hold it a bit longer, until the snowball glows, then let go.'); return; }
-    if ((id === 'jump' && name === 'jump') || (id === 'roll' && name === 'roll') || (id === 'slide' && name === 'slide') || (id === 'power' && name === 'power') || (id === 'target' && name === 'target')) this.pass();
+    if ((id === 'jump' && name === 'jump') || (id === 'roll' && name === 'roll') || (id === 'slide' && name === 'slide') || (id === 'power' && name === 'power') || (id === 'target' && name === 'target')) return this.pass();
+    const S = SWIPES[id]; if (this.touch && S && WAS[name]) { this.sub(`That was ${WAS[name]}! Swipe ${S[1]} on the round pad to ${S[2]}.`); this.waitT = 0; }
   }
 
   pass() {
@@ -98,6 +113,8 @@ export class Coach {
       if (this.walked >= WALK_M) this.pass();
     }
     this.last = [m.x, m.z];
+    // stuck on a swipe for a while: say it another way
+    const S = this.touch && SWIPES[s.id]; if (S && (this.waitT += dt) > 9) { this.waitT = -20; this.sub(`Put your thumb on the round pad and flick it ${S[1]}, quick as a snowflake!`); }
     if (s.id === 'power' && me.abilityCd > 0.2 && !this.powerTold) { this.powerTold = true; this.sub('Your power is charging: watch the ring fill up, then try again.'); }
     if (s.id === 'power' && this.powerTold && me.abilityCd <= 0.2) { this.powerTold = false; this.sub('Ready now!'); }
     this.placeHint();

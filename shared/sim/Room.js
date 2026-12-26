@@ -1394,6 +1394,7 @@ export class Room {
   onTalk(p, npcId) {
     const npc = this.L.npcs.find((n) => n.id === npcId);
     if (!npc || !this.near(p, npc.x, npc.z, 4.5, npc.y > POCKET_MIN_Y ? npc.y : undefined)) return;
+    p.talkT = this.time; // (a battle's countdown waits: castle.js)
     const say = (lines, extra) => this.send(p.id, { t: 'dialog', npc: npc.id, lines, ...extra });
     if (this.mode.quests) {
       for (const [qid, st] of Object.entries(p.quests)) {

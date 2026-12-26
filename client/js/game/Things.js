@@ -3,6 +3,7 @@
 // just now, the quest board, and the piles of presents by the Great Tree. People, doors, rides and delves add their
 // own prompts (Game.updateInteract, DelveView, HerdView, ExploreView).
 import { CHEST } from '../../../shared/constants.js';
+import { QUESTS } from '../../../shared/content/quests.js';
 
 const NAMES = { crystal: 'crystal chest', gold: 'golden chest', stash: 'treasure box' };
 const RATTLE = ['Something rattles inside!', 'It goes boing. Definitely a boing.', 'Soft and squishy. Socks. It\'s always socks.', 'This one smells of gingerbread.', 'It jingled first. You barely touched it!', 'Heavy! Either a big book or a small moose.', 'The label says "Do not shake". Oops.'];
@@ -18,9 +19,12 @@ export class Things {
     for (const p of (this.fixed ||= g.L.props.filter((q) => q.type === 'presentPile' || q.id === 'questboard'))) {
       const d = Math.hypot(m.x - p.x, m.z - p.z); if (d > 2.7 || Math.abs(m.y - p.y) > 2) continue;
       if (p.id === 'questboard') opts.push({ d, x: p.x, z: p.z, label: 'Read the quest board', icon: 'star', act: () => g.ui.questSheet(g) });
+      else if (this.wanted()) opts.push({ d: d + 0.6, note: 1, label: 'These are just for show. ' + (g.guide.on() ? 'Follow the gold marker to a real one!' : 'Look for one out in the snow!'), icon: 'gift' }); // (v0.44.1)
       else if (g.now - this.shaken > 1.6) opts.push({ d: d + 0.6, x: p.x, z: p.z, label: 'Shake a present', icon: 'gift', act: () => this.shake(p) });
     }
   }
+  // is somebody waiting for you to open a present? (the very first quest: the piles by the tree don't count, so don't tempt anybody)
+  wanted() { return Object.entries(this.g.quests || {}).some(([id, st]) => !st.done && QUESTS[id] && (QUESTS[id].steps[st.step] || {}).type === 'openPresent'); }
   chests(opts, m) {
     const g = this.g;
     for (const c of g.L.chests) {

@@ -106,7 +106,8 @@ export class UI {
   showTitle() {
     this.app.menuView('title');
     this.hideTransition();
-    const p = this.app.profile, lv = p.levelInfo(), inv = this.app.invite;
+    // (with no server there's nobody to join: this device's own world is all there is, so nothing on the title says otherwise)
+    const can = this.app.canFamily(), p = this.app.profile, lv = p.levelInfo(), inv = can ? this.app.invite : null;
     const s = this.screen(`
       <div class="top">
         <button class="profilechip" id="pc" aria-label="Change your character">${this.avatar(p.data.char)}<div><b>${esc(p.data.name)}</b><span>Level ${lv.level}</span></div></button>
@@ -118,11 +119,11 @@ export class UI {
           ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
           <button class="bigplay" id="b-play">${icon('play')}<span>${inv ? 'Join them' : 'Play'}</span></button>
           ${inv || p.isNew ? '' : `<div class="todayline">${todayLine(p)}</div>`}
-          <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : `<button class="glass" id="b-join">${icon('people')}Join family</button>`}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
+          <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : can ? `<button class="glass" id="b-join">${icon('people')}Join family</button>` : ''}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
         </div>
       </div>
       <div class="foot"><span>No ads · No purchases · No strangers</span><span>v${VERSION}</span></div>`, '');
-    s.id = 'title';
+    s.id = 'title'; if (!can) this.app.findServer().then((yes) => { if (yes && s.isConnected) this.showTitle(); });
     s.querySelector('#b-play').onclick = () => this.app.play();
     const j = s.querySelector('#b-join'); if (j) j.onclick = () => this.showJoin();
     const own = s.querySelector('#b-own'); if (own) own.onclick = () => { this.app.invite = null; this.app.play(); };
@@ -138,21 +139,18 @@ export class UI {
 
   // Join family: tap the four pictures of their family code (or pick a family you've played with before)
   showJoin() {
-    const app = this.app, can = app.canFamily();
+    const app = this.app, can = app.canFamily(); if (!can) { this.showTitle(); return; }
     const recent = (app.settings.get('families') || []).filter((c) => isFamilyCode(c) && c !== app.familyCode()).slice(0, 4);
     let code = '';
     const s = this.screen(`<div class="sheet panel joinsheet">
       <header><button class="ibtn" id="back" aria-label="Back">${icon('back')}</button><h2>Join family</h2></header>
-      ${can ? `<p class="muted">Tap the four pictures from their family code. They can find it in their game menu, under <b>Family</b>.</p>
+      <p class="muted">Tap the four pictures from their family code. They can find it in their game menu, under <b>Family</b>.</p>
       <div class="cslots"><span class="cslot"></span><span class="cslot"></span><span class="cslot"></span><span class="cslot"></span><button class="ibtn" id="bk" aria-label="Delete the last picture">${icon('back')}</button></div>
       <div class="padpics">${PICS.map(([l, e, n]) => `<button class="padpic" data-l="${l}" aria-label="${n}"><i>${e}</i><small>${n}</small></button>`).join('')}</div>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn blue" id="join" disabled>${icon('people')}Join</button></div>
-      ${recent.length ? `<h3 style="margin:16px 0 8px">Played together before</h3><div class="recent">${recent.map((c) => `<button class="recentbtn" data-code="${c}" aria-label="${esc(codeWords(c))}">${picsHtml(c, true)}</button>`).join('')}</div>` : ''}`
-      : `<p class="muted">${esc(app.online.reason || 'Family play needs the internet.')}</p>
-      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="solo">${icon('play')}Play on this device</button></div>`}
+      ${recent.length ? `<h3 style="margin:16px 0 8px">Played together before</h3><div class="recent">${recent.map((c) => `<button class="recentbtn" data-code="${c}" aria-label="${esc(codeWords(c))}">${picsHtml(c, true)}</button>`).join('')}</div>` : ''}
     </div>`, 'center');
     s.querySelector('#back').onclick = () => this.showTitle();
-    if (!can) { s.querySelector('#solo').onclick = () => app.startSolo('freeRoam', 0); return; }
     const slots = s.querySelectorAll(".cslot"), join = s.querySelector('#join');
     const sync = () => {
       const ps = codePics(code);
@@ -253,6 +251,7 @@ export class UI {
           ${this.toggle('autoThrow', 'Auto-throw when aiming at someone')}
           ${this.toggle('invertY', 'Invert look up/down')}
           ${this.toggle('leftHanded', 'Swap thumbs (walk with the right thumb)')}
+          ${this.isTouch ? this.toggle('easySwipes', 'Easy swipes: slow sideways swipes on the right pad roll too (good for small hands)') : ''}
           ${this.toggle('guide', 'Quest helper: a gold marker shows where to go, and a hint turns up if you\'re stuck')}
         </div>
         <div>
@@ -263,7 +262,7 @@ export class UI {
           ${this.toggle('colorblind', 'Colour-blind friendly team colours')}
           ${this.toggle('showFps', 'Show frame rate')}
           ${inModal && this.app.game ? '<div class="field"><button class="btn ghost small" id="spd">Speed check</button> <small id="spdt" style="color:var(--muted)">Five seconds: finds out what slows this device down.</small></div>' : ''}
-          <div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>
+          ${this.app.canFamily() ? `<div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>` : ''}
           <div class="field" style="margin-top:12px"><label>Move my progress</label><div class="row" style="gap:10px"><button class="btn ghost small" id="svout">To another device</button><button class="btn ghost small" id="svin">Bring it in</button></div><small style="color:var(--muted)">Progress is saved on this device. New phone? Take it with you.</small></div>
           <div class="field" style="margin-top:12px"><label>Controls</label><p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Touch: the move pad (bottom left) drags to walk, taps to talk, double-taps for your power; hold your thumb still on it to crouch (keep holding and drag to sneak, let go to stand). The action pad (bottom right) taps to throw at the target in red brackets, holds to pack harder, swipes up to jump (again to flip), down to slide and sideways to roll; jump mid-slide for a long jump. Swipe anywhere else to turn the camera, or tap an enemy to lock on. Pinch with two fingers to move the camera in or out (all the way in is first person). Standing still in Adventure, swipe down hops on your sled. Tap the hammer to build: aim with the camera, tap the right side to place (hold to keep placing), jump and place to build up under yourself. Frozen? Tap fast to wiggle free.</p><p style="margin:0;font-size:14px;color:var(--muted)">Keyboard: WASD move · Mouse look · Click throw (hold to pack harder) · Space jump (twice to double jump) · Shift sprint · C crouch (hold; while running it slides) · Ctrl slide · Q ability · E interact · R reload or scoop snow · G sled · B build (aim + click to place, 1-5 pieces, X turns) · V first person · Ctrl + wheel (or trackpad pinch) camera distance · 1-5 equipment · Z cocoa · T emotes · Tab scores · M map · Esc menu. Controllers work too: click in the left stick to crouch.</p></div>
         </div>
@@ -1176,7 +1175,7 @@ export class UI {
       const tag = temp ? 'For this match' : it.star ? (max ? 'Maxed! +25 coins' : 'Powered up!') : 'New!';
       document.querySelectorAll('.loot').forEach((l) => l.remove());
       const l = el(`<div class="loot cardpop" style="--c:${RARITIES[LAUNCHERS[it.launcher].rarity].color}">${itemCardHtml(it.launcher, temp ? 0 : (it.star ?? prof.stars?.[it.launcher] ?? 0), { tag, noStars: temp })}</div>`);
-      this.news(l, 3400, 5600);
+      this.news(l, 3400, 5600); this.cardTill = performance.now() + (this.side ? 5600 : 3400);
       this.app.audio.play(RARITIES[LAUNCHERS[it.launcher].rarity].rank >= 3 ? 'fanfare' : 'collect');
       if (this.app.game) this.app.game.celebrate(RARITIES[LAUNCHERS[it.launcher].rarity].color);
       l.onclick = () => l.remove();
@@ -1289,14 +1288,14 @@ export class UI {
   // Family: your world's picture code and an invite link, everyone who's here (with Go to), and the castle
   familySheet(game) {
     const fam = this.familyCode(game), battle = game.mode.teams;
-    const others = [...game.players.values()].filter((p) => !p.isMe && !p.info.bot && !p.info.imp);
-    const m = this.modal(`<h2>Family</h2>
+    const others = [...game.players.values()].filter((p) => !p.isMe && !p.info.bot && !p.info.imp), alone = !fam && !battle && !this.app.canFamily();
+    const m = this.modal(`<h2>${alone ? 'Where to?' : 'Family'}</h2>
       ${fam ? `<p class="muted" style="margin:0 0 8px">Your family code. To play together, family tap <b>Join family</b> and these four pictures:</p>
         <div class="famcode">${picsHtml(fam)}</div>
         <div class="row" style="justify-content:center;margin:10px 0 4px"><button class="btn ghost small" id="share">${icon('copy')}Send an invite link</button></div>`
-      : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : esc(this.app.forceSolo ? 'This world is on this device only.' : this.app.online.available ? 'This world is on this device only. Leave and tap Play to open your family world.' : (this.app.online.reason || 'Family play needs the internet.'))}</p>`}
-      ${battle ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>
-      ${others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
+      : alone ? '' : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : 'This world is on this device only. Leave and tap Play to open your family world.'}</p>`}
+      ${battle ? '' : `${alone ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>`}
+      ${alone ? '' : others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
       <button class="btn ghost" id="tohome" style="width:100%;margin-top:12px">${icon('hammer')}Go to our cabin</button>
       <button class="btn ghost" id="toslopes" style="width:100%;margin-top:12px">${icon('slope')}Go to the slopes</button>
       <button class="btn" id="tocastle" style="width:100%;margin-top:12px">${icon('ball')}Battle at Glacier Keep</button>`}
@@ -1322,10 +1321,11 @@ export class UI {
     if (!cb || (!near && !mine)) { if (el2.dataset.k !== 'off') { el2.dataset.k = 'off'; el2.classList.add('hidden'); document.body.classList.remove('has-cp'); } return; }
     const name = (id) => { const p = game.players.get(id); return p ? (p.isMe ? 'You' : p.info.name) : '?'; };
     const red = cb.on.filter((e) => e[1] === 'peppermint').map((e) => name(e[0])), blue = cb.on.filter((e) => e[1] === 'frost').map((e) => name(e[0]));
-    const key = [cb.n, cb.mode, red.join(), blue.join(), cb.live ? cb.live.mode : '', !!mine].join('|');
+    const key = [cb.n, cb.mode, red.join(), blue.join(), cb.live ? cb.live.mode : '', !!mine, (cb.w || []).join()].join('|');
     if (el2.dataset.k === key) return;
     el2.dataset.k = key; el2.classList.remove('hidden');
     const head = cb.live ? `A ${MODES[cb.live.mode].name} battle is on! Step on a circle to join in.`
+      : cb.w && cb.w.length ? (cb.w.includes(me.id) ? 'No rush! The battle waits till you\'re ready' : `Waiting for ${esc(cb.w.map(name).join(' and '))} to be ready`)
       : cb.n > 0 ? `${MODES[cb.mode].name} starts in <b>${cb.n}</b>`
       : 'Stand in the <span style="color:#ff6b81">red</span> or <span style="color:#6fb6ff">blue</span> circle to start a battle';
     el2.innerHTML = `<div class="cp-h">${head}</div>
@@ -1472,6 +1472,9 @@ export class UI {
     this.modalEl = ms.el; this.modalClose = () => ms.destroy();
     this.app.input.uiOpen = true; this.app.input.unlock();
   }
+  // in the middle of something: talking, in a menu, or looking at a launcher you've just been given. A castle battle waits
+  // for you till you're done (shared/sim/castle.js)
+  get busy() { return !!this.dlgEl || !!this.modalEl || performance.now() < (this.cardTill || 0); }
   dialog(game, m) {
     this.closeDialog();
     const npc = getLayout().npcs.find((n) => n.id === m.npc);

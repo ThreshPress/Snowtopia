@@ -27,7 +27,7 @@ export function fsHelp() {
   const iphone = /iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1 && !fsAvailable());
   if (iphone) return 'iPhones don\'t let web pages go full screen. Instead, tap Share, then Add to Home Screen: the game opens from that icon without the browser bars.';
   let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-  if (framed) return 'This copy of the game is shown inside another page that doesn\'t allow full screen. Open the game from its own web address (for example your Render link) and the button works there.';
+  if (framed) return 'This copy of the game is shown inside another page that doesn\'t allow full screen. Open the game from its own web address and the button works there.';
   return 'This browser didn\'t allow full screen. Try again, or use the browser menu\'s full screen option.';
 }
 

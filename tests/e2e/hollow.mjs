@@ -226,7 +226,7 @@ await shot('9-spring');
 const out = await p.evaluate(() => {
   const a = window.__snowtopia, g = a.game, room = g.transport.room, H = window.__H;
   const sc = [...g.ents.values()].find((r) => r.e.k === 'scrap');
-  window.__put(sc.e.x, sc.e.y - 0.5, sc.e.z); a.stepFrames(4, 1 / 60);
+  window.__put(sc.e.x, sc.e.y - 0.5, sc.e.z); a.stepFrames(20, 1 / 60); // (long enough for the Room to hear where you are: nobody really jumps there)
   const take = window.__prompt(); g.prompt && g.prompt.act(); window.__run(30);
   const after = window.__guide();
   window.__L(H.lift[0], 15.4, H.lift[1], 0); a.stepFrames(6, 1 / 60);

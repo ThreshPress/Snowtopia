@@ -100,13 +100,18 @@ const next = async (p) => { await step(p, 32); };
   await next(p);
   // 5 jump: swipe up
   ok('step 5 asks for a jump', (await state(p)).id === 'jump');
-  await touch('touchStart', [[rx, ry, 1]]); await touch('touchMove', [[rx, ry - 30, 1]]); await touch('touchMove', [[rx, ry - 70, 1]]); await touch('touchEnd', []); await step(p, 4);
-  ok('step 5: swiping up jumps and passes', (await state(p)).done);
+  // (v0.44.1: small hands. One that's far too slow, one in the wrong place and one the wrong way each get a word of help; a slow one just works)
+  const slow = async (dx, dy, ms, n = 12, x = rx, y = ry) => { await touch('touchStart', [[x, y, 1]]); for (let k = 1; k <= n; k++) { await wait(p, ms / n - 6); await touch('touchMove', [[x + dx * k / n, y + dy * k / n, 1]]); } await touch('touchEnd', []); await step(p, 4); }, cam = () => p.evaluate(() => { const r = window.__snowtopia.game.rig; return [r.yaw, r.pitch]; });
+  await slow(0, -56, 2100); s = await state(p); ok('a swipe that\'s much too slow: "try a quicker flick!"', !s.done && /quicker flick/.test(s.sub), JSON.stringify(s)); await p.screenshot({ path: path.join(OUT, 'school-flick.png') }); await step(p, 40);
+  await slow(0, -90, 300, 6, 420, 260); s = await state(p); ok('the right swipe in the middle of the screen: "down on the round pad"', !s.done && /round pad/.test(s.sub), JSON.stringify(s));
+  await touch('touchStart', [[rx, ry, 1]]); await touch('touchMove', [[rx - 30, ry, 1]]); await touch('touchMove', [[rx - 75, ry, 1]]); await touch('touchEnd', []); await step(p, 6); s = await state(p); ok('a roll when it asked for a jump: it says which way', !s.done && /a roll.*up/i.test(s.sub), JSON.stringify(s)); await step(p, 40);
+  const c0 = await cam(); await slow(4, -60, 700); const c1 = await cam();
+  ok('step 5: a slow swipe up (0.7 s) jumps and passes, and the camera keeps still', (await state(p)).done && Math.abs(c1[1] - c0[1]) < 0.02 && Math.abs(c1[0] - c0[0]) < 0.02, JSON.stringify({ c0, c1, s: await state(p) }));
   await step(p, 40); await next(p);
   // 6 roll: swipe sideways
   ok('step 6 asks for a roll', (await state(p)).id === 'roll');
-  await touch('touchStart', [[rx, ry, 1]]); await touch('touchMove', [[rx - 30, ry, 1]]); await touch('touchMove', [[rx - 75, ry, 1]]); await touch('touchEnd', []); await step(p, 6);
-  ok('step 6: swiping sideways rolls and passes', (await state(p)).done);
+  const easy0 = await p.evaluate(() => !!window.__snowtopia.settings.get('easySwipes')); await slow(-55, 2, 750); await step(p, 2);
+  ok('step 6: swiping sideways, slowly, rolls and passes, and Easy swipes stays on for whoever needed it', (await state(p)).done && !easy0 && await p.evaluate(() => window.__snowtopia.settings.get('easySwipes') === true), JSON.stringify(await state(p)));
   await step(p, 30); await next(p);
   // 7 slide: standing still, swipe down hops on the sled (the coach explains); walking + swipe down slides
   ok('step 7 asks for a slide', (await state(p)).id === 'slide');

@@ -114,7 +114,7 @@ ok('springboard: timed bounces go higher and higher', bounces.length >= 3 && bou
 const gz = await ev(() => { const g = window.__snowtopia.game, q = g.L.props.find((p) => p.id === 'perchGeyser'); return { x: q.x, y: q.y, z: q.z }; });
 await ev((gz) => window.__go(gz.x + 5, gz.z + 5, Math.atan2(-5, -5)), gz);
 let sawPlume = false, sawRest = false;
-for (let i = 0; i < 12; i++) { await step(15); const v = await ev(() => window.__snowtopia.game.explore.geysers[0].n.visible); if (v) sawPlume = true; else sawRest = true; }
+for (let i = 0; i < 30 && !(sawPlume && sawRest); i++) { await step(15); const v = await ev(() => window.__snowtopia.game.explore.geysers[0].h); if (v > 0.7) sawPlume = true; else if (v < 0.3) sawRest = true; } // (five seconds a go; on Bouncy Day it hardly gets its breath back)
 ok('the geyser erupts every few seconds (plume) and rests in between', sawPlume && sawRest);
 
 // ---- night: a trail of wisps to a moonlight gift; the ice bridge freezes and is solid for you too

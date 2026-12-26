@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../shared/sim/Room.js';
-import { COUNT, ALL_ON, HORN_CD } from '../shared/sim/castle.js';
+import { COUNT, ALL_ON, HORN_CD, WAIT_MAX } from '../shared/sim/castle.js';
+import { FLAG } from '../shared/constants.js';
 import { CIRCLES, CASTLE_SPOT, circleAt } from '../shared/world/castle.js';
 import { PICS, isFamilyCode, normFamilyCode, randomFamilyCode, codePics, codeWords } from '../shared/content/family.js';
 import { rng } from '../shared/math.js';
@@ -101,6 +102,32 @@ test('online: the world asks for a battle room and hands out tickets; late arriv
   // the battle finishes: the circles open again
   room.castle.matchOver();
   assert.equal(msgs('c', 'cb').at(-1).live, null);
+});
+
+test('nobody to talk to and nothing to pick up is within reach of a battle circle (Sergeant Sleet used to stand in one)', () => {
+  const { room } = mkRoom(), L = room.L, clear = (q, reach, what) => { for (const team of ['peppermint', 'frost']) { const c = CIRCLES[team], d = Math.hypot(q.x - c.x, q.z - c.z); assert.ok(q.delve || d > CIRCLES.r + reach + 0.5, `${what} ${q.id} is ${d.toFixed(1)} m from the ${team} circle`); } };
+  for (const n of L.npcs) if (n.y < 100) clear(n, n.talkR || 3.6, 'villager');
+  for (const c of L.chests) clear(c, 3.05, 'chest'); for (const c of L.presents) clear(c, 1.7, 'present'); for (const c of L.collectibles) clear(c, 2, 'collectible');
+  const s = L.npcs.find((n) => n.id === 'sergeant'); assert.ok(Math.hypot(s.x - CASTLE_SPOT.x, s.z - CASTLE_SPOT.z) > 2.3, 'and nobody arrives on top of him');
+  // straight up the path from the village to him, and on to the Keep: never through a circle
+  for (let z = 20; z < 47; z += 0.25) for (const x of [-1, 0, 1]) assert.equal(circleAt(x, z), null);
+});
+
+test('nobody is pulled into a battle while they\'re talking, in a menu or looking at a reward: the countdown waits', () => {
+  const { room, msgs } = mkRoom(), a = room.join('a', { name: 'Alice', char: 'jingle' }), c = CIRCLES.frost; stand(room, a, c.x, c.z);
+  run(room, 1); assert.ok(room.castle.t > 0 && room.castle.t < ALL_ON); a.flags |= FLAG.busy; run(room, 60);
+  assert.equal(msgs('a', 'match').length, 0, 'a whole minute of reading'); assert.deepEqual(msgs('a', 'cb').at(-1).w, ['a']); assert.equal(msgs('a', 'cb').at(-1).n, ALL_ON, 'and all of the time left after it');
+  a.flags &= ~FLAG.busy; run(room, ALL_ON - 0.3); assert.equal(msgs('a', 'match').length, 0); assert.equal(msgs('a', 'cb').at(-1).w, undefined); run(room, 0.6); assert.equal(msgs('a', 'match').length, 1, 'then off you go');
+  // busy before the countdown even starts; and from the very moment you say hello, before your screen has said anything
+  const q = mkRoom(), b = q.room.join('b', { name: 'Bob', char: 'waddles' }); b.flags |= FLAG.busy; stand(q.room, b, c.x, c.z); run(q.room, 30); assert.equal(q.msgs('b', 'match').length, 0); assert.equal(q.room.castle.t, 0);
+  b.flags &= ~FLAG.busy; run(q.room, ALL_ON - 0.2); const s = q.room.L.npcs.find((n) => n.id === 'sergeant'); stand(q.room, b, s.x + 1, s.z); q.room.message('b', { t: 'talk', npc: 'sergeant' }); assert.ok(q.msgs('b', 'dialog').length); stand(q.room, b, c.x, c.z); run(q.room, 0.6); assert.equal(q.msgs('b', 'match').length, 0);
+});
+
+test('but one person\'s menu can\'t hold everybody up for ever: they go without them, and they can hop in after', () => {
+  const joined = [], { room, msgs } = mkRoom({ onMatch: (mode, es) => { joined.push(...es.map((e) => e.id)); return { code: 'ZZZZZ', tickets: Object.fromEntries(es.map((e) => [e.id, 't' + e.id])) }; }, onMatchJoin: () => 'late' });
+  const a = room.join('a', { name: 'Alice', char: 'jingle' }), b = room.join('b', { name: 'Bob', char: 'waddles' }); stand(room, a, CIRCLES.frost.x, CIRCLES.frost.z); stand(room, b, CIRCLES.peppermint.x, CIRCLES.peppermint.z);
+  b.flags |= FLAG.busy; run(room, WAIT_MAX - 1); assert.equal(joined.length, 0, 'waiting for Bob'); run(room, ALL_ON + 2); assert.deepEqual(joined, ['a']); run(room, 5); assert.equal(msgs('b', 'match').length, 0, 'still reading');
+  b.flags &= ~FLAG.busy; run(room, 0.5); assert.equal(msgs('b', 'match').length, 1); assert.equal(msgs('b', 'match')[0].late, 1);
 });
 
 test('the battle horn calls everyone else in the world (and has to warm up again)', () => {

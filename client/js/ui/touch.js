@@ -6,6 +6,7 @@
 //   ACTION PAD (bottom right) - tap: throw · hold: pack it harder, release to throw (drag while holding aims)
 //                              swipe up: jump (again: flip) · swipe down: slide · swipe left/right: dodge roll
 //                              swipe down and keep holding: block (raise your mittens) until you let go
+//                              (what counts as a swipe, slow ones too: ui/flick.js)
 //   EVERYWHERE ELSE (middle and top) - swipe to turn the camera any way · tap an enemy to lock on to them
 //                              · pinch with two fingers: camera in and out (pinch all the way in for first person)
 // While frozen, a tap anywhere wiggles you out of the ice.
@@ -13,13 +14,14 @@
 
 import { stickSpeed } from '../game/Input.js';
 import { CAM_DIST } from '../game/CameraRig.js';
+import { FLICK, pull, isLook, flick, missed } from './flick.js';
 
 const PINCH_R = 260, PINCH_CAM_MS = 400, PINCH_PAD_MS = 180;
 // tablets (v0.20.2): a pinch that starts with the fingers spread wide (to zoom in) is normal on a big screen, and
 // the two fingers land less in sync; the thumb pads own a circle round each pad instead of the whole lower part
 const TABLET_MIN = 600, TAB_PINCH_K = 0.9, TAB_PINCH_MS = 1500, TAB_PAD_K = 0.24;
 const isTablet = () => Math.min(innerWidth, innerHeight) >= TABLET_MIN;
-const TAP_MS = 230, HOLD_MS = 200, FLICK_MS = 420, MOVE_PX = 12, FLICK_PX = 36, DOUBLE_MS = 300, PEND_MS = 170, CROUCH_MS = 300, STANDUP_MS = 350, BLOCK_MS = 260;
+const TAP_MS = 230, HOLD_MS = 200, MOVE_PX = 12, DOUBLE_MS = 300, CROUCH_MS = 300, STANDUP_MS = 350, BLOCK_MS = 260;
 
 export function setupTouch(ui, game) {
   const input = ui.app.input;
@@ -78,6 +80,28 @@ export function setupTouch(ui, game) {
     fx.textContent = txt; fx.style.left = x + 'px'; fx.style.top = y + 'px';
     fx.classList.remove('on'); void fx.offsetWidth; fx.classList.add('on');
   };
+  // a swipe on the right pad does its thing
+  const swipe = (way) => {
+    const fy = home.R[1] - 40, skiing = game.ski && game.ski.run;
+    if (way === 'U') { input.press('jump'); flash(skiing && skiing.r.air ? 'Flip' : 'Jump', home.R[0], fy); }
+    else if (way === 'D') {
+      input.press('swipeDown');
+      const m = game.me && game.me.m;
+      flash(!m ? '' : skiing ? 'Flip' : m.sled ? 'Hop off' : (Math.hypot(m.vx, m.vz) > 1.2 || game.mode.teams || Math.hypot(input.touchMove[0], input.touchMove[1]) > 0.2) ? 'Slide' : 'Sled', home.R[0], fy);
+    } else { input.press(way === 'L' ? 'rollL' : 'rollR'); flash(skiing ? 'Spin' : 'Roll', home.R[0], fy); }
+  };
+  // slow sideways swipes count too: always while Snowball School's asking for one, and from then on for whoever needed it
+  const easy = () => !!ui.app.settings.get('easySwipes') || !!(game.coach && game.coach.wants && game.coach.wants('L'));
+  // nearly a swipe: Snowball School says what to try, and out in the world a word turns up now and then
+  let slowN = 0, slowT = -1e9, toldT = -1e9;
+  const nearly = (q) => {
+    if (!q) return; if (game.coach && !game.coach.finished) { game.coach.miss(q.dir, q.why); return; }
+    if (q.why !== 'slow' || (q.dir !== 'U' && q.dir !== 'D')) return;
+    const now = performance.now(), tips = ui.app.profile.data.tips; slowN = now - slowT < 30000 ? slowN + 1 : 1; slowT = now;
+    if (slowN >= 2 && now - toldT > 60000 && (tips.flick | 0) < 3) { toldT = now; slowN = 0; tips.flick = (tips.flick | 0) + 1; ui.app.profile.save(); ui.toast(q.dir === 'U' ? 'Try a quicker flick up to jump!' : 'Try a quicker flick down to slide!', 'tip', undefined, true); }
+  };
+  // how long a thumb's been down: by when things happened or by when a slow frame got round to them, whichever's kinder
+  const age = (p, e) => Math.min((e.timeStamp || performance.now()) - p.ts, performance.now() - p.t0);
   const look = (p, dx, dy, k = 1) => {
     // look acceleration: slow drags are precise, quick swipes turn further
     const now = performance.now(), mdt = Math.max(4, now - (p.lt || now - 16)); p.lt = now;
@@ -152,6 +176,7 @@ export function setupTouch(ui, game) {
     if (side === 'R' && actId !== null) side = 'C';
     const ts = e.timeStamp || performance.now();
     const p = { id: e.pointerId, side, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), ts, mode: 'pending', buf: [0, 0], moved: 0 };
+    if (side === 'R') p.pad = Math.hypot(p.x0 - home.R[0], p.y0 - home.R[1]) <= (isTablet() ? Math.max(FLICK.near, Math.min(innerWidth, innerHeight) * TAB_PAD_K) : FLICK.near); // (it started on the pad)
     const mate = pinch ? null : pairFor(e.clientX, e.clientY, regionOf(e.clientX, e.clientY), ts);
     ptrs.set(e.pointerId, p);
     try { zone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -166,9 +191,12 @@ export function setupTouch(ui, game) {
       }, CROUCH_MS);
     } else if (side === 'R') {
       actId = e.pointerId; padA.classList.add('on'); if (game.delivery && game.delivery.on) input.press('padDown'); // (a present goes the moment you touch it, not when you let go)
-      p.holdTimer = setTimeout(() => {
-        if (p.mode === 'pending' && p.moved < MOVE_PX) { p.mode = 'charge'; input.hold('throw', true); padA.classList.add('charging'); }
-      }, HOLD_MS);
+      const held = () => {
+        if (p.mode !== 'pending' || p.moved >= MOVE_PX) return;
+        if (p.pad && p.moved >= 5 && !p.again) { p.again = true; p.holdTimer = setTimeout(held, 140); return; } // (creeping already: this may be the start of a slow swipe)
+        p.mode = 'charge'; input.hold('throw', true); padA.classList.add('charging');
+      };
+      p.holdTimer = setTimeout(held, HOLD_MS);
     } else { p.mode = 'cam'; if (game.delivery && game.delivery.on) input.press('padDown'); }
   };
 
@@ -176,10 +204,10 @@ export function setupTouch(ui, game) {
     const p = ptrs.get(e.pointerId);
     if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    p.x = e.clientX; p.y = e.clientY;
+    p.x = e.clientX; p.y = e.clientY; if (Math.abs(dx) + Math.abs(dy) > 1) p.movT = performance.now();
     p.moved = Math.max(p.moved, Math.hypot(p.x - p.x0, p.y - p.y0));
     if (p.mode === 'pinch') { if (pinch && (pinch.a === p || pinch.b === p)) applyPinch(); return; }
-    if (p.mode === 'idle') return;
+    if (p.mode === 'idle' || p.mode === 'done') return;
     if (p.mode === 'move') {
       let vx = p.x - p.ax, vy = p.y - p.ay;
       const d = Math.hypot(vx, vy);
@@ -206,20 +234,23 @@ export function setupTouch(ui, game) {
     if (p.mode === 'charge') { look(p, dx, dy, 0.8); return; }
     if (p.mode === 'block') return;
     if (p.mode === 'look') { look(p, dx, dy); return; }
-    // pending: hold early motion back so a quick swipe doesn't also jerk the camera
-    p.buf[0] += dx; p.buf[1] += dy;
-    // a quick pull down that stays pressed turns into a block (a quick pull down that lets go is still a slide)
-    if (!p.downFlick && oy > FLICK_PX * 0.8 && oy > Math.abs(ox) * 1.3 && performance.now() - p.t0 < FLICK_MS) {
-      p.downFlick = true; clearTimeout(p.holdTimer);
-      p.blockTimer = setTimeout(() => {
+    // pending: hold early motion back so a swipe doesn't also jerk the camera
+    p.buf[0] += dx; p.buf[1] += dy; if (p.downFlick) return;
+    const ms = age(p, e), way = pull(ox, oy, ms, p.pad);
+    if (way === 'U') { p.mode = 'done'; clearTimeout(p.holdTimer); swipe('U'); return; } // (up you go, the moment it's far enough)
+    // a pull down that stays pressed turns into a block (a pull down that lets go is a slide). A slow one gets to finish first
+    if (way === 'D') {
+      p.downFlick = true; clearTimeout(p.holdTimer); const slow = ms > 260;
+      const settle = () => {
         if (ptrs.get(p.id) !== p || (game.me && game.me.frozen)) return;
-        p.mode = 'block'; input.hold('block', true); padA.classList.add('blocking'); flash('Block', home.R[0], home.R[1] - 40);
-      }, BLOCK_MS);
+        if (slow && performance.now() - p.movT < 130 && performance.now() - p.t0 < 1800) { p.blockTimer = setTimeout(settle, 130); return; }
+        p.mode = 'block'; input.hold('block', true); padA.classList.add('blocking'); flash('Block', home.R[0], home.R[1] - 40); if (game.coach) game.coach.miss('D', 'block');
+      };
+      p.blockTimer = setTimeout(settle, BLOCK_MS); return;
     }
-    if (p.downFlick) return;
-    if (p.moved > MOVE_PX && performance.now() - p.t0 > PEND_MS) {
+    if (isLook(ox, oy, ms, p.moved, p.pad, easy())) {
       p.mode = 'look'; clearTimeout(p.holdTimer);
-      input.addLook(p.buf[0] * sens(), p.buf[1] * sens()); p.buf = [0, 0];
+      if (ms < 400) input.addLook(p.buf[0] * sens(), p.buf[1] * sens()); p.buf = [0, 0]; // (after a long wait the camera starts from here, with no jump)
     }
   };
 
@@ -250,29 +281,30 @@ export function setupTouch(ui, game) {
       }
       return;
     }
-    if (p.mode === 'cam') { if (!cancel && dt < TAP_MS && p.moved < MOVE_PX) { if (game.me && game.me.building) input.press('tapThrow'); else pickTarget(p.x, p.y); } return; }
+    if (p.mode === 'cam') {
+      if (cancel) return; if (dt < TAP_MS && p.moved < MOVE_PX) { if (game.me && game.me.building) input.press('tapThrow'); else pickTarget(p.x, p.y); return; }
+      const w = game.coach && !game.coach.finished && dt < 900 && flick(dxT, dyT, Math.min(dt, 400)); if (w) game.coach.miss(w, 'place'); // (the right swipe, in the wrong place)
+      return;
+    }
     // action pad
     actId = null; padA.classList.remove('on', 'charging', 'blocking'); knobA.style.transform = '';
-    if (p.mode === 'charge') { input.hold('throw', false); return; }
+    const ms = age(p, e);
+    if (p.mode === 'done') return;
+    if (p.mode === 'charge') { input.hold('throw', false); if (!cancel && game.coach) nearly(missed(dxT, dyT, ms, 'charge', p.pad, p.again)); return; }
     if (p.mode === 'block') { input.hold('block', false); return; }
     if (cancel) return;
-    const ax = Math.abs(dxT), ay = Math.abs(dyT);
-    const flick = dt < FLICK_MS && Math.max(ax, ay) > FLICK_PX && (p.mode === 'pending' || Math.max(ax, ay) / dt > 0.3);
-    if (flick) {
-      const fy = home.R[1] - 40, skiing = game.ski && game.ski.run;
-      if (ay > ax * 1.1) {
-        if (dyT < 0) { input.press('jump'); flash(skiing && skiing.r.air ? 'Flip' : 'Jump', home.R[0], fy); }
-        else {
-          input.press('swipeDown');
-          const m = game.me && game.me.m;
-          flash(!m ? '' : skiing ? 'Flip' : m.sled ? 'Hop off' : (Math.hypot(m.vx, m.vz) > 1.2 || game.mode.teams || Math.hypot(input.touchMove[0], input.touchMove[1]) > 0.2) ? 'Slide' : 'Sled', home.R[0], fy);
-        }
-      } else if (ax > ay * 1.1) { input.press(dxT < 0 ? 'rollL' : 'rollR'); flash(skiing ? 'Spin' : 'Roll', home.R[0], fy); }
+    const way = p.downFlick ? 'D' : flick(dxT, dyT, ms, { look: p.mode === 'look', pad: p.pad, easy: easy() });
+    if (way) {
+      swipe(way);
+      // somebody small: it took the easy rules to see that roll, so they stay on (Settings has a switch)
+      if ((way === 'L' || way === 'R') && !ui.app.settings.get('easySwipes') && !flick(dxT, dyT, ms, { look: ms > FLICK.pendMs, pad: p.pad })) ui.app.settings.set('easySwipes', true);
       return;
     }
     // a finger that never moved is a tap, however long it took: if a slow frame held up the hold timer, it
     // couldn't start packing, so it throws a normal snowball rather than doing nothing (v0.20.2)
     if (p.mode === 'pending' && p.moved < MOVE_PX) input.press('tapThrow');
+    else if (p.pad) nearly(missed(dxT, dyT, ms, p.mode, true));
+    else if (game.coach) { const w = flick(dxT, dyT, Math.min(ms, 400)); if (w) game.coach.miss(w, 'place'); }
   };
 
   // Safety net (v0.20.2): iPads sometimes never report a finger lifting (a system gesture, an app switch or a

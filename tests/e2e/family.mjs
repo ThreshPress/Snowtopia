@@ -93,7 +93,7 @@ async function waitSel(pg, sel, name) { try { await pg.waitForSelector(sel, { ti
 // ================= on this device =================
 const p = await phone('&solo');
 const title = await g(p, () => ({ play: !!document.querySelector('#b-play'), join: !!document.querySelector('#b-join'), chip: !!document.querySelector('#pc'), gear: !!document.querySelector('#b-settings'), modes: document.querySelectorAll('.mode').length, buttons: document.querySelectorAll('#title .btn').length, big: document.querySelector('#b-play').offsetWidth, char: window.__snowtopia.profile.data.char }));
-ok('title: one big Play button, a small Join family link, your character and a gear; no list of modes', title.play && title.join && title.chip && title.gear && title.modes === 0 && title.buttons === 0 && title.big > 300, JSON.stringify(title));
+ok('title: one big Play button, your character and a gear; no list of modes, and with nobody to join, no Join family', title.play && !title.join && title.chip && title.gear && title.modes === 0 && title.buttons === 0 && title.big > 300, JSON.stringify(title));
 await p.tap('#b-play');
 await inGame(p, 'freeRoam');
 await p.waitForTimeout(800);
@@ -114,7 +114,7 @@ const panel = (pg) => pg.evaluate(() => { const e = document.querySelector('#cpa
 // the family sheet on this device: no code (it says why) and a button to the castle
 await g(p, () => window.__snowtopia.ui.familySheet(window.__snowtopia.game));
 const fs1 = await g(p, () => ({ code: document.querySelectorAll('.famcode .pic').length, castle: !!document.querySelector('#tocastle'), text: document.querySelector('.modal .panel').textContent }));
-ok('Family sheet on this device: says family play needs the server, offers the castle', fs1.code === 0 && fs1.castle && /this device|server/.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
+ok('Family sheet on this device: just the places to go, nothing about servers', fs1.code === 0 && fs1.castle && /Where to/.test(fs1.text) && !/server|Render|hosted|Nobody else/i.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
 await p.tap('#tocastle'); await step(p, 3);
 const at = await g(p, () => { const m = window.__snowtopia.game.me.m; return [m.x, m.z]; });
 ok('"Battle at Glacier Keep" takes you to the circles', Math.hypot(at[0] - 0, at[1] - 37) < 2.5, JSON.stringify(at));
@@ -125,6 +125,16 @@ await p.screenshot({ path: path.join(OUT, 'family-circles.png') });
 await place(p, 8, 40, Math.PI); await step(p, 8);
 const p1 = await panel(p);
 ok('standing on the blue circle starts a countdown', p1.on && /starts in/.test(p1.text), JSON.stringify(p1));
+// talking, or in a menu, on a circle: the battle waits (v0.44.1: Sergeant Sleet's reward used to get cut off)
+await g(p, () => window.__snowtopia.ui.dialog(window.__snowtopia.game, { npc: 'sergeant', lines: ['One.', 'Two.'] })); await step(p, 4); await step(p, 30 * 8);
+const held = await panel(p), stay = await g(p, () => ({ mode: window.__snowtopia.game.mode.id, dlg: !!document.querySelector('.dialog'), t: window.__snowtopia.game.transport.room.castle.t }));
+ok('while somebody\'s talking the countdown stops, for as long as it takes', stay.mode === 'freeRoam' && stay.dlg && stay.t >= 4 && /No rush/.test(held.text), JSON.stringify({ held, stay })); await p.screenshot({ path: path.join(OUT, 'family-waiting.png') });
+await g(p, () => { const u = window.__snowtopia.ui; u.closeDialog(); u.lootReveal({ launcher: 'blizzard' }); }); await step(p, 30 * 6); const loot = await g(p, () => ({ mode: window.__snowtopia.game.mode.id, card: !!document.querySelector('.loot.cardpop') })); ok('...and while you\'re looking at a new launcher', loot.mode === 'freeRoam' && loot.card, JSON.stringify(loot));
+await g(p, () => { window.__snowtopia.ui.cardTill = 0; document.querySelectorAll('.loot').forEach((e) => e.remove()); }); await step(p, 12); ok('then it carries on', /starts in/.test((await panel(p)).text), JSON.stringify(await panel(p)));
+// Sergeant Sleet himself: by the path, and nowhere near a circle
+await g(p, () => { window.__sl = window.__snowtopia.game.L.npcs.find((n) => n.id === 'sergeant'); }); await place(p, ...(await g(p, () => [window.__sl.x + 1.2, window.__sl.z - 1.2])), 0); await step(p, 20);
+const sl = await g(p, () => ({ prompt: window.__snowtopia.game.prompt && window.__snowtopia.game.prompt.label, on: window.__snowtopia.game.castle.on.length })); await g(p, () => window.__snowtopia.game.prompt.act()); await step(p, 6); const talk = await g(p, () => ({ h: document.querySelector('.dialog h3') && document.querySelector('.dialog h3').textContent, mode: window.__snowtopia.game.mode.id })); await p.screenshot({ path: path.join(OUT, 'family-sleet.png') });
+ok('Sergeant Sleet stands beside the path, clear of both circles, and you can talk to him in peace', /Sergeant Sleet/.test(sl.prompt) && sl.on === 0 && talk.h === 'Sergeant Sleet' && talk.mode === 'freeRoam', JSON.stringify({ sl, talk })); await g(p, () => window.__snowtopia.ui.closeDialog()); await place(p, 8, 40, Math.PI); await step(p, 8);
 await p.tap('[data-cm=freezeTag]'); await step(p, 3);
 const picked = await g(p, () => ({ mode: window.__snowtopia.game.castle.mode, pressed: document.querySelector('[data-cm=freezeTag]').getAttribute('aria-pressed') }));
 ok('tapping a picture picks the game', picked.mode === 'freezeTag' && picked.pressed === 'true', JSON.stringify(picked));

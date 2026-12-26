@@ -12,7 +12,7 @@ const KEY = 'snowtopia.profile.v1';
 const isTouch = isTouchDevice(); // phones and tablets, iPads with a keyboard too
 
 export const DEFAULT_SETTINGS = {
-  quality: 'auto', botLevel: 'auto', sensitivity: 1, invertY: false, aimAssist: isTouch, autoCamera: isTouch, autoThrow: false, leftHanded: false, buttonScale: 1,
+  quality: 'auto', botLevel: 'auto', sensitivity: 1, invertY: false, aimAssist: isTouch, autoCamera: isTouch, autoThrow: false, leftHanded: false, easySwipes: false, buttonScale: 1,
   reducedMotion: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, colorblind: false,
   volMaster: 0.8, volMusic: 0.5, volSfx: 0.9, muted: false, showFps: false, firstPerson: false, pointerLock: true,
   batterySaver: isTouch, // at most 60 frames a second (fast phone screens would otherwise draw 90 or 120)

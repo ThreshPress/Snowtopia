@@ -25,6 +25,9 @@ export function questGoals(game, only) {
     if (step.type === 'collect' && step.kind === 'snowflake') for (const c of L.collectibles) if (c.kind === 'snowflake' && !col.has(c.id)) add(c.x, c.y + 0.8, c.z, 'snowflake', 'Golden snowflake', 'flake');
     if (step.type === 'lightTree') add(0, T.heightAt(0, 0) + 7, 0, 'star', 'The Great Tree');
     if (step.type === 'hitTarget') for (const t of L.targets || []) add(t.x, (t.y ?? T.heightAt(t.x, t.z)) + 2, t.z, 'ball', 'Practice snowman');
+    // a wrapped present (v0.44.1): the nearest one that's there right now (or a gift from the sky, if one's closer). Only
+    // these count: the piles by the Great Tree are for show (Things.js says so)
+    if (step.type === 'openPresent') { const c = nearestPresent(g); if (c) add(c.x, c.y + 1.5, c.z, 'gift', 'Wrapped present', 'star'); }
     if (step.type === 'freezeImp') for (const zz of L.impZones || []) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', 'Snow imps', 'bolt');
     // Cookie Knights and Snow Moles: where they live
     if (step.type === 'mob') for (const zz of L.impZones || []) if (zz[step.kind + 's']) add(zz.x, T.heightAt(zz.x, zz.z) + 1.6, zz.z, 'ball', step.kind === 'knight' ? 'Cookie Knights' : 'Molehill Meadow', 'bolt');
@@ -62,6 +65,13 @@ export function questGoals(game, only) {
     }
   }
   return out.map((v) => (v.inside ? viaDoor(g, v) : v));
+}
+
+export function nearestPresent(g) {
+  const m = g.me && g.me.m; if (!m) return null; let best = null, bd = Infinity; const look = (x, y, z) => { const d = Math.hypot(x - m.x, z - m.z); if (d < bd) { bd = d; best = { x, y, z, d }; } };
+  for (const p of g.L.presents) if (g.world_view.presentAlive.get(p.id)) look(p.x, p.y, p.z);
+  for (const r of g.ents.values()) if (r.e && r.e.k === 'gift' && r.e.y < 60) look(r.e.x, r.e.y, r.e.z);
+  return best;
 }
 
 // A place inside a walk-in building (Tinsel, the frosted door in the Toy Works): until you're in there too, the
