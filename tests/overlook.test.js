@@ -95,7 +95,7 @@ test('the server accepts a zipline ride (riders announce it, like the chairlift)
 
 test('the telescopes point where they say: the overlook one at the lighthouse, the summit one at the village', () => {
   const scopes = L.props.filter((q) => q.type === 'telescope');
-  assert.equal(scopes.length, 2);
+  assert.equal(scopes.length, 3); // (and one on top of Mount Humbug, v0.43)
   for (const s of scopes) {
     assert.ok(typeof s.look === 'number' && typeof s.pitch === 'number', 'look and pitch given');
     // the tube (its local -z, see props.js telescope) points along the view

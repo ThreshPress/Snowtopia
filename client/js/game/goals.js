@@ -5,6 +5,8 @@ import { DELVES } from '../../../shared/world/delves.js';
 import { BARN, LOFT_SCRAP } from '../../../shared/world/herd.js';
 import { SLEIGH_AT } from '../../../shared/world/delivery.js';
 import { FINDS, holes } from '../../../shared/world/whoosh.js';
+import { CAMPS, SUMMIT, HUMBUG, HILL_Z } from '../../../shared/world/humbug.js';
+import { peakKey } from '../../../shared/sim/Peak.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 
 export function questGoals(game, only) {
@@ -32,6 +34,13 @@ export function questGoals(game, only) {
     if (step.type === 'deer' && g.herd) for (const v of g.herd.places()) { add(v.x, v.y, v.z, 'star', v.name, 'star'); out[out.length - 1].play = v.play; } // (play: you're in the middle of their game)
     // the Whoosh (v0.37): any hole will do, as long as there's something left to find down there
     if (step.type === 'lost' && FINDS.some((f) => !col.has(f.id))) for (const h of holes()) add(h.x, h.y + 2.6, h.z, 'star', 'The Whoosh: ' + h.name, 'star');
+    // Mount Humbug (v0.43): over the pass first, then one camp at a time (the next one up), then the bell
+    if (step.type === 'peak') {
+      const m = g.me && g.me.m, c = m && m.z > HILL_Z + 6 && m.y < 900 ? null : CAMPS.find((q) => !col.has(peakKey(q.id)));
+      if (!c && m && m.z > HILL_Z + 6) add(-9, T.heightAt(-9, -147) + 2.6, -147, 'flag', 'Over the pass', 'star');
+      else if (c) add(c.x, T.heightAt(c.x, c.z) + 2.8, c.z, 'flag', c.name, 'star');
+      else add(SUMMIT.bell[0], HUMBUG.top + 3.8, SUMMIT.bell[1], 'star', 'The bell', 'star');
+    }
     // sky-high presents (v0.38): the nearest ones you haven't got
     if (step.type === 'sky') for (const s of L.sky || []) if (!col.has(s.id)) add(s.x, s.y + 2, s.z, 'star', 'Sky-high present', 'star');
     if (step.type === 'santarun') add(SLEIGH_AT[0], T.heightAt(...SLEIGH_AT) + 2.9, SLEIGH_AT[1], 'gift', "Santa's sleigh", 'star');

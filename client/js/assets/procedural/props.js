@@ -1,8 +1,10 @@
 // Procedural prop models in local space (ground at y=0, front faces +Z).
 // Each builder receives layer builders {main, ice, cave} already transformed to the prop's
 // world placement, plus the prop record from shared/world/layout.js.
+import { MOUND, vnoise } from '../../../../shared/world/mounds.js';
 import { stables, hay, oven } from './stables.js';
 import { cliff, squarish, dome, boulder, hsh } from './rocks.js';
+import { hbPillar, hbRock, hbCandle, hbPlank, hbBridge, hbFlag, hbTent, hbCrates, hbBell, hbPicnic, hbVent, hbMouth } from './humbug.js';
 import { EMIT, GQ } from '../../engine/geometry.js';
 import { C } from '../palette.js';
 import { hexToRgb } from '../../engine/math3d.js';
@@ -315,12 +317,6 @@ export function rock(L, p) {
 // ---- snow piles: height maps that start at zero on their rim, so they sink into the snowfield instead of sitting
 // on it like eggs. WorldView then drapes them onto the terrain (DRAPE), so on a slope every edge still meets the
 // ground. hf(x, z) is the height above the ground in local metres (0 or less outside the pile).
-const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-function vnoise(x, z) {
-  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
-  const a = hash2(xi, zi), b = hash2(xi + 1, zi), c = hash2(xi, zi + 1), d = hash2(xi + 1, zi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
 export function mound(g, hw, hd, hf, o = {}) {
   const cell = o.cell || 0.3, nx = Math.max(2, Math.ceil((hw * 2) / cell)), nz = Math.max(2, Math.ceil((hd * 2) / cell));
   const snow = hexToRgb(o.col || C.snow), shade = hexToRgb(C.snowShade), warm = hexToRgb(C.snowWarm);
@@ -348,40 +344,11 @@ export function mound(g, hw, hd, hf, o = {}) {
 }
 const smooth01 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
-// Plowed snowbank along a path: a long ridge of chunky, shovelled clumps.
-export function bank(L, p) {
-  const s = p.s || 1, v = p.v || 0, len = 2.3 * s, wid = 1.0 * s, H = 0.72 * s, seed = v * 7.3 + (p.x || 0) * 0.13;
-  mound(L.main, len + 0.2, wid + 0.25, (x, z) => {
-    const along = smooth01((len - Math.abs(x)) / (0.9 * s)), across = Math.max(0, 1 - (z / wid) ** 2);
-    if (along <= 0 || across <= 0) return 0;
-    const clumps = 0.72 + 0.4 * vnoise(x * 1.4 + seed, z * 1.4) + 0.14 * vnoise(x * 4 + seed, z * 4);
-    return H * along * across ** 0.8 * clumps;
-  }, { hMax: H, cell: 0.36 });
-}
-// Wind drift banked against a wall (local +z is the wall): steep and tall where it meets the wall, a long gentle
-// tail away from it, tapering at the ends, with faint wind ripples.
-export function drift(L, p) {
-  const s = p.s || 1, len = 3.1 * s, H = 1.05, seed = (p.x || 0) * 0.21 + (p.z || 0) * 0.17, wall = p.wall ?? 0.9;
-  mound(L.main, len + 0.3, 2.0, (x, z) => {
-    if (z > wall - 0.05) return 0; // cut off at the wall (it would poke into a room you can walk into)
-    const along = smooth01((len - Math.abs(x) + vnoise(x * 0.6 + seed, 3) * 0.8) / 1.6);
-    const t = (z + 1.9) / 2.6; // 0 at the far edge of the tail, 1 against the wall
-    if (along <= 0 || t <= 0) return 0;
-    const prof = t >= 1 ? 1 : Math.pow(smooth01(t), 1.6);
-    const ripples = 1 + 0.06 * Math.sin(x * 2.6 + z * 0.8 + seed) * (1 - prof);
-    return H * along * prof * ripples * (0.85 + 0.25 * vnoise(x * 0.9 + seed, z * 0.9));
-  }, { hMax: H, cell: 0.32 });
-}
-// A soft mound of snow out in the open, blown into a gentle tail on its downwind side.
-export function lump(L, p) {
-  const s = p.s || 1, v = p.v || 0, a = 1.5 * s, b = 1.2 * s, H = (0.36 + v * 0.06) * s, seed = (p.x || 0) * 0.3;
-  mound(L.main, a * 1.25, b * 2.1, (x, z) => {
-    const bz = z < 0 ? b * 1.9 : b; // the tail
-    let h = H * Math.exp(-((x / a) ** 2 + (z / bz) ** 2) * 2.2) * (0.88 + 0.24 * vnoise(x * 1.2 + seed, z * 1.2));
-    if (v === 2) h += H * 0.6 * Math.exp(-(((x - 0.7 * s) / (0.6 * s)) ** 2 + ((z - 0.3 * s) / (0.5 * s)) ** 2) * 2.2);
-    return h - 0.015;
-  }, { hMax: H, cell: 0.3 });
-}
+// The shapes of banks, drifts and lumps are in shared/world/mounds.js: they're solid ground too.
+const heap = (L, p, cell) => { const m = MOUND[p.type](p); mound(L.main, m.hw, m.hd, m.hf, { hMax: m.H, cell }); };
+export function bank(L, p) { heap(L, p, 0.36); }
+export function drift(L, p) { heap(L, p, 0.32); }
+export function lump(L, p) { heap(L, p, 0.3); }
 // An old Snow Mole burrow (v0.29): a ring of dug-out snow round a dark hole, clods about it, and on some of them a
 // little twig signpost or a lost sock. Only the plain heaps move; these are just where the moles have been.
 export function burrow(L, p) {
@@ -1314,5 +1281,6 @@ export const BUILDERS = {
   belfry, rockPillar, plinth, mesa, plateau, spring, geyser, lakeLantern,
   stables, hay, oven, // the Stables and Cupid's oven (stables.js)
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, yetiPrint, caveMouth,
+  hbPillar, hbRock, hbCandle, hbPlank, hbBridge, hbFlag, hbTent, hbCrates, hbBell, hbPicnic, hbVent, hbMouth, // Mount Humbug (humbug.js)
   igloo, confiscated, iceBoat, raceFlag, feast, whooshHole,
 };

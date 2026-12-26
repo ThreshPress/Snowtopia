@@ -9,7 +9,6 @@ import { CameraRig, CAM_DIST } from './CameraRig.js';
 import { buildPresent, buildPickupRing, buildPet } from '../assets/procedural/items.js';
 import { buildPiece, buildCracks } from '../assets/procedural/props.js';
 import { SMART, planSteps, planBridge, planBouncer, planFort, smartKey, legCollider } from '../../../shared/sim/smart.js';
-import { SkyGifts } from './SkyGifts.js';
 import { castBuild, placeNear, pieceCollider, pieceKey, BUILD_REACH } from '../../../shared/sim/build.js';
 import { newMover, moveCharacter } from '../../../shared/world/physics.js';
 import { ANIM, FLAG, CLIENT_SEND_RATE, DAY_LENGTH, CHARGE_TIME, TEAMS, TRUCE_RADIUS, WORLD_HALF, STAMINA, BLOCK, HEAVY, THAW } from '../../../shared/constants.js';
@@ -34,6 +33,7 @@ import { buildChunk } from '../assets/procedural/hollow.js';
 import { Guide } from './Guide.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 // where to aim at someone: lower when they're crouching
+const sp1 = (m) => Math.hypot(m.vx, m.vz);
 const aimY = (p, k = 0.95) => p.anim === ANIM.under ? p.y + 0.3 : p.y + (p.flags & FLAG.crouch ? k * 0.6 : k);
 import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
 import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
@@ -46,6 +46,9 @@ import { BOT_LINES } from '../../../shared/content/quests.js';
 import { ballistic, clamp, wrapAngle } from '../../../shared/math.js';
 import { getLayout, clampArena } from '../../../shared/world/layout.js';
 import { FEAST } from '../../../shared/world/palace.js';
+import { PeakView } from './PeakView.js';
+import { NORTH } from '../../../shared/constants.js';
+import { inCave } from '../../../shared/world/caverns.js';
 import { WHOOSH_Y } from '../../../shared/world/whoosh.js';
 import { PalaceFlight } from './PalaceFlight.js';
 const AT_PARTY = new Set(['santa', 'mrsclaus', 'bjorn', 'grumbleton', 'thunderpaw']);
@@ -81,8 +84,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.delivery = new DeliveryView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.skyGifts = new SkyGifts(this);
-    this.home = new HomeView(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.delivery = new DeliveryView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.peak = new PeakView(this); this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
 
@@ -659,6 +661,7 @@ export class Game {
     const c = this.L.collectibles.find((q) => q.id === m.id);
     if (c) { this.effects.sparkle(c.x, c.y, c.z, c.kind === 'calf' ? [1, 1, 1] : [1, 0.85, 0.3], 34, 1.4); this.audio.play(c.kind === 'calf' ? 'jingle' : 'collect', { pos: [c.x, c.y, c.z] }); }
     if (c && c.kind === 'snowflake') { const n = this.L.collectibles.filter((q) => q.kind === 'snowflake' && this.profile.data.collected.includes(q.id)).length; this.explore.smallFind(n + ' / 20', c.x, c.y, c.z); }
+    if (c && c.kind === 'humbug') { const n = this.L.sweets.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Giant humbug! ' + n + ' / ' + this.L.sweets.length, c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.95, 0.85], [0.45, 0.3, 0.62], [0.6, 0.95, 0.85]], 20, 6, 0.15, 0.9); }
     if (c && c.kind === 'sky') { const n = this.L.sky.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Sky-high! ' + n + ' / 10', c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.85, 0.35], [1, 1, 1], [1, 0.4, 0.5]], 22, 7, 0.16, 0.9); this.audio.play('chest', { pos: [c.x, c.y, c.z] }); }
     if (m.id.startsWith && m.id.startsWith('c:')) { const ch = this.L.chests.find((q) => 'c:' + q.id === m.id); if (ch) this.explore.smallFind('New treasure spot!', ch.x, ch.y + 0.6, ch.z); }
   }
@@ -713,11 +716,13 @@ export class Game {
   get aloft() { return this.sky.on || this.delivery.on; } // (up in the air with reindeer, one way or the other)
   // down the Whoosh, the penguins' underground (v0.37)
   on_whoosh(m) { this.whoosh.on_whoosh(m); }
+  on_peak(m) { this.peak.on_peak(m); }
   // out on the Fjord Run or up in the sky with Pip: something else is doing the driving
   get rails() { return this.harbour.race ? this.harbour : this.sky.on ? this.sky : this.whoosh.on ? this.whoosh : this.delivery.on ? this.delivery : null; }
   on_bsay(m) { this.delve.on_bsay(m); }
   // where something is on the map: someone up in a delve shows at its door
   mapXZ(x, y, z) {
+    if (inCave(y)) return [x, z]; // (the Blue Halls really are under the mountain, right where you are)
     if (y > POCKET_MIN_Y) { const at = delveAt(x, y, z); if (at) { const d = this.L.delves[at.D.id].door; return [d.x, d.z]; } }
     return [x, z];
   }
@@ -899,7 +904,7 @@ export class Game {
     const calfQuest = this.quests.reindeer && !this.quests.reindeer.done;
     for (const c of this.L.collectibles) {
       let vis = this.mode.id === 'freeRoam';
-      if (c.kind === 'snowflake' || c.kind === 'sky') vis = vis && !col.has(c.id);
+      if (c.kind === 'snowflake' || c.kind === 'sky' || c.kind === 'humbug') vis = vis && !col.has(c.id);
       if (c.kind === 'shard') vis = vis && !this.shards.has(c.id);
       if (c.kind === 'calf') vis = vis && calfQuest && !col.has(c.id);
       this.world_view.setCollectibleVisible(c.id, vis);
@@ -926,9 +931,9 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt); this.flight.update(dt);
-    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt);
+    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt); this.peak.update(dt);
     this.home.update(dt);
-    this.skyGifts.update(dt); this.skyGifts.glow(this.now); this.batch.update(this.ents);
+    this.batch.update(this.ents);
     this.guide.update(dt); this.hints.update(dt);
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
@@ -964,9 +969,11 @@ export class Game {
     // (out on the lighthouse's gallery the last of the light comes from high up, so shadows fall right under whoever's
     // flying over; the sunset stays where it is in the sky)
     if (this.delve && this.delve.pocket && this.delve.outdoors()) this.env.sunDir = [0.2, 0.96, 0.196];
+    // high up on Mount Humbug the haze drops away below you, and you can see all the way home (v0.43)
+    { const y = this.cam.pos[1], k = y < POCKET_MIN_Y ? clamp((y - 62) / 48, 0, 1) : 0; this.env.fogDensity *= 1 - 0.62 * k; this.peak.far = k; }
     pickLights(this.L, this.env, this.cam, this.now);
     if (this.sky.on) this.sky.glow(this.env.lights); if (this.delivery.on) this.delivery.glow(this.env.lights);
-    if (this.whoosh.on) this.whoosh.env(this.env);
+    if (this.whoosh.on) this.whoosh.env(this.env); else if (this.peak.inside) this.peak.env(this.env);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];
     const me = this.me;
     if (me && me.m) {
@@ -1159,7 +1166,8 @@ export class Game {
   toggleBuild() {
     const me = this.me;
     if (me.building) { this.cancelBuild(); return; }
-    if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(at && at.D.id === 'palace' ? 'No building in here: Jack\'s only just polished the floor!' : at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
+    if (me.m.y < POCKET_MIN_Y && me.m.z < -158) { this.ui.toast('Too windy up here for building: this one\'s for climbing!', 'bad', 'windy'); this.audio.play('gust', { vol: 0.5 }); return; }
+    if (me.m.y > POCKET_MIN_Y) { const at = delveAt(me.m.x, me.m.y, me.m.z); this.ui.toast(inCave(me.m.y) ? 'No building in here: this one\'s for climbing!' : at && at.D.id === 'palace' ? 'No building in here: Jack\'s only just polished the floor!' : at && at.D.id === 'hollow' ? 'No building in here: this is Thunderpaw\'s cave!' : 'No building down here: this is Santa\'s machine floor!', 'tip'); this.audio.play('nope'); return; }
     me.m.sled = false;
     const piece = this.mode.teams ? (BATTLE_MENU.includes(this.lastPiece) ? this.lastPiece : 'wall') : this.lastPiece || 'steps'; me.building = { piece, blocks: BLOCK_MENU.includes(piece), rot: 0, ghost: null, key: null, pending: new Map(), repeatT: 0, plan: null };
     this.audio.play('click');
@@ -1420,7 +1428,7 @@ export class Game {
     if (me.blocking) { me.stamina = Math.max(0, me.stamina - STAMINA.blockHold * dt); me.charge = 0; me.queued = 0; me.tapDelay = 0; }
     else if (nowS0 - me.staminaT > STAMINA.delay) me.stamina = Math.min(STAMINA.max, me.stamina + STAMINA.regen * dt);
     if (me.blocking && !wasBlocking) { this.audio.play('step', { vol: 0.4, pitch: 0.7 }); this.ui.toast(this.ui.isTouch ? 'Blocking! Snowballs from the front barely chill you. Block right as one arrives for a Perfect Block' : 'Blocking (hold F). Block right as a snowball arrives for a Perfect Block', 'tip', 'tipBlock'); }
-    const mods = { speed: ch.speed * (me.flags & FLAG.carrying ? 0.86 : 1), jump: ch.jump, iceGrip: ch.iceGrip, slowed: me.eff.slow > 0 || !!(me.flags & FLAG.slowed), mult: (me.eff.candy > 0 ? 1.4 : 1) * (me.blocking ? BLOCK.speed : 1), impulse: me.knock };
+    const mods = { speed: ch.speed * (me.flags & FLAG.carrying ? 0.86 : 1), jump: ch.jump, iceGrip: ch.iceGrip, slowed: me.eff.slow > 0 || !!(me.flags & FLAG.slowed), mult: (me.eff.candy > 0 ? 1.4 : 1) * (me.blocking ? BLOCK.speed : 1), impulse: me.knock, glider: this.peak.canGlide && !me.building && !(me.flags & FLAG.carrying) };
     me.knock = null;
     if (me.slideT > 0) {
       me.slideT -= dt;
@@ -1442,7 +1450,7 @@ export class Game {
       const sl0 = m.slideT, wantSlide = (P.has('slide') || this.wantSlide) && !me.frozen;
       this.wantSlide = false;
       if (wantSlide && m.grounded && Math.hypot(m.vx, m.vz) < 3.2) { const sp0 = Math.hypot(m.vx, m.vz); const ux = sp0 > 0.3 ? m.vx / sp0 : Math.sin(me.yaw), uz = sp0 > 0.3 ? m.vz / sp0 : Math.cos(me.yaw); m.vx = ux * 6.5; m.vz = uz * 6.5; }
-      const jumpsBefore = m.jumps, roll = this.wantRoll && !me.frozen ? this.wantRoll : null, roll0 = m.rollT;
+      this.wingWas = m.glide; const jumpsBefore = m.jumps, roll = this.wantRoll && !me.frozen ? this.wantRoll : null, roll0 = m.rollT;
       this.wantRoll = null;
       moveCharacter(m, { mx, mz, sprint: inp.sprint && !me.building, jump, slide: wantSlide, roll, crouch }, dt, this.world, mods);
       if (m.rollT > roll0 + 0.2) { this.dodgeStart(); this.effects.puff(m.x, m.y, m.z, 0.6, 10); this.audio.play('jump2', { vol: 0.35, pitch: 0.8 }); }
@@ -1452,7 +1460,7 @@ export class Game {
       if (jump && m.jumps === 2 && jumpsBefore === 1) me.view.flip();
       if (this.mode.arena) clampArena(this.L.arena, m);
       // the edge of the world: the land goes on, but the drifts past the tree line are too deep to wade through
-      const lim = WORLD_HALF - 1.3, push = (Math.abs(m.x) > lim && m.x * mx > 0) || (Math.abs(m.z) > lim && m.z * mz > 0);
+      const lim = WORLD_HALF - 1.3, push = (Math.abs(m.x) > lim && m.x * mx > 0) || (m.z > lim && mz > 0) || (m.z < NORTH + 1.3 && mz < 0);
       this.edgeT = push && Math.hypot(mx, mz) > 0.3 ? (this.edgeT || 0) + dt : 0;
       if (this.edgeT > 0.5) {
         this.edgeT = -2;
@@ -1461,7 +1469,10 @@ export class Game {
       }
       if (m.padded) this.explore.onPad(m);
     }
-    if (jump && !me.riding && !racing) this.audio.play(m.jumps === 2 ? 'jump2' : 'jump', { vol: 0.5, char: me.info.char });
+    if (jump && !me.riding && !racing && !m.glide && !this.wingWas) this.audio.play(m.jumps === 2 ? 'jump2' : 'jump', { vol: 0.5, char: me.info.char });
+    { // up onto a snow bank: a crunch and a scuff of powder (v0.43: they're solid now, you go over them)
+      const bk = m.grounded && m.y < POCKET_MIN_Y && sp1(m) > 3 ? this.world.T.moundAt(m.x, m.z) : 0; if (bk > 0.26 && !this.onBank) { this.onBank = true; this.audio.play('crunch', { vol: 0.5, pitch: 0.85 }); this.effects.puff(m.x, m.y, m.z, 0.5, m.sled ? 22 : 11); } else if (bk < 0.08) this.onBank = false;
+    }
     if (m.landed > 0.25) { this.audio.play('land', { vol: m.landed }); this.effects.puff(m.x, m.y, m.z, 0.4 + m.landed * 0.5, 8); if (m.landed > 0.7) this.rig.shake(0.2, 0.15); }
     // bumping trees knocks snow off them
     if (m.bump && m.bump.v > 3 && m.bump.c.t === 'c' && m.bump.c.r < 1 && m.bump.c.y1 - m.bump.c.y0 > 4) {
@@ -1488,7 +1499,7 @@ export class Game {
     // anim
     let anim = ANIM.idle;
     if (me.frozen) anim = ANIM.frozen;
-    else if (me.zip) anim = ANIM.zip;
+    else if (me.zip || m.glide) anim = ANIM.zip;
     else if (racing) anim = rails !== this.sky && rails !== this.delivery && me.info.char === 'waddles' ? (sp > 2 ? ANIM.slide : ANIM.idle) : ANIM.sled; // (penguins go on their bellies)
     else if (me.riding || m.sled) anim = ANIM.sled;
     else if (m.rollT > 0) anim = ANIM.roll;
@@ -1499,7 +1510,7 @@ export class Game {
     else if (sp > 7.5) anim = ANIM.run;
     else if (sp > 0.5) anim = ANIM.walk;
     me.anim = anim;
-    let flags = (me.blocking ? FLAG.block : 0) | ((this.side || 1) < 0 ? FLAG.left : 0) | (this.lean > 0.5 ? FLAG.lean : 0) | (m.grounded ? FLAG.grounded : 0) | (inp.run && !m.crouch ? FLAG.sprint : 0) | (me.charge > 0 ? FLAG.charging : 0) | (me.building ? FLAG.build : 0) | (this.rig.fp ? FLAG.fp : 0) | (m.crouch && !me.riding ? FLAG.crouch : 0);
+    let flags = (m.glide ? FLAG.wing : 0) | (me.blocking ? FLAG.block : 0) | ((this.side || 1) < 0 ? FLAG.left : 0) | (this.lean > 0.5 ? FLAG.lean : 0) | (m.grounded ? FLAG.grounded : 0) | (inp.run && !m.crouch ? FLAG.sprint : 0) | (me.charge > 0 ? FLAG.charging : 0) | (me.building ? FLAG.build : 0) | (this.rig.fp ? FLAG.fp : 0) | (m.crouch && !me.riding ? FLAG.crouch : 0);
     me.flagsOut = flags;
     // combat
     this.computeAim();
@@ -1913,7 +1924,7 @@ export class Game {
     this.things.prompts(opts, m);
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
-    this.whoosh.prompts(opts, m); this.skyGifts.prompts(opts);
+    this.whoosh.prompts(opts, m); this.peak.prompts(opts, m);
     this.herd.prompts(opts, m); this.delivery.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
@@ -1947,7 +1958,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.delivery.dispose(); this.home.dispose(); this.skyGifts.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.peak.dispose(); this.delivery.dispose(); this.home.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

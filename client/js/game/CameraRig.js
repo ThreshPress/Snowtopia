@@ -25,6 +25,9 @@ export class CameraRig {
   }
   shake(a, t = 0.25) { this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, t); }
   update(dt, p, height, speed, opts = {}) {
+    // (over snow banks and up steps the view glides rather than jolting: v0.43. A real drop or a teleport it follows at once)
+    if (this.ey === undefined || Math.abs(p[1] - this.ey) > 1.6 || opts.scope) this.ey = p[1]; else this.ey += (p[1] - this.ey) * (1 - Math.exp(-dt * (opts.grounded === false ? 30 : 15)));
+    p = [p[0], this.ey, p[2]];
     const cy = Math.cos(this.pitch), sy = Math.sin(this.pitch);
     const f = [Math.sin(this.yaw) * cy, sy, Math.cos(this.yaw) * cy];
     const right = [-Math.cos(this.yaw), 0, Math.sin(this.yaw)];
@@ -57,7 +60,7 @@ export class CameraRig {
       const d = clamp(r.t - 0.3, 0.6, want);
       this.curDist = d < this.curDist ? d : this.curDist + (d - this.curDist) * Math.min(1, dt * 4);
       px = pivot[0] - f[0] * this.curDist; py = pivot[1] - f[1] * this.curDist; pz = pivot[2] - f[2] * this.curDist;
-      const ground = this.world.T.heightAt(px, pz) + 0.35;
+      const ground = this.world.land(px, pz, py) + 0.35;
       if (py < ground) py = ground;
       if (opts.ceil !== undefined && py > opts.ceil - 0.22) py = opts.ceil - 0.22;
       // and never right up against a wall at the side (the edge of the view would see through it)

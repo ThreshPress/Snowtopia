@@ -2,6 +2,9 @@
 // Produces plain data used by: renderer (visuals), physics (colliders), server
 // (loot, quests, bots). Deterministic: identical on every machine.
 import { SKY, STACK_R } from './skygifts.js';
+import { HUMBUG, SUMMIT, CAMPS, CLIMB, climbSpot, onHumbug, BLOW, CANDLES, SWEETS, SLOT, canyonDist, glacierK } from './humbug.js';
+import { CAVE_UP, CAVE_CHESTS, CAVE_SWEETS, INSIDE, MOUTHS, getCave } from './caverns.js';
+import { moundsOf } from './mounds.js';
 import { HOLES } from './whoosh.js';
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
@@ -232,6 +235,15 @@ export const COLLIDE = {
   plateau(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 2, p.top)); },
   // a candy-striped springboard: land on it to bounce; jump just as you land to bounce higher each time
   spring(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + 0.35, { spring: { base: p.base, max: p.max } })); },
+  // Mount Humbug (v0.43): pillars, boulders and planks to climb by (p.h: how tall; a plank's p.y is its top)
+  hbPillar(p, col) { col.push(circle(p.x, p.z, p.r, p.y - p.base, p.y + p.h)); },
+  hbRock(p, col) { col.push(circle(p.x, p.z, p.r, p.y - p.base, p.y + p.h)); },
+  hbCandle(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 2, p.y + p.h)); },
+  hbPlank(p, col) { col.push(box(p.x, p.z, p.w, p.d, p.y - 0.34, p.y, p.rot)); },
+  hbBridge(p, col) { col.push(ramp(p.x, p.z, p.w, p.len, Math.min(p.a, p.b) - 1.3, p.a, p.b, p.rot)); },
+  hbTent(p, col) { col.push(circle(p.x, p.z, 1.05, p.y - 1, p.y + 1.5)); },
+  hbMouth(p, col) { for (const s of [-1, 1]) { const [x, z] = off(p, s * 2.55, 0.1); col.push(circle(x, z, 0.8, p.y - 2, p.y + 4.4)); } },
+  hbBell(p, col) { for (const s of [-1, 1]) { const [x, z] = off(p, s * 1.35, 0); col.push(circle(x, z, 0.22, p.y - 1, p.y + 3.4)); } },
   // an erupting snow geyser: a little hop between eruptions, a big launch to its landing spot while it erupts
   geyser(p, col) { col.push(circle(p.x, p.z, p.r, p.y - 1, p.y + 0.16, { pad: { up: p.up, tx: p.tx, tz: p.tz, t: p.t, cyc: p.cyc, hop: 8 } })); },
   lakeLantern(p, col) { col.push(circle(p.x, p.z, 0.25, p.y - 1, p.y + 2.2)); },
@@ -915,6 +927,59 @@ function buildLayout() {
     }
   }
 
+  // ===== the high country (v0.43): north of Snowcap Summit. Placed last, without the random stream, so nothing in the
+  // village has moved. What it's for and where is in humbug.js (the mountain) and caverns.js (the halls inside it). =====
+  const lifts = [], sweets = [];
+  {
+    const at = (x, z) => T.heightAt(x, z), H2 = rng(WORLD_SEED + 4343);
+    // a line of little flags over the pass from Snowcap Summit, down to Base Camp and on to the foot of the road
+    add('sign', -10.5, -140.5, { text: 'Mount Humbug \u2191', v: 6, rot: Math.PI * 0.08 });
+    for (const [x, z] of [[-9, -147], [-13, -155.5], [-11.5, -164], [-15.5, -171.5], [-13.4, -186], [-12.2, -193]]) add('hbFlag', x, z, { rot: 0.6 });
+    const camp = CAMPS[0]; add('hbTent', camp.x - 6.4, camp.z - 2.6, { rot: 1.1, v: 0 }); add('hbTent', camp.x - 4.6, camp.z + 3.4, { rot: 2.1, v: 1 }); add('campfire', camp.x - 1.8, camp.z + 0.4, { station: true }); add('hbCrates', camp.x + 3.0, camp.z + 2.8, { rot: 0.5, v: 0 });
+    // camps on the mountain: a tent against the cliff, crates, a flag you can see from the last one
+    CAMPS.slice(1).forEach((c, i) => { const w = i === 1 ? -3.4 : -2.2, [x, z] = onHumbug(c.a + (i === 1 ? -7 : 6), w), [fx, fz] = onHumbug(c.a - 4, 2.2), [bx, bz] = onHumbug(c.a - 6, -1.6), rot = (c.a * Math.PI) / 180; add('hbTent', x, z, { rot, v: i + 2 }); add('hbFlag', fx, fz, { rot, big: 1 }); add('hbCrates', bx, bz, { rot: rot + 0.3, v: i + 1 }); });
+    // the climb itself
+    const crumbs = [], slabs = [];
+    for (const c of CLIMB) {
+      const [x, z] = climbSpot(c), rot = (c.a * Math.PI) / 180, y = at(x, z), base = y + 1 - Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => at(x + Math.sin(k * 0.785) * ((c.r || 1.45) + 0.9), z + Math.cos(k * 0.785) * ((c.r || 1.45) + 0.9)))); // (down into the ground on every side)
+      if (c.t === 'pillar') add('hbPillar', x, z, { base, r: c.r, h: c.y - y, rot, v: Math.round(c.a) % 7 });
+      else if (c.t === 'rock') add('hbRock', x, z, { base, r: c.r, h: c.y - y, rot, v: Math.round(c.a) % 7 });
+      else if (c.t === 'ledge') add('hbRock', x, z, { base, r: 1.45, h: c.y - y, rot, v: Math.round(c.a) % 7 });
+      else if (c.t === 'plank') add('hbPlank', x, z, { y: c.y, w: c.w, d: c.d, rot, v: Math.round(c.a) % 5 });
+      else if (c.t === 'crumb') { const q = box(x, z, c.w, c.d, c.y - 0.7, c.y, rot, { crumb: crumbs.length + 1 }); crumbs.push(q); colliders.push(q); }
+      else if (c.t === 'slab') { const q = circle(x, z, c.r, c.y - 0.9, c.y, { bob: c.bob, bobY: c.y, ice: 0 }); slabs.push(q); colliders.push(q); }
+    }
+    { const [x, z] = onHumbug(BLOW.a), [tx, tz] = onHumbug(BLOW.to), y = at(x, z), up = (BLOW.ty - y + 0.4 + 13 * BLOW.t * BLOW.t) / BLOW.t; add('geyser', x, z, { r: 1.0, y, tx, tz, t: BLOW.t, up, cyc: BLOW.cyc, id: 'blowhole' }); }
+    // the top of the world
+    const sy = at(SUMMIT.x, SUMMIT.z); add('hbBell', SUMMIT.bell[0], SUMMIT.bell[1], { rot: 0.25 }); add('telescope', SUMMIT.x + 3.6, SUMMIT.z + 3.4, { rot: Math.PI, look: 0, pitch: -0.3 }); add('hbFlag', SUMMIT.x - 4.6, SUMMIT.z + 1.2, { rot: 0.2, big: 2 }); add('hbPicnic', SUMMIT.x + 0.8, SUMMIT.z + 2.6, { rot: 0.4 });
+    void sy;
+    // the Candlesticks, the canyon's snow bridge, and one over the great crack
+    CANDLES.forEach((c, i) => add('hbCandle', c.x, c.z, { r: c.r, h: HUMBUG.floor + c.h - at(c.x, c.z), v: i, rot: i * 1.3 }));
+    const bridge = (ax, az, bx, bz, w) => { const x = (ax + bx) / 2, z = (az + bz) / 2, rot = Math.atan2(bx - ax, bz - az); add('hbBridge', x, z, { y: at(x, z), w, len: Math.hypot(bx - ax, bz - az), rot, a: at(ax, az) + 0.12, b: at(bx, bz) + 0.12 }); };
+    bridge(-59.4, -207.1, -76.2, -218.7, 2.9); bridge(-78.8, SLOT.z + 4.6, -80.1, SLOT.z - 8.4, 2.6);
+    // the two doors of the Blue Halls
+    for (const k in MOUTHS) { const M = MOUTHS[k], y = at(M.out[0], M.out[1]); add('hbMouth', M.at[0], M.at[1], { y, rot: M.yaw, id: 'mouth_' + k, name: M.name }); }
+    // warm air to ride up on, once you've something to ride it with
+    for (const [x, z, top] of [[-36, -186, 124], [56, -184, 96]]) { add('hbVent', x, z, { r: 1.5 }); lifts.push({ x, z, r: 5.5, y0: at(x, z), y1: top }); }
+    // a few old pines and boulders in the valley: it's wide open up here, and it should feel like it
+    const free = (x, z, d) => !props.some((q) => q.z < -140 && Math.hypot(q.x - x, q.z - z) < d) && canyonDist(x, z) > 9 && glacierK(x, z) < 0.05 && Math.hypot(x - HUMBUG.x, z - HUMBUG.z) > 69 && Math.abs(x + 12) > 7;
+    for (let i = 0, n = 0; i < 260 && n < 34; i++) { const x = H2.range(-104, 104), z = H2.range(-200, -158) - (Math.abs(x) > 72 ? H2.range(0, 96) : 0); if (z < -308 || !free(x, z, 7) || T.normalAt(x, z)[1] < 0.86) { H2(); continue; } n++; if (n % 5 === 0) add('rock', x, z, { s: 0.9 + H2() * 1.3, rot: H2() * TAU }); else add('pine', x, z, { s: 0.75 + H2() * 0.6, rot: H2() * TAU }); }
+    npcs.push({ id: 'gerald', name: 'Gerald', model: 'penguin', look: 2, x: SUMMIT.x - 0.4, z: SUMMIT.z + 3.9, y: at(SUMMIT.x - 0.4, SUMMIT.z + 3.9), rot: 2.4, tagH: 1.7 });
+    // treasure
+    const C1 = CANDLES[CANDLES.length - 1];
+    chests.push({ id: 'c_candles', x: C1.x, z: C1.z, y: HUMBUG.floor + C1.h, tier: 'gold', climb: 1, rot: -0.9 }, { id: 'c_crack', x: -91, z: SLOT.z + 0.2, y: at(-91, SLOT.z + 0.2), tier: 'gold', rot: -Math.PI / 2 }, { id: 'c_humbug', x: SUMMIT.x + 2.4, z: SUMMIT.z - 3.4, y: at(SUMMIT.x + 2.4, SUMMIT.z - 3.4), tier: 'crystal', rot: 0.2 });
+    for (const c of CAVE_CHESTS) chests.push({ ...c, y: c.y + CAVE_UP });
+    // the giant humbugs
+    for (const q of SWEETS) { const [x, z] = q.a !== undefined ? onHumbug(q.a, q.dr || 0) : [q.x, q.z], y = q.y !== undefined ? q.y : q.dy !== undefined ? HUMBUG.floor + q.dy : at(x, z); sweets.push({ id: q.id, kind: 'humbug', x, z, y: y + 1.15, at: q.at }); }
+    for (const q of CAVE_SWEETS) sweets.push({ id: q.id, kind: 'humbug', x: q.x, z: q.z, y: q.y + 1.15 + CAVE_UP - (q.id === 'hb12' ? 1 : 0), at: q.at });
+    // inside: columns, crystals and slabs (drawn by CaveView)
+    const cave = getCave();
+    for (const q of INSIDE) { const y = q.y + CAVE_UP, b = Math.min(cave.floorAt(q.x, q.z), y - 1); colliders.push(circle(q.x, q.z, q.r, q.t === 'slab' ? y - 0.9 : b - 2, y, q.t === 'slab' ? { bob: q.bob, bobY: y } : {})); }
+  }
+
+  // snow banks, drifts and lumps are ground from here on (v0.43): you go over them
+  T.setMounds(moundsOf(props));
+
   // gate seals exist only in battles
   const arenaColliders = colliders.filter((c) => c.arenaOnly);
   for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].arenaOnly) colliders.splice(i, 1);
@@ -926,7 +991,7 @@ function buildLayout() {
       ...Object.values(DELVES).flatMap(delveInteriors),
     ],
     delves,
-    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves, ...sky], sky, npcs, stations, spawns, arena, bridges, lift, zip, igloo,
+    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves, ...sky, ...sweets], sky, sweets, lifts, npcs, stations, spawns, arena, bridges, lift, zip, igloo,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
     camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),

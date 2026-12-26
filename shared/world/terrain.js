@@ -1,12 +1,14 @@
 // Deterministic terrain shared by renderer, physics, bots and the server.
 // The heightfield is sampled on a grid and interpolated exactly the way the
 // renderer triangulates it, so what you see is exactly what you stand on.
-import { WORLD_HALF } from '../constants.js';
+import { WORLD_HALF, NORTH } from '../constants.js';
 import { fbm, noise2, smoothstep, lerp, polylineDist, segDist, clamp } from '../math.js';
+import { HILL_Z, HUMBUG, highland, highIce, canyonDist, glacierK } from './humbug.js';
 
 export const ICE_Y = -1.0;
 export const GRID_STEP = 2.5;
-export const GRID_N = Math.round((WORLD_HALF * 2) / GRID_STEP) + 1; // 121
+export const GRID_N = Math.round((WORLD_HALF * 2) / GRID_STEP) + 1; // 121 across
+export const GRID_NZ = Math.round((WORLD_HALF - NORTH) / GRID_STEP) + 1; // 193 north to south (row 0 is the northern edge)
 
 export const LAKE = { x: 90, z: 15, rx: 40, rz: 32 };
 export const ISLAND = { x: 101, z: 22, r: 6.5 };
@@ -61,6 +63,11 @@ export const ZONES = [
   { id: 'falls', name: 'Whisperfall Grotto', x: -112, z: -58, r: 16 },
   { id: 'lake', name: 'Aurora Lake', x: 92, z: 15, r: 46 },
   { id: 'mountains', name: 'Snowcap Mountains', x: 0, z: -118, r: 60 },
+  // the high country (v0.43)
+  { id: 'humbug', name: 'Mount Humbug', x: HUMBUG.x, z: HUMBUG.z, r: 60, sub: 'The mountain that says no' },
+  { id: 'glacier', name: 'The Peppermint Glacier', x: -72, z: -246, r: 38, hx: 28, hz: 62 },
+  { id: 'candles', name: 'The Candlesticks', x: 76, z: -218, r: 22 },
+  { id: 'high', name: 'The High Valley', x: 0, z: -245, r: 140, hx: 146, hz: 84, sub: 'North of everything' },
   { id: 'camp', name: 'Bramblebeard Lumber Camp', x: 46, z: -83, r: 13, sub: "Big Bjorn's camp" },
   { id: 'castle', name: 'Glacier Keep', x: 0, z: 95, r: 52 },
   // a long, narrow terrace (a box, not a circle: hx, hz)
@@ -135,7 +142,9 @@ function preCarve(x, z) {
   return h;
 }
 
-export function terrainRaw(x, z) {
+// (north of the old edge the high country takes over, from whatever the old hills would have been)
+export function terrainRaw(x, z) { const h = oldRaw(x, z); return z < HILL_Z ? highland(x, z, h) : h; }
+function oldRaw(x, z) {
   let h = preCarve(x, z);
   const rv = nearestOnPolyline(x, z, RIVER);
   if (rv.d < 7) {
@@ -154,7 +163,7 @@ export function terrainRaw(x, z) {
 // range carry on, with deep drifts and forest just past the edge, then far ranges rising into the haze.
 // Only seen (and hit by stray snowballs); players are kept inside by physics.
 export function edgeDist(x, z) {
-  const dx = Math.max(Math.abs(x) - WORLD_HALF, 0), dz = Math.max(Math.abs(z) - WORLD_HALF, 0);
+  const dx = Math.max(Math.abs(x) - WORLD_HALF, 0), dz = Math.max(z - WORLD_HALF, NORTH - z, 0);
   return Math.hypot(dx, dz);
 }
 // ridged noise with each octave turned, so ridges never line up with the axes
@@ -172,7 +181,8 @@ export function outerHeight(x, z) {
   if (d <= 0) return h;
   // a drift bank right at the edge, a forested bench, then mountains that grow with distance
   const bank = smoothstep(0, 9, d) * 2.2 + smoothstep(0, 45, d) * 5 * (0.75 + 0.25 * fbm(x * 0.03, z * 0.03, 2, 61));
-  const peaks = smoothstep(40, 330, d) * (45 + 160 * ridged(x * 0.0052, z * 0.0052));
+  // (lower straight behind Mount Humbug, so its top stands against the sky from anywhere in the village)
+  const peaks = smoothstep(40, 330, d) * (45 + 160 * ridged(x * 0.0052, z * 0.0052)) * (z < NORTH ? 1 - 0.72 * smoothstep(0.62, 0.2, Math.abs(x - HUMBUG.x) / (130 + NORTH - z + 150)) : 1);
   const out = h + bank + peaks, k = fjordK(x, z);
   if (k <= 0) return out;
   // the fjord north of Glacier Keep: a ragged lip level with the overlook, a sheer face, the sea floor (under
@@ -191,6 +201,7 @@ export function fjordK(x, z) {
 }
 
 export function surfaceRaw(x, z) {
+  if (z < -162) return highIce(x, z) ? 'ice' : 'snow';
   const ld = lakeDist(x, z);
   if (ld < 0.97 && Math.hypot(x - ISLAND.x, z - ISLAND.z) > ISLAND.r * 0.8) return 'ice';
   if (polylineDist(x, z, RIVER) < 2.7) return 'ice';
@@ -200,20 +211,38 @@ export function surfaceRaw(x, z) {
 
 export class Terrain {
   constructor() {
-    const N = GRID_N;
-    this.n = N;
-    this.h = new Float32Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      this.h[j * N + i] = terrainRaw(-WORLD_HALF + i * GRID_STEP, -WORLD_HALF + j * GRID_STEP);
+    const N = GRID_N, M = GRID_NZ;
+    this.n = N; this.nz = M;
+    this.h = new Float32Array(N * M);
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      this.h[j * N + i] = terrainRaw(-WORLD_HALF + i * GRID_STEP, NORTH + j * GRID_STEP);
+    }
+    this.mounds = null;
+  }
+  // Snow banks, drifts and lumps (v0.43) are part of the ground: the layout hands them over once everything's placed,
+  // and from then on whatever asks how high the ground is, a boot, a sled, a snowball or a bot, goes over them. Each is
+  // { x, z, cos, sin, hw, hd, hf }: hf(lx, lz) is its height above the bare ground, the same sum its model is made from.
+  setMounds(list) {
+    const C = 6, G = new Map(); this.mounds = G;
+    for (const m of list) {
+      const r = Math.hypot(m.hw, m.hd);
+      for (let j = Math.floor((m.z - r) / C); j <= Math.floor((m.z + r) / C); j++) for (let i = Math.floor((m.x - r) / C); i <= Math.floor((m.x + r) / C); i++) { const k = (j + 512) * 1024 + i + 512, a = G.get(k); if (a) a.push(m); else G.set(k, [m]); }
     }
   }
+  moundAt(x, z) {
+    const a = this.mounds && this.mounds.get((Math.floor(z / 6) + 512) * 1024 + Math.floor(x / 6) + 512); if (!a) return 0;
+    let best = 0;
+    for (const m of a) { const dx = x - m.x, dz = z - m.z, lx = dx * m.cos - dz * m.sin; if (lx > m.hw || lx < -m.hw) continue; const lz = dx * m.sin + dz * m.cos; if (lz > m.hd || lz < -m.hd) continue; const h = m.hf(lx, lz); if (h > best) best = h; }
+    return best;
+  }
+  heightAt(x, z) { return this.mounds ? this.bareAt(x, z) + this.moundAt(x, z) : this.bareAt(x, z); }
   // Triangle-exact interpolation matching renderer triangulation:
   // cell split from (i+1,j) to (i,j+1).
-  heightAt(x, z) {
-    if (x < -WORLD_HALF || x > WORLD_HALF || z < -WORLD_HALF || z > WORLD_HALF) return outerHeight(x, z);
+  bareAt(x, z) {
+    if (x < -WORLD_HALF || x > WORLD_HALF || z < NORTH || z > WORLD_HALF) return outerHeight(x, z);
     const N = this.n;
     const gx = clamp((x + WORLD_HALF) / GRID_STEP, 0, N - 1.0001);
-    const gz = clamp((z + WORLD_HALF) / GRID_STEP, 0, N - 1.0001);
+    const gz = clamp((z - NORTH) / GRID_STEP, 0, this.nz - 1.0001);
     const i = Math.floor(gx), j = Math.floor(gz);
     const fx = gx - i, fz = gz - j;
     const h = this.h;
@@ -241,4 +270,4 @@ export class Terrain {
 
 let shared = null;
 export function getTerrain() { return shared || (shared = new Terrain()); }
-export { segDist };
+export { segDist, canyonDist, glacierK };

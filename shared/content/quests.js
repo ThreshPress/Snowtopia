@@ -216,6 +216,23 @@ export const QUESTS = {
       'Here. Official Whoosh crew. There are only two of these caps in the world, and I\'m wearing the other one.'],
     reward: { xp: 600, coins: 160, cosmetic: 'hat_station' }, unlock: 'whoosh_crew',
   },
+  // ---------- Mount Humbug (v0.43): the mountain that says no (shared/world/humbug.js) ----------
+  humbug: {
+    id: 'humbug', name: 'The Mountain That Says No', giver: 'bjorn', requires: 'footprints',
+    intro: ['You see the stripy one? Behind Snowcap? That\'s Mount Humbug. I\'ve climbed EVERYTHING in the North. I even climbed Maple once. But that one says NO.',
+      'Planks break. Ledges crumble. Pillars look at my boots and SIGH. It wants somebody lighter than me. That\'s everybody!',
+      'There\'s a bell on the very top. Ring it, and I\'ll hear it all the way down here. The penguins sent an expedition up years ago. Follow their flags over the pass. And if you meet a Gerald, tell him lunch is ready.'],
+    steps: [
+      { type: 'peak', id: 'base', count: 1, text: 'Go over the pass behind Snowcap Summit and find Base Camp', nag: ['Take the chairlift up to Snowcap Summit, then keep going north, past the campfire. Follow the little flags!'] },
+      { type: 'peak', id: 'c2', count: 1, text: 'Climb Mount Humbug as far as Camp Two', nag: ['Two ways up, they say. Round the outside, or in through the blue ice and up the middle. The mountain doesn\'t like either.'] },
+      { type: 'peak', id: 'top', count: 1, text: 'Climb to the very top of Mount Humbug and ring the bell', nag: ['Not to the top yet? Keep your nerve and don\'t look at your boots. I\'ve got my good ear pointed at that mountain.'] },
+      { type: 'talk', npc: 'bjorn', text: 'Tell Big Bjorn you did it, back at the lumber camp' },
+    ],
+    outro: ['DONG! I HEARD it! The WHOLE CAMP heard it! Maple stood up! She NEVER stands up!',
+      'Thirty years that mountain\'s said no to me. And it said yes to you. TIMBERRR-RIFIC!',
+      'Here, my good climbing rope. I knitted it into a scarf, so you\'ll never be without it. And how\'s Gerald? ..."Fine"? Ha! That\'s Gerald.'],
+    reward: { xp: 700, coins: 200, cosmetic: 'scarf_rope' },
+  },
   // ---------- the Big Delivery (v0.40): a different round every night (shared/world/delivery.js) ----------
   santarun: {
     id: 'santarun', name: 'The Big Delivery', giver: 'santa', requires: 'welcome',
@@ -311,6 +328,8 @@ export const NPC_CHATTER = {
   ],
   crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
   // the mountain (v0.24)
+  // still up there, with his sandwiches (v0.43)
+  gerald: ['Oh. Hello. Gerald. I\'m with the expedition. I AM the expedition, really.', 'The view? It\'s fine.', 'I came up for a bit of peace and quiet. Then somebody put a BELL up here.', 'Sandwich? They\'re only a few years old. They keep, up here.', 'The others gave up at Camp Three. Said it couldn\'t be done. I didn\'t like to say anything.', 'If you\'re going down, jump. If you\'ve got a wing. ...You HAVE got the wing? Do check.'],
   bjorn: ['TIMBERRR-RIFIC!', 'I once out-snored a blizzard. True story. Ask Maple.', 'Yodel-ay-ee-HOOOO! (Snow slides off every tree in the camp.)', 'Maple pulls my log sled. Strongest moose in the North, and the gentlest. She knitted that scarf herself. Well. I knitted it. She chose the colour.', 'The chickadees in my beard? Family. They pay rent in songs.'],
   bjorn_gorge: ['Freeze those pesky Frost Imps across the gap, and I\'ll fell this old pine for a bridge!', 'Stand back when I yell TIMBER. I mean it. TIMBERRR!', 'Thirty years I\'ve waited for this. Go on, I\'m right behind you!'],
   bjorn_spring: ['He\'s REAL! I KNEW it! Thirty years, and he\'s real!', 'Look at him in that hot spring. Happy as a moose in a mud puddle.', 'Arm-wrestle? Me and HIM? ...Tonight. At the camp. You\'re all invited.'],

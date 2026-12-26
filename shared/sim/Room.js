@@ -1,7 +1,7 @@
 // The authoritative game simulation for one room. Pure JS with no DOM or Node APIs:
 // it runs on the Node server, inside the browser for solo play, and on the host
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
-import { TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
+import { inWorld, TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, BATTLE_MENU, FORT, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
@@ -29,6 +29,9 @@ import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from './build.js';
 import { SMART, checkSmart, planFort, legCollider } from './smart.js';
+import { Peak, peakKey } from './Peak.js';
+import { inCave } from '../world/caverns.js';
+import { HILL_Z } from '../world/humbug.js';
 import { SKY_IDS, SKY_MILESTONES, SKY_REWARD, skyCount } from '../world/skygifts.js';
 import { TAU, rng } from '../math.js';
 import { CRIT, PERFECT_DODGE, isStreakStep, starMult, STARS, BOUNTIES, BOUNTY_SET, bountiesFor, dayKey } from '../content/progression.js';
@@ -50,7 +53,7 @@ const WEATHER_LEN = { clear: [90, 80], sparkle: [50, 40], flurries: [80, 70], sn
 const WIGGLE_SEC = 0.3, WIGGLE_FLOOR = 0.45, SLIDE_DODGE = 0.38, SLIDE_DODGE_CD = 0.8;
 
 // messages that wait while someone's in a race on the fjord
-const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'unbuild', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer']);
+const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'unbuild', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer', 'peak']);
 
 export class Room {
   constructor(opts = {}) {
@@ -99,7 +102,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this); this.peak = new Peak(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -385,6 +388,7 @@ export class Room {
       case 'santarun': return this.santaRun.message(p, m); // (the Big Delivery, v0.40)
       // the Whoosh, the penguins' underground (v0.37): in at a hole
       case 'whoosh': return this.whoosh.message(p, m);
+      case 'peak': return this.peak.message(p, m); // (Mount Humbug: v0.43)
     }
   }
 
@@ -404,7 +408,7 @@ export class Room {
       p.lastStateT = this.time;
       return;
     }
-    if (d > maxV * dt + 2.5 || Math.abs(x) > 152 || Math.abs(z) > 152 || y < this.T.heightAt(x, z) - 3) {
+    if (d > maxV * dt + 2.5 || !inWorld(x, z, -2) || y < this.T.heightAt(x, z) - 3) {
       this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] });
       p.lastStateT = this.time;
       return;
@@ -412,7 +416,7 @@ export class Room {
     if (this.mode.arena && !inArena(this.L.arena, x, z, 2.5)) { this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] }); p.lastStateT = this.time; return; }
     // delves: only the Room moves you between the ground and a delve (through its door), and in one you can't
     // be past a gate that's still shut
-    if ((y > POCKET_MIN_Y) !== (p.m.y > POCKET_MIN_Y) || (y > POCKET_MIN_Y && !this.delve.allowed(x, y, z))) {
+    if ((y > POCKET_MIN_Y) !== (p.m.y > POCKET_MIN_Y) || (y > POCKET_MIN_Y && !(inCave(y) ? this.peak.allowed(x, y, z) : this.delve.allowed(x, y, z)))) {
       this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] }); p.lastStateT = this.time; return;
     }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
@@ -510,7 +514,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick();
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick(); this.peak.tick(dt); this.world.bob(this.time);
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -1287,6 +1291,7 @@ export class Room {
       this.reward(p, { xp: SKY_REWARD.xp, coins: SKY_REWARD.coins * this.explore.coinMult() }, 'Sky-high present ' + n + '/' + SKY_IDS.length);
       if (M) this.reward(p, { cosmetic: M.cosmetic, xp: M.xp }, M.why);
       this.questEvent(p, 'sky', {});
+    } else if (c.kind === 'humbug') { this.peak.sweet(p, c);
     } else if (c.kind === 'shard') {
       if (this.shards.has(id) || this.mode.id !== 'freeRoam') return;
       this.shards.add(id);
@@ -1317,6 +1322,7 @@ export class Room {
     if (step.type === 'race') return p.collected.has('foghorn') ? 1 : 0;
     if (step.type === 'deer') return herdCount((k) => p.collected.has(k));
     if (step.type === 'fly') return p.collected.has(FLY_KEY) ? 1 : 0;
+    if (step.type === 'peak') return p.collected.has(peakKey(step.id)) ? 1 : 0;
     if (step.type === 'sky') return skyCount((k) => p.collected.has(k));
     if (step.type === 'lost') return lostCount((k) => p.collected.has(k));
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
@@ -1335,7 +1341,7 @@ export class Room {
       const step = Q.steps[st.step];
       if (!step || step.type !== type) continue;
       if (type === 'collect' && (step.kind !== data.kind || (step.item && step.item !== data.item))) continue;
-      if ((type === 'delve' || type === 'race') && step.id !== data.id) continue;
+      if ((type === 'delve' || type === 'race' || type === 'peak') && step.id !== data.id) continue;
       if (type === 'mob' && step.kind !== data.kind) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
@@ -1493,6 +1499,7 @@ export class Room {
     const B = m.k === 'fort' ? FORT : BUILD_PIECES[m.k];
     if (!B || p.frozen || this.state !== 'playing' || ![m.x, m.y, m.z].every((v) => typeof v === 'number' && isFinite(v))) return;
     if (p.m.y > POCKET_MIN_Y || m.y > POCKET_MIN_Y) { this.send(p.id, { t: 'nobuild', why: 'No building in here' }); return; } // (no snow-block stairs round a delve's gates)
+    if (m.z < HILL_Z - 8 && p.m.y < POCKET_MIN_Y) { this.send(p.id, { t: 'nobuild', why: 'Too windy up here for building: this one\'s for climbing!' }); return; } // (Mount Humbug, v0.43)
     const no = (why) => { this.send(p.id, { t: 'nobuild', why }); this.send(p.id, { t: 'snow', n: p.snow }); };
     if (this.mode.teams && !BATTLE_MENU.includes(m.k)) return no('Only walls and blocks in a battle'); // (nobody steps over the castle, or bounces out of it)
     // snow is only something to run out of in a battle: out in the world there's plenty (v0.38)

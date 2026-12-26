@@ -1,6 +1,7 @@
 // What the band should be playing (v0.35). Looks at what's going on a few times a second (where you are, what time it
 // is, who's throwing snow at you, how the boss fight's going) and tells the conductor: this tune, this lively. The
 // notes are in client/js/audio/score.js; how it gets from one to the next is Conductor.js.
+import { inCave } from '../../../shared/world/caverns.js';
 import { BARN } from '../../../shared/world/herd.js';
 import { FEAST } from '../../../shared/world/palace.js';
 import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
@@ -8,7 +9,7 @@ import { POCKET_MIN_Y, delveAt } from '../../../shared/world/delves.js';
 const BOSS_CUE = { workshop: 'boss_jack', hollow: 'boss_paw', lighthouse: 'boss_gull', palace: 'boss_show' };
 const ROOM_CUE = { workshop: { '*': 'sneak', hall: 'sneak' }, hollow: { '*': 'hollow' }, lighthouse: { '*': 'sea', stair: 'sneak' }, palace: { '*': 'waltz', steps: 'sky', table: 'table' } };
 const AFTER = { workshop: 'toys', hollow: 'hollow', lighthouse: 'sea', palace: 'waltz' }; // (once the fight's won)
-const ZONE_CUE = { village: 'home', workshop: 'toys', forest: 'wild', falls: 'stars', lake: 'lake', mountains: 'wild', camp: 'camp', castle: 'castle', overlook: 'sea', meadow: 'wild', hamlet: 'hamlet' };
+const ZONE_CUE = { village: 'home', workshop: 'toys', forest: 'wild', falls: 'stars', lake: 'lake', mountains: 'wild', camp: 'camp', castle: 'castle', overlook: 'sea', high: 'stars', humbug: 'wild', glacier: 'stars', candles: 'wild', meadow: 'wild', hamlet: 'hamlet' };
 const INDOOR = { in_home: 'night', in_cabin: 'night', in_workshop: 'toys', in_shop: 'hamlet' };
 const AFTER_DARK = { home: 'night', wild: 'stars' };
 const C = (v) => Math.max(0, Math.min(1, v));
@@ -34,6 +35,7 @@ export function choose(s) {
   if (s.fight) return { cue: 'scuffle', e: 1.4 + 1.6 * C(s.heat / 2), how: quick, now: 1 };
   if (s.sled) return { cue: 'sled', e: 1 + 2 * C((s.sp - 11) / 13), how: quick, now: 1 };
   if (s.zip) return { cue: 'sky', e: 1, how: soft, now: 1 };
+  if (s.halls) return { cue: 'hollow', e: 0.35 + 0.6 * s.move, how: soft, now: 1 }; // (the Blue Halls)
   if (s.party) return { cue: 'party', e: 1, how: soft };
   if (s.game) return { cue: 'stables', e: 1.6, how: soft };
   if (s.inside) return { cue: INDOOR[s.inside] || 'night', e: s.inside === 'in_workshop' ? 0.6 : 0.15, how: soft };
@@ -64,7 +66,7 @@ export class ScoreDirector {
     const DL = g.delivery; if (DL && DL.on && DL.r) s.fly = { sp: DL.r.v, run: DL.S.run, end: !!DL.end };
     const W = g.whoosh; if (W && W.on && W.r) s.slide = { sp: W.r.v, big: W.big() };
     const R = g.harbour && g.harbour.race; if (R) s.race = { on: g.now > R.t0, sp: (R.r && R.r.v) || 0 };
-    this.sledT = m.sled && sp > 8 ? Math.min(3.2, this.sledT + dt) : Math.max(0, this.sledT - dt); s.sled = this.sledT > (this.cue === 'sled' ? 0.1 : 1); s.zip = !!me.zip;
+    this.sledT = m.sled && sp > 8 ? Math.min(3.2, this.sledT + dt) : Math.max(0, this.sledT - dt); s.sled = this.sledT > (this.cue === 'sled' ? 0.1 : 1); s.zip = !!me.zip || !!m.glide; s.halls = inCave(m.y);
     s.party = !inPocket && Math.hypot(m.x - FEAST.x, m.z - FEAST.z) < 24 && ((g.profile && g.profile.data.collected) || []).includes('scrap_5') && g.partyOn();
     s.game = !!(g.herd && g.herd.bar); s.barn = Math.hypot(m.x - BARN.x, m.z - BARN.z) < 13; const it = !inPocket && g.interiorAt(m.x, m.z, m.y); s.inside = it ? it.id : null;
     const Z = !inPocket && g.world.T.zoneAt(m.x, m.z); s.zone = Z ? Z.id : null; const n = (g.env && g.env.night) || 0; s.night = this.night === null ? n > 0.5 : this.night ? n > 0.4 : n > 0.6; return s;

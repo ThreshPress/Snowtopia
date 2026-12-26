@@ -86,6 +86,12 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       for (let i = 0; i < 6; i++) { const a = (i / 6 + 1 / 12) * Math.PI * 2; g.sphere(Math.cos(a) * 0.275, 0.02, Math.sin(a) * 0.275, 0.035, ['#e8364f', '#3d9bff', '#3ddc84'][i % 3], { detail: 1, e: EMIT.WINDOW }); }
       g.sphere(0, 0.02, 0, 0.255, '#b8263c', { detail: 1, sy: 0.55, cut: 0, smooth: true });
       break;
+    case 'hat_climber': // striped like a humbug, a lamp on the front, goggles pushed up
+      g.sphere(0, -0.05, 0, 0.286, (v) => (Math.floor(((Math.atan2(v[0], v[2]) / (Math.PI * 2) + 1 + v[1] * 0.16) % 1) * 10) % 2 ? '#fff3df' : '#4a3560'), { detail: 3, sy: 0.88, cut: 0, smooth: true, jitter: 0 });
+      g.cyl(0, -0.075, 0, 0.305, 0.305, 0.04, 26, '#3b2a4a', { jitter: 0, smooth: true }); g.cyl(0, 0.0, 0, 0.292, 0.297, 0.03, 26, '#ff8a3d', { jitter: 0, smooth: true });
+      for (const q of [-1, 1]) { g.pushT(q * 0.085, 0.05, 0.262, 0, Math.PI / 2 - 0.2); g.cyl(0, -0.02, 0, 0.075, 0.08, 0.05, 16, '#2e3a55', { jitter: 0, smooth: true }); g.cyl(0, 0.024, 0, 0.058, 0.058, 0.012, 16, '#8fe3ff', { jitter: 0 }); g.pop(); }
+      g.pushT(0, 0.17, 0.2, 0, Math.PI / 2 - 0.75); g.cyl(0, -0.03, 0, 0.06, 0.07, 0.07, 14, '#ffc93c', { jitter: 0, smooth: true }); g.cyl(0, 0.036, 0, 0.045, 0.045, 0.012, 14, '#fffbe0', { e: EMIT.GLOW, jitter: 0 }); g.pop();
+      break;
     case 'hat_goldhat':
       g.sphere(0, -0.05, 0, 0.285, '#ffd84a', { detail: 3, sy: 0.88, cut: 0, smooth: true, jitter: 0 }); g.cyl(0, -0.06, 0, 0.35, 0.35, 0.035, 26, '#ffc62e', { jitter: 0, smooth: true });
       for (const x of [-0.11, 0, 0.11]) g.box(x, 0.08 - Math.abs(x) * 0.3, 0, 0.035, 0.3, 0.47 - Math.abs(x), '#fff0a8', { jitter: 0 });

@@ -343,7 +343,7 @@ export class ExploreView {
   // The shared physics needs the room clock (geysers) and the wonder (bouncy days), before anyone moves.
   clock() {
     const g = this.g, W = g.world;
-    W.time = g.now; W.fastGeysers = this.wonder === 'geysers'; W.springBoost = this.wonder === 'geysers' ? 1.12 : 1;
+    W.time = g.now; W.bob(g.now); W.fastGeysers = this.wonder === 'geysers'; W.springBoost = this.wonder === 'geysers' ? 1.12 : 1;
     // the ice bridge is solid at exactly the same moments as on the server
     const bs = this.on ? bridgeState(g.now, g.dayOffset, this.wonder) : { up: false, k: 0 };
     if (bs.up !== this.bridgeUp && this.L.iceBridge) {
@@ -546,15 +546,17 @@ export class ExploreView {
     const WV = g.world_view;
     for (const c of L.collectibles) {
       const rec = WV.collectibles.get(c.id); if (!rec || !rec.vis) continue;
-      if (c.kind === 'snowflake') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: GOLD, range: 62, h: 9, s: 0.9, kind: 'flake' });
+      if (c.y > 900 !== m.y > 900 || Math.abs(c.y - m.y) > 60) continue; // (up on a mountain, or down inside it)
+      if (c.kind === 'humbug') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: [0.72, 0.95, 0.88], range: 60, h: c.y > 900 ? 2.5 : 8, s: 0.9, kind: 'flake' });
+      else if (c.kind === 'snowflake') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: GOLD, range: 62, h: 9, s: 0.9, kind: 'flake' });
       else if (c.kind === 'shard') out.push({ id: c.id, x: c.x, y: c.y - 0.8, z: c.z, col: SHARD, range: 135, h: 20, s: 1.4, kind: 'shard' });
       else if (c.kind === 'sky') out.push({ id: c.id, x: c.x, y: c.y - 1, z: c.z, col: GOLD, range: 150, h: 26, s: 2, kind: 'sky' });
       else if (c.kind === 'calf') out.push({ id: c.id, x: c.x, y: c.y, z: c.z, col: [1, 1, 1], range: 40, h: 6, s: 0.8, kind: 'calf' });
     }
     if (g.mode.loot === 'world') for (const c of L.chests) {
-      const ch = WV.chests.get(c.id); if (!ch || ch.open) continue;
+      const ch = WV.chests.get(c.id); if (!ch || ch.open || c.y > 900 !== m.y > 900 || Math.abs(c.y - m.y) > 60) continue;
       if (c.tier === 'stash') { const found = col.has('h:' + c.hid); out.push({ id: c.id, x: c.x, y: c.y, z: c.z, col: STASH, range: found ? 30 : 78, h: found ? 5 : 15, s: found ? 0.7 : 1.2, kind: found ? 'old' : 'stash', name: c.name }); }
-      else { const seen = col.has('c:' + c.id); out.push({ id: c.id, x: c.x, y: c.y, z: c.z, col: CHEST_COL[c.tier] || GOLD, range: seen ? 24 : 46, h: seen ? 3.5 : 8, s: seen ? 0.6 : 1, kind: seen ? 'old' : 'chest' }); }
+      else { const seen = col.has('c:' + c.id); out.push({ id: c.id, x: c.x, y: c.y, z: c.z, col: CHEST_COL[c.tier] || GOLD, range: seen ? 24 : 46, h: c.y > 900 ? 3 : seen ? 3.5 : 8, s: seen ? 0.6 : 1, kind: seen ? 'old' : 'chest' }); }
     }
     for (const r of g.ents.values()) {
       if (r.e.k !== 'gift' || !TIER_COL[r.e.tr]) continue;

@@ -16,12 +16,13 @@ export function bulge(u, v) {
 const STONES = [C.rockDark, C.rock, C.rockLight, '#7d8296'].map((h) => hexToRgb(h)), CRACK = hexToRgb('#39435c'), SNOW = hexToRgb(C.snow);
 
 // A ring (or dome) of rock: at(a, v, d) is the point at angle a, row v (0 to 1), d metres out. size: metres round, metres up.
-function sheet(g, at, size, seed, reach, skip, snowAt = 0.6, crown = 2) {
+// paint(point, stone, lit): the colour of the rock there, if it isn't ordinary grey (Mount Humbug's stripes)
+function sheet(g, at, size, seed, reach, skip, snowAt = 0.6, crown = 2, paint = null) {
   const cell = GQ.bevel ? 0.62 : 0.95, nu = Math.max(8, Math.round(size[0] / cell)), nv = Math.max(3, Math.round(size[1] / cell)), P = [], K = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) {
     const ed = j === 0 || j === nv, a = ((i + (ed ? 0 : (hsh(i + seed, j) - 0.5) * 0.4)) / nu) * TAU, v = (j + (ed ? 0 : (hsh(j, i + seed) - 0.5) * 0.4)) / nv;
     const w = Math.min(1, i / 3), u = (a / TAU) * size[0], [b0, e0, id] = bulge(u + seed * 13.7, v * size[1] + seed), b1 = bulge(u + size[0] + seed * 13.7, v * size[1] + seed), b = b1[0] + (b0 - b1[0]) * w, edge = b1[1] + (e0 - b1[1]) * w; // (blended where the ends meet)
-    P.push(at(a, v, (b - 0.35) * reach)); const lit = Math.min(1, 0.3 + edge * 0.8), q = STONES[id > 0.85 ? 3 : id > 0.55 ? 2 : id > 0.25 ? 1 : 0]; K.push(q.map((x, k) => CRACK[k] + (x - CRACK[k]) * lit));
+    P.push(at(a, v, (b - 0.35) * reach)); const lit = Math.min(1, 0.3 + edge * 0.8), q = STONES[id > 0.85 ? 3 : id > 0.55 ? 2 : id > 0.25 ? 1 : 0]; K.push(paint ? paint(P[P.length - 1], id, lit) : q.map((x, k) => CRACK[k] + (x - CRACK[k]) * lit));
   }
   g.pid++;
   let row = 0; const T = (a, b, d) => { const c0 = g.c.length, n0 = g.n.length; g.tri(P[a], P[b], P[d], [1, 1, 1], 0); if (g.c.length === c0) return; const sn = g.n[n0 + 1] > snowAt || row > crown, t = [a, b, d];
@@ -32,9 +33,9 @@ function sheet(g, at, size, seed, reach, skip, snowAt = 0.6, crown = 2) {
   }
 }
 // The sides of an outcrop: r(a) is its outline, y0 to y1 its height; it spreads towards the bottom.
-export function cliff(g, r, y0, y1, seed = 0, { reach = 0.55, flare = 0.35, x = 0, z = 0 } = {}) {
+export function cliff(g, r, y0, y1, seed = 0, { reach = 0.55, flare = 0.35, x = 0, z = 0, paint = null } = {}) {
   const R = typeof r === 'function' ? r : () => r, len = TAU * (R(0) + R(0.8)) / 2;
-  sheet(g, (a, v, d) => { const q = R(a) + d * (1 - v * v * 0.5) + flare * (1 - v) * (1 - v); return [x + Math.sin(a) * q, y0 + (y1 - y0) * v, z + Math.cos(a) * q]; }, [len, y1 - y0], seed, reach);
+  sheet(g, (a, v, d) => { const q = R(a) + d * (1 - v * v * 0.5) + flare * (1 - v) * (1 - v); return [x + Math.sin(a) * q, y0 + (y1 - y0) * v, z + Math.cos(a) * q]; }, [len, y1 - y0], seed, reach, undefined, 0.6, 2, paint);
 }
 // the outline of a box w by d with its corners rounded off
 export const squarish = (w, d, k = 7) => (a) => 1 / (Math.abs(Math.sin(a) / (w / 2)) ** k + Math.abs(Math.cos(a) / (d / 2)) ** k) ** (1 / k);

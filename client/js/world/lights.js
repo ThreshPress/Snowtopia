@@ -1,4 +1,5 @@
 // Little point lights for the night: street lamps and campfires, nearest few to the camera.
+import { CAVE_LAMPS, CAVE_UP } from '../../../shared/world/caverns.js';
 import { getTerrain } from '../../../shared/world/terrain.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 import { DELVES, POCKET_MIN_Y } from '../../../shared/world/delves.js';
@@ -35,6 +36,7 @@ function collect(L) {
   }
   // the delves' lamps and fires (up in their pockets: only lit while the camera's up there too)
   for (const D of Object.values(DELVES)) for (const l of D.lights) out.push({ x: D.origin[0] + l.x, y: D.origin[1] + l.y, z: D.origin[2] + l.z, r: l.r, c: l.c, k: l.k, fire: !!l.fire, indoor: true, pocket: true, dyn: l.dyn || null });
+  for (const l of CAVE_LAMPS) out.push({ x: l.x, y: l.y + CAVE_UP, z: l.z, r: l.r, c: l.c || [1, 0.68, 0.36], k: l.k, fire: !!l.w, indoor: true, pocket: true });
   return out;
 }
 

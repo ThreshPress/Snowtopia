@@ -171,6 +171,24 @@ void main(){
     }
   }
   // scenery isn't perfectly uniform: a little world-space mottling breaks up flat, computer-clean colours
+#ifdef GROUND
+  // Mount Humbug (v0.43) is striped like the sweet: level bands of cream and plum all the way round, the same sum as
+  // stripe() in procedural/humbug.js. Only where the ground is bare rock (its colour says so), and only that mountain.
+  if (vW.z < -165.0) {
+    float rk = smoothstep(0.84, 0.70, base.b) * smoothstep(0.40, 0.46, base.r) * smoothstep(84.0, 66.0, length(vW.xz - vec2(14.0, -248.0)));
+    if (rk > 0.0) {
+      float t = fract((vW.y + 0.9 * sin(vW.x * 0.09 + 1.0) + 0.7 * sin(vW.z * 0.11) + (snowHG(vec2(vW.x + vW.z, vW.y * 1.4)).x - 0.5) * 0.5) / 6.4), a = smoothstep(0.03, 0.07, t) * (1.0 - smoothstep(0.40, 0.44, t)), b = smoothstep(0.60, 0.62, t) * (1.0 - smoothstep(0.67, 0.69, t));
+      vec3 st = mix(mix(vec3(0.80, 0.83, 0.90), vec3(0.31, 0.27, 0.43), a), vec3(0.42, 0.55, 0.66), b * 0.8);
+      // rock, not wallpaper: it bulges and cracks, there's a shadow under every lip, and snow lies along the top of the dark bands
+      vec2 side = normalize(vec2(-n.z, n.x) + 0.0001); float ax = smoothstep(0.38, 0.62, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001)); // (read along whichever way the face runs)
+      vec3 r1 = mix(gnT(vec2(vW.x * 0.42, vW.y * 0.30)), gnT(vec2(vW.z * 0.42 + 9.0, vW.y * 0.30)), ax), r2 = mix(gnT(vec2(vW.x * 1.3 + 5.0, vW.y * 0.9)), gnT(vec2(vW.z * 1.3, vW.y * 0.9)), ax);
+      n = normalize(mix(n, n - (vec3(side.x, 0.0, side.y) * (r1.y * 0.55 + r2.y * 0.4) + vec3(0.0, 1.0, 0.0) * (r1.z * 0.4 + r2.z * 0.35)), rk));
+      float lip = smoothstep(0.37, 0.43, t) * (1.0 - smoothstep(0.43, 0.56, t)), under = smoothstep(0.90, 1.0, t) + (1.0 - smoothstep(0.0, 0.035, t)), sn = smoothstep(0.62, 0.86, r1.x * 0.8 + r2.x * 0.5 + lip * 0.75 + 0.18);
+      st *= (0.84 + 0.34 * (r1.x + 0.5) * (0.6 + r2.x)) * (1.0 - 0.28 * clamp(under, 0.0, 1.0));
+      base = mix(base, mix(st, vec3(0.93, 0.95, 1.0), sn), rk);
+    }
+  }
+#endif
   if (snowy < 0.5) {
     float lod = log2(max(length(vW - uCam) * uPix * 24.0, 1.0));
     float m = clamp(0.5 + gnL(vW.xz * 1.9 + vW.y * 1.4, lod).x * 0.72 + gnL(vW.xy * 5.8 + vW.z * 2.6, lod + 1.6).x * 0.48, 0.0, 1.0);

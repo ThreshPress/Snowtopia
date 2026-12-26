@@ -15,6 +15,7 @@ import { clamp } from '../../../shared/math.js';
 import { MobRig } from './MobRig.js';
 import { GullRig } from './GullRig.js';
 import { ZIP_HANG } from '../../../shared/world/zipline.js';
+import { wingNode, wingOn } from './PeakView.js';
 
 // Funny ice-block poses (the server picks one per freeze). Each sets the limbs and a small tip of the whole
 // body; c is the character view, t the time. Arm x-rotation: 0 hanging, + back and up, PI straight up,
@@ -49,7 +50,7 @@ const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(
 const shared = {};
 // give plain (non-glowing) vertices a surface type for the character shader: felt hats, knitted scarves, snow
 function surf(g, code) { const C = g.c; for (let i = 3; i < C.length; i += 4) if (C[i] < 0.05) C[i] = code; return g; }
-const HARD_HATS = new Set(['hat_station', 'hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_goldhat', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower', 'hat_copilot', 'hat_driver']);
+const HARD_HATS = new Set(['hat_station', 'hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_goldhat', 'hat_climber', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower', 'hat_copilot', 'hat_driver']);
 function sharedGeo(assets, key, fn) { return assets.cached('cv:' + key, fn); }
 
 // Characters get extra tessellation and almost no colour noise: smooth, rounded, toy-like.
@@ -287,6 +288,8 @@ export class CharacterView {
   wiggle() { this.wigT = 0.22; }
   setFreezePose(ps) { this.pose = ((ps | 0) % FREEZE_POSE.length + FREEZE_POSE.length) % FREEZE_POSE.length; }
   flip() { this.flipT = 0; }
+  // catching a ledge (v0.43): both hands shoot up, then push down as you swing over it
+  reach() { this.reachT = 0; this.flipT = 9; }
   // Hit by a snowball. fx, fz: the way it was flying (the push); power about 1 for a normal hit, more for big
   // ones. A spray (the Snow Blower's stream) only buffets: no flash, no squash, just a squint and a shove.
   onHit(fx = 0, fz = 0, power = 1, spray = false) {
@@ -698,6 +701,7 @@ export class CharacterView {
     // hit squash
     if (this.hitT > 0) { this.hitT -= dt; const k = this.hitT / 0.18; this.body.setScale(1 + k * 0.08, 1 - k * 0.1, 1 + k * 0.08); }
     if (s.grounded) this.flipT = undefined;
+    if (this.reachT !== undefined && this.reachT < 0.42 && !frozen) { this.reachT += dt; const q = clamp(this.reachT / 0.42, 0, 1), up = q < 0.25 ? q / 0.25 : 1 - (q - 0.25) / 0.75, a = -2.9 * up + 0.35 * Math.sin(q * Math.PI); this.armL.setRot(a, 0, -0.16); this.armR.setRot(a, 0, 0.16); this.legL.setRot(-0.9 * Math.sin(q * Math.PI), 0, 0.05); this.legR.setRot(0.35 * Math.sin(q * Math.PI), 0, -0.05); }
     // springy bits: driven by steps, turning and jumping/landing; they overshoot and settle
     if (this.jig.length || this.hatJig) {
       const turn = this.lastYaw === null ? 0 : Math.atan2(Math.sin(s.yaw - this.lastYaw), Math.cos(s.yaw - this.lastYaw)) / Math.max(dt, 1e-3);
@@ -728,8 +732,13 @@ export class CharacterView {
     this.setCarrying(s.flags & FLAG.carrying ? (s.carryTeam || 'frost') : null);
     this.setSled(s.anim === ANIM.sled && !s.chair && !s.ride); // (ride: on a reindeer's back)
     // on the zipline: the trolley and its handle ride above your hands (for everyone who can see you)
-    if (!!this.zipN !== (s.anim === ANIM.zip)) {
-      if (s.anim === ANIM.zip) {
+    { // the wing (v0.43): it unfurls over you, leans into turns and ripples a little
+      const wing = wingOn(s.flags || 0); if (wing && !this.wingN) { this.wingN = wingNode(this.game.assets, this.game.mats.flat); this.wingK = 0; this.root.add(this.wingN); }
+      if (this.wingN) { this.wingK = clamp(this.wingK + dt * (wing ? 4.5 : -7), 0, 1); const k = this.wingK, e = k * k * (3 - 2 * k), b = clamp((this.wingYaw === undefined ? 0 : Math.atan2(Math.sin(s.yaw - this.wingYaw), Math.cos(s.yaw - this.wingYaw)) / Math.max(dt, 0.004)) * 0.16, -0.5, 0.5); this.wingB = (this.wingB || 0) + (b - (this.wingB || 0)) * Math.min(1, dt * 5); this.wingN.setPos(0, ZIP_HANG, 0); this.wingN.setRot(-0.3 + Math.sin(t * 5) * 0.02, 0, -this.wingB); this.wingN.setScale(0.25 + 0.75 * e, 0.3 + 0.7 * e, 0.6 + 0.4 * e); if (k <= 0 && !wing) { this.root.remove(this.wingN); this.wingN = null; } }
+      this.wingYaw = s.yaw;
+    }
+    if (!!this.zipN !== (s.anim === ANIM.zip && !wingOn(s.flags || 0))) {
+      if (s.anim === ANIM.zip && !wingOn(s.flags || 0)) {
         this.zipN = new Node(this.game.assets.cached('ziptrolley', () => zipTrolley()), this.game.mats.flat);
         this.zipN.setPos(0, ZIP_HANG, 0); this.root.add(this.zipN);
       } else { this.root.remove(this.zipN); this.zipN = null; }

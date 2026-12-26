@@ -1,4 +1,5 @@
 // Turns the shared layout into renderable chunks, animated set pieces and loot visuals.
+import { sweetGeo } from '../assets/procedural/humbug.js';
 import { GB, EMIT, GQ, withQuality } from '../engine/geometry.js';
 import { Node, Material, Instanced } from '../engine/scene.js';
 import { DECK } from '../assets/procedural/sled.js';
@@ -9,8 +10,8 @@ import { getTerrain, LAKE, ISLAND, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } 
 import { zipPoint } from '../../../shared/world/zipline.js';
 import { zipTrolley } from '../game/CharacterView.js';
 import { getLayout } from '../../../shared/world/layout.js';
-import { WORLD_HALF } from '../../../shared/constants.js';
-import { buildTerrainChunk, CHUNKS, buildOuterTerrain } from './terrainMesh.js';
+import { WORLD_HALF, NORTH } from '../../../shared/constants.js';
+import { buildTerrainChunk, CHUNKS, CHUNKS_Z, buildOuterTerrain } from './terrainMesh.js';
 import { rng } from '../../../shared/math.js';
 import { pole, BUILDERS, lightsAlong, pineTier, tierShape, stripedPole } from '../assets/procedural/props.js';
 import { tube } from '../assets/procedural/sculpt.js';
@@ -19,15 +20,15 @@ import { C } from '../assets/palette.js';
 
 const TAU = Math.PI * 2;
 // crease angles: higher = rounder. Boxes (90 deg edges) stay crisp under 80.
-const SMOOTH = { moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, burrow: 60, tuft: 20, pebbles: 40, pine: 80, rock: 42, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 42, rockPillar: 42, mesa: 42, plateau: 42, plinth: 42, geyser: 50, belfry: 40 };
+const SMOOTH = { hbPillar: 42, hbRock: 42, hbCandle: 42, hbBridge: 60, moose: 70, caveMouth: 70, yetiPrint: 60, logPile: 55, bank: 85, drift: 85, lump: 85, burrow: 60, tuft: 20, pebbles: 40, pine: 80, rock: 42, snowman: 80, candyCane: 70, lollipop: 70, crystal: 30, presentPile: 40, campfire: 60, treehouse: 60, cave: 42, rockPillar: 42, mesa: 42, plateau: 42, plinth: 42, geyser: 50, belfry: 40 };
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 // how far under the cable somebody on the chairlift is (their feet; the seat is DECK above that)
 export const CHAIR = 1.55 + DECK;
 
 // the village in squares of 30 metres (v0.41; they were 60): fewer things drawn that aren't in view, and each square
 // changes to its lighter build on its own
-const PATCHES = 10, PATCH = (WORLD_HALF * 2) / PATCHES, inPatch = (v) => Math.max(0, Math.min(PATCHES - 1, Math.floor((v + WORLD_HALF) / PATCH)));
-const patchAt = (x, z) => inPatch(z) * PATCHES + inPatch(x), newLayers = () => ({ main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() });
+const PATCHES = 10, PATCH = (WORLD_HALF * 2) / PATCHES, ROWS = Math.round((WORLD_HALF - NORTH) / PATCH), inPatch = (v, o, n) => Math.max(0, Math.min(n - 1, Math.floor((v - o) / PATCH)));
+const patchAt = (x, z) => inPatch(z, NORTH, ROWS) * PATCHES + inPatch(x, -WORLD_HALF, PATCHES), newLayers = () => ({ main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() });
 
 export class WorldView {
   constructor(renderer, assets, quality = 'medium', soft) {
@@ -84,7 +85,7 @@ export class WorldView {
   // an iPad set to High kept its plain trees.)
   async soften() {
     if (this.soft || this.softening) return; this.softening = true; this.soft = 1;
-    const rest = this.patches.map((Q, k) => ({ Q, x: -WORLD_HALF + (k % PATCHES + 0.5) * PATCH, z: -WORLD_HALF + (Math.floor(k / PATCHES) + 0.5) * PATCH })).filter((e) => e.Q.props.length);
+    const rest = this.patches.map((Q, k) => ({ Q, x: -WORLD_HALF + (k % PATCHES + 0.5) * PATCH, z: NORTH + (Math.floor(k / PATCHES) + 0.5) * PATCH })).filter((e) => e.Q.props.length);
     while (rest.length) {
       const c = this.eye || [0, 0, 0]; rest.sort((a, b) => Math.hypot(b.x - c[0], b.z - c[2]) - Math.hypot(a.x - c[0], a.z - c[2])); const { Q } = rest.pop(), near = newLayers(); let t = performance.now();
       for (const p of Q.props) { this.putProp(near, p, false); if (performance.now() - t > 5) { await new Promise((r) => requestAnimationFrame(r)); t = performance.now(); } }
@@ -96,7 +97,7 @@ export class WorldView {
   async build(progress = () => {}) {
     const T = this.T, L = this.L;
     // terrain chunks
-    for (let cj = 0; cj < CHUNKS; cj++) for (let ci = 0; ci < CHUNKS; ci++) {
+    for (let cj = 0; cj < CHUNKS_Z; cj++) for (let ci = 0; ci < CHUNKS; ci++) {
       const n = this.node(buildTerrainChunk(T, ci, cj), this.mats.terrain);
       if (n) { n.order = -1; n.fixed = true; }
     }
@@ -104,7 +105,7 @@ export class WorldView {
     this.buildLake(); this.buildShores(); this.buildFar(); this.buildFjord(); this.buildZipline();
     // props merged per patch + layer, twice over: as they look close by, and lighter for further off
     const layers = this.patches = []; const special = new Set(['giantTree', 'snowman', 'target', 'barrier']);
-    for (let k = 0; k < PATCHES * PATCHES; k++) layers.push({ props: [], near: null, far: newLayers(), nodes: {} });
+    for (let k = 0; k < PATCHES * ROWS; k++) layers.push({ props: [], near: null, far: newLayers(), nodes: {} });
     for (const p of L.props) if (BUILDERS[p.type] && !(special.has(p.type) && (p.type !== 'snowman' || p.react))) layers[patchAt(p.x, p.z)].props.push(p);
     let done = 0;
     for (const Q of layers) {
@@ -136,7 +137,7 @@ export class WorldView {
     }
     this.liftPts = pts; this.riders = [];
     layers.forEach((Q, k) => {
-      const x0 = -WORLD_HALF + (k % PATCHES) * PATCH, z0 = -WORLD_HALF + Math.floor(k / PATCHES) * PATCH;
+      const x0 = -WORLD_HALF + (k % PATCHES) * PATCH, z0 = NORTH + Math.floor(k / PATCHES) * PATCH;
       // (inside the walk-in buildings: the indoor material, less sky light; the inner walls are in there too)
       for (const [name, mat] of [['main', this.mats.props], ['ice', this.mats.ice], ['cave', this.mats.cave], ['inside', this.mats.inside]]) {
         const n = this.node(Q.near[name], mat); if (!n) continue; Q.nodes[name] = n; n.fixed = true; n.parts = Float32Array.from(Q.parts);
@@ -237,14 +238,15 @@ export class WorldView {
     near.smoothNormals(60); far.smoothNormals(60);
     const mat = this.mats.farTrees || (this.mats.farTrees = new Material({ toon: 0.06, rim: 0.4, snow: 0.5, castShadow: false }));
     const lowQ = this.quality === 'low', rand = rng(9071), spots = [[], [], []];
-    const E = WORLD_HALF, M = new Float32Array(16);
+    const E = WORLD_HALF, EZ = (WORLD_HALF - NORTH) / 2, CZ = (WORLD_HALF + NORTH) / 2, M = new Float32Array(16);
     // walk outward in rings; dense right past the edge (the forest edge you can't get through), sparse and far up the slopes
     for (let d = 7; d < 260; d += d < 45 ? 8 : 13) {
-      const step = d < 45 ? 8.5 : 15 + d * 0.05, o = E + d;
+      const step = d < 45 ? 8.5 : 15 + d * 0.05;
       for (let side = 0; side < 4; side++) {
+        const o = (side % 2 ? EZ : E) + d, far2 = (side % 2 ? E : EZ) + d;
         for (let w = -o; w < o; w += step * (lowQ ? 1.6 : 1)) {
-          const jw = w + (rand() - 0.5) * step * 0.8, jd = o + (rand() - 0.5) * (d < 50 ? 5 : 10);
-          const [x, z] = side === 0 ? [jw, jd] : side === 1 ? [jd, -jw] : side === 2 ? [-jw, -jd] : [-jd, jw];
+          const jw = w + (rand() - 0.5) * step * 0.8, jd = far2 + (rand() - 0.5) * (d < 50 ? 5 : 10);
+          const [x, z] = side === 0 ? [jw, CZ + jd] : side === 1 ? [jd, CZ - jw] : side === 2 ? [-jw, CZ - jd] : [-jd, CZ + jw];
           const ed = edgeDist(x, z);
           if (ed < 6 || rand() < (d < 45 ? 0.15 : 0.25 + d / 600)) continue;
           const y = outerHeight(x, z), e = 3, sl = Math.hypot(outerHeight(x + e, z) - outerHeight(x - e, z), outerHeight(x, z + e) - outerHeight(x, z - e)) / (2 * e);
@@ -511,10 +513,11 @@ export class WorldView {
     this.root.add(this.flakeMesh, this.shardMesh);
     const calfGeo = this.geo(buildPet('calf').smoothNormals(70)), calfMat = new Material({ toon: 0, rim: 1, spec: 0.12, char: 1 });
     // (the sky-high presents: gold, with a big bow, turning on top of their stacks)
-    const skyGeo = this.geo(skyPresent());
+    const skyGeo = this.geo(skyPresent()), sweet = this.geo(sweetGeo(GB).smoothNormals(50));
     for (const c of this.L.collectibles) {
       const rec = { c, vis: c.kind !== 'calf' };
       if (c.kind === 'sky') { rec.n = new Node(skyGeo, this.mats.props); rec.n.setPos(c.x, c.y, c.z); this.root.add(rec.n); }
+      if (c.kind === 'humbug') { rec.n = new Node(sweet, this.mats.props); rec.n.setPos(c.x, c.y, c.z); rec.n.maxDist = 120; this.root.add(rec.n); }
       if (c.kind === 'calf') { rec.n = new Node(calfGeo, calfMat); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.35); rec.n.visible = false; this.root.add(rec.n); }
       this.collectibles.set(c.id, rec);
     }
@@ -635,6 +638,7 @@ export class WorldView {
       const c = r.c, bob = Math.sin(t * 2 + c.x) * 0.15;
       if (c.kind === 'snowflake') { m4.compose(M, c.x, c.y + bob, c.z, 0, t * 1.5 + c.z, 0, 1, 1, 1); this.flakeMesh.set(fi++, M); }
       else if (c.kind === 'shard') { m4.compose(M, c.x, c.y + bob, c.z, 0.3, t * 2 + c.x, 0.2, 1, 1, 1); this.shardMesh.set(si++, M); }
+      else if (c.kind === 'humbug') { r.n.setRot(0, t * 1.1 + c.x, 0.35); r.n.setPos(c.x, c.y + bob, c.z); }
       else if (c.kind === 'sky') { r.n.setRot(0, t * 0.8 + c.x, Math.sin(t * 1.7 + c.z) * 0.06); r.n.setPos(c.x, c.y + bob * 0.8, c.z); }
       else if (r.n) { r.n.setRot(0, Math.sin(t * 0.7 + c.x) * 1.2, 0); r.n.setPos(c.x, c.y + Math.abs(Math.sin(t * 3 + c.z)) * 0.12, c.z); }
     }

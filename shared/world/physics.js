@@ -1,9 +1,11 @@
 // Collision world + character movement + snowball flight, shared by client prediction,
 // server authority and AI bots so everyone agrees on what is solid.
-import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
+import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, NORTH, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
 import { topAt, pushCircle, sphereOverlaps, surfaceNormal } from './colliders.js';
 import { clamp } from '../math.js';
 import { POCKET_Y, POCKET_MIN_Y, SEAL } from './delves.js';
+import { HILL_Z } from './humbug.js';
+import { getCave, inCave, CAVE_HI } from './caverns.js';
 
 const CELL = 8;
 
@@ -22,6 +24,13 @@ export function springNext(prev, timed, S, boost = 1) {
   return Math.min(S.max * boost, prev * SPRING.mult + SPRING.add);
 }
 const key = (i, j) => (i + 512) * 1024 + (j + 512);
+// The high country and the caverns (v0.43). STEEP: how much a slope may climb per metre before it's a wall: you can't run
+// up it, and you slide back down if you land on it. PULL: a ledge up to this far above your feet is one you catch hold of
+// and pull yourself up onto, if you're in the air and heading for it. (Only up there: the village's own slopes are as they were.)
+export const STEEP = 1.12, PULL = 1.3;
+const rough = (s) => s.z < HILL_Z - 4 && s.y < POCKET_MIN_Y || inCave(s.y);
+// The wing from the top of Mount Humbug: jump, flip, then jump once more to open it, and again to fold it.
+export const GLIDE = { speed: 11.5, sink: 2.5, drift: 7.5, up: 6.5 };
 
 export class PhysicsWorld {
   constructor(layout, terrain) {
@@ -30,6 +39,8 @@ export class PhysicsWorld {
     this.grid = new Map();
     this.stamp = 1;
     this.dynamic = new Map();
+    this.bobs = (layout.colliders || []).filter((c) => c.bob); // slabs that ride up and down on steam (v0.43)
+    this.lifts = layout.lifts || [];                          // rising air for a glider
     this.arenaCols = layout.arenaColliders || []; this.arenaOn = false;
     for (const c of layout.colliders) this.insert(c);
   }
@@ -67,9 +78,14 @@ export class PhysicsWorld {
     return out;
   }
 
+  // Where the steam slabs are at a moment of the Room's clock: everybody's are in the same place.
+  bob(t) { for (const c of this.bobs) { const y = c.bobY + Math.sin((t / c.bob[1] + c.bob[2]) * Math.PI * 2) * c.bob[0]; c.y1 = y; c.y0 = y - 0.9; } }
+  // The bare ground under somebody at height y: the hills, or the floor of the caverns inside them.
+  land(x, z, y) { return inCave(y) ? getCave().floorAt(x, z) : this.T.heightAt(x, z); }
+
   // Highest walkable surface at (x,z) not above y+STEP. Returns {y, col}.
   groundAt(x, z, y, r = 0.25) {
-    let best = this.T.heightAt(x, z), col = null;
+    let best = this.land(x, z, y), col = null;
     const near = this.query(x, z, r + 0.1, this._q1 || (this._q1 = []));
     for (const c of near) {
       if (c.roof) continue;
@@ -99,10 +115,11 @@ export class PhysicsWorld {
     while (t < max) {
       t = Math.min(max, t + step);
       const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
-      if (y < this.T.heightAt(x, z)) {
+      const cave = inCave(y);
+      if (y < this.land(x, z, y) || (cave && y > getCave().roofAt(x, z))) {
         // refine
         let lo = t - step, hi = t;
-        for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (oy + dy * m < this.T.heightAt(ox + dx * m, oz + dz * m)) hi = m; else lo = m; }
+        for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2, mx = ox + dx * m, my = oy + dy * m, mz = oz + dz * m; if (my < this.land(mx, mz, my) || (cave && my > getCave().roofAt(mx, mz))) hi = m; else lo = m; }
         return { t: lo, hit: 'ground' };
       }
       for (const c of this.query(x, z, 0.05, q)) {
@@ -121,14 +138,28 @@ export function newMover(x, y, z) {
   return { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, jumps: 0, coyote: 0, slideT: 0, slideCd: 0, rollT: 0, jumpBuf: 0, longJump: false, sled: false, airT: 0, surface: 'snow', bump: null, landed: 0, groundCol: null, padT: 0, padded: 0, crouch: false, springV: 0, springN: 0 };
 }
 
+// How steeply the ground falls away from a point (looking down the slope only, so the foot of a cliff is level ground).
+function slopeDown(world, x, z, y) {
+  const e = 0.35, h = world.land(x, z, y), gx = world.land(x + e, z, y) - world.land(x - e, z, y), gz = world.land(x, z + e, y) - world.land(x, z - e, y), l = Math.hypot(gx, gz);
+  return l < 0.02 ? 0 : (h - world.land(x - (gx / l) * e, z - (gz / l) * e, y)) / e;
+}
+// Under the wing: a gentle sink, a steady glide the way you lean, and warm air that carries you up again.
+function glide(s, input, dt, world) {
+  const mag = Math.min(1, Math.hypot(input.mx, input.mz)), sp = Math.hypot(s.vx, s.vz) || 0.001; let up = -GLIDE.sink;
+  for (const L of world.lifts) { const d = Math.hypot(s.x - L.x, s.z - L.z); if (d < L.r && s.y > L.y0 - 2 && s.y < L.y1) up = Math.max(up, GLIDE.up * (1 - (d / L.r) ** 2 * 0.6) * Math.min(1, (L.y1 - s.y) / 5)); }
+  s.vy += (up - s.vy) * Math.min(1, dt * (s.vy < up ? 5 : 2.2));
+  const wx = mag > 0.1 ? (input.mx / mag) * GLIDE.speed * (0.45 + 0.55 * mag) : (s.vx / sp) * GLIDE.drift, wz = mag > 0.1 ? (input.mz / mag) * GLIDE.speed * (0.45 + 0.55 * mag) : (s.vz / sp) * GLIDE.drift, k = Math.min(1, dt * 1.7);
+  s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k;
+}
+
 const tmp = [];
 // Advance a character one step. input: {mx, mz, sprint, jump, slide}. mods: {speed, jump, iceGrip, mult, slowed, boost}
 export function moveCharacter(s, input, dt, world, mods) {
   const T = world.T;
-  s.bump = null; s.landed = 0; s.padded = 0;
+  s.bump = null; s.landed = 0; s.padded = 0; s.wall = null; s.pulled = false; s.opened = false;
   s.slideCd = Math.max(0, s.slideCd - dt);
   // (in a delve, high above the world, the floor under you decides: wood and stone, or a rink Jack froze)
-  const surf = s.grounded ? (s.y > POCKET_MIN_Y ? (s.groundCol && s.groundCol.ice ? 'ice' : 'floor') : T.surfaceAt(s.x, s.z)) : s.surface;
+  const surf = s.grounded ? (s.y > POCKET_MIN_Y ? (s.groundCol && s.groundCol.ice ? 'ice' : inCave(s.y) ? 'snow' : 'floor') : T.surfaceAt(s.x, s.z)) : s.surface;
   s.surface = surf;
   const onIce = surf === 'ice' && s.grounded;
   // crouching (only on your feet, not while sliding, rolling or sledding): slower, no sprint
@@ -211,6 +242,8 @@ export function moveCharacter(s, input, dt, world, mods) {
       }
     } else if (s.jumps < 2 && !s.sled) {
       s.vy = JUMP_SPEED * 0.88 * (mods.jump || 1); s.jumps = 2;
+    } else if (input.jump && mods.glider && !s.sled && !(s.springV > 0) && (s.glide || s.airT > 0.12)) {
+      s.glide = !s.glide; s.slideT = 0; s.rollT = 0; s.padT = 0; if (s.glide) { s.opened = true; s.vy = Math.max(s.vy, -6); }
     } else if (input.jump) s.jumpBuf = s.springV > 0 ? SPRING.window : 0.16;
   }
   // dodge roll: a quick tumble sideways (or any direction), sharing the slide's cooldown
@@ -224,7 +257,8 @@ export function moveCharacter(s, input, dt, world, mods) {
   }
   if (mods.impulse) { s.vx += mods.impulse[0]; s.vy = Math.max(s.vy, mods.impulse[1]); s.vz += mods.impulse[2]; s.grounded = false; mods.impulse = null; }
 
-  s.vy -= GRAVITY * dt;
+  if (s.glide && s.sled) s.glide = false;
+  if (s.glide) glide(s, input, dt, world); else s.vy -= GRAVITY * dt;
   if (s.vy < -40) s.vy = -40;
   const wasGrounded = s.grounded;
   const prevY = s.y;
@@ -255,13 +289,43 @@ export function moveCharacter(s, input, dt, world, mods) {
     }
   }
 
+  // too steep to walk up: the hillside pushes back, and whatever speed went into it is turned along it (v0.43)
+  const hills = rough(s); let slip = false;
+  if (hills) {
+    for (let k = 0; k < 4; k++) {
+      const h = world.land(s.x, s.z, s.y); if (h <= s.y + 0.02) break;
+      const e = 0.45, gx = (world.land(s.x + e, s.z, s.y) - world.land(s.x - e, s.z, s.y)) / (2 * e), gz = (world.land(s.x, s.z + e, s.y) - world.land(s.x, s.z - e, s.y)) / (2 * e), gl = Math.hypot(gx, gz);
+      if (gl < STEEP) break; // (a slope you can run up)
+      const nx = -gx / gl, nz = -gz / gl, push = Math.min(0.5, (h - s.y) / gl + 0.01); s.x += nx * push; s.z += nz * push;
+      const vn = s.vx * nx + s.vz * nz; if (vn < 0) { s.vx -= nx * vn; s.vz -= nz * vn; }
+      s.wall = [nx, nz];
+    }
+    if (inCave(s.y)) { const top = getCave().roofAt(s.x, s.z) - H; if (s.y > top && s.vy > 0) { s.y = Math.max(prevY, top); s.vy = 0; } }
+    // catching a ledge: in the air, pushing towards one that's between your knees and just over your head
+    s.pullT = Math.max(0, (s.pullT || 0) - dt);
+    const push = Math.hypot(input.mx, input.mz);
+    if (!wasGrounded && !s.sled && s.pullT <= 0 && push > 0.35 && s.vy < 3.5 && s.vy > -16 && !s.glide) {
+      const ux = input.mx / push, uz = input.mz / push, near2 = world.groundAt(s.x + ux * (r + 0.4), s.z + uz * (r + 0.4), s.y + PULL - STEP_HEIGHT - 0.05, 0.1), far2 = near2.col ? near2 : world.groundAt(s.x + ux * (r + 1.15), s.z + uz * (r + 1.15), s.y + PULL - STEP_HEIGHT - 0.05, 0.1);
+      const up = far2.y - s.y; // (open ground only counts if it's level enough up there to stand on)
+      if (up > 0.25 && up <= PULL && (far2.col ? !far2.col.npc : slopeDown(world, s.x + ux * (r + 1.15), s.z + uz * (r + 1.15), far2.y) < STEEP)) {
+        s.vy = Math.sqrt(2 * GRAVITY * (up + 0.3)); const v = Math.max(3.4, Math.min(6, Math.hypot(s.vx, s.vz))); s.vx = ux * v; s.vz = uz * v; s.pullT = 0.7; s.pulled = true; s.jumps = Math.max(s.jumps, 1);
+      }
+    }
+  }
   // ground
   const g = world.groundAt(s.x, s.z, Math.max(s.y, prevY), r);
+  // (on a slope that's too steep there's nothing to stand on: down you slide)
+  if (hills && !g.col && !s.sled && s.pullT <= 0 && s.y <= g.y + 0.35 && slopeDown(world, s.x, s.z, g.y) > STEEP) {
+    slip = true; const e = 0.45, gx = (world.land(s.x + e, s.z, g.y) - world.land(s.x - e, s.z, g.y)) / (2 * e), gz = (world.land(s.x, s.z + e, g.y) - world.land(s.x, s.z - e, g.y)) / (2 * e), gl = Math.hypot(gx, gz) || 1;
+    s.vx -= (gx / gl) * 16 * dt; s.vz -= (gz / gl) * 16 * dt; const sp = Math.hypot(s.vx, s.vz); if (sp > 9) { s.vx *= 9 / sp; s.vz *= 9 / sp; }
+    if (s.y <= g.y) { s.y = g.y; s.vy = Math.max(s.vy, -Math.min(14, sp * gl + 2)); } s.glide = false;
+  }
   // a sled stays on the snow over the brow of a slope at any speed and frame rate (the drop in one step grows with
   // speed); kickers and roof edges still launch you, since those aren't open ground
   const glue = s.sled ? (!s.groundCol && !g.col ? Math.max(0.5, Math.hypot(s.vx, s.vz) * dt * 1.1) : 0.5) : 0.4;
   const snap = wasGrounded && s.vy <= 0 && s.y - g.y < glue;
-  if (s.y <= g.y + 0.001 || snap) {
+  if (!slip && (s.y <= g.y + 0.001 || snap)) {
+    s.glide = false;
     if (!wasGrounded && s.airT > 0.25) s.landed = Math.min(1, -s.vy / 20);
     s.y = g.y;
     if (s.vy < 0) s.vy = 0;
@@ -305,9 +369,9 @@ export function moveCharacter(s, input, dt, world, mods) {
   const lim = WORLD_HALF - 1.2;
   if (s.x < -lim) { s.x = -lim; s.vx = Math.max(0, s.vx); }
   if (s.x > lim) { s.x = lim; s.vx = Math.min(0, s.vx); }
-  if (s.z < -lim) { s.z = -lim; s.vz = Math.max(0, s.vz); }
   if (s.z > lim) { s.z = lim; s.vz = Math.min(0, s.vz); }
-  if (s.y < world.T.heightAt(s.x, s.z) - 2) s.y = world.T.heightAt(s.x, s.z);
+  if (s.z < NORTH + 1.2) { s.z = NORTH + 1.2; s.vz = Math.max(0, s.vz); }
+  { const h = world.land(s.x, s.z, s.y); if (s.y < h - 2) s.y = h; }
   return s;
 }
 
@@ -345,10 +409,10 @@ export function stepBall(b, dt, world, onCollider) {
   const q = stepBall.q || (stepBall.q = []);
   const T = world.T;
   // (in a delve, high above the world, the floor is the ground and its rooms are the sky)
-  const pocket = b.y > POCKET_MIN_Y;
-  const groundY = pocket ? (x, z, y) => pocketFloor(world, x, z, y) : (x, z) => T.heightAt(x, z);
+  const pocket = b.y > POCKET_MIN_Y, cave = inCave(b.y);
+  const groundY = cave ? (x, z) => getCave().floorAt(x, z) : pocket ? (x, z, y) => pocketFloor(world, x, z, y) : (x, z) => T.heightAt(x, z);
   const groundN = pocket ? () => UP : (x, z) => T.normalAt(x, z);
-  const top = pocket ? POCKET_Y + 80 : 160;
+  const top = cave ? CAVE_HI : pocket ? POCKET_Y + 80 : 220;
   for (let i = 0; i < n; i++) {
     if (b.life && (b.lt = (b.lt || 0) + sdt) > b.life) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
     let g = b.g;
@@ -412,7 +476,8 @@ export function stepBall(b, dt, world, onCollider) {
       b.y = h + b.r * 0.5;
       return { kind: 'ground', x: b.x, y: h, z: b.z };
     }
-    if (Math.abs(b.x) > WORLD_HALF + 70 || Math.abs(b.z) > WORLD_HALF + 70 || b.y > top || (pocket && b.y < POCKET_MIN_Y)) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
+    if (cave && b.y > getCave().roofAt(b.x, b.z)) return { kind: 'ground', x: b.px, y: b.py, z: b.pz };
+    if (Math.abs(b.x) > WORLD_HALF + 70 || b.z > WORLD_HALF + 70 || b.z < NORTH - 70 || b.y > top || (pocket && b.y < POCKET_MIN_Y)) return { kind: 'gone', x: b.x, y: b.y, z: b.z };
     for (const c of world.query(b.x, b.z, b.r, q)) {
       if (c.soft || !sphereOverlaps(c, b.x, b.y, b.z, b.r)) continue;
       if (c.bop && b.bopped !== c.id) { if ((b.bops | 0) >= 4) return { kind: 'gone', x: b.x, y: b.y, z: b.z }; bopBall(b, c); break; }

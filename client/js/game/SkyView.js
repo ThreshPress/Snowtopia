@@ -2,6 +2,7 @@
 // the flying, the same sums the Room checks). Left thumb steers, up and down as well as side to side; tap to throw a
 // snowball at the nearest balloon ahead; swipe up for a twirl. One by one Santa's eight join in round you. The sky is
 // always the clearest night of the year while you're up, whatever time it is for everyone else.
+import { inWorld } from '../../../shared/constants.js';
 import { Node, Material, Instanced } from '../engine/scene.js';
 import { withQuality } from '../engine/geometry.js';
 import { m4 } from '../engine/math3d.js';
@@ -219,7 +220,7 @@ export class SkyView {
     if (this.crash) { b[1] += 0.6; const m = g.me.m; a[0] = m.x; a[1] = m.y + 0.7; a[2] = m.z; }
     const C = this.cp || (this.cp = { p: [...b.slice(0, 3)], t: [...a.slice(0, 3)] }), k1 = 1 - Math.exp(-dt * (this.crash ? 3 : 9)), k2 = 1 - Math.exp(-dt * (this.crash ? 5 : 8));
     for (let i = 0; i < 3; i++) { C.p[i] += (b[i] - C.p[i]) * k1; C.t[i] += (a[i] - C.t[i]) * k2; }
-    const gy = Math.abs(C.p[2]) < 152 ? g.world.T.heightAt(C.p[0], C.p[2]) + 0.6 : -25; if (C.p[1] < gy) C.p[1] = gy;
+    const gy = inWorld(C.p[0], C.p[2], -2) ? g.world.T.heightAt(C.p[0], C.p[2]) + 0.6 : -25; if (C.p[1] < gy) C.p[1] = gy;
     for (let i = 0; i < 3; i++) { cam.pos[i] = C.p[i]; cam.target[i] = C.t[i]; }
     this.cr = (this.cr || 0) + ((calm ? 0 : this.roll * 0.26) - (this.cr || 0)) * Math.min(1, dt * 4); cam.roll = this.cr; const fov = (62 + (calm ? 0 : air * 5 + clamp(r.v - 14, 0, 10) * 0.9)) * Math.PI / 180; this.fv = (this.fv || fov) + (fov - (this.fv || fov)) * Math.min(1, dt * 3); cam.fov = this.fv;
     const dx = cam.target[0] - cam.pos[0], dy = cam.target[1] - cam.pos[1], dz = cam.target[2] - cam.pos[2]; g.rig.yaw = Math.atan2(dx, dz); g.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)); g.rig.curDist = back;

@@ -101,6 +101,9 @@ export const ACHIEVEMENTS = [
   { id: 'event_1', name: 'Magic Together', desc: 'Finish a room event with everyone', stat: 'events', goal: 1, icon: 'star', reward: { cos: 'title_star', xp: 150 } },
   { id: 'event_5', name: 'Team Spirit', desc: 'Finish 5 room events', stat: 'events', goal: 5, icon: 'lantern', reward: { cos: 'scarf_lantern', xp: 300 } },
   { id: 'moon_3', name: 'Moonlit Wanderer', desc: 'Open 3 moonlight gifts at the end of the night trail', stat: 'moons', goal: 3, icon: 'moon', reward: { cos: 'title_night', xp: 200 } },
+  // Mount Humbug and the Blue Halls (v0.43)
+  { id: 'halls_6', name: 'Mind Your Head', desc: 'See all six of the Blue Halls under Mount Humbug', stat: 'halls', best: true, goal: 6, icon: 'gem', reward: { cos: 'title_deep', xp: 250 } },
+  { id: 'glide_1000', name: 'The Scenic Route', desc: 'Glide a kilometre, all told', stat: 'glide', goal: 1000, icon: 'compass', reward: { cos: 'title_glide', xp: 250 } },
   // the Big Delivery (v0.40)
   { id: 'gifts_50', name: 'Right Down the Chimney', desc: 'Deliver 50 presents on Santa\'s round', stat: 'gifts', goal: 50, icon: 'gift', reward: { cos: 'title_santa', xp: 200 } },
   { id: 'gifts_250', name: 'Every House in Snowtopia', desc: 'Deliver 250 presents on Santa\'s round', stat: 'gifts', goal: 250, icon: 'sleigh', reward: { cos: 'scarf_sleigh', xp: 400 } },

@@ -1,8 +1,10 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.42.0';
+export const VERSION = '0.43.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
-export const WORLD_HALF = 150; // world spans -150..150 on X and Z
+export const WORLD_HALF = 150; // the world goes from -150 to 150 west to east, and as far as 150 to the south
+export const NORTH = -330; // and this far north: past the old edge at -150 are the high valley and Mount Humbug (v0.43)
+export const inWorld = (x, z, m = 0) => Math.abs(x) <= WORLD_HALF - m && z <= WORLD_HALF - m && z >= NORTH + m;
 export const TICK_RATE = 20; // authoritative simulation steps per second
 export const SNAP_RATE = 20; // snapshots per second
 export const CLIENT_SEND_RATE = 15; // player state updates per second
@@ -32,7 +34,7 @@ export const ANIM = { idle: 0, walk: 1, run: 2, air: 3, slide: 4, sled: 5, froze
   // standing stock still, showing off, bumping with a cookie, running in a panic
   under: 12, up: 13, dizzy: 14, tiptoe: 15, statue: 16, taunt: 17, bump: 18, panic: 19 };
 // Bit flags sent with player state.
-export const FLAG = { charging: 1, sprint: 2, grounded: 4, carrying: 8, shield: 16, slowed: 32, frenzy: 64, build: 128, fp: 256, away: 512, crouch: 1024, left: 2048, lean: 4096, block: 8192, ride: 16384 };
+export const FLAG = { charging: 1, sprint: 2, grounded: 4, carrying: 8, shield: 16, slowed: 32, frenzy: 64, build: 128, fp: 256, away: 512, crouch: 1024, left: 2048, lean: 4096, block: 8192, ride: 16384, wing: 32768 }; // (wing: gliding, v0.43)
 // Stamina: rolls and slides dodge snowballs, blocking soaks them up; both use stamina, which comes back by
 // itself after a short pause. Tuned to be forgiving: three dodges in a row from full, full again in about 3 s.
 export const STAMINA = { max: 100, regen: 34, delay: 0.5, dodge: 26, block: 14, blockHold: 3, parry: 10, perfectDodge: 12, tired: 13 };

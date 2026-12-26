@@ -1,5 +1,5 @@
 // Browser checks for building (v0.38), clock held and stepped, with a real thumb on the glass:
-//  - a sky-high present: walk up, the outline and "Build steps up!", tap it, watch them come up, climb, present, 1 / 10
+//  - a sky-high present: walk up and nothing nags you (v0.43); the hammer builds the steps, climb, present, 1 / 10
 //  - the hammer: six tiles, look at a house, tap the pad, steps to the roof; walk up onto it; Undo; a bridge between two
 //    stacks; the bouncer; a fort; single blocks behind Blocks, and back
 //  - nothing cut off: every tile, word and button of both bars on nine screens, clear of the thumb pads
@@ -53,9 +53,9 @@ await ev(async () => { const S = await import('/shared/sim/smart.js'), g = windo
 const press = async (q) => { await p.tap(q); await p.waitForTimeout(90); }; // (a finger's lift can arrive a moment after the tap is made)
 
 // ---- a sky-high present
-const s0 = await ev(() => { const g = window.__snowtopia.game, s = g.L.sky[0]; window.__put(s.x - 3.6, s.z - 7.4); window.__face(s.x, s.z); window.__run(30); return { say: g.prompt && g.prompt.label, ghost: Object.values(g.batch.ghost.sets).reduce((n, q) => n + q.count, 0), top: s.top }; }); await shot('1-outline');
-ok('walk up to a sky-high present and the steps are drawn in for you, with a button', s0.say === 'Build steps up!' && s0.ghost > 20, s0);
-const pr = await ev(() => { const r = [...document.querySelectorAll('#hud *')].find((e) => /Build steps up!/.test(e.textContent) && !e.children.length || e.classList.contains('prompt')).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const s0 = await ev(() => { const g = window.__snowtopia.game, s = g.L.sky[0]; window.__put(s.x - 3.6, s.z - 7.4); window.__face(s.x, s.z); window.__run(30); return { say: g.prompt && g.prompt.label, ghost: Object.values(g.batch.ghost.sets).reduce((n, q) => n + q.count, 0), top: s.top }; }); await shot('1-quiet');
+ok('walk up to a sky-high present and nothing is drawn in for you: no outline, no button', !/build|bridge/i.test(s0.say || '') && s0.ghost === 0, s0);
+await press('#t-bld'); await run(20); const pr = PAD, s1 = await ev(() => { const g = window.__snowtopia.game, b = g.me.building; return { on: !!b, piece: b && b.piece, ok: b && b.ok }; }); ok('the hammer still knows how: steps, up to the present', s1.on && s1.piece === 'steps' && s1.ok, s1);
 await tap(...pr); await run(12); await shot('2-going-up'); const half = await ev(() => { const g = window.__snowtopia.game, s = g.batch.sets; return { caps: s.cap ? s.cap.count : 0, e: [...g.ents.values()].map((r) => r.e).find((e) => e.p === 'steps') }; }); await run(80); const full = await ev(() => window.__snowtopia.game.batch.sets.cap.count);
 ok('one tap, and they build themselves, a step at a time', half.e && half.caps > 2 && half.caps < half.e.a && full === half.e.a, { half, full });
 const c0 = await ev(() => { const g = window.__snowtopia.game, e = [...g.ents.values()].map((r) => r.e).find((q) => q.p === 'steps'), s = g.L.sky[0]; window.__walk(e.x - Math.sin(e.r) * 0.6, e.z - Math.cos(e.r) * 0.6); window.__walk(e.x + Math.sin(e.r) * e.a * 0.3, e.z + Math.cos(e.r) * e.a * 0.3); window.__walk(s.x, s.z, 90, 0.8); window.__run(6); return { y: g.me.m.y, top: s.top, got: (g.profile.data.collected || []).includes(s.id), again: g.prompt && g.prompt.label }; }); await shot('3-got-it');
@@ -76,7 +76,7 @@ await press('[data-b="undo"]'); await run(30); await press('.bt-bouncer'); await
 ok('the bouncer: boing, six metres up', b1 && b1.top > 6, b1);
 const br = await ev(() => { const g = window.__snowtopia.game, s = g.L.sky[2], v = s.via; window.__put(v.x, v.z, v.top); window.__face(s.x, s.z); window.__run(20); return { say: g.prompt && g.prompt.label }; }); await press('#t-bld'); await run(12); await press('.bt-bridge'); await run(14); await shot('9-bridge'); const br1 = await ev(() => ({ ok: window.__snowtopia.game.me.building.ok, say: document.querySelector('.bb-say').textContent })); await tap(...PAD); await run(70);
 const br2 = await ev(() => { const g = window.__snowtopia.game, s = g.L.sky[2]; window.__walk(s.x, s.z, 160, 0.8); window.__run(6); return { y: g.me.m.y, top: s.top, got: g.profile.data.collected.includes(s.id) }; });
-ok('two stacks side by side: it offers a bridge, the hammer builds one too, and it holds', br.say === 'Build a bridge!' && br1.ok && /across/.test(br1.say) && Math.abs(br2.y - br2.top) < 0.3 && br2.got, { br, br1, br2 });
+ok('two stacks side by side: nothing nags, the hammer builds a bridge, and it holds', !/build|bridge/i.test(br.say || '') && br1.ok && /across/.test(br1.say) && Math.abs(br2.y - br2.top) < 0.3 && br2.got, { br, br1, br2 });
 await ev(() => { window.__open(); window.__run(10); }); await press('#t-bld'); await run(12); await press('.bt-blocks'); await run(12); const bl = await ev(() => [...document.querySelectorAll('.bbt span')].map((e) => e.textContent).join()); await press('.bt-back'); await run(12); const bl2 = await ev(() => window.__snowtopia.game.me.building.piece); ok('single blocks are behind Blocks, and Back comes back', bl === 'Back,Block,Wall,Ramp,Floor' && bl2 === 'steps', { bl, bl2 });
 const deep = await ev(() => { const g = window.__snowtopia.game; window.__put(g.L.npcs.find((n) => n.id === 'mayor').x + 1.5, g.L.npcs.find((n) => n.id === 'mayor').z); window.__run(10); g.pickBuild('bridge'); window.__run(20); return { ok: g.me.building.ok, say: document.querySelector('.bb-say').textContent, bad: document.querySelector('.bb-say').classList.contains('bad') }; }); ok('when it can\'t, it says why, in the bar', !deep.ok && deep.bad && deep.say.length > 8, deep);
 

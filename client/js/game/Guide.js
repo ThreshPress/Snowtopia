@@ -7,9 +7,13 @@
 import { questGoals, questGivers } from './goals.js';
 import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf, alongPath } from '../../../shared/world/delves.js';
 import { BOSS } from '../../../shared/sim/delve.js';
+import { inCave, CAVE_UP, HALLS, MOUTHS } from '../../../shared/world/caverns.js';
+import { peakKey } from '../../../shared/sim/Peak.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 import { traceLight, PALACE_Y, GIANT } from '../../../shared/world/palace.js';
 
+// through the mountain: [x, z, floor, what it's called]
+const hall = (id) => HALLS.find((h) => h.id === id), CHIM = hall('chimney'), PATH_UP = [[-50, -276, 34, 'The Hall of Columns'], [-24, -289, 44, 'The Crystal Garden'], [CHIM.x + 1, CHIM.z - 5, 44.5, 'The Chimney'], [CHIM.x - 0.6, CHIM.z + 4.6, 54, 'Up the Chimney'], [CHIM.x + 1.6, CHIM.z - 4, 61.4, 'Up the Chimney'], [MOUTHS.high.in[0], MOUTHS.high.in[2], 67, 'Daylight']];
 const near = (m, g) => Math.hypot(g.x - m.x, (g.y - 1.5) - m.y, g.z - m.z);
 
 export class Guide {
@@ -39,6 +43,11 @@ export class Guide {
   pick(m) {
     const g = this.g;
     if ((g.harbour && g.harbour.race) || (g.sky && g.aloft) || (g.whoosh && g.whoosh.on)) return null; // (out on the Fjord Run: the way is down)
+    if (inCave(m.y)) { // (the Blue Halls: the way through, one hall at a time, until you've been to Camp Two)
+      for (let i = PATH_UP.length - 1; i >= (this.upTo || 0); i--) { const q = PATH_UP[i]; if (Math.hypot(q[0] - m.x, q[1] - m.z) < 6 && Math.abs(q[2] + CAVE_UP - m.y) < 5) { this.upTo = i + 1; break; } }
+      const q = PATH_UP[Math.min(this.upTo || 0, PATH_UP.length - 1)]; return g.peak.has(peakKey('c2')) ? null : { x: q[0], y: q[2] + CAVE_UP + 2, z: q[1], icon: 'star', label: q[3] };
+    }
+    this.upTo = 0;
     if (m.y > POCKET_MIN_Y) return this.inDelve(m);
     // first things first: somebody's running off with your hat
     const thief = g.mobs.myThief(); if (thief) return { ref: thief, dy: 2.3, icon: 'crown', label: 'Your hat!', x: thief.x, y: thief.y, z: thief.z };

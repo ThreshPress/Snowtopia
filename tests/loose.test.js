@@ -37,16 +37,16 @@ const kinds = () => { // one of each kind of prop (by its settings, not its plac
 
 test('nothing in the world has a piece hanging in the air (full and plain looks)', () => {
   const bad = []; let n = 0;
-  for (const bevel of [1, 0]) for (const p of kinds()) { n++; bad.push(...say(`${p.type} ${p.id || ''}${bevel ? '' : ' (low)'}`, loose(inWorld(p, bevel), { ground: (x, z) => T.heightAt(x, z), lift: 0.03, eps: GAP }))); }
+  for (const bevel of [1, 0]) for (const p of kinds()) { n++; bad.push(...say(`${p.type} ${p.id || ''}${bevel ? '' : ' (low)'}`, loose(inWorld(p, bevel), { ground: (x, z) => T.bareAt(x, z), lift: 0.03, eps: GAP }))); }
   assert.ok(n > 150, 'checked ' + n); assert.deepEqual(bad, []);
 });
 
 test('feet reach the ground: posts, trunks, footings and logs on every slope', () => {
   // what stands on the lake's ice, spans a gap or belongs to a wall has no foot to find; the pine's branches may brush a hillside
-  const skip = new Set(['pine', 'waterfall', 'plateau', 'logCabin', 'balustrade', 'lakeLantern', 'caveMouth', 'rock', 'cave', 'plinth', 'mesa', 'crystal', 'treehouse']), bad = [];
+  const skip = new Set(['pine', 'waterfall', 'plateau', 'logCabin', 'balustrade', 'lakeLantern', 'caveMouth', 'rock', 'cave', 'plinth', 'mesa', 'crystal', 'treehouse', 'hbPlank', 'hbBridge', 'hbMouth', 'hbRock']), bad = [];
   for (const p of L.props) {
     if (!BUILDERS[p.type] || skip.has(p.type)) continue;
-    for (const q of pieces(inWorld(p, 0))) { let lo = 9, hi = -9; for (let i = 0; i < q.tris.length; i += 3) { if (q.tris[i + 1] > q.min[1] + 0.05) continue; const h = q.tris[i + 1] - T.heightAt(q.tris[i], q.tris[i + 2]); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < 0.02 && hi > 0.12) bad.push(`${p.type} ${p.id || ''} at ${p.x.toFixed(0)},${p.z.toFixed(0)}: ${hi.toFixed(2)} m of air under it`); }
+    for (const q of pieces(inWorld(p, 0))) { let lo = 9, hi = -9; for (let i = 0; i < q.tris.length; i += 3) { if (q.tris[i + 1] > q.min[1] + 0.05) continue; const h = q.tris[i + 1] - T.bareAt(q.tris[i], q.tris[i + 2]); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < 0.02 && hi > 0.12) bad.push(`${p.type} ${p.id || ''} at ${p.x.toFixed(0)},${p.z.toFixed(0)}: ${hi.toFixed(2)} m of air under it`); }
   }
   assert.deepEqual(bad, []);
 });

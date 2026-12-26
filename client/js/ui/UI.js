@@ -1,4 +1,5 @@
 // All DOM UI: loading, menus, HUD, touch controls, overlays and modals.
+import { inCave, hallAt } from '../../../shared/world/caverns.js';
 import { HOME_SPOTS, HOME_ITEMS } from '../../../shared/content/home.js';
 import { levelForXp } from '../../../shared/content/items.js';
 import { press } from './press.js';
@@ -12,7 +13,7 @@ import { LAUNCHERS, LAUNCHER_TIPS, CONSUMABLES, COSMETICS, RARITIES, BUILD_PIECE
 import { MODES } from '../../../shared/content/modes.js';
 import { showLetter, showEnd, flightCard } from './ending.js';
 import { QUESTS, questReady } from '../../../shared/content/quests.js';
-import { TEAMS, VERSION } from '../../../shared/constants.js';
+import { NORTH, TEAMS, VERSION } from '../../../shared/constants.js';
 import { randomName } from '../../../shared/names.js';
 import { respawnDelay } from '../../../shared/sim/rules.js';
 import { getLayout } from '../../../shared/world/layout.js';
@@ -466,13 +467,13 @@ export class UI {
     } else h.score.classList.add('hidden');
     // inside a walk-in building, that building is the place you're in (and a discovery of its own)
     const indoor = game.interiorAt ? game.interiorAt(me.m.x, me.m.z, me.m.y) : null;
-    const dv = me.m.y > POCKET_MIN_Y ? delveAt(me.m.x, me.m.y, me.m.z) : null;
-    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
+    const cave = inCave(me.m.y) && hallAt(me.m.x, me.m.z), dv = me.m.y > POCKET_MIN_Y && !cave ? delveAt(me.m.x, me.m.y, me.m.z) : null;
+    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : cave ? { id: 'hall_' + cave.id, name: cave.name, quiet: true } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
     put(h.zone, (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : ''));
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
-    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on)) { // (flying over somewhere isn't visiting it)
+    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on) && !me.m.glide) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
       if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('discover'); }
@@ -1363,6 +1364,7 @@ export class UI {
       <p><b>Grow stronger:</b> finding a launcher you already own in Adventure powers it up with a star (+8% damage each, up to 5). Earn achievements, character mastery and daily bounties for hats, scarves, snowball trails, freeze finishers and titles. Look for the Imp Chief out in the wilds: it always drops treasure.</p>
       <p><b>Explore:</b> wrapped presents, chests and golden snowflakes are hidden everywhere: rooftops, caves, towers, islands. Anything you haven't found yet glows from far away, sparkles more the closer you get, and a little music box plays when you're near. Villagers with a <b style="color:var(--gold)">!</b> have quests.</p>
       <p><b>Secret spots:</b> six hideouts are just too high to jump to (the Belfry, Owl's Nook, Crystal Hollow, the Toy Works rooftop, Aurora Perch, Starfall Plateau). Build steps up, or find the trick: a springboard (${this.isTouch ? 'swipe up' : 'press jump'} just as you land to bounce higher each time), a geyser that erupts every few seconds, or the ice bridge that freezes at night. Each has a treasure box with the best loot.</p>
+      <p><b>Climbing (Mount Humbug, north of Snowcap Summit):</b> ${this.isTouch ? 'swipe up to jump, and again in the air to flip' : 'Space to jump, and again in the air to flip'}. Just missed a ledge? Keep pushing towards it and you'll pull yourself up. Fall off, and there's a rope back up to your last camp. Ring the bell on top for the <b>Humbug Wing</b>: jump, flip, then ${this.isTouch ? 'swipe up' : 'press Space'} once more to glide.</p>
       <p><b>Something new every day:</b> each real day has a wonder (Present Day, Ice Bridge Day, Aurora Night, Bouncy Day, Glitter Day). At night a trail of moonlight wisps leads to a moonlight gift. Santa's sleigh flies over now and then: listen for the bells, catch his gifts and his golden bell, and every present in the world gets wrapped up again.</p>
       <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
       <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Everything clicks together: ${this.isTouch ? 'tap' : 'click'} again and steps carry on up, bridges carry on out, and blocks line up with whatever they're next to. Undo takes the last one down. Out here snow is free. In a battle it isn't, and there it's only walls and blocks to duck behind.</p>
@@ -1546,8 +1548,8 @@ export class UI {
   // ---------------- maps ----------------
   // the minimap uses the same painted map as the big map screen (without labels)
   makeMapImage(size) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = size;
-    paintStatic(cv.getContext('2d'), { s: size / 300, ox: size / 2, oy: size / 2, w: size, h: size }, { noLabels: true });
+    const cv = document.createElement('canvas'), k = size / 300, tall = Math.round((150 - NORTH) * k); cv.width = size; cv.height = tall;
+    paintStatic(cv.getContext('2d'), { s: k, ox: size / 2, oy: -NORTH * k, w: size, h: tall }, { noLabels: true });
     return cv;
   }
   drawMinimap(game) {
@@ -1556,10 +1558,10 @@ export class UI {
     x.save(); x.fillStyle = '#e6eef9'; x.fillRect(0, 0, S, S);
     x.translate(S / 2, S / 2); x.rotate(Math.PI + game.rig.yaw);
     const [meX, meZ] = game.mapXZ(me.m.x, me.m.y, me.m.z);
-    x.translate(-(meX + 150) * scale, -(meZ + 150) * scale);
-    x.drawImage(this.mapImg, 0, 0, this.mapImg.width, this.mapImg.height, 0, 0, 300 * scale, 300 * scale);
-    const dot = (wx, wz, col, r = 4) => { x.fillStyle = col; x.beginPath(); x.arc((wx + 150) * scale, (wz + 150) * scale, r, 0, Math.PI * 2); x.fill(); };
-    if (game.mode.arena) { const A = game.L.arena; x.strokeStyle = 'rgba(255,77,109,.6)'; x.lineWidth = 3; x.strokeRect((A.x - A.hx + 150) * scale, (A.z - A.hz + 150) * scale, A.hx * 2 * scale, A.hz * 2 * scale); }
+    x.translate(-(meX + 150) * scale, -(meZ - NORTH) * scale);
+    x.drawImage(this.mapImg, 0, 0, this.mapImg.width, this.mapImg.height, 0, 0, 300 * scale, (150 - NORTH) * scale);
+    const dot = (wx, wz, col, r = 4) => { x.fillStyle = col; x.beginPath(); x.arc((wx + 150) * scale, (wz - NORTH) * scale, r, 0, Math.PI * 2); x.fill(); };
+    if (game.mode.arena) { const A = game.L.arena; x.strokeStyle = 'rgba(255,77,109,.6)'; x.lineWidth = 3; x.strokeRect((A.x - A.hx + 150) * scale, (A.z - A.hz - NORTH) * scale, A.hx * 2 * scale, A.hz * 2 * scale); }
     for (const o of Object.values(game.objViews)) if (o.obj) dot(o.obj.x, o.obj.z, TEAMS[o.obj.team].color, 7);
     if (game.mode.id === 'freeRoam') {
       for (const n of game.L.npcs) { const mk = this.npcMarker(game, n.id); if (mk) dot(n.x, n.z, '#ffc93c', 5); }

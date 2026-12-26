@@ -1,30 +1,33 @@
 // Smooth, softly painted terrain chunks (per-vertex normals and colours) built from the
 // shared heightfield. Positions match the physics triangulation exactly.
 import { GB } from '../engine/geometry.js';
-import { WORLD_HALF } from '../../../shared/constants.js';
-import { GRID_N, GRID_STEP, ICE_Y, lakeDist, pathDist, ISLAND, outerHeight, edgeDist } from '../../../shared/world/terrain.js';
+import { WORLD_HALF, NORTH } from '../../../shared/constants.js';
+import { GRID_N, GRID_NZ, GRID_STEP, ICE_Y, lakeDist, pathDist, ISLAND, outerHeight, edgeDist } from '../../../shared/world/terrain.js';
+import { HUMBUG, glacierK, canyonDist } from '../../../shared/world/humbug.js';
 import { hexToRgb, mixRgb } from '../engine/math3d.js';
 import { fbm, smoothstep } from '../../../shared/math.js';
 
+const DEEP = hexToRgb('#2f8fc9'), PALE = hexToRgb('#a9e3f7'); // (the glacier's own ice: deep down, and near the top)
 const SNOW = hexToRgb('#f6f9ff'), SNOW_SHADE = hexToRgb('#dfe9fb'), SNOW_WARM = hexToRgb('#fffaf3'), ROCK = hexToRgb('#7d8aa8'), ROCK_D = hexToRgb('#5f6b8a');
 const PATH = hexToRgb('#eadfd0'), ICE = hexToRgb('#94cfe6'), ICE_D = hexToRgb('#6fb5d6'), STONE = hexToRgb('#ddd3c6'), CASTLE = hexToRgb('#dcefff');
 
 export const CHUNKS = 5;
 export const CHUNK_CELLS = (GRID_N - 1) / CHUNKS;
+export const CHUNKS_Z = (GRID_NZ - 1) / CHUNK_CELLS; // (eight north to south since the high country opened: v0.43)
 
 let cache = null;
 function vertexData(T) {
   if (cache) return cache;
-  const N = GRID_N, H = T.h;
-  const nrm = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3);
+  const N = GRID_N, M = GRID_NZ, H = T.h;
+  const nrm = new Float32Array(N * M * 3), col = new Float32Array(N * M * 3);
   // past the border the land carries on (outerHeight), so edge normals match the land beyond: no seam
-  const h = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? outerHeight(-WORLD_HALF + i * GRID_STEP, -WORLD_HALF + j * GRID_STEP) : H[j * N + i]);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const h = (i, j) => (i < 0 || j < 0 || i >= N || j >= M ? outerHeight(-WORLD_HALF + i * GRID_STEP, NORTH + j * GRID_STEP) : H[j * N + i]);
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
     const dx = h(i + 1, j) - h(i - 1, j), dz = h(i, j + 1) - h(i, j - 1);
     const nx = -dx, ny = 2 * GRID_STEP, nz = -dz, l = Math.hypot(nx, ny, nz);
     const o = (j * N + i) * 3;
     nrm[o] = nx / l; nrm[o + 1] = ny / l; nrm[o + 2] = nz / l;
-    const x = -WORLD_HALF + i * GRID_STEP, z = -WORLD_HALF + j * GRID_STEP, y = H[j * N + i];
+    const x = -WORLD_HALF + i * GRID_STEP, z = NORTH + j * GRID_STEP, y = H[j * N + i];
     const c = colorAt(T, x, y, z, ny / l);
     col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2];
   }
@@ -38,6 +41,10 @@ export function colorAt(T, x, y, z, slopeY) {
   // ground under Aurora Lake's see-through ice (round the island and at the shore) is lakebed, not snow or pale
   // ice, or it shows through as squares
   if (y < ICE_Y + 0.06 && lakeDist(x, z) < 0.95) return mixRgb([0.13, 0.35, 0.5], [0.18, 0.42, 0.57], n);
+  if (z < -176 && z > -312) { // (the sides of the glacier and of the canyon in it are blue ice, bluer the deeper they go)
+    const g = glacierK(x, z), cd = canyonDist(x, z);
+    if ((g > 0.04 || cd < 8) && slopeY < 0.86 && x < -40) return mixRgb(mixRgb(DEEP, PALE, smoothstep(HUMBUG.floor, HUMBUG.floor + 15, y) * 0.8 + n * 0.25), c, smoothstep(0.62, 0.86, slopeY));
+  }
   if (T.surfaceAt(x, z) === 'ice' && !(y > ICE_Y + 0.07 && lakeDist(x, z) < 1.05)) return mixRgb(ICE, ICE_D, n); // (up on the lake's shore, or its island, it's snow)
   const pd = pathDist(x, z);
   if (Math.hypot(x, z) < 14.5) c = mixRgb(STONE, SNOW, 0.25 + n * 0.2);
@@ -54,13 +61,13 @@ export function buildTerrainChunk(T, ci, cj) {
     const o = (j * N + i) * 3;
     // (what's under the lake's ice goes well under it, v0.41: level with it, the triangles along the shore came up through
     // the ice as a row of dark teeth. You stand on the ice there, so nothing you can feel has moved.)
-    const x = -WORLD_HALF + i * GRID_STEP, z = -WORLD_HALF + j * GRID_STEP, h = H[j * N + i], y = h < ICE_Y + 0.07 && lakeDist(x, z) < 0.945 ? ICE_Y - 0.35 : h; // (the ice ends at 0.965)
+    const x = -WORLD_HALF + i * GRID_STEP, z = NORTH + j * GRID_STEP, h = H[j * N + i], y = h < ICE_Y + 0.07 && lakeDist(x, z) < 0.945 ? ICE_Y - 0.35 : h; // (the ice ends at 0.965)
     g.vert(x, y, z, nrm[o], nrm[o + 1], nrm[o + 2], col[o], col[o + 1], col[o + 2]);
   };
   const inLake = (i, j) => {
     const a = H[j * N + i], b = H[j * N + i + 1], c = H[(j + 1) * N + i], d = H[(j + 1) * N + i + 1];
     if (Math.max(a, b, c, d) > ICE_Y + 0.01) return false;
-    const x = -WORLD_HALF + (i + 0.5) * GRID_STEP, z = -WORLD_HALF + (j + 0.5) * GRID_STEP;
+    const x = -WORLD_HALF + (i + 0.5) * GRID_STEP, z = NORTH + (j + 0.5) * GRID_STEP;
     return lakeDist(x, z) < 0.93 && Math.hypot(x - ISLAND.x, z - ISLAND.z) > ISLAND.r;
   };
   for (let j = cj * CHUNK_CELLS; j < (cj + 1) * CHUNK_CELLS; j++) {
@@ -81,13 +88,14 @@ export function buildTerrainChunk(T, ci, cj) {
 export const OUTER_ROWS = 36;
 export const outerRowDist = (k) => GRID_STEP * (Math.pow(1.1, k) - 1) / 0.1;
 export function buildOuterTerrain(T) {
-  const M = GRID_N - 1, K = OUTER_ROWS, E = WORLD_HALF, SEG = 4, per = M / SEG;
+  // (the world is taller than it's wide: 300 m across, 480 north to south, its middle well up towards the mountains)
+  const K = OUTER_ROWS, E = WORLD_HALF, EZ = (WORLD_HALF - NORTH) / 2, CZ = (WORLD_HALF + NORTH) / 2, SEG = 4, cols = (side) => (side % 2 ? GRID_NZ : GRID_N) - 1;
   const out = [];
-  const hAt = (x, z) => (edgeDist(x, z) <= 0 ? T.heightAt(x, z) : outerHeight(x, z));
+  const hAt = (x, z) => (edgeDist(x, z) <= 0 ? T.bareAt(x, z) : outerHeight(x, z));
   // side: 0 north (+z), 1 east (+x), 2 south (-z), 3 west (-x); point at column c (0..M) and row k
   const pt = (side, c, k) => {
-    const d = outerRowDist(k), w = (2 * c / M - 1) * (E + d), o = E + d;
-    return side === 0 ? [w, o] : side === 1 ? [o, -w] : side === 2 ? [-w, -o] : [-o, w];
+    const d = outerRowDist(k), t = 2 * c / cols(side) - 1, w = t * (E + d), wz = t * (EZ + d), o = E + d, oz = EZ + d;
+    return side === 0 ? [w, CZ + oz] : side === 1 ? [o, CZ - wz] : side === 2 ? [-w, CZ - oz] : [-o, CZ + wz];
   };
   const cache = new Map();
   const vtx = (side, c, k) => {
@@ -110,6 +118,7 @@ export function buildOuterTerrain(T) {
     for (const v of [a, b, c]) g.vert(v[0], v[1], v[2], v[3][0], v[3][1], v[3][2], v[4][0], v[4][1], v[4][2]);
   };
   for (let side = 0; side < 4; side++) {
+    const per = cols(side) / SEG;
     for (let sgm = 0; sgm < SEG; sgm++) {
       const g = new GB();
       for (let k = 0; k < K; k++) {

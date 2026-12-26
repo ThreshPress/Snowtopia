@@ -7,13 +7,17 @@ import { BOWL } from '../../../shared/world/roll.js';
 import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { CASTLE_SPOT } from '../../../shared/world/castle.js';
-import { TEAMS } from '../../../shared/constants.js';
+import { TEAMS, NORTH } from '../../../shared/constants.js';
+import { stripe } from '../assets/procedural/humbug.js';
+import { CAMPS, HUMBUG } from '../../../shared/world/humbug.js';
+import { MOUTHS } from '../../../shared/world/caverns.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 import { POWERS } from '../../../shared/sim/rules.js';
 import { timeLabel } from '../world/Sky.js';
 import { questGoals } from '../game/goals.js';
 
-const HALF = 150, SPAN = 300;
+// (300 m across; 480 north to south since the high country opened, so its middle is up towards the mountains)
+const HALF = 150, SPAN = 300, TALL = HALF - NORTH, MIDZ = (HALF + NORTH) / 2;
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -25,25 +29,25 @@ let reliefCache = null;
 // contour lines and a faint grain. Water is painted on top as smooth shapes (see paintStatic).
 export function bakeRelief(N = 512) {
   if (reliefCache && reliefCache.width >= N) return reliefCache;
-  const T = getTerrain(), cell = SPAN / N;
-  const H = new Float32Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = T.heightAt(-HALF + (i + 0.5) * cell, -HALF + (j + 0.5) * cell);
-  const cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(N, N), d = img.data;
+  const T = getTerrain(), cell = SPAN / N, M = Math.round(TALL / cell);
+  const H = new Float32Array(N * M);
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) H[j * N + i] = T.bareAt(-HALF + (i + 0.5) * cell, NORTH + (j + 0.5) * cell);
+  const cv = document.createElement('canvas'); cv.width = N; cv.height = M;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(N, M), d = img.data;
   const L = [-0.55, 0.72, -0.42], Ll = Math.hypot(...L); L[0] /= Ll; L[1] /= Ll; L[2] /= Ll;
   const flatDiff = L[1];
   const lo = hex('#f6f9fe'), hi = hex('#dde6f4'), rock = hex('#aeb8cb');
-  const hAt = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
+  const hAt = (i, j) => H[clamp(j, 0, M - 1) * N + clamp(i, 0, N - 1)];
   const grain = (i, j) => { const q = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return q - Math.floor(q); };
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const k = j * N + i, h = H[k];
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i, h = H[k], wz = NORTH + (j + 0.5) * cell;
     const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * cell), gz = (hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell);
     const ex = 1.7; let nx = -gx * ex, ny = 1, nz = -gz * ex; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     const diff = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
     const e = clamp((h - 1.5) / 34, 0, 1) ** 0.8;
     let c = [lerp(lo[0], hi[0], e), lerp(lo[1], hi[1], e), lerp(lo[2], hi[2], e)];
     const steep = clamp((0.8 - ny) / 0.22, 0, 1);
-    if (steep > 0) c = c.map((v, q) => lerp(v, rock[q], steep * 0.7));
+    if (steep > 0) { const q0 = wz < -160 ? stripe(-HALF + (i + 0.5) * cell, h, wz).map((v) => 70 + v * 190) : rock; c = c.map((v, q) => lerp(v, q0[q], steep * 0.7)); } // (Mount Humbug's stripes)
     // hillshade: light side a touch brighter, shade side bluer and darker
     const sh = Math.min(1.15, diff / flatDiff), kk = 0.74 + 0.28 * sh;
     c = [c[0] * kk * lerp(0.86, 1, Math.min(1, sh)), c[1] * kk * lerp(0.92, 1, Math.min(1, sh)), c[2] * kk];
@@ -140,7 +144,11 @@ function landmarks(L) {
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('whooshHole')) out.push({ x: p.x, z: p.z, icon: 'whoosh', fill: '#2b8fd6', name: 'The Whoosh (six holes)' });
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
-  for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || 'Summit telescope' });
+  for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || (p.z < -150 ? 'Humbug telescope' : 'Summit telescope') });
+  // the high country (v0.43)
+  for (const c of CAMPS) out.push({ x: c.x, z: c.z, icon: 'fire', fill: '#e07a2f', name: c.name, small: c.id !== 'base' });
+  out.push({ x: HUMBUG.x, z: HUMBUG.z, icon: 'flag', fill: '#5b3f73', name: 'The top of Mount Humbug' });
+  for (const k in MOUTHS) out.push({ x: MOUTHS[k].at[0], z: MOUTHS[k].at[1], icon: 'cave', fill: '#2b86c4', name: MOUTHS[k].name, small: k === 'high' });
   if (L.zip) out.push({ x: L.zip.board[0], z: L.zip.board[2], icon: 'lift', fill: '#c0392b', name: 'Frostwatch Zipline' });
   for (const p of byType('treehouse')) out.push({ x: p.x, z: p.z, icon: 'house', fill: '#7a5230', name: 'Treehouse' });
   for (const r of RINKS) if (r.badge !== false) out.push({ x: r.x, z: r.z, icon: 'skate', fill: '#2a9fd6', name: r.name || 'Skating rink' });
@@ -157,8 +165,8 @@ export function paintStatic(ctx, v, opts = {}) {
   const relief = bakeRelief();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#16244f'; ctx.fillRect(0, 0, v.w, v.h);
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 24; ctx.fillStyle = '#eef3fb'; ctx.fillRect(X(-HALF), Y(-HALF), SPAN * s, SPAN * s); ctx.restore();
-  ctx.drawImage(relief, X(-HALF), Y(-HALF), SPAN * s, SPAN * s);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 24; ctx.fillStyle = '#eef3fb'; ctx.fillRect(X(-HALF), Y(NORTH), SPAN * s, TALL * s); ctx.restore();
+  ctx.drawImage(relief, X(-HALF), Y(NORTH), SPAN * s, TALL * s);
   const vis = (x, z, m = 6) => X(x) > -m * s - 20 && X(x) < v.w + m * s + 20 && Y(z) > -m * s - 20 && Y(z) < v.h + m * s + 20;
 
   // frozen water: lake (with its island), river and rinks, drawn as smooth shapes
@@ -353,13 +361,13 @@ export class MapScreen {
     this.cv.style.width = this.w + 'px'; this.cv.style.height = this.h + 'px';
     if (this.s) this.clampView();
   }
-  fitScale() { return Math.min(this.w, this.h) / (SPAN * 1.02); }
+  fitScale() { return Math.min(this.w / (SPAN * 1.02), this.h / (TALL * 1.02)); }
   center() { const m = this.game.me.m; [this.cx, this.cz] = this.game.mapXZ(m.x, m.y, m.z); this.clampView(); this.dirty = true; }
   clampView() {
     this.s = clamp(this.s, this.fitScale(), 9);
     const hw = this.w / 2 / this.s, hh = this.h / 2 / this.s;
     this.cx = hw >= HALF ? 0 : clamp(this.cx, -HALF + hw, HALF - hw);
-    this.cz = hh >= HALF ? 0 : clamp(this.cz, -HALF + hh, HALF - hh);
+    this.cz = hh >= TALL / 2 ? MIDZ : clamp(this.cz, NORTH + hh, HALF - hh);
   }
   view() { return { s: this.s, ox: this.w / 2 - this.cx * this.s, oy: this.h / 2 - this.cz * this.s, w: this.w, h: this.h }; }
   zoomAt(k, px, py) {
@@ -410,7 +418,7 @@ export class MapScreen {
   // your marker (v0.23): hold a spot on the map, then follow the blue marker in the world (Guide.js)
   canPin() { const g = this.game; return !!(g.guide && g.mode && g.mode.id === 'freeRoam'); }
   dropPin(px, py) {
-    const v = this.view(), x = clamp((px - v.ox) / v.s, -HALF + 2, HALF - 2), z = clamp((py - v.oy) / v.s, -HALF + 2, HALF - 2);
+    const v = this.view(), x = clamp((px - v.ox) / v.s, -HALF + 2, HALF - 2), z = clamp((py - v.oy) / v.s, NORTH + 2, HALF - 2);
     const m = this.game.me.m, [mx, mz] = this.game.mapXZ(m.x, m.y, m.z);
     if (Math.hypot(x - mx, z - mz) < 7) { this.tip('That\'s where you are already!', px, py); return; }
     this.game.guide.setPin(x, z);
@@ -587,7 +595,7 @@ export class MapScreen {
     ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, 8); ctx.lineTo(0, 3.5); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
     // world edge: a clean white frame
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.strokeRect(X(-HALF) - 1.5, Y(-HALF) - 1.5, SPAN * s + 3, SPAN * s + 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.strokeRect(X(-HALF) - 1.5, Y(NORTH) - 1.5, SPAN * s + 3, TALL * s + 3);
   }
 
   updateHud() {

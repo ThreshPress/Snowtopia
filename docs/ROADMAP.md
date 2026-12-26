@@ -12,6 +12,17 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.43: Mount Humbug
+The world was flat, and its edge was a wall of white. Now there's somewhere to go up.
+- **The high country.** North of Snowcap Summit the map goes on for another 180 metres: over the pass, down to a wide, quiet valley, and Mount Humbug in the middle of it, striped like the sweet, with its top against the sky from anywhere in the village. Nothing was added to the village itself.
+- **A mountain to climb**: a road that winds up round it twice, and falls away whenever you're getting comfortable. Pillars, planks, a geyser, shelves of loose snow that drop, slabs that ride up and down on steam, ledges round the very top. You catch hold of a ledge you've only just missed. Three camps on the way; fall off and there's a rope back up to the last one.
+- **The Blue Halls**: six ice caverns inside the mountain, in at the end of a canyon in the glacier, out half way up. Two halls you have to pass through, four with something in them worth finding.
+- **What it's worth**: seven new treasure chests, twelve giant humbugs with something at four, eight and twelve, and a bell on the top that everybody in the world can hear. Ring it and **the wing** is yours: jump, flip, and once more to glide home over the whole of Snowtopia.
+- Big Bjorn has a quest for it (he can't get up there himself), and somebody called Gerald has been at the top all along.
+- **Snow banks are solid.** Banks and drifts are part of the ground: you, your sled, snowballs and everybody else go over them, not through them.
+- **No more nagging to build.** Walking up to something tall used to draw the steps for you and put up a button, every time. That's gone. The hammer's there when you want it.
+- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard (there's a mountain for it now).
+
 ## Done in v0.42: "What's next?"
 There was plenty to do and nothing ahead of you: levels stopped bringing anything at level 6, an hour or two in.
 - **Something at every level, all the way to 30**: coins each time, and new scarves, trails and titles never more than three levels apart. Going up says what you got and what's next, and so do the end of a battle and a new Levels page.
