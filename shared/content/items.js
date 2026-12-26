@@ -146,6 +146,14 @@ export const COSMETICS = {
   trail_candy: { id: 'trail_candy', slot: 'trail', name: 'Candy Cane Trail', colors: ['#ff4d6d', '#ffffff'], unlock: 'Achievement: Maxed Out' },
   trail_glitter: { id: 'trail_glitter', slot: 'trail', name: 'Golden Glitter Trail', colors: ['#ffd23f', '#ffe9a6', '#ffffff'], unlock: 'Find 5 golden snowflakes' },
   trail_sleigh: { id: 'trail_sleigh', slot: 'trail', name: 'Sleigh Dust Trail', colors: ['#ffd23f', '#ff6b7d', '#fff6d8'], unlock: 'Achievement: Three Star Night' },
+  // boards and skis (v0.44): won with medals on Mount Marzipan (looks only: client/js/assets/procedural/slopes.js)
+  ride_peppermint: { id: 'ride_peppermint', slot: 'ride', name: 'Peppermint Stripe', unlock: '3 medals on Mount Marzipan' },
+  ride_aurora: { id: 'ride_aurora', slot: 'ride', name: 'Northern Lights', unlock: '7 medals on Mount Marzipan' },
+  ride_cocoa: { id: 'ride_cocoa', slot: 'ride', name: 'Hot Cocoa', unlock: '12 medals on Mount Marzipan' },
+  ride_comet: { id: 'ride_comet', slot: 'ride', name: 'Comet', unlock: '18 medals on Mount Marzipan' },
+  ride_humbug: { id: 'ride_humbug', slot: 'ride', name: 'Humbug', unlock: '24 medals on Mount Marzipan' },
+  ride_gold: { id: 'ride_gold', slot: 'ride', name: 'Solid Gold', unlock: 'All 28 medals on Mount Marzipan' },
+  ride_zigzag: { id: 'ride_zigzag', slot: 'ride', name: 'Ziggy Special', unlock: "Quest: Downhill From Here" },
   trail_moon: { id: 'trail_moon', slot: 'trail', name: 'Moonbeam Trail', colors: ['#bcd6ff', '#f2f7ff', '#8fb4ff'], unlock: 'Moonlight gifts (night trail)' },
   // freeze finishers: the burst that plays when you freeze someone
   fin_confetti: { id: 'fin_confetti', slot: 'fin', name: 'Confetti Pop', fx: 'confetti', unlock: 'Achievement: Payback' },
@@ -173,6 +181,8 @@ export const COSMETICS = {
   title_rescue: { id: 'title_rescue', slot: 'title', name: 'Rescue Squad', unlock: 'Achievement: Rescue Squad' },
   title_top: { id: 'title_top', slot: 'title', name: 'Top of the World', unlock: 'Ring the bell on Mount Humbug' },
   title_glide: { id: 'title_glide', slot: 'title', name: 'Look, No Sled', unlock: 'Achievement: The Scenic Route' },
+  title_powder: { id: 'title_powder', slot: 'title', name: 'Powder Hound', unlock: 'Achievement: First Tracks' },
+  title_trick: { id: 'title_trick', slot: 'title', name: 'Trickster', unlock: 'Achievement: Showing Off' },
   title_deep: { id: 'title_deep', slot: 'title', name: 'Cave Dweller', unlock: 'Achievement: Mind Your Head' },
   title_builder: { id: 'title_builder', slot: 'title', name: 'Snow Architect', unlock: 'Find 3 sky-high presents' },
   title_flakes: { id: 'title_flakes', slot: 'title', name: 'Snowflake Seeker', unlock: 'Find all 20 golden snowflakes' },

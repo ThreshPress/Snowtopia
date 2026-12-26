@@ -4,6 +4,7 @@
 import { MOUND, vnoise } from '../../../../shared/world/mounds.js';
 import { stables, hay, oven } from './stables.js';
 import { cliff, squarish, dome, boulder, hsh } from './rocks.js';
+import { skiLodge, skiLift, skiMap, skiRack, skiArch } from './slopes.js';
 import { hbPillar, hbRock, hbCandle, hbPlank, hbBridge, hbFlag, hbTent, hbCrates, hbBell, hbPicnic, hbVent, hbMouth } from './humbug.js';
 import { EMIT, GQ } from '../../engine/geometry.js';
 import { C } from '../palette.js';
@@ -1282,5 +1283,6 @@ export const BUILDERS = {
   stables, hay, oven, // the Stables and Cupid's oven (stables.js)
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, yetiPrint, caveMouth,
   hbPillar, hbRock, hbCandle, hbPlank, hbBridge, hbFlag, hbTent, hbCrates, hbBell, hbPicnic, hbVent, hbMouth, // Mount Humbug (humbug.js)
+  skiLodge, skiLift, skiMap, skiRack, skiArch, // Mount Marzipan (slopes.js)
   igloo, confiscated, iceBoat, raceFlag, feast, whooshHole,
 };

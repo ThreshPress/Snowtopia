@@ -4,6 +4,7 @@
 import { WORLD_HALF, NORTH } from '../constants.js';
 import { fbm, noise2, smoothstep, lerp, polylineDist, segDist, clamp } from '../math.js';
 import { HILL_Z, HUMBUG, highland, highIce, canyonDist, glacierK } from './humbug.js';
+import { marzipan, resortK, footY, SKI_PATH, TOP } from './slopes.js';
 
 export const ICE_Y = -1.0;
 export const GRID_STEP = 2.5;
@@ -68,6 +69,9 @@ export const ZONES = [
   { id: 'glacier', name: 'The Peppermint Glacier', x: -72, z: -246, r: 38, hx: 28, hz: 62 },
   { id: 'candles', name: 'The Candlesticks', x: 76, z: -218, r: 22 },
   { id: 'high', name: 'The High Valley', x: 0, z: -245, r: 140, hx: 146, hz: 84, sub: 'North of everything' },
+  // Mount Marzipan (v0.44)
+  { id: 'resort', name: 'The Snowed Inn', x: 121, z: -56, r: 34, hx: 30, hz: 38, sub: 'Mount Marzipan starts here' },
+  { id: 'marzipan', name: 'Mount Marzipan', x: TOP.x, z: TOP.z, r: 40, sub: 'Four ways down' },
   { id: 'camp', name: 'Bramblebeard Lumber Camp', x: 46, z: -83, r: 13, sub: "Big Bjorn's camp" },
   { id: 'castle', name: 'Glacier Keep', x: 0, z: 95, r: 52 },
   // a long, narrow terrace (a box, not a circle: hx, hz)
@@ -100,6 +104,9 @@ export function pathDist(x, z) {
   for (const p of PATHS) d = Math.min(d, polylineDist(x, z, p));
   return d;
 }
+
+// (how far to the nearest path to look at: the resort's came later, and the woods were planted without it)
+export const pathLook = (x, z) => Math.min(pathDist(x, z), x > 55 && z < -8 ? polylineDist(x, z, SKI_PATH) : 99);
 
 const flatCache = new Map();
 function baseHeight(x, z) {
@@ -143,7 +150,8 @@ function preCarve(x, z) {
 }
 
 // (north of the old edge the high country takes over, from whatever the old hills would have been)
-export function terrainRaw(x, z) { const h = oldRaw(x, z); return z < HILL_Z ? highland(x, z, h) : h; }
+// (and in the north-east corner the hills make way for the ski resort: v0.44)
+export function terrainRaw(x, z) { const h = oldRaw(x, z), k = resortK(x, z); return k > 0 ? lerp(h, footY(x), k) : z < HILL_Z ? highland(x, z, h) : h; }
 function oldRaw(x, z) {
   let h = preCarve(x, z);
   const rv = nearestOnPolyline(x, z, RIVER);
@@ -176,14 +184,17 @@ function ridged(x, z) {
   }
   return s;
 }
-export function outerHeight(x, z) {
+// (east of the edge that's Mount Marzipan: shared/world/slopes.js)
+export function outerHeight(x, z) { return marzipan(x, z, wildHeight) ?? wildHeight(x, z); }
+function wildHeight(x, z) {
   const h = terrainRaw(x, z), d = edgeDist(x, z);
   if (d <= 0) return h;
   // a drift bank right at the edge, a forested bench, then mountains that grow with distance
   const bank = smoothstep(0, 9, d) * 2.2 + smoothstep(0, 45, d) * 5 * (0.75 + 0.25 * fbm(x * 0.03, z * 0.03, 2, 61));
   // (lower straight behind Mount Humbug, so its top stands against the sky from anywhere in the village)
   const peaks = smoothstep(40, 330, d) * (45 + 160 * ridged(x * 0.0052, z * 0.0052)) * (z < NORTH ? 1 - 0.72 * smoothstep(0.62, 0.2, Math.abs(x - HUMBUG.x) / (130 + NORTH - z + 150)) : 1);
-  const out = h + bank + peaks, k = fjordK(x, z);
+  // (and the last range goes down behind the one before it: nobody sees where the land stops)
+  const out = h + (bank + peaks) * (1 - resortK(x, z)) * (1 - smoothstep(590, 745, d)) - 90 * smoothstep(590, 745, d), k = fjordK(x, z);
   if (k <= 0) return out;
   // the fjord north of Glacier Keep: a ragged lip level with the overlook, a sheer face, the sea floor (under
   // the sea ice), and far mountains rising out of the sea across the water

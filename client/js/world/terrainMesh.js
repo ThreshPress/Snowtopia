@@ -2,10 +2,11 @@
 // shared heightfield. Positions match the physics triangulation exactly.
 import { GB } from '../engine/geometry.js';
 import { WORLD_HALF, NORTH } from '../../../shared/constants.js';
-import { GRID_N, GRID_NZ, GRID_STEP, ICE_Y, lakeDist, pathDist, ISLAND, outerHeight, edgeDist } from '../../../shared/world/terrain.js';
+import { GRID_N, GRID_NZ, GRID_STEP, ICE_Y, lakeDist, pathLook, ISLAND, outerHeight, edgeDist } from '../../../shared/world/terrain.js';
 import { HUMBUG, glacierK, canyonDist } from '../../../shared/world/humbug.js';
 import { hexToRgb, mixRgb } from '../engine/math3d.js';
 import { fbm, smoothstep } from '../../../shared/math.js';
+import { EAST } from '../../../shared/world/slopes.js';
 
 const DEEP = hexToRgb('#2f8fc9'), PALE = hexToRgb('#a9e3f7'); // (the glacier's own ice: deep down, and near the top)
 const SNOW = hexToRgb('#f6f9ff'), SNOW_SHADE = hexToRgb('#dfe9fb'), SNOW_WARM = hexToRgb('#fffaf3'), ROCK = hexToRgb('#7d8aa8'), ROCK_D = hexToRgb('#5f6b8a');
@@ -46,7 +47,7 @@ export function colorAt(T, x, y, z, slopeY) {
     if ((g > 0.04 || cd < 8) && slopeY < 0.86 && x < -40) return mixRgb(mixRgb(DEEP, PALE, smoothstep(HUMBUG.floor, HUMBUG.floor + 15, y) * 0.8 + n * 0.25), c, smoothstep(0.62, 0.86, slopeY));
   }
   if (T.surfaceAt(x, z) === 'ice' && !(y > ICE_Y + 0.07 && lakeDist(x, z) < 1.05)) return mixRgb(ICE, ICE_D, n); // (up on the lake's shore, or its island, it's snow)
-  const pd = pathDist(x, z);
+  const pd = pathLook(x, z);
   if (Math.hypot(x, z) < 14.5) c = mixRgb(STONE, SNOW, 0.25 + n * 0.2);
   else if (pd < 3.4) c = mixRgb(c, PATH, smoothstep(3.4, 1.6, pd) * 0.85);
   if (Math.abs(x) < 23 && z > 72 && z < 118) c = mixRgb(c, CASTLE, 0.55);
@@ -102,7 +103,8 @@ export function buildOuterTerrain(T) {
     const [x, z] = pt(side, c, k), key = x.toFixed(2) + ',' + z.toFixed(2);
     let v = cache.get(key);
     if (!v) {
-      const y = k === 0 ? hAt(x, z) : outerHeight(x, z);
+      // (Mount Marzipan has a finer mesh of its own: this one ducks under it)
+      const y = (k === 0 ? hAt(x, z) : outerHeight(x, z)) - 60 * smoothstep(8, 60, x - EAST.x0) * smoothstep(-90, 5, z - EAST.z0) * smoothstep(-90, 5, EAST.z1 - z) * smoothstep(-90, 5, EAST.x1 - x);
       const e = k === 0 ? GRID_STEP : Math.max(GRID_STEP, (outerRowDist(k + 1) - outerRowDist(k - 1)) * 0.5);
       const dx = hAt(x + e, z) - hAt(x - e, z), dz = hAt(x, z + e) - hAt(x, z - e), l = Math.hypot(dx, 2 * e, dz);
       const n = [-dx / l, (2 * e) / l, -dz / l];

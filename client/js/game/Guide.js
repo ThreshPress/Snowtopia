@@ -5,6 +5,7 @@
 // Your own map marker (hold a spot on the map) is a second, blue marker, cleared when you get there.
 // Settings → "Quest helper" turns the gold one off; Adventure only.
 import { questGoals, questGivers } from './goals.js';
+import { SLOPES, SLOPE_IDS, getSlope, slopePoint, TOP } from '../../../shared/world/slopes.js';
 import { POCKET_MIN_Y, delveAt, dw, roomY, roomOf, alongPath } from '../../../shared/world/delves.js';
 import { BOSS } from '../../../shared/sim/delve.js';
 import { inCave, CAVE_UP, HALLS, MOUTHS } from '../../../shared/world/caverns.js';
@@ -42,7 +43,7 @@ export class Guide {
   // ---------------------------------------------------------------- what to head for
   pick(m) {
     const g = this.g;
-    if ((g.harbour && g.harbour.race) || (g.sky && g.aloft) || (g.whoosh && g.whoosh.on)) return null; // (out on the Fjord Run: the way is down)
+    if ((g.harbour && g.harbour.race) || (g.sky && g.aloft) || (g.whoosh && g.whoosh.on) || (g.ski && g.ski.on)) return null; // (out on the Fjord Run: the way is down)
     if (inCave(m.y)) { // (the Blue Halls: the way through, one hall at a time, until you've been to Camp Two)
       for (let i = PATH_UP.length - 1; i >= (this.upTo || 0); i--) { const q = PATH_UP[i]; if (Math.hypot(q[0] - m.x, q[1] - m.z) < 6 && Math.abs(q[2] + CAVE_UP - m.y) < 5) { this.upTo = i + 1; break; } }
       const q = PATH_UP[Math.min(this.upTo || 0, PATH_UP.length - 1)]; return g.peak.has(peakKey('c2')) ? null : { x: q[0], y: q[2] + CAVE_UP + 2, z: q[1], icon: 'star', label: q[3] };
@@ -55,6 +56,8 @@ export class Guide {
     let goals = questGoals(g, Q);
     if (!goals.length && Q) goals = questGoals(g);
     if (!goals.length) goals = questGivers(g).map((v) => ({ ...v, label: 'New quest: ' + v.label }));
+    // up on top of Mount Marzipan: only what's up there, or the way down (any gate will do)
+    if (m.x > 200) { goals = goals.filter((v) => v.x > 200); if (!goals.length) goals = SLOPE_IDS.map((id) => { const [x, , z] = slopePoint(getSlope(id), 2, 0, 0); return { x, y: TOP.y + 6.2, z, icon: 'flag', label: 'The way down: ' + SLOPES[id].name }; }); }
     if (!goals.length) return null;
     let best = null, bd = Infinity;
     for (const v of goals) { const d = near(m, v); if (d < bd) { bd = d; best = v; } }

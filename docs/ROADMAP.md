@@ -12,6 +12,19 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.44: Mount Marzipan
+A ski mountain in a place of its own: past Aurora Lake, through the gap in the hills, and up. You can see its peak from the village.
+- **Four slopes, about a minute each**, on a snowboard or on skis. *Marshmallow Mile* is wide and soft. *Candy Cane Alley* is a park: candy canes, chocolate bars and rainbows to grind, and a half-pipe. *Gumdrop Gully* has fields of giant gumdrops to soak up and gates to weave through. *Icicle Canyon* is steep, runs between walls of ice, and jumps three rivers of hot cocoa.
+- **Tricks with two thumbs.** Swipe up at the lip for a Perfect Pop; in the air, swipe to spin or flip and hold to grab. Land it and carry on into the next thing and it all multiplies. Tricks fill you up with sugar, and a full tank goes off by itself: a Sugar Rush, everything worth double. Come down half way round and you roll over and get up again.
+- **A board and skis aren't the same.** Skis hold a turn and don't mind bumps; a board likes rails and the pipe.
+- **Every slope ends in the same place**, side by side, next to the lift and the lodge. "Again!" puts you straight back at the top.
+- **The Gumdrop Express**: 900 metres in 24 seconds, in a gumdrop. (The old chairlift up to Snowcap Summit is nearly three times as fast too.)
+- **Medals** for time, for tricks, and for finding S, N, O and W: 28 in all, with seven designs for your board and skis along the way. Your best run is the pale dot on the strip at the top. Friends who pick the same slope within a few seconds race you down it; on your own, three of the Waddle Gang come along.
+- Ziggy teaches it, has a quest, and is very proud of where the slopes finish.
+- One world tripping over a mistake can no longer stop the server for everybody else.
+- Nothing else slides in while you're riding: news and rewards wait till you've stopped.
+- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard (this is the mountain for it).
+
 ## Done in v0.43: Mount Humbug
 The world was flat, and its edge was a wall of white. Now there's somewhere to go up.
 - **The high country.** North of Snowcap Summit the map goes on for another 180 metres: over the pass, down to a wide, quiet valley, and Mount Humbug in the middle of it, striped like the sweet, with its top against the sky from anywhere in the village. Nothing was added to the village itself.
@@ -21,7 +34,6 @@ The world was flat, and its edge was a wall of white. Now there's somewhere to g
 - Big Bjorn has a quest for it (he can't get up there himself), and somebody called Gerald has been at the top all along.
 - **Snow banks are solid.** Banks and drifts are part of the ground: you, your sled, snowballs and everybody else go over them, not through them.
 - **No more nagging to build.** Walking up to something tall used to draw the steps for you and put up a button, every time. That's gone. The hammer's there when you want it.
-- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard (there's a mountain for it now).
 
 ## Done in v0.42: "What's next?"
 There was plenty to do and nothing ahead of you: levels stopped bringing anything at level 6, an hour or two in.

@@ -21,6 +21,7 @@ export function choose(s) {
   if (s.boss) return { cue: BOSS_CUE[s.boss.d] || 'boss_jack', e: s.boss.t < 3.2 ? 0.4 : s.boss.open ? 3 : Math.min(3, 1.5 + 0.5 * Math.max(1, s.boss.ph || 1) + (s.boss.k < 0.3 ? 0.5 : 0)), how: { when: 'beat', via: 'drum', open: !!s.boss.open }, now: 1 };
   if (s.gave && s.d === 'palace') return { cue: 'letter', e: 0.5, how: soft, now: 1 };
   if (s.race) return { cue: 'race', e: s.race.on ? 2 + C((s.race.sp - 14) / 10) : 1, how: quick, now: 1 };
+  if (s.ski) return { cue: 'slopes', e: s.ski.lift ? 0.7 : s.ski.wait ? 1 : s.ski.big ? 3 : 1.3 + 1.5 * C((s.ski.sp - 12) / 14), how: quick, now: 1 }; // (Mount Marzipan: v0.44)
   if (s.slide) return { cue: 'whoosh', e: s.slide.big ? 3 : 1.2 + 1.6 * C((s.slide.sp - 16) / 14), how: quick, now: 1 }; // (down the penguins' underground)
   if (s.fly) return { cue: 'sky', e: s.fly.run === undefined ? 1 + 2 * C((s.fly.sp - 16) / 6) : s.fly.end ? 3 : 1.2 + Math.min(1.8, s.fly.run * 0.2), how: soft, now: 1 };
   if (s.teams) {
@@ -65,6 +66,7 @@ export class ScoreDirector {
     if (g.flight && g.flight.on) s.fly = { sp: 16 }; else if (g.sky && g.sky.on && g.sky.r) s.fly = { sp: g.sky.r.v };
     const DL = g.delivery; if (DL && DL.on && DL.r) s.fly = { sp: DL.r.v, run: DL.S.run, end: !!DL.end };
     const W = g.whoosh; if (W && W.on && W.r) s.slide = { sp: W.r.v, big: W.big() };
+    const K = g.ski; if (K && K.run) s.ski = { sp: K.run.r.v, wait: g.now < K.run.t0, big: K.run.r.rush > 0 || (K.run.r.air && K.run.r.airT > 0.35) }; else if (K && (K.ride || m.x > 200)) s.ski = { lift: 1, sp: 0 };
     const R = g.harbour && g.harbour.race; if (R) s.race = { on: g.now > R.t0, sp: (R.r && R.r.v) || 0 };
     this.sledT = m.sled && sp > 8 ? Math.min(3.2, this.sledT + dt) : Math.max(0, this.sledT - dt); s.sled = this.sledT > (this.cue === 'sled' ? 0.1 : 1); s.zip = !!me.zip || !!m.glide; s.halls = inCave(m.y);
     s.party = !inPocket && Math.hypot(m.x - FEAST.x, m.z - FEAST.z) < 24 && ((g.profile && g.profile.data.collected) || []).includes('scrap_5') && g.partyOn();

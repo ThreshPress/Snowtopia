@@ -440,6 +440,8 @@ const NPC_LOOKS = {
     { main: '#c8283c', trim: '#ffd166', skin: '#f3cba8', accent: '#2fa45a', hat: 'hat_bells', hair: '#d9822b', clipboard: true, whistle: true },
     // Nutmeg, the toymaker: goggles up on her forehead, a leather apron
     { main: '#8a5a2b', trim: '#e8b04a', skin: '#c98d6a', accent: '#ff8c2b', hair: '#3a2416', goggles: true, apron: '#5a3a24' },
+    // Ziggy, who teaches everybody to ski (v0.44): bright as a sweet shop, goggles always ready
+    { main: '#ff5fa6', trim: '#ffe04d', skin: '#e9b48f', accent: '#22b8a4', hair: '#e8742a', goggles: true, whistle: true },
   ],
   santa: [{ main: '#d42a3a', trim: '#fbf8f2', skin: '#f2c4a2', accent: '#23201f' }],
   mrsclaus: [{ main: '#c8283c', trim: '#fbf8f2', skin: '#f0c2a0', accent: '#2fa45a', hair: '#eceef4' }],

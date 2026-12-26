@@ -7,6 +7,7 @@ import { BOWL } from '../../../shared/world/roll.js';
 import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { CASTLE_SPOT } from '../../../shared/world/castle.js';
+import { SLOPES, SLOPE_IDS, getSlope, LIFT, SKI_PATH } from '../../../shared/world/slopes.js';
 import { TEAMS, NORTH } from '../../../shared/constants.js';
 import { stripe } from '../assets/procedural/humbug.js';
 import { CAMPS, HUMBUG } from '../../../shared/world/humbug.js';
@@ -143,6 +144,8 @@ function landmarks(L) {
   out.push({ x: FEAST.x, z: FEAST.z, icon: 'gift', fill: '#d9902f', name: 'The festival table' });
   if (L.delves && L.delves.hollow) { const d = L.delves.hollow.door; out.push({ x: d.x, z: d.z, icon: 'cave', fill: '#5d6f96', name: "Thunderpaw's Hollow" }); }
   for (const p of byType('whooshHole')) out.push({ x: p.x, z: p.z, icon: 'whoosh', fill: '#2b8fd6', name: 'The Whoosh (six holes)' });
+  { const p = L.props.find((q) => q.type === 'skiLodge'); if (p) out.push({ x: p.x, z: p.z, icon: 'house', fill: '#d2578c', name: 'The Snowed Inn' }); }
+  out.push({ x: LIFT.a[0], z: LIFT.a[1], icon: 'lift', fill: '#ff5fa6', name: 'Gumdrop Express to Mount Marzipan' }); // (v0.44)
   for (const p of byType('liftStation')) out.push({ x: p.x, z: p.z, icon: 'lift', fill: '#2f6fd1', name: 'Chairlift' });
   for (const p of byType('telescope')) out.push({ x: p.x, z: p.z, icon: 'scope', fill: '#3f4a6e', name: p.name || (p.z < -150 ? 'Humbug telescope' : 'Summit telescope') });
   // the high country (v0.43)
@@ -201,7 +204,10 @@ export function paintStatic(ctx, v, opts = {}) {
     ctx.strokeStyle = '#ecdcbf'; ctx.lineWidth = w * s; ctx.stroke();
     if (s > 2.2) { ctx.setLineDash([0.6 * s, 1.6 * s]); ctx.strokeStyle = 'rgba(176,146,108,.5)'; ctx.lineWidth = Math.max(1, 0.35 * s); ctx.stroke(); ctx.setLineDash([]); }
   };
-  for (const p of PATHS) trail(p, 3.4);
+  for (const p of PATHS) trail(p, 3.4); trail(SKI_PATH, 3.0);
+  { // Mount Marzipan's off the edge of the map: the ends of its four slopes, and the lift going up to it (v0.44)
+    for (const id of SLOPE_IDS) { const C = getSlope(id), z = C.z[C.n - 1]; ctx.beginPath(); ctx.moveTo(X(120), Y(z)); ctx.lineTo(X(150), Y(C.z[C.n - 22])); ctx.strokeStyle = '#fff'; ctx.lineWidth = 7 * s; ctx.stroke(); ctx.strokeStyle = SLOPES[id].col; ctx.lineWidth = 3 * s; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(X(LIFT.a[0]), Y(LIFT.a[1])); ctx.lineTo(X(150), Y(LIFT.a[1] + 1.5)); ctx.setLineDash([Math.max(3, 1.5 * s), Math.max(2, 1 * s)]); ctx.strokeStyle = '#3b4a78'; ctx.lineWidth = Math.max(1.5, 0.5 * s); ctx.stroke(); ctx.setLineDash([]); }
   ctx.beginPath(); ctx.arc(X(0), Y(0), 20 * s, 0, TAU); ctx.strokeStyle = 'rgba(132,104,74,.45)'; ctx.lineWidth = 3.4 * s + 2.5; ctx.stroke(); ctx.strokeStyle = '#ecdcbf'; ctx.lineWidth = 3.4 * s; ctx.stroke();
   // sled run: red-and-white dashes
   if (SLED_RUN) {
@@ -271,7 +277,7 @@ export function paintStatic(ctx, v, opts = {}) {
   if (opts.labels) {
     const fs = clamp(11 + s * 3, 12, 22);
     ctx.font = `700 ${fs}px Fredoka, 'Trebuchet MS', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const zn of ZONES) {
+    for (const zn of ZONES) if (zn.x < HALF) {
       if (!vis(zn.x, zn.z, 20)) continue;
       const lx = X(zn.x), ly = Y(zn.z) - (zn.id === 'village' ? 26 * s : 0);
       ctx.lineWidth = Math.max(3, fs * 0.28); ctx.strokeStyle = 'rgba(22,36,84,.85)'; ctx.strokeText(zn.name.toUpperCase(), lx, ly);
@@ -449,7 +455,7 @@ export class MapScreen {
     for (const m of landmarks(this.game.L)) consider(m.x, m.z, m.name);
     for (const n of this.game.L.npcs) consider(n.x, n.z, n.name);
     for (const p of this.game.players.values()) if (!p.isMe && this.shows(p)) consider(p.x, p.z, p.info.name);
-    for (const zn of ZONES) consider(zn.x, zn.z, zn.name);
+    for (const zn of ZONES) if (zn.x < HALF) consider(zn.x, zn.z, zn.name);
     const tip = this.el.querySelector('.map-tip');
     if (!best) { tip.classList.remove('on'); return; }
     tip.textContent = best.name; tip.style.left = X(best.x) + 'px'; tip.style.top = Y(best.z) + 'px';
@@ -579,7 +585,7 @@ export class MapScreen {
     }
     // place names: big when zoomed out, smaller and only where there's room when zoomed in
     const zfs = s < 2.4 ? clamp(11 + s * 3.2, 12, 20) : 13;
-    for (const zn of ZONES) label(zn.name.toUpperCase(), X(zn.x), Y(zn.z) + (zn.id === 'village' ? -24 * s : 0), zfs, 'zone');
+    for (const zn of ZONES) if (zn.x < HALF) label(zn.name.toUpperCase(), X(zn.x), Y(zn.z) + (zn.id === 'village' ? -24 * s : 0), zfs, 'zone');
     // you: a pulsing ring, a view cone for the camera, and an arrow for your facing
     const me = g.me, mx = X(meX), my = Y(meZ), cy = g.rig.yaw;
     const fwd = (a) => [Math.sin(a), Math.cos(a)];

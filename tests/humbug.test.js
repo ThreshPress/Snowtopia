@@ -17,7 +17,7 @@ import { WORLD_HALF, NORTH } from '../shared/constants.js';
 import { CHARACTERS, PLAYABLE } from '../shared/content/characters.js';
 
 const L = getLayout(), T = getTerrain();
-const OLD_SUM = -791086020; // (every height south of the pass, as it was in v0.42)
+const OLD_SUM = 642428196; // (every height south of the pass, as it was in v0.42)
 const road = (a) => { const [x, z] = onHumbug(a); return { x, z, r: 1.4, n: 'the road at ' + a }; };
 const holds = (C, a0, a1) => CLIMB.filter((c) => c.a > a0 && c.a < a1).map((c) => { const [x, z] = climbSpot(c); return { x, z, y: c.y, n: c.t + ' at ' + c.a, r: 0.8, ...(c.t === 'slab' ? { bob: () => slabY(c, C.t) } : {}) }; });
 const all = (C, list) => { for (const q of list) if (!C.go({ r: 0.9, ...q }, 18)) assert.fail(`stuck on the way to ${q.n || [q.x, q.z].map((v) => v.toFixed(1))}: at ${[C.s.x, C.s.y, C.s.z].map((v) => v.toFixed(1))}`); };
@@ -26,7 +26,8 @@ const inside = (list) => list.map(([x, z, r = 1]) => ({ x, z, r, y: getCave().fl
 const weakest = Math.min(...PLAYABLE.map((c) => CHARACTERS[c].stats.jump));
 
 test('the old world is where it was: every height south of the pass, and the new ground joins it', () => {
-  let sum = 0; for (let x = -149; x <= 149; x += 3.7) for (let z = -149; z <= 149; z += 3.7) sum = (sum * 31 + Math.round(T.bareAt(x, z) * 1000)) | 0; assert.equal(sum, OLD_SUM, 'the ground in the village has moved');
+  let sum = 0; for (let x = -149; x <= 149; x += 3.7) for (let z = -149; z <= 149; z += 3.7) if (!(x > 89 && z > -127 && z < 0)) sum = (sum * 31 + Math.round(T.bareAt(x, z) * 1000)) | 0; // (that corner's the ski resort now: v0.44)
+  assert.equal(sum, OLD_SUM, 'the ground in the village has moved');
   for (let x = -150; x <= 150; x += 2.5) assert.ok(Math.abs(terrainRaw(x, -150) - terrainRaw(x, -150.01)) < 0.05, 'a step at the old edge, x ' + x);
   assert.equal(T.nz, (WORLD_HALF - NORTH) / 2.5 + 1); assert.ok(T.heightAt(HUMBUG.x, HUMBUG.z) > 117.5);
 });

@@ -104,6 +104,9 @@ export const STEP_HINTS = {
   'herd:2': ['Something\'s up in the hay loft, over Pip\'s stall.', 'Jump on the springboard by his stall and push towards the loft while you\'re in the air.'],
   'santarun:0': ['Santa\'s sleigh is by the road between the village and the Toy Works.', 'Walk up to it, then {do:Fly tonight\'s round}. When the ring on the ground goes gold, that\'s the moment!'],
   'whoosh:0': [], // (says which caverns still have something in them)
+  'downhill:0': ['Mount Marzipan is out past Aurora Lake, to the east. Follow the sign after the bridge, or Menu, Family, then "Go to the slopes".', 'Step up to the lift with the pink roof, then {do:Ride the Gumdrop Express}. At the top, the pink gate is Marshmallow Mile.'],
+  'downhill:1': ['The trail map by the lift shows all four, and takes you straight to the one you pick.', 'Candy Cane Alley is lovely on a board. Gumdrop Gully is lovely on skis.'],
+  'downhill:2': ['Each slope has medals for time, for tricks, and one for finding all four letters: S, N, O and W.', 'For tricks, jump off everything and turn while you\'re up there. For time, push up on the stick and hit the blue arrows.'],
   'palace:0': ['Santa\'s sleigh is by the road down to the village.', 'Walk up to the sleigh, then climb in.'],
   'palace:2': ['Listen for the party! The table is right under the Great Tree.', 'Jack\'s in the big chair. Go and say hello.'],
 };

@@ -2,6 +2,7 @@
 //  talk(npc) · hitTarget(count) · openPresent(count) · deliver(npcs) · rescue(count)
 //  collect(kind,count) · mob(kind,count): crumble a cookie or outfox its knight, pop a mole · freezeImp(count) · lightTree · build(piece,count) · sky(count): sky-high presents reached · delve(id): beat that delve's boss
 //  pack(count): snowballs packed on to Grumbleton's igloo · race(id): beat the Waddle Gang down the Fjord Run
+//  ski(id): that slope ridden to the bottom · slopes(count): different slopes ridden · medals(count): medals won on Mount Marzipan
 //  deer(count): Santa's reindeer rounded up · fly: fly with Pip on Starlight Night
 //  (a step's `nag`: what the quest's giver says if you ask again before it's done)
 //
@@ -216,6 +217,23 @@ export const QUESTS = {
       'Here. Official Whoosh crew. There are only two of these caps in the world, and I\'m wearing the other one.'],
     reward: { xp: 600, coins: 160, cosmetic: 'hat_station' }, unlock: 'whoosh_crew',
   },
+  // ---------- Mount Marzipan (v0.44): four slopes, two ways to ride them (shared/world/slopes.js) ----------
+  downhill: {
+    id: 'downhill', name: 'Downhill From Here', giver: 'ziggy', requires: 'welcome',
+    intro: ['HEY! You made it! Ziggy. Ski teacher, board teacher, lift tester, and three-time winner of Most Snow In One Hat.',
+      'That up there is Mount Marzipan. Four ways down, and every single one ends right HERE, next to the lift. I checked. A lot.',
+      'Take the Gumdrop Express to the top and have a go at Marshmallow Mile. Soft as a pillow. If you fall over, fall over with STYLE.'],
+    steps: [
+      { type: 'ski', id: 'mile', count: 1, text: 'Take the Gumdrop Express up Mount Marzipan and ride Marshmallow Mile', nag: ['Up the lift, out through the pink gate, and point your toes at the bottom. The mountain does the rest!'] },
+      { type: 'slopes', count: 4, text: 'Ride all four slopes, on a board or on skis', nag: ['Candy canes to slide on, gumdrops to bounce over, and a jump over a river of cocoa. You have to see ALL of it!'] },
+      { type: 'medals', count: 8, text: 'Win eight medals on Mount Marzipan', nag: ['There are medals for being quick, medals for tricks, and one for finding all four letters of S-N-O-W. Nobody gets them all first go. I didn\'t!'] },
+      { type: 'talk', npc: 'ziggy', text: 'Show Ziggy your medals at the bottom of the lift' },
+    ],
+    outro: ['EIGHT! Let me see, let me see. Ooh, they\'re HEAVY. How did you even jump with these on?',
+      'Right. Official business. Hold out your hands and close your eyes. No peeking. Okay, peek.',
+      'My own design. Zig on one side, zag on the other. There\'s only one other like it, and I\'m not telling you how it broke.'],
+    reward: { xp: 600, coins: 160, cosmetic: 'ride_zigzag' }, unlock: 'slope_star',
+  },
   // ---------- Mount Humbug (v0.43): the mountain that says no (shared/world/humbug.js) ----------
   humbug: {
     id: 'humbug', name: 'The Mountain That Says No', giver: 'bjorn', requires: 'footprints',
@@ -328,6 +346,7 @@ export const NPC_CHATTER = {
   ],
   crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
   // the mountain (v0.24)
+  ziggy: ['Swipe up right at the lip of a jump. RIGHT at the lip. Feel that? That\'s a Perfect Pop!', 'Tricks fill you up with sugar. Fill it right up, and WHEEE. Sugar Rush!', 'Board for the rails and the pipe. Skis for the gates and the gumdrops. Or do it the wrong way round! Who\'s going to stop you?', 'Fell over? Me too. Four times. Since breakfast.', 'All four slopes finish right here, by the lift. Isn\'t that the best idea anybody ever had? It was mine.'],
   // still up there, with his sandwiches (v0.43)
   gerald: ['Oh. Hello. Gerald. I\'m with the expedition. I AM the expedition, really.', 'The view? It\'s fine.', 'I came up for a bit of peace and quiet. Then somebody put a BELL up here.', 'Sandwich? They\'re only a few years old. They keep, up here.', 'The others gave up at Camp Three. Said it couldn\'t be done. I didn\'t like to say anything.', 'If you\'re going down, jump. If you\'ve got a wing. ...You HAVE got the wing? Do check.'],
   bjorn: ['TIMBERRR-RIFIC!', 'I once out-snored a blizzard. True story. Ask Maple.', 'Yodel-ay-ee-HOOOO! (Snow slides off every tree in the camp.)', 'Maple pulls my log sled. Strongest moose in the North, and the gentlest. She knitted that scarf herself. Well. I knitted it. She chose the colour.', 'The chickadees in my beard? Family. They pay rent in songs.'],

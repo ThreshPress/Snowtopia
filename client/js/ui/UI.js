@@ -5,6 +5,7 @@ import { levelForXp } from '../../../shared/content/items.js';
 import { press } from './press.js';
 import { stepHints, say } from '../game/Hints.js';
 import { saveCode, saveLink, readSave, applySave } from '../keep.js';
+import { SkiUI } from './ski.js';
 import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
@@ -473,7 +474,7 @@ export class UI {
     const zname = zone ? zone.name : 'The Wilds';
     put(h.zone, (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : ''));
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
-    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on) && !me.m.glide) { // (flying over somewhere isn't visiting it)
+    if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on) && !(game.ski && game.ski.on) && !me.m.glide) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
       const disc = this.app.profile.data.discovered;
       if (!zone.quiet && !disc.includes(zone.id)) { disc.push(zone.id); this.app.profile.applyReward({ xp: 50 }); this.banner(zone.name, (zone.sub ? zone.sub + ' · ' : '') + 'New place discovered! +50 XP'); this.app.audio.play('discover'); }
@@ -567,7 +568,8 @@ export class UI {
   toggleTouchMenu(game) {
     if (this.modalEl && this.modalEl.dataset.k === 'tmenu') { this.closeModal(); return; }
     const online = game.transport.kind !== 'local';
-    const tiles = [
+    const run = game.ski && game.ski.run, tiles = [
+      ...(run ? [['undo', 'Start again', () => game.ski.go(run.id)], ['slope', 'Another slope', () => { this.closeModal(); this.slopeSheet(game); }], ['back', 'Stop here', () => game.ski.leave()]] : []),
       ['bag', 'Backpack', () => this.toggleInventory(game)],
       ['emote', 'Wave & cheer', () => this.toggleChat(game)],
       ['map', 'Map', () => this.toggleMap(game)],
@@ -930,13 +932,20 @@ export class UI {
     M.rects = (one ? [box] : [M.l, M.r]).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 4 && r.width > 4).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }));
   }
   // a piece of news: the right-hand column on a phone, its own place in the middle on a computer
+  // on the slopes (v0.44) news and rewards wait till you've stopped: nothing slides in while you're steering.
+  // hush(true): from now on; hush(n): let that many through now; hush(false): that's it, here's everything you missed
+  hush(v) {
+    if (v === true) { this.held = this.held || []; return; } const q = this.held || []; if (v === false) this.held = null; const out = q.splice(0, v === false ? 8 : v); out.forEach((f, i) => setTimeout(() => { const h = this.held; this.held = null; f(); this.held = h; }, 350 + i * 900));
+  }
   news(e, ms, msSide = ms + 1400) {
+    if (this.held) { if (this.held.length < 12) this.held.push(() => this.news(e, ms, msSide)); return; }
     if (this.side) this.msg.news.prepend(e); else document.body.appendChild(e);
     setTimeout(() => e.remove(), this.side ? msSide : ms);
   }
 
   // ---------------- feedback ----------------
-  toast(text, kind = '', onceKey) {
+  toast(text, kind = '', onceKey, now) {
+    if (this.held && !now) { if (kind !== 'tip' && this.held.length < 12) this.held.push(() => this.toast(text, kind, onceKey)); return; }
     // during Snowball School only what matters right now gets through (world news and tips wait)
     if (this.coach && !this.coach.finished && !this.coach.away && (kind === '' || kind === 'tip' || kind === 'quest')) return;
     if (onceKey) { const t = this.app.profile.data.tips; if (t[onceKey]) return; t[onceKey] = 1; this.app.profile.save(); }
@@ -959,6 +968,7 @@ export class UI {
     return { qid: N.qid, title: N.name, line: N.line + prog, how: N.list.slice(0, 2).map((h) => say(h, this.isTouch)), who: N.who };
   }
   reward(why, bits, chain) {
+    if (this.held) { if (this.held.length < 12) this.held.push(() => this.reward(why, bits, chain)); return; }
     const t = el(`<div class="toast good"></div>`);
     t.innerHTML = esc(why) + (bits ? ' <b>' + esc(bits) + '</b>' : '') + (chain > 1 ? `<i class="chn">Chain ×${chain | 0}</i>` : '');
     this.toastsEl.appendChild(t);
@@ -1262,8 +1272,9 @@ export class UI {
     const online = game.transport.kind !== 'local';
     const m = this.modal(`<h2 style="margin-bottom:6px">Paused</h2>
       ${this.familyCode(game) ? `<p style="margin:0 0 14px;color:var(--muted)">Family code: ${picsHtml(this.familyCode(game), true)}</p>` : online ? `<p style="margin:0 0 14px;color:var(--muted)">A battle from the castle</p>` : `<p style="margin:0 0 14px;color:var(--muted)">${online ? '' : 'Solo game (the world keeps running while this menu is open)'}</p>`}
-      <div style="display:grid;gap:10px"><button class="btn blue" id="res">${icon('play')}Resume</button><button class="btn ghost" id="fam">${icon('people')}Family</button><button class="btn ghost" id="tro">${icon('crown')}Trophies</button><button class="btn ghost" id="set">${icon('gear')}Settings</button><button class="btn ghost fs-btn wide" id="p-fs"></button><button class="btn ghost" id="help">How to play</button><button class="btn" id="quit">Leave game</button></div>`);
+      <div style="display:grid;gap:10px"><button class="btn blue" id="res">${icon('play')}Resume</button>${game.ski && game.ski.run ? `<button class="btn ghost" id="skiagain">${icon('undo')}Start again</button><button class="btn ghost" id="skistop">${icon('back')}Stop here</button>` : ''}<button class="btn ghost" id="fam">${icon('people')}Family</button><button class="btn ghost" id="tro">${icon('crown')}Trophies</button><button class="btn ghost" id="set">${icon('gear')}Settings</button><button class="btn ghost fs-btn wide" id="p-fs"></button><button class="btn ghost" id="help">How to play</button><button class="btn" id="quit">Leave game</button></div>`);
     m.querySelector('#res').onclick = () => this.closeModal();
+    if (m.querySelector('#skiagain')) { m.querySelector('#skiagain').onclick = () => game.ski.go(game.ski.run.id); m.querySelector('#skistop').onclick = () => game.ski.leave(); }
     m.querySelector('#fam').onclick = () => this.familySheet(game);
     m.querySelector('#tro').onclick = () => this.trophiesModal();
     m.querySelector('#set').onclick = () => this.showSettings(() => {}, true);
@@ -1287,11 +1298,13 @@ export class UI {
       ${battle ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>
       ${others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
       <button class="btn ghost" id="tohome" style="width:100%;margin-top:12px">${icon('hammer')}Go to our cabin</button>
+      <button class="btn ghost" id="toslopes" style="width:100%;margin-top:12px">${icon('slope')}Go to the slopes</button>
       <button class="btn" id="tocastle" style="width:100%;margin-top:12px">${icon('ball')}Battle at Glacier Keep</button>`}
       <button class="btn ghost small" id="fx" style="width:100%;margin-top:8px">Close</button>`);
     m.querySelector('#fx').onclick = () => this.closeModal();
     m.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { game.send({ t: 'goto', to: b.dataset.go }); this.closeModal(); }));
     const th = m.querySelector('#tohome'); if (th) th.onclick = () => { this.closeModal(); this.irisOut(() => game.send({ t: 'goto', to: 'home' })); };
+    const ts = m.querySelector('#toslopes'); if (ts) ts.onclick = () => { this.closeModal(); this.irisOut(() => game.send({ t: 'goto', to: 'slopes' })); };
     const tc = m.querySelector('#tocastle'); if (tc) tc.onclick = () => { game.send({ t: 'goto', to: 'castle' }); this.closeModal(); };
     const sh = m.querySelector('#share');
     if (sh) sh.onclick = () => {
@@ -1427,7 +1440,7 @@ export class UI {
   // Looks only: no hat or scarf changes how you play (a kid with the starter beanie is never behind).
   outfitHtml(game) {
     const d = this.app.profile.data, owned = new Set(d.cosmetics), cos = d.cos || {};
-    const SLOTS = [['hat', 'Hats', null], ['scarf', 'Scarves', null], ['trail', 'Snowball trails', 'No trail'], ['fin', 'Freeze finishers', 'Classic sparkle'], ['title', 'Titles', 'No title']];
+    const SLOTS = [['hat', 'Hats', null], ['scarf', 'Scarves', null], ['trail', 'Snowball trails', 'No trail'], ['fin', 'Freeze finishers', 'Classic sparkle'], ['title', 'Titles', 'No title'], ['ride', 'Boards and skis', 'Classic']];
     const sec = (label, have, total, tiles) => `<div class="field outfit"><label>${label}<small>${have}/${total} found</small></label><div class="cosgrid">${tiles}</div></div>`;
     const more = (n) => (n > 0 ? `<button class="cos more" data-more="1">+${n}<small>still to find</small></button>` : '');
     let html = `<p class="outfit-note">${icon('star', 'style="width:15px;height:15px;vertical-align:-2px"')} Looks only: outfits never change how strong you are.${game.mode.teams ? ' (In battles your scarf shows your team colour.)' : ''}</p>`;
@@ -1446,7 +1459,7 @@ export class UI {
   }
   bindOutfit(game, m) {
     const p = this.app.profile, d = p.data;
-    const wear = () => { p.save(); const c = d.cos || {}; game.setOutfit({ hat: c.hat, scarf: c.scarf, trail: c.trail, fin: c.fin, title: c.title }, d.pet || null); this.app.audio.play('click'); const sc = m.querySelector('.panel').scrollTop; this.toggleInventory(game, 'look'); if (this.modalEl) this.modalEl.querySelector('.panel').scrollTop = sc; };
+    const wear = () => { p.save(); const c = d.cos || {}; game.setOutfit({ hat: c.hat, scarf: c.scarf, trail: c.trail, fin: c.fin, title: c.title, ride: c.ride }, d.pet || null); this.app.audio.play('click'); const sc = m.querySelector('.panel').scrollTop; this.toggleInventory(game, 'look'); if (this.modalEl) this.modalEl.querySelector('.panel').scrollTop = sc; };
     m.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => { d.cos[b.dataset.slot] = b.dataset.id || null; wear(); }));
     m.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { d.pet = b.dataset.pet || null; wear(); }));
     m.querySelectorAll('[data-more]').forEach((b) => (b.onclick = () => this.toast('Find more on quests, in treasure chests, by levelling up and from trophies!', 'tip')));
@@ -1593,3 +1606,4 @@ export class UI {
     x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
   }
 }
+Object.assign(UI.prototype, SkiUI); // (Mount Marzipan's: ./ski.js)

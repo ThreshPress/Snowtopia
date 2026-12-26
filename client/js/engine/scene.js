@@ -81,7 +81,7 @@ export class Points extends Node {
 
 export class Camera {
   constructor() {
-    this.pos = [0, 5, 10]; this.target = [0, 0, 0]; this.fov = 60 * Math.PI / 180; this.near = 0.22; this.far = 950; // (near 0.22, not 0.15: 45% finer depth, less fighting far off; v0.19) this.aspect = 1;
+    this.pos = [0, 5, 10]; this.target = [0, 0, 0]; this.fov = 60 * Math.PI / 180; this.near = 0.22; this.far = 1500; // (near 0.22, not 0.15: 45% finer depth, less fighting far off; v0.19) this.aspect = 1;
     this.view = m4.create(); this.proj = m4.create(); this.vp = m4.create(); this.inv = m4.create(); this.planes = new Float32Array(24);
   }
   update() {

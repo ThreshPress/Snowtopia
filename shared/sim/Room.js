@@ -29,6 +29,8 @@ import { POCKET_MIN_Y } from '../world/delves.js';
 import { updateBot, makeBrain } from './bots.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from './build.js';
 import { SMART, checkSmart, planFort, legCollider } from './smart.js';
+import { SlopesRoom, slopesDone } from './Slopes.js';
+import { onTop, medalsOf, skiKey } from '../world/slopes.js';
 import { Peak, peakKey } from './Peak.js';
 import { inCave } from '../world/caverns.js';
 import { HILL_Z } from '../world/humbug.js';
@@ -102,7 +104,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this); this.peak = new Peak(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this); this.peak = new Peak(this); this.slopes = new SlopesRoom(this);
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -140,7 +142,7 @@ export class Room {
       for (const w of owned) p.weapons.add(w);
       for (const k of Object.keys(CONSUMABLES)) p.cons[k] = Math.max(0, Math.min(CONSUMABLES[k].max, (hello.consumables || {})[k] | 0));
       p.coins = Math.max(0, Math.min(999999, hello.coins | 0));
-      p.collected = new Set(Array.isArray(hello.collected) ? hello.collected.filter((s) => typeof s === 'string' && s.length < 40).slice(0, 300) : []);
+      p.collected = new Set(Array.isArray(hello.collected) ? hello.collected.filter((s) => typeof s === 'string' && s.length < 40).slice(0, 500) : []);
       p.quests = sanitizeQuests(hello.quests);
       p.stars = {};
       if (hello.stars && typeof hello.stars === 'object') for (const w of p.weapons) p.stars[w] = Math.max(0, Math.min(STARS.max, hello.stars[w] | 0));
@@ -389,6 +391,7 @@ export class Room {
       // the Whoosh, the penguins' underground (v0.37): in at a hole
       case 'whoosh': return this.whoosh.message(p, m);
       case 'peak': return this.peak.message(p, m); // (Mount Humbug: v0.43)
+      case 'ski': return this.slopes.message(p, m); // (Mount Marzipan: v0.44)
     }
   }
 
@@ -404,11 +407,11 @@ export class Room {
     const d = Math.hypot(x - p.m.x, z - p.m.z);
     // racing (v0.31): out on the fjord, past the edge of the world, only along the run (Race.moved)
     if (p.race) {
-      if ((p.race.fly ? this.flight : p.race.gift ? this.santaRun : p.race.whoosh ? this.whoosh : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly || p.race.gift ? FLAG.ride : 0); p.blocking = false; }
+      if ((p.race.fly ? this.flight : p.race.gift ? this.santaRun : p.race.whoosh ? this.whoosh : p.race.ski ? this.slopes : this.race).moved(p, x, y, z)) { p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz; p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.slide ? ANIM.slide : ANIM.sled; p.flags = 4 | (p.race.fly || p.race.gift ? FLAG.ride : p.race.ski ? (p.race.lift ? FLAG.cab : FLAG.ski | (p.race.g === 'ski' ? FLAG.skis : 0)) : 0); p.blocking = false; }
       p.lastStateT = this.time;
       return;
     }
-    if (d > maxV * dt + 2.5 || !inWorld(x, z, -2) || y < this.T.heightAt(x, z) - 3) {
+    if (d > maxV * dt + 2.5 || !(inWorld(x, z, -2) || (onTop(x, z, -2) && onTop(p.m.x, p.m.z, -2))) || y < this.T.heightAt(x, z) - 3) {
       this.send(p.id, { t: 'cor', p: [r2(p.m.x), r2(p.m.y), r2(p.m.z)] });
       p.lastStateT = this.time;
       return;
@@ -421,7 +424,7 @@ export class Room {
     }
     p.m.x = x; p.m.y = y; p.m.z = z; p.m.vx = vx; p.m.vy = vy; p.m.vz = vz;
     if (anim === ANIM.air) p.lastAirT = this.time; // (jumping clears a snow wave)
-    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen || anim > ANIM.zip || anim < 0 ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying | FLAG.ride);
+    p.yaw = yaw; p.pitch = pitch; p.anim = anim === ANIM.frozen || anim > ANIM.zip || anim < 0 ? ANIM.idle : anim | 0; p.flags = (flags | 0) & ~(FLAG.shield | FLAG.slowed | FLAG.frenzy | FLAG.carrying | FLAG.ride | FLAG.ski | FLAG.skis | FLAG.cab);
     // crouch only counts on your feet and at crouching speed (otherwise it would just be a smaller hitbox)
     const crouchMax = BASE_SPEED * ch.speed * CROUCH.speed * 1.4 * 1.3 + 1;
     if ((p.flags & FLAG.crouch) && (anim === ANIM.air || anim === ANIM.run || anim === ANIM.slide || anim === ANIM.roll || anim === ANIM.sled || d > crouchMax * dt + 0.6)) p.flags &= ~FLAG.crouch;
@@ -514,7 +517,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick(); this.peak.tick(dt); this.world.bob(this.time);
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick(); this.peak.tick(dt); this.slopes.tick(); this.world.bob(this.time);
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -1323,6 +1326,9 @@ export class Room {
     if (step.type === 'deer') return herdCount((k) => p.collected.has(k));
     if (step.type === 'fly') return p.collected.has(FLY_KEY) ? 1 : 0;
     if (step.type === 'peak') return p.collected.has(peakKey(step.id)) ? 1 : 0;
+    if (step.type === 'slopes') return slopesDone((k) => p.collected.has(k));
+    if (step.type === 'medals') return medalsOf((k) => p.collected.has(k));
+    if (step.type === 'ski' && step.id !== 'top') return p.collected.has(skiKey(step.id, 'd')) ? 1 : 0;
     if (step.type === 'sky') return skyCount((k) => p.collected.has(k));
     if (step.type === 'lost') return lostCount((k) => p.collected.has(k));
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
@@ -1341,7 +1347,7 @@ export class Room {
       const step = Q.steps[st.step];
       if (!step || step.type !== type) continue;
       if (type === 'collect' && (step.kind !== data.kind || (step.item && step.item !== data.item))) continue;
-      if ((type === 'delve' || type === 'race' || type === 'peak') && step.id !== data.id) continue;
+      if ((type === 'delve' || type === 'race' || type === 'peak' || type === 'ski') && step.id !== data.id) continue;
       if (type === 'mob' && step.kind !== data.kind) continue;
       if (type === 'build' && step.piece !== data.piece) continue;
       const fixed = this.questProgressFor(p, step);
@@ -1818,6 +1824,7 @@ function sanitizeCos(c, owned, char) {
   if (ok(c.trail, 'trail')) o.trail = c.trail;
   if (ok(c.fin, 'fin')) o.fin = c.fin;
   if (ok(c.title, 'title')) o.title = c.title;
+  if (ok(c.ride, 'ride')) o.ride = c.ride; // (the picture on your board and skis: v0.44)
   if (Number.isInteger(c.palette) && c.palette >= 0 && c.palette < 4 && (c.palette < 3 || has('pal_' + char))) o.palette = c.palette;
   return o;
 }

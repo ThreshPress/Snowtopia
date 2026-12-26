@@ -104,6 +104,9 @@ export const ACHIEVEMENTS = [
   // Mount Humbug and the Blue Halls (v0.43)
   { id: 'halls_6', name: 'Mind Your Head', desc: 'See all six of the Blue Halls under Mount Humbug', stat: 'halls', best: true, goal: 6, icon: 'gem', reward: { cos: 'title_deep', xp: 250 } },
   { id: 'glide_1000', name: 'The Scenic Route', desc: 'Glide a kilometre, all told', stat: 'glide', goal: 1000, icon: 'compass', reward: { cos: 'title_glide', xp: 250 } },
+  // Mount Marzipan (v0.44)
+  { id: 'ski_10', name: 'First Tracks', desc: 'Ride ten runs down Mount Marzipan', stat: 'runs', goal: 10, icon: 'slope', reward: { cos: 'title_powder', xp: 200 } },
+  { id: 'ski_combo', name: 'Showing Off', desc: 'Land one combo worth 5,000 points on the slopes', stat: 'skicombo', best: true, goal: 5000, icon: 'star', reward: { cos: 'title_trick', xp: 300 } },
   // the Big Delivery (v0.40)
   { id: 'gifts_50', name: 'Right Down the Chimney', desc: 'Deliver 50 presents on Santa\'s round', stat: 'gifts', goal: 50, icon: 'gift', reward: { cos: 'title_santa', xp: 200 } },
   { id: 'gifts_250', name: 'Every House in Snowtopia', desc: 'Deliver 250 presents on Santa\'s round', stat: 'gifts', goal: 250, icon: 'sleigh', reward: { cos: 'scarf_sleigh', xp: 400 } },

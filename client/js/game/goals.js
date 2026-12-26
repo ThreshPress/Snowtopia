@@ -4,6 +4,7 @@ import { QUESTS } from '../../../shared/content/quests.js';
 import { DELVES } from '../../../shared/world/delves.js';
 import { BARN, LOFT_SCRAP } from '../../../shared/world/herd.js';
 import { SLEIGH_AT } from '../../../shared/world/delivery.js';
+import { SLOPES, SLOPE_IDS, getSlope, slopePoint, skiKey, LIFT, TOP } from '../../../shared/world/slopes.js';
 import { FINDS, holes } from '../../../shared/world/whoosh.js';
 import { CAMPS, SUMMIT, HUMBUG, HILL_Z } from '../../../shared/world/humbug.js';
 import { peakKey } from '../../../shared/sim/Peak.js';
@@ -40,6 +41,11 @@ export function questGoals(game, only) {
       if (!c && m && m.z > HILL_Z + 6) add(-9, T.heightAt(-9, -147) + 2.6, -147, 'flag', 'Over the pass', 'star');
       else if (c) add(c.x, T.heightAt(c.x, c.z) + 2.8, c.z, 'flag', c.name, 'star');
       else add(SUMMIT.bell[0], HUMBUG.top + 3.8, SUMMIT.bell[1], 'star', 'The bell', 'star');
+    }
+    // Mount Marzipan (v0.44): the lift; and up at the top, the gates you haven't been through (or any of them, for a medal)
+    if (step.type === 'ski' || step.type === 'slopes' || step.type === 'medals') {
+      const m = g.me && g.me.m; if (m && m.x > 200) { for (const id of SLOPE_IDS) if (step.type === 'medals' || (step.type === 'ski' ? step.id === id : !col.has(skiKey(id, 'd')))) { const [x, , z] = slopePoint(getSlope(id), 2, 0, 0); add(x, TOP.y + 6.2, z, 'flag', SLOPES[id].name, 'star'); } }
+      else add(LIFT.a[0], T.heightAt(...LIFT.a) + 3.4, LIFT.a[1], 'lift', 'The Gumdrop Express', 'star');
     }
     // sky-high presents (v0.38): the nearest ones you haven't got
     if (step.type === 'sky') for (const s of L.sky || []) if (!col.has(s.id)) add(s.x, s.y + 2, s.z, 'star', 'Sky-high present', 'star');

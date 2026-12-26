@@ -5,6 +5,7 @@ import { SKY, STACK_R } from './skygifts.js';
 import { HUMBUG, SUMMIT, CAMPS, CLIMB, climbSpot, onHumbug, BLOW, CANDLES, SWEETS, SLOT, canyonDist, glacierK } from './humbug.js';
 import { CAVE_UP, CAVE_CHESTS, CAVE_SWEETS, INSIDE, MOUTHS, getCave } from './caverns.js';
 import { moundsOf } from './mounds.js';
+import { SLOPE_IDS, getSlope, slopePoint, LIFT, LODGE, SKI_PATH, TOP, SQUARE } from './slopes.js';
 import { HOLES } from './whoosh.js';
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
@@ -216,6 +217,12 @@ export const COLLIDE = {
   banner(p, col) { col.push(circle(p.x, p.z, 0.12, p.y - 1, p.y + 4.4)); },
   // the castle battle circles' pennant poles (the circle itself is flat snow)
   teamCircle(p, col) { for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; col.push(circle(p.x + Math.cos(a) * (p.r + 0.35), p.z + Math.sin(a) * (p.r + 0.35), 0.08, p.y - 1, p.y + 2)); } },
+  // Mount Marzipan (v0.44)
+  skiLodge(p, col) { col.push(box(p.x, p.z, p.w - 0.8, p.d - 1, p.y - 1, p.y + p.h, p.rot)); { const [x, z] = off(p, 0, p.d / 2 + 1.1); col.push(box(x, z, p.w * 0.72, 3.2, p.y - 1, p.y + 0.12, p.rot)); } for (const s of [-1, 1]) { const [x, z] = off(p, s * (1.5 + p.w * 0.35) / 2, p.d / 2 + 2.6); col.push(box(x, z, p.w * 0.35 - 1.4, 0.2, p.y - 1, p.y + 1.05, p.rot, { soft: 1 })); } },
+  skiLift(p, col) { { const [x, z] = off(p, 0, -0.5); col.push(box(x, z, 9.2, 9.1, p.y - 1, p.y + 0.28, p.rot)); } { const [x, z] = off(p, 0, -2.2); col.push(circle(x, z, 0.5, p.y - 1, p.y + p.y1)); } for (const [lx, lz] of [[-4.1, -4.4], [4.1, -4.4], [-4.1, 2.8], [4.1, 2.8]]) { const [x, z] = off(p, lx, lz); col.push(circle(x, z, 0.25, p.y - 1, p.y + 6)); } },
+  skiMap(p, col) { col.push(box(p.x, p.z, 5.2, 0.35, p.y - 1, p.y + 3.8, p.rot)); },
+  skiRack(p, col) { col.push(box(p.x, p.z, 3, 0.7, p.y - 1, p.y + 1.1, p.rot)); },
+  skiArch(p, col) { for (const s of [-1, 1]) { const [x, z] = off(p, s * p.w / 2, 0); col.push(circle(x, z, 0.32, p.y - 1, p.y + 4)); } },
   liftStation(p, col) { col.push(box(p.x, p.z, 4, 3, p.y - 1, p.y + 0.4, p.rot)); },
   pen(p) {},
   // ---- v0.11 exploration ----
@@ -895,6 +902,26 @@ function buildLayout() {
 
   // ten golden presents on top of things that are much too tall to jump on (v0.38): what building's for
   const sky = SKY.map((q) => { const p = add('stack', q.x, q.z, { r: STACK_R, h: q.h, v: q.v, id: q.id }), w = q.via && add('stack', q.via.x, q.via.z, { r: STACK_R, h: q.via.h, v: q.via.v }); return { id: q.id, kind: 'sky', name: q.name, x: q.x, z: q.z, y: p.y + q.h + 1.05, top: p.y + q.h, via: w ? { x: w.x, z: w.z, top: w.y + w.h } : null }; });
+
+  // ===== The Snowed Inn (v0.44): the resort at the foot of Mount Marzipan (shared/world/slopes.js). The lodge, the lift,
+  // and the four slopes' run-outs side by side, all in one small square. Whatever chance had put there moves out first.
+  {
+    const wild = new Set(['rock', 'pine', 'tuft', 'pebbles', 'lump', 'drift', 'bank']), taken = (x, z, m = 0) => (x > 113 - m && z > -82 - m && z < -23 + m) || Math.hypot(x - LODGE.x, z - LODGE.z) < 9.5 + m || Math.hypot(x - LIFT.a[0], z - LIFT.a[1]) < 9 + m || (x > 105 && Math.abs(z + 83) < 6 + m) || polylineDist(x, z, SKI_PATH) < 3.2 + m || (x > 104 && x < 118 && z > -80 && z < -24), steep = (p) => p.x > 100 && p.z < -92 && p.z > -128 && Math.hypot(T.bareAt(p.x + 2, p.z) - T.bareAt(p.x - 2, p.z), T.bareAt(p.x, p.z + 2) - T.bareAt(p.x, p.z - 2)) > 1.9;
+    for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (!wild.has(p.type) || p.x < 58 || p.z > -8 || !(taken(p.x, p.z, p.type === 'pine' ? 1.6 : 0.8) || steep(p))) continue; const own = []; if (COLLIDE[p.type]) COLLIDE[p.type](p, own); for (const c of own) { const k = colliders.findIndex((q) => q.x === c.x && q.z === c.z && q.t === c.t); if (k >= 0) colliders.splice(k, 1); } props.splice(i, 1); }
+    let n = 0; for (const p of presents) if (p.x > 88 && taken(p.x, p.z, 0.5)) { [p.x, p.z] = [[106.5, -61], [118.5, -90.5], [97.5, -41]][n++ % 3]; p.y = T.heightAt(p.x, p.z); }
+    const lift = faceTo(...LIFT.a, ...LIFT.b), gy = groundY(...LIFT.a);
+    add('skiLodge', LODGE.x, LODGE.z, { rot: LODGE.rot, w: LODGE.w, d: LODGE.d, h: LODGE.h, id: 'lodge' }); add('skiLift', ...LIFT.a, { rot: lift, y1: LIFT.ya - gy, id: 'gumdropExpress' });
+    add('skiMap', 116.6, -76.6, { rot: faceTo(116.6, -76.6, 113, -64), id: 'skiMap' }); add('skiRack', 109.6, -60.6, { rot: 1.9, v: 0 }); add('skiRack', 111.2, -40.4, { rot: 1.25, v: 3 });
+    for (const id of SLOPE_IDS) { const C = getSlope(id), [x, , z, yaw] = slopePoint(C, C.L - 29, 0, 0); add('skiArch', x, z, { rot: yaw, w: 11.4, h: 6.4, col: C.D.col, slope: id }); }
+    add('campfire', 116.4, -34, { station: true, id: 'skiFire' }); add('bench', 113.4, -32.6, { rot: faceTo(113.4, -32.6, 116.4, -34) }); add('bench', 117.6, -30.8, { rot: faceTo(117.6, -30.8, 116.4, -34) });
+    for (const [x, z] of [[110.4, -70.4], [116.4, -52.4], [100, -36.2], [84, -28.6]]) add('lamp', x, z); add('sign', 72.6, -19.4, { text: 'Mount Marzipan', v: 7, rot: faceTo(72.6, -19.4, 62, -17) }); add('snowman', 112.2, -56.4, { rot: 1.4, react: true, v: 2 }); add('presentPile', 98.2, -59.4, { v: 3 });
+    for (const [x, z, v] of [[96.5, -66, 1], [93.5, -57, 2], [97, -73.5, 3], [100.5, -90, 0], [95, -38.4 - 6, 2], [120.5, -92.5, 1], [128, -91, 3], [137, -92, 2], [124, -19.6, 0], [136, -21.5, 1]]) add('pine', x, z, { s: 1.0 + v * 0.13, v });
+    // the square at the top: only its walls are here (SlopeView draws it). You can't walk anywhere else up there.
+    const Y = TOP.y, up = (x, z, hw, hd, h, rot = 0) => colliders.push(box(x, z, hw * 2, hd * 2, Y - 1, Y + h, rot)); up(LIFT.b[0], LIFT.b[1], 0.5, 0.5, 5); colliders.push(circle(SQUARE.pole[0], SQUARE.pole[1], 1.75, Y - 1, Y + 0.5), circle(SQUARE.pole[0], SQUARE.pole[1], 0.25, Y, Y + 9)); up(SQUARE.map[0], SQUARE.map[1], 2.6, 0.2, 4, SQUARE.map[2]); up(SQUARE.rack[0], SQUARE.rack[1], 1.5, 0.3, 1.2, SQUARE.rack[2]);
+    { const f = faceTo(LIFT.b[0], LIFT.b[1], LIFT.a[0], LIFT.a[1]); for (const [lx, lz] of [[-4.1, -4.4], [4.1, -4.4], [-4.1, 2.8], [4.1, 2.8]]) colliders.push(circle(LIFT.b[0] + lx * Math.cos(f) + lz * Math.sin(f), LIFT.b[1] - lx * Math.sin(f) + lz * Math.cos(f), 0.25, Y - 1, Y + 6)); up(LIFT.b[0] + 0.5 * -Math.sin(f), LIFT.b[1] + 0.5 * -Math.cos(f), 4.6, 4.55, 0.28, f); }
+    for (const id of SLOPE_IDS) { const [x, , z, yaw] = slopePoint(getSlope(id), 3, 0, 0); for (const sd of [-1, 1]) up(x + sd * 5.4 * Math.cos(yaw), z - sd * 5.4 * Math.sin(yaw), 0.3, 1.2, 4, yaw); }
+    npcs.push({ id: 'ziggy', name: 'Ziggy', model: 'elf', look: 7, x: 113.2, z: -70.6, y: T.heightAt(113.2, -70.6), rot: faceTo(113.2, -70.6, 114.5, -60) }); colliders.push(circle(113.2, -70.6, 0.55, -1, 3, { npc: 'ziggy' }));
+  }
 
   const stations = props.filter((p) => p.type === 'campfire' && p.station).map((p) => ({ x: p.x, z: p.z, y: p.y, r: 5.5, team: p.team || null }));
   const spawns = { freeRoam: [], peppermint: [], frost: [] };

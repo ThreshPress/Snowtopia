@@ -25,7 +25,7 @@ export class RoomManager {
     this.conns = new Set();
     this.byIp = new Map();
     this.tries = new Map(); // ip -> recent attempt times
-    this.nextId = 1;
+    this.nextId = 1; this.seen = new Set(); // (mistakes already in the log)
     const dt = 1 / TICK_RATE;
     let last = performance.now(), acc = 0;
     this.timer = setInterval(() => {
@@ -108,7 +108,7 @@ export class RoomManager {
     this.byIp.set(c.ip, n);
     this.conns.add(c);
     c.bucket = 120; c.lastRefill = Date.now(); c.strikes = 0;
-    c.on('message', (data) => this.onMessage(c, data));
+    c.on('message', (data) => { try { this.onMessage(c, data); } catch (e) { this.oops(c.rec || { code: '-' }, 'coming in', e); } });
     c.on('close', () => {
       this.conns.delete(c);
       this.byIp.set(c.ip, Math.max(0, (this.byIp.get(c.ip) || 1) - 1));
@@ -126,7 +126,7 @@ export class RoomManager {
     let m;
     try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
-    if (c.rec) { c.rec.room.message(c.pid, m); return; }
+    if (c.rec) { try { c.rec.room.message(c.pid, m); } catch (e) { this.oops(c.rec, 'message ' + String(m.t).slice(0, 12), e); } return; }
     const err = (msg) => { c.send(JSON.stringify({ t: 'err', msg })); };
     const busy = () => err('The server is very busy right now. Try again soon!');
     const pid = 'p' + this.nextId++;
@@ -182,9 +182,15 @@ export class RoomManager {
     void PROTOCOL;
   }
 
+  // A mistake of ours in one world mustn't put everybody else's lights out (v0.44): it goes in the log, once for each
+  // kind, and the game goes on. A world that can't take a step for ten seconds together is closed.
+  oops(rec, what, e) {
+    const k = what + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); if (!this.seen.has(k) && this.seen.size < 200) { this.seen.add(k); console.error(`[oops] ${rec.code} ${what}:`, e); }
+  }
+
   tick(dt) {
     for (const [code, rec] of this.rooms) {
-      rec.room.tick(dt);
+      try { rec.room.tick(dt); rec.stuck = 0; } catch (e) { this.oops(rec, 'tick', e); if ((rec.stuck = (rec.stuck || 0) + dt) > 10) { this.rooms.delete(code); console.error(`[oops] ${code} closed: stuck`); for (const c of [...this.conns]) if (c.rec === rec) c.close(1011, 'stuck'); } continue; }
       // a world whose battle has finished (or emptied) hears about it, so its circles open again
       if (rec.kind === 'world' && rec.room.castle.match) {
         const b = this.rooms.get(rec.room.castle.match.code);

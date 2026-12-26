@@ -67,7 +67,7 @@ const h1 = await ev(() => { const g = window.__snowtopia.game, b = g.me.building
 ok('the hammer: six things to build, steps to the roof already drawn, and it says so', h0 && h1.on && h1.piece === 'steps' && h1.ok && h1.to && /steps up there/.test(h1.say) && h1.tiles.join() === 'Steps,Bridge,Bouncer,Fort,Snowman,Blocks' && h1.pad === 'block', h1);
 await tap(...PAD); await run(70); const h2 = await ev(() => { const g = window.__snowtopia.game, e = [...g.ents.values()].map((r) => r.e).filter((q) => q.p === 'steps').pop(); window.__walk(e.x - Math.sin(e.r) * 0.6, e.z - Math.cos(e.r) * 0.6); window.__walk(e.x + Math.sin(e.r) * (e.a * 0.3 + 0.8), e.z + Math.cos(e.r) * (e.a * 0.3 + 0.8)); return { y: g.me.m.y - g.world.T.heightAt(g.me.m.x, g.me.m.z), closed: !g.me.building, rise: e.a * 0.3 }; }); await shot('5-roof');
 ok('tap the right side: they\'re built, the bar gets out of the way, and you can walk up onto the roof', h2.closed && h2.y > h2.rise - 0.5, h2);
-const n0 = (await builds()).length; await press('#t-bld'); await run(6); await press('[data-b="undo"]'); await run(20); ok('Undo takes it down again', (await builds()).length === n0 - 1, [n0, await builds()]);
+const n0 = (await builds()).length; await press('#t-bld'); await run(12); await press('[data-b="undo"]'); await run(20); ok('Undo takes it down again', (await builds()).length === n0 - 1, [n0, await builds()]);
 
 // ---- the others
 await ev(() => { window.__open(); window.__run(10); }); await press('.bt-fort'); await run(14); await shot('6-fort-outline'); await tap(...PAD); await run(60); const f1 = await builds(); await shot('7-fort');

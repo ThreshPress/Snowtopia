@@ -1,5 +1,6 @@
 // Collision world + character movement + snowball flight, shared by client prediction,
 // server authority and AI bots so everyone agrees on what is solid.
+import { TOP } from './slopes.js';
 import { GRAVITY, PLAYER_RADIUS, PLAYER_HEIGHT, STEP_HEIGHT, WORLD_HALF, NORTH, BASE_SPEED, SPRINT_MULT, JUMP_SPEED, CROUCH, SLED, ROLL } from '../constants.js';
 import { topAt, pushCircle, sphereOverlaps, surfaceNormal } from './colliders.js';
 import { clamp } from '../math.js';
@@ -365,6 +366,10 @@ export function moveCharacter(s, input, dt, world, mods) {
       s.vy = Math.max(s.vy, sp * 0.42);
     }
     s.grounded = false; s.coyote -= dt; s.airT += dt; s.groundCol = null;
+  }
+  if (s.x > WORLD_HALF + 200) { // up on top of Mount Marzipan (v0.44): a round square with a railing of snow
+    const dx = s.x - TOP.x, dz = s.z - TOP.z, d = Math.hypot(dx, dz), R = TOP.r - 0.8; if (d > R) { const nx = dx / d, nz = dz / d, v = s.vx * nx + s.vz * nz; s.x = TOP.x + nx * R; s.z = TOP.z + nz * R; if (v > 0) { s.vx -= nx * v; s.vz -= nz * v; } }
+    const h = world.land(s.x, s.z, s.y); if (s.y < h - 2) s.y = h; return s;
   }
   const lim = WORLD_HALF - 1.2;
   if (s.x < -lim) { s.x = -lim; s.vx = Math.max(0, s.vx); }

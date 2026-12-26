@@ -259,15 +259,15 @@ export function setupTouch(ui, game) {
     const ax = Math.abs(dxT), ay = Math.abs(dyT);
     const flick = dt < FLICK_MS && Math.max(ax, ay) > FLICK_PX && (p.mode === 'pending' || Math.max(ax, ay) / dt > 0.3);
     if (flick) {
-      const fy = home.R[1] - 40;
+      const fy = home.R[1] - 40, skiing = game.ski && game.ski.run;
       if (ay > ax * 1.1) {
-        if (dyT < 0) { input.press('jump'); flash('Jump', home.R[0], fy); }
+        if (dyT < 0) { input.press('jump'); flash(skiing && skiing.r.air ? 'Flip' : 'Jump', home.R[0], fy); }
         else {
           input.press('swipeDown');
           const m = game.me && game.me.m;
-          flash(!m ? '' : m.sled ? 'Hop off' : (Math.hypot(m.vx, m.vz) > 1.2 || game.mode.teams || Math.hypot(input.touchMove[0], input.touchMove[1]) > 0.2) ? 'Slide' : 'Sled', home.R[0], fy);
+          flash(!m ? '' : skiing ? 'Flip' : m.sled ? 'Hop off' : (Math.hypot(m.vx, m.vz) > 1.2 || game.mode.teams || Math.hypot(input.touchMove[0], input.touchMove[1]) > 0.2) ? 'Slide' : 'Sled', home.R[0], fy);
         }
-      } else if (ax > ay * 1.1) { input.press(dxT < 0 ? 'rollL' : 'rollR'); flash('Roll', home.R[0], fy); }
+      } else if (ax > ay * 1.1) { input.press(dxT < 0 ? 'rollL' : 'rollR'); flash(skiing ? 'Spin' : 'Roll', home.R[0], fy); }
       return;
     }
     // a finger that never moved is a tap, however long it took: if a slow frame held up the hold timer, it

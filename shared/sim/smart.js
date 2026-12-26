@@ -52,6 +52,7 @@ export function clearSpots(L) {
   for (const c of L.chests || []) add(c.x, c.z, 1.3, c.y, 'That would bury some treasure');
   for (const s of L.stations || []) add(s.x, s.z, 1.7, s.y, 'Not on the campfire!');
   for (const p of L.props || []) {
+    if (p.type === 'skiArch') { for (let i = 0; i < 4; i++) add(p.x + 5 - i * 9, p.z, 8, p.y, 'Keep the slopes clear'); continue; } if (p.type === 'skiLift') { add(p.x, p.z, 6.5, p.y, 'Keep the lift clear'); continue; }
     if (p.type === 'whooshHole') add(p.x, p.z, 2.6, p.y, 'Keep the Whoosh clear'); else if (p.type === 'teamCircle') add(p.x, p.z, (p.r || 2) + 0.6, p.y, 'Keep the circles clear');
     else if (p.type === 'spring' || p.type === 'geyser' || p.type === 'pad') add(p.x, p.z, 2, p.y, 'Keep the springs clear');
     else if (p.open && p.d) { const [dx, dz] = dir(p.rot || 0); add(p.x + dx * (p.d / 2 + 1), p.z + dz * (p.d / 2 + 1), 1.8, p.y, 'Keep the door clear'); }

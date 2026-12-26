@@ -11,6 +11,8 @@ import { zipPoint } from '../../../shared/world/zipline.js';
 import { zipTrolley } from '../game/CharacterView.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { WORLD_HALF, NORTH } from '../../../shared/constants.js';
+import { landBlock, BLOCKS, pineSpots, pineMid, pineFar, pineClump } from '../assets/procedural/slopes.js';
+import { EAST, resortK } from '../../../shared/world/slopes.js';
 import { buildTerrainChunk, CHUNKS, CHUNKS_Z, buildOuterTerrain } from './terrainMesh.js';
 import { rng } from '../../../shared/math.js';
 import { pole, BUILDERS, lightsAlong, pineTier, tierShape, stripedPole } from '../assets/procedural/props.js';
@@ -154,6 +156,8 @@ export class WorldView {
     progress(0.78, 'Decorating the Great Tree'); await yieldFrame();
     withQuality({ bevel: this.soft }, () => { this.buildTree(); this.buildDynamic(); this.buildLoot(); this.buildSigns(); });
     progress(0.9, 'Wrapping presents'); await yieldFrame();
+    // (from the top of Mount Marzipan the village is a kilometre off: none of its odds and ends need drawing from there)
+    for (const n of this.root.children) if (!n.maxDist && n.mat && n.mat !== this.mats.terrain && !(this.woods && this.woods.all.has(n))) n.maxDist = 620;
   }
 
   buildLake() {
@@ -250,7 +254,7 @@ export class WorldView {
           const ed = edgeDist(x, z);
           if (ed < 6 || rand() < (d < 45 ? 0.15 : 0.25 + d / 600)) continue;
           const y = outerHeight(x, z), e = 3, sl = Math.hypot(outerHeight(x + e, z) - outerHeight(x - e, z), outerHeight(x, z + e) - outerHeight(x, z - e)) / (2 * e);
-          if (sl > 0.55 || y > 95 || y < FJORD.sea + 9) continue; // bare cliffs and peaks, and not out on the fjord
+          if (sl > 0.55 || y > 95 || y < FJORD.sea + 9 || (x > 150 && resortK(x, z) > 0) || (x > 178 && z > EAST.z0 && z < EAST.z1)) continue; // bare cliffs and peaks, and not out on the fjord
           spots[d < 20 ? 2 : d < 50 ? 0 : 1].push([x, y - 0.3, z, 0.8 + rand() * 0.7, rand() * TAU, 0.85 + rand() * 0.3]);
         }
       }
@@ -266,7 +270,26 @@ export class WorldView {
         this.root.add(inst);
       }
     });
-    this.farTreeCount = spots[0].length + spots[1].length + spots[2].length;
+    this.buildMarzipan(); this.farTreeCount = spots[0].length + spots[1].length + spots[2].length;
+  }
+
+  // Mount Marzipan, east of the edge (v0.44: shared/world/slopes.js): its own ground, and its woods. Near you the pines are
+  // proper ones; further off lighter ones; right across the valley, a little clump stands for four of them.
+  buildMarzipan() {
+    this.land = [];
+    for (let j = 0; j < BLOCKS; j++) for (let i = 0; i < BLOCKS; i++) { const n = this.node(landBlock(i, j), this.mats.terrain); if (!n) continue; n.order = -1; n.fixed = true; const x = EAST.x0 + (EAST.x1 - EAST.x0) * (i + 0.5) / BLOCKS, z = EAST.z0 + (EAST.z1 - EAST.z0) * (j + 0.5) / BLOCKS; this.land.push({ n, x, z, near: n.geo, away: this.geo(landBlock(i, j, 1)) }); }
+    const spots = pineSpots(this.T), lo = this.quality === 'low', CELL = 64, cells = new Map(), M = new Float32Array(16), K = (x, z, c) => Math.floor((x - EAST.x0) / c) * 1000 + Math.floor((z - EAST.z0) / c); this.woods = { cells: [], far: [], all: new Set() };
+    const make = (list, geo, sc = 1, mat = this.mats.farTrees) => { const inst = new Instanced(geo, mat, list.length), B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; list.forEach(([x, y, z, s, r, t], i) => { m4.compose(M, x, y, z, 0, r, 0, s * sc, s * sc * (0.9 + t * 0.2), s * sc); inst.set(i, M, t, t, t, 0); [x, y, z].forEach((v, k) => { B[k] = Math.min(B[k], v); B[k + 3] = Math.max(B[k + 3], v); }); }); inst.count = list.length; inst.static = inst.fixed = true; inst.ball = { c: [(B[0] + B[3]) / 2, (B[1] + B[4]) / 2 + 3, (B[2] + B[5]) / 2], r: Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]) / 2 + 7 }; inst.visible = false; this.root.add(inst); this.woods.all.add(inst); return inst; };
+    const geos = [this.geo(pineMid().smoothNormals(70), { shadow: false }), this.geo(pineFar().smoothNormals(60), { shadow: false }), this.geo(pineClump().smoothNormals(60), { shadow: false })]; const blocks = new Map();
+    for (const s of spots) { const k = K(s[0], s[2], CELL); (cells.get(k) || cells.set(k, []).get(k)).push(s); const b = K(s[0], s[2], CELL * 4); (blocks.get(b) || blocks.set(b, []).get(b)).push(s); }
+    for (const [, list] of cells) { const c = [0, 0]; for (const s of list) { c[0] += s[0] / list.length; c[1] += s[2] / list.length; } const b = Math.floor((c[0] - EAST.x0) / CELL / 4) * 1000 + Math.floor((c[1] - EAST.z0) / CELL / 4); this.woods.cells.push({ x: c[0], z: c[1], b, near: make(list, geos[lo ? 1 : 0]), far: make(list, geos[1]) }); }
+    for (const [k, list] of blocks) { let x = 0, z = 0; for (const s of list) { x += s[0] / list.length; z += s[2] / list.length; } this.woods.far.push({ k, x, z, n: make(list.filter((_, i) => i % 4 === 0), geos[2], 1.05), mid: make(list, geos[1]), r: Math.max(...list.map((s) => Math.hypot(s[0] - x, s[2] - z))) }); }
+    this.pineCount = spots.length;
+  }
+  // which trees of the mountain's woods to draw, from where the camera is
+  woodsAt(p) {
+    const W = this.woods; if (!W) return; const q = W.at || (W.at = [1e9, 0]); if (Math.hypot(p[0] - q[0], p[2] - q[1]) < 5) return; q[0] = p[0]; q[1] = p[2]; const lo = this.quality === 'low'; if (this.tree) this.tree.visible = Math.hypot(p[0], p[2]) < 620; const A = lo ? 60 : 105, B = lo ? 260 : 380, shut = new Set(); for (const b of this.land) b.n.geo = Math.hypot(b.x - p[0], b.z - p[2]) > 430 ? b.away : b.near; for (const f of W.far) { const d = Math.hypot(f.x - p[0], f.z - p[2]), v = d > B + 60; f.n.visible = v; f.mid.visible = !v && d > A + 45 + f.r; if (v || f.mid.visible) shut.add(f.k); } // (a whole block at once, once it's far enough off)
+    for (const c of W.cells) { const d = Math.hypot(c.x - p[0], c.z - p[2]), on = !shut.has(c.b); c.near.visible = on && d < A; c.far.visible = on && d >= A && d < B + 140; }
   }
 
   // The frozen fjord north of Glacier Keep (v0.17), the view from Frostwatch Overlook: sea ice out to the far
@@ -574,6 +597,7 @@ export class WorldView {
 
   update(dt, env, effects) {
     this.eye = env.shadowCenter;
+    this.woodsAt(this.eye);
     this.time += dt;
     const t = this.time;
     // the lighthouse beam sweeps round after dark
@@ -613,7 +637,7 @@ export class WorldView {
     for (let k = 0; k < P.length - 1; k++) { const l = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1], P[k + 1][2] - P[k][2]); segs.push(l); total += l; }
     for (let k = 0; k < 20; k++) {
       const side = k % 2 ? 1.6 : -1.6, dir = k % 2 ? -1 : 1; // (up on the side you ride, down on the other)
-      let d = (((t * 2.6 * dir + (k / 20) * total) % total) + total) % total;
+      let d = (((t * 7.5 * dir + (k / 20) * total) % total) + total) % total;
       let s = 0; while (s < segs.length - 1 && d > segs[s]) { d -= segs[s]; s++; }
       const a = P[s], b = P[s + 1], u = d / segs[s];
       const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), cz = a[2] + (b[2] - a[2]) * u;

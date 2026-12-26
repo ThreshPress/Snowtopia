@@ -6,7 +6,7 @@
 //   JACK       a lonely waltz: up a half step and back. Raise that half step to a whole one and it turns into the
 //              start of Silent Night, which is exactly what happens when he reads his letter
 // and old carols (all long out of copyright) are woven into the places: Silent Night over the village at night, O
-// Christmas Tree for skating, Good King Wenceslas at the Keep, Three Ships at the harbour, Jingle Bells on a sled, God
+// Christmas Tree for skating, Good King Wenceslas at the Keep, Three Ships at the harbour, Jingle Bells on a sled, Ding Dong Merrily on High on the slopes, God
 // Rest Ye Merry when the imps turn up, In the Bleak Midwinter out in the wild at night, Auld Lang Syne at the table
 // nobody came to, and Leontovych's Shchedryk (1916, the tune people know as Carol of the Bells; this is our own
 // arrangement of it) for the big fights.
@@ -116,6 +116,15 @@ const MERRY = { // God Rest Ye Merry, Gentlemen (traditional), and the imps' own
     ctr: 'F4/4 | D4/2 E4/2 | Bb4/2 D5/2 | E4/4 | F4/4 | D4/2 E4/2 | Bb4/2 D5/2 | C5/4 | D5/4 | A4/2 C5/2 | A4/2 D5/2 | C5/4 | C5/4 | C5/2 C#5/2 | F4/4 | C5/4 | F4/2 F4/2 | A4/2 C#4/2 | A4/4 | F4/4' },
   M: { ch: 'Dm | A7/E | Dm:2 F:2 | A7 | Gm | Dm/F | Gm6:2 A7:2 | Dm',
     mel: "D4'/.5 -/.5 F4'/.5 -/.5 A4/.5 Ab4/.5 G4/.5 F4/.5 | E4'/.5 -/.5 G4'/.5 -/.5 Bb4 A4'/.5 -/.5 | D4'/.5 -/.5 F4'/.5 -/.5 A4/.5 Bb4/.5 B4/.5 C5/.5 | C#5 A4' -/2 | G4'/.5 -/.5 Bb4'/.5 -/.5 D5/.5 C#5/.5 C5/.5 Bb4/.5 | A4'/.5 -/.5 D5'/.5 -/.5 F5 E5/.5 D5/.5 | Bb4/.5 A4/.5 G4/.5 F4/.5 E4/.5 F4/.5 G4/.5 E4/.5 | D4' A4'/.5 -/.5 D4' -" },
+};
+// Mount Marzipan (v0.44): Ding Dong Merrily on High (a French dance tune from 1589), and a swoopy one of our own
+const SLOPE = {
+  DING: { ch: 'C:2 G/B:2 | Em7 | F:2 Gsus:1 G7:1 | C | C:2 G/B:2 | Em7 | F:2 Gsus:1 G7:1 | C | C | Dm | Am | G | F | Em | F:2 Gsus:1 G7:1 | C',
+    mel: 'C5 C5 D5/.5 C5/.5 B4/.5 A4/.5 | G4/3 G4 | A4 C5 C5 B4 | C5/2 C5/2 | C5 C5 D5/.5 C5/.5 B4/.5 A4/.5 | G4/3 G4 | A4 C5 C5 B4 | C5/2 C5/2 | G5/1.5 F5/.5 E5/.5 F5/.5 G5/.5 E5/.5 | F5/1.5 E5/.5 D5/.5 E5/.5 F5/.5 D5/.5 | E5/1.5 D5/.5 C5/.5 D5/.5 E5/.5 C5/.5 | D5/1.5 C5/.5 B4/.5 C5/.5 D5/.5 B4/.5 | C5/1.5 B4/.5 A4/.5 B4/.5 C5/.5 A4/.5 | B4/1.5 A4/.5 G4 G4 | A4 C5 C5 B4 | C5/2 C5/2',
+    ctr: 'E4/2 D4/2 | B3/2 E4/2 | F4/2 G4/2 | E4/4 | G4/2 G4/2 | E4/2 G4/2 | A4/2 G4/2 | G4/4 | E4/2 G4/2 | F4/2 A4/2 | E4/2 A4/2 | D4/2 G4/2 | C4/2 F4/2 | B3/2 E4/2 | F4/2 G4/2 | E4/4' },
+  CARVE: { ch: 'F | C/E | Dm7 | G7 | F | Fm6 | C/G:2 A7:2 | Dm7:2 G7:2',
+    mel: 'A5/1.5 G5/.5 F5/2 | G5/1.5 F5/.5 E5/2 | F5/1.5 E5/.5 D5 A4 | B4 D5 G5/2 | A5/1.5 G5/.5 F5 A5 | Ab5/1.5 G5/.5 F5 D5 | E5/1.5 G5/.5 C#5 E5 | D5 F5 B4/2',
+    ctr: 'C5/2 A4/2 | C5/2 G4/2 | A4/2 F4/2 | G4/2 F4/2 | C5/2 A4/2 | C5/2 Ab4/2 | G4/2 G4/2 | A4/2 G4/2' },
 };
 const PLACE = {
   // O Christmas Tree (traditional), for skating to
@@ -276,6 +285,12 @@ export const CUES = {
     S('SAIL', B('bss', 'R . 5 .', 0.55), A('hrp', '0 2 4 5 6 5 4 2', 0.4, 55), L('hrn', 'mel', 0.5, { o: -12 }), L('vln', 'mel', 0.36), P('str', 0.4), bed(D('slb', 'x.x.x.x.', 0.5)), drive(A('flt', '0 1 2 3 4 3 2 1', 0.22, 67, { sh: 1 }), D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.38)), BRASS),
     S('RUNS', B('bss', 'R . 5 .', 0.55), A('hrp', '0 2 4 2 5 4 2 1', 0.34, 55), L('flt', 'mel', 0.46, { o: 12 }), L('glk', 'mel', 0.28, { o: 12 }), L('hrn', 'ctr', 0.38), P('str', 0.36), bed(TROT, D('shk', 'x.xxx.xx', 0.42)), drive(D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.4), A('vln', '0 1 2 3 4 3 2 1', 0.22, 60, { sh: 1 })), BRASS),
     S('SAIL', B('bss', 'R . 5 .', 0.56), A('hrp', '0 2 4 5 6 5 4 2', 0.38, 55), L('vln', 'mel', 0.5), L('tpt', 'mel', 0.26), L('hrn', 'ctr', 0.4), P('str', 0.42), P('cho', 0.2, 57, 74), bed(D('slb', 'x.x.x.x.', 0.5)), drive(D('bdr', 'x...x...', 0.6), D('sdr', '..x...x.', 0.4), D('shk', 'x.xxx.xx', 0.4)), BRASS)], b: WHOOSH },
+  // down Mount Marzipan (v0.44)
+  slopes: { bpm: 158, bt: 4, n: 'Downhill From Here', form: [
+    S('DING', B('bss', 'R . 5 .', 0.56), K('piz', '. x . x . x . x', 0.42, { l: 'fig' }), L('vln', 'mel', 0.48), L('glk', 'mel', 0.28, { o: 12 }), L('hrn', 'ctr', 0.36), bed(TROT), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.44), D('shk', 'x.xxx.xx', 0.42)), BRASS),
+    S('CARVE', B('bss', 'R . 5 .', 0.55), A('hrp', '0 2 4 5 6 5 4 2', 0.4, 55), L('hrn', 'mel', 0.5, { o: -12 }), L('vln', 'mel', 0.4), L('cla', 'ctr', 0.3), P('str', 0.38), bed(D('slb', 'x.x.x.x.', 0.5)), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.42), A('flt', '0 1 2 3 4 3 2 1', 0.22, 67, { sh: 1 })), BRASS),
+    S('DING', B('bss', 'R . 5 .', 0.56), A('hrp', '0 2 4 2 5 4 2 1', 0.34, 55), L('flt', 'mel', 0.44, { o: 12 }), L('tpt', 'mel', 0.28), L('hrn', 'ctr', 0.4), P('str', 0.38), bed(TROT, D('shk', 'x.xxx.xx', 0.42)), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.44), A('vln', '0 1 2 3 4 3 2 1', 0.24, 60, { sh: 1 })), BRASS),
+    S('CARVE', B('bss', 'R . 5 .', 0.56), A('hrp', '0 2 4 5 6 5 4 2', 0.38, 55), L('vln', 'mel', 0.5), L('tpt', 'mel', 0.26), L('hrn', 'ctr', 0.4), P('str', 0.42), P('cho', 0.2, 57, 74), bed(D('slb', 'x.x.x.x.', 0.5)), drive(D('bdr', 'x...x...', 0.62), D('sdr', '..x...x.', 0.42), D('shk', 'x.xxx.xx', 0.4)), BRASS)], b: SLOPE },
   race: { bpm: 172, bt: 3, n: 'The Fjord Run', form: [
     S('SHIPS', B('bss', 'R . . 5 . .', 0.58, { st: 0.5 }), K('piz', '. . x . . x', 0.42, { l: 'fig' }), L('vln', 'mel', 0.48, { o: 12 }), L('hrn', 'ctr', 0.36), bed(D('slb', 'x.xx.x', 0.5), D('bdr', 'x..x..', 0.6)), drive(D('sdr', '..x..x', 0.42), A('vln', '0 1 2 3 2 1', 0.24, 60, { sh: 1 })), BRASS),
     S('WALRUS', B('bss', 'R . . 5 . .', 0.58, { st: 0.5 }), A('cla', '0 2 1 2 0 2', 0.24, 60, { sh: 1 }), L('tpt', 'mel', 0.32), L('hrn', 'mel', 0.36, { o: -12 }), P('str', 0.36), bed(D('slb', 'x.xx.x', 0.5), D('bdr', 'x..x..', 0.6)), drive(D('sdr', '..x..x', 0.42)), BRASS),
@@ -406,5 +421,5 @@ export function writeOut(B0, parts, bt0) {
 }
 export function sting(name) { const id = '*' + name; let s = ready.get(id); if (s) return s; const D0 = STINGS[name] || PEOPLE[name]; if (!D0) return null; s = writeOut({ ch: D0.ch }, D0.p, D0.bt || 4); s.bpm = D0.bpm; s.hold = D0.hold || 0; ready.set(id, s); return s; }
 // what a cue's home note is (so the little moments can be played in the same key)
-export const HOMEKEY = { title: 5, end: 5, home: 5, night: 5, wild: 2, stars: 2, lake: 7, castle: 7, camp: 0, hamlet: 7, stables: 7, toys: 5, sneak: 5, hollow: 7, sea: 7, sled: 7, race: 7, whoosh: 7, sky: 0, waltz: 5, table: 5, letter: 5, party: 5, scuffle: 5, battle: 5, boss_jack: 10, boss_paw: 10, boss_gull: 10, boss_show: 10 };
+export const HOMEKEY = { title: 5, end: 5, home: 5, night: 5, wild: 2, stars: 2, lake: 7, castle: 7, camp: 0, hamlet: 7, stables: 7, toys: 5, sneak: 5, hollow: 7, sea: 7, sled: 7, race: 7, whoosh: 7, slopes: 5, sky: 0, waltz: 5, table: 5, letter: 5, party: 5, scuffle: 5, battle: 5, boss_jack: 10, boss_paw: 10, boss_gull: 10, boss_show: 10 };
 export const ENERGY = { bed: 0, fig: 0, tune: 0, beat: 1, drive: 2, blaze: 3 };
