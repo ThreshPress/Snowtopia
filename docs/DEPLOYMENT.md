@@ -23,6 +23,8 @@ Pick one:
 3. Wait for **Live** (a minute or two) and open the address it shows, like `https://snowtopia.onrender.com`.
 4. Check it: `https://…onrender.com/api/status` shows the version; tap **Play** and you're in your family world (Menu → Family shows its four pictures). Open the same address on a second device, tap **Join family**, tap the pictures: you're together.
 
+Changed the code? `npm run build:web` first (it joins it into `client/pack/`, which is what visitors get), then push.
+
 Every push to the repository's main branch redeploys automatically (`autoDeploy: true`).
 
 ## 3. Install it as an app
@@ -38,12 +40,27 @@ Opened from the home screen it runs full screen in landscape with its own icon, 
 | `PORT` | 3000 (Render sets it) | HTTP port |
 | `MAX_ROOMS` | 200 | Room cap |
 | `MAX_CONNECTIONS_PER_IP` | 16 | Abuse guard; raise for schools or big households on one Wi-Fi |
+| `CONTACT` | not set | An address (or an https page with a form) for grown-ups to write to. It's shown in Settings, For grown-ups, and on the privacy page, so not your personal one |
+| `OWNER_KEY` | not set | A password of your own, ten letters or more, for `/counts`. (`SHOP_OWNER` works too) |
+| `KV_URL` | not set | The *internal* address of a Render Key Value (a free one will do), so the counts outlast a nap |
+| `SITE_URL` | not set | Where the pages are, if they're not on this server: see below |
+| `MAX_LOAD` | 0.7 | How busy the server may get before new worlds play on their own device instead |
 | `SHOP_...`, `STRIPE_KEY` | not set | The Family Pack, off until they are: [SELLING.md](SELLING.md) |
 
 ## Notes on Render's free plan
 - Free services **sleep after about 15 minutes with nobody playing**; the next visit takes up to a minute to wake it (the loading screen waits). Family worlds and battles live in memory, so they start fresh after a sleep or a deploy. Everyone's progress (levels, launchers, trophies) is kept on their own device, so nothing important is lost. A paid instance ($7/month at the time of writing) stays awake.
 - WebSockets (`/ws`) work on Render web services out of the box, over `wss://`.
-- One instance handles many rooms: a room with 8 players and bots costs about 0.15 ms per tick at 20 Hz in our tests.
+- **How many can play?** `node tools/crowd.mjs` measures it. On our test machine a tenth of a processor (what the free plan gives) had room for about 14 families at once and half of one ($7 a month) for about 75; Render's machines will differ. When it's had enough, new worlds play on their own device, and `/api/status` says `busy`.
+- **Bandwidth** is the other limit: 5 GB a month comes with a Hobby workspace, and more costs $0.15 a GB (December 2026). A player on their own uses about 8 MB an hour, one of a family of three about 23 MB.
+
+## Pages that never sleep
+A free web service sleeps, so somebody's very first visit can wait a minute before anything shows (after that their device has its own copy). A Render **static site** doesn't sleep. Put the pages there and only playing together waits for the server:
+1. New → **Static Site**, the same repository. Build command `node tools/site.mjs https://snowtopia.onrender.com`, publish directory `site`.
+2. On the snowtopia web service, set `SITE_URL` to the static site's address.
+3. Share the static site's address from then on. **Progress is saved for each address**, so do this before many people are playing, and move your own with Settings, Move my progress.
+
+## Counting visits
+Render's log has a line like `[tally] 2026-12-27: open 37, first 12, play 31` every ten minutes when something's changed, and `[report]` lines when the game broke for somebody. For a page with tables, set `OWNER_KEY` and open `/counts`. Without `KV_URL` the totals start again whenever the server sleeps.
 
 ## Health and monitoring
 - `GET /healthz` → `ok` (Render's health check)

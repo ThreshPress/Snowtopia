@@ -85,14 +85,15 @@ export function lakeDist(x, z) {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
+const lengths = new WeakMap();
 export function nearestOnPolyline(px, pz, pts) {
-  let best = Infinity, bx = 0, bz = 0, bt = 0, acc = 0, total = 0;
-  for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  let best = Infinity, bx = 0, bz = 0, bt = 0, acc = 0, total = lengths.get(pts);
+  if (total === undefined) { total = 0; for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); lengths.set(pts, total); }
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [cx, cz] = pts[i + 1];
     const dx = cx - ax, dz = cz - az, l2 = dx * dx + dz * dz, len = Math.sqrt(l2);
     const t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1);
-    const qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(px - qx, pz - qz);
+    const qx = ax + dx * t, qz = az + dz * t, d = Math.sqrt((px - qx) * (px - qx) + (pz - qz) * (pz - qz));
     if (d < best) { best = d; bx = qx; bz = qz; bt = (acc + t * len) / total; }
     acc += len;
   }
@@ -129,7 +130,8 @@ function baseHeight(x, z) {
 function preCarve(x, z) {
   let h = baseHeight(x, z);
   for (const f of FLATS) {
-    const d = f.hx ? Math.hypot(Math.max(Math.abs(x - f.x) - f.hx, 0), Math.max(Math.abs(z - f.z) - f.hz, 0)) : Math.hypot(x - f.x, z - f.z);
+    const ax = Math.abs(x - f.x) - (f.hx || 0), az = Math.abs(z - f.z) - (f.hz || 0); if (ax > f.r2 || az > f.r2) continue; // (most of them are nowhere near)
+    const d = f.hx ? Math.hypot(Math.max(ax, 0), Math.max(az, 0)) : Math.hypot(ax, az);
     if (d > f.r2) continue;
     let fy = f.y;
     if (fy === undefined) {
@@ -152,10 +154,11 @@ function preCarve(x, z) {
 // (north of the old edge the high country takes over, from whatever the old hills would have been)
 // (and in the north-east corner the hills make way for the ski resort: v0.44)
 export function terrainRaw(x, z) { const h = oldRaw(x, z), k = resortK(x, z); return k > 0 ? lerp(h, footY(x), k) : z < HILL_Z ? highland(x, z, h) : h; }
+const RIVER_BOX = [Math.min(...RIVER.map((p) => p[0])) - 7, Math.max(...RIVER.map((p) => p[0])) + 7, Math.min(...RIVER.map((p) => p[1])) - 7, Math.max(...RIVER.map((p) => p[1])) + 7];
 function oldRaw(x, z) {
   let h = preCarve(x, z);
-  const rv = nearestOnPolyline(x, z, RIVER);
-  if (rv.d < 7) {
+  const rv = x > RIVER_BOX[0] && x < RIVER_BOX[1] && z > RIVER_BOX[2] && z < RIVER_BOX[3] ? nearestOnPolyline(x, z, RIVER) : null;
+  if (rv && rv.d < 7) {
     const bed = Math.min(preCarve(rv.x, rv.z) - 1.5, h);
     h = lerp(h, bed, 1 - smoothstep(2.4, 6.5, rv.d));
   }

@@ -14,6 +14,8 @@ import { AudioEngine } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
 import { Profile, Settings } from './profile.js';
 import { LocalTransport, WsTransport, serverUrl } from './net/transports.js';
+import { at } from './net/home.js';
+import { Counts } from './net/counts.js';
 import { Worlds } from './keep.js';
 import { SantaSleigh } from './game/SantaSleigh.js';
 import { TitleScene } from './game/TitleScene.js';
@@ -33,6 +35,11 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (window.__snowtopia) window.__snowtopia.ui.refreshInstall(); });
 window.addEventListener('appinstalled', () => { installEvt = null; const a = window.__snowtopia; if (a) { a.ui.refreshInstall(); a.ui.toast('Snowtopia is on your home screen!', 'good'); } });
 
+// Is the game's server there? Asked before anything else, so the answer's usually in by the time the village is built.
+const NOBODY = { available: false, server: false }, SOLO_FILE = !!window.__SNOWTOPIA_SINGLE_FILE__ || location.protocol === 'file:';
+const askServer = () => (SOLO_FILE ? Promise.resolve(null) : fetch(at('/api/status'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+let asked = askServer();
+
 const TITLE_SKY = { ...WEATHER.clear, clouds: 0.04, fog: 0.0056, fall: 0.8, density: 0.12, aurora: 1.15 }; // (a clear, still night for the title screen)
 const QUALITY = {
   low: { shadow: 0, dpr: 1, aa: false, post: false },
@@ -48,7 +55,7 @@ class App {
   async boot() {
     this.profile = new Profile();
     this.settings = new Settings(this.profile);
-    this.pending = [];
+    this.pending = []; this.counts = new Counts(this); this.counts.listen(); this.watchForNewer();
     // ?solo plays on this device only (and keeps test scripts off the server); ?join=CODE is a family invite link
     const q = new URLSearchParams(location.search);
     this.forceSolo = q.has('solo');
@@ -65,7 +72,7 @@ class App {
       throw e;
     }
     this.renderer.setTaps(tapsOf(Q)); this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice
-    this.r = this.renderer;
+    this.r = this.renderer; this.renderer.askPrograms();
     // keeps big tablets and older phones smooth: lower resolution and fewer effects while frames are slow
     this.governor = new Governor(this.renderer, /[?&]test/.test(location.search) && !/[?&]gov/.test(location.search) ? TEST_STEPS : undefined);
     this.setQualityBase(Q);
@@ -92,14 +99,15 @@ class App {
     this.effects.setHalos(this.halos());
     this.npcs = new NPCs(this);
     this.santa = new SantaSleigh(this);
-    this.online = await this.detectOnline();
+    // (a server that's having a nap takes a minute to wake: the title doesn't wait for it, it finds it later, `findServer`)
+    this.online = await Promise.race([this.detectOnline(), new Promise((r) => setTimeout(() => r(NOBODY), 1500))]);
     // every version of the main shader now, on the loading screen, rather than one stall at a time mid-game
     this.ui.loading(0.96, 'Polishing icicles');
     await new Promise((r) => setTimeout(r, 0));
     this.warm = this.renderer.warmPrograms();
     this.ui.loading(1, 'Ready!');
     this.menuEnv = {}; this.menuT = 0; this.game = null; this.fps = 60;
-    this.ui.hideLoading();
+    clearTimeout(window.__late); this.ui.hideLoading();
     this.audio.music('title'); this.audio.band.prepare('home'); // (waits for the first tap: phones only let sound start then)
     this.ui.showTitle();
     // opened from a save link (Settings → Move my progress): ask before bringing it in
@@ -107,8 +115,8 @@ class App {
     // ...or from the Family Pack's thank-you page
     { const m = /^#pass=([\w-]{16,40})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + location.search); this.ui.codeSheet(m[1]); } }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // (please don't clear this game's saves to make room)
-    if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
-    window.__snowtopia = this;
+    if (this.keepsCopy) navigator.serviceWorker.register('sw.js').catch(() => {});
+    window.__snowtopia = this; this.ready = true; this.counts.ready(this.profile.isNew);
     this.rememberSavings();
     this.listen();
     let last = performance.now(), due = 0;
@@ -208,21 +216,36 @@ class App {
   }
 
   async detectOnline() {
-    if (window.__SNOWTOPIA_SINGLE_FILE__) return { available: false, server: false };
-    if (location.protocol === 'file:') return { available: false, server: false };
-    try {
-      const r = await fetch('/api/status', { cache: 'no-store' });
-      if (r.ok) { const s = await r.json(); return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms, shop: s.shop && /^https:\/\//.test(s.shop.link) ? s.shop : null }; }
-    } catch (e) { /* no server */ }
-    return { available: false, server: false };
+    const s = await (asked ||= askServer()); asked = null; if (!s || !s.ok) return NOBODY;
+    if (s.version !== VERSION && this.newer(s.version)) return { ...NOBODY, server: true, contact: s.contact };
+    return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms, contact: s.contact, shop: s.shop && /^https:\/\//.test(s.shop.link) ? s.shop : null };
   }
+
+  // The saved copy (v0.47, client/sw.js) opens the game at once, so now and then it's an old one: the server says it's on a newer
+  // version than we are. The new one's already being saved behind the scenes; as soon as it's all here, start again with it. Never
+  // in the middle of playing (this visit plays on this device instead, and changes over on the way back to the title), and never
+  // round in circles: once for each version, then we carry on as we are.
+  get keepsCopy() { return 'serviceWorker' in navigator && !SOLO_FILE && (!/[?&]test/.test(location.search) || /[?&]copy/.test(location.search)); }
+  watchForNewer() { if (!this.keepsCopy) return; const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { this.arrived = true; this.changeOver(); } }); }
+  newer(v) {
+    if (!this.keepsCopy || !navigator.serviceWorker.controller) return false;
+    if (!this.stale) {
+      try { if (sessionStorage.getItem('snowtopia.newer') === v) return false; } catch (e) { return false; }
+      this.stale = v; navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+      // (it never came? Throw the saved copy away and fetch everything afresh)
+      setTimeout(async () => { if (this.arrived) return; this.arrived = true; try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.unregister(); for (const k of await caches.keys()) if (k.startsWith('snowtopia')) await caches.delete(k); } catch (e) { /* (as we are, then) */ } this.changeOver(); }, 30000);
+      this.changeOver();
+    }
+    return true;
+  }
+  changeOver() { if (!this.stale || !this.arrived || this.game || (this.ui && this.ui.modalEl)) return; try { sessionStorage.setItem('snowtopia.newer', this.stale); } catch (e) { return; } location.reload(); }
 
   // The server wasn't there when the game started (no signal, or it was having a nap)? The title asks again, and again
   // every so often while it's up, so Join family turns up by itself. The one-file copy never has one.
   async findServer() {
-    if (window.__SNOWTOPIA_SINGLE_FILE__ || this.forceSolo || location.protocol === 'file:' || this.canFamily()) return false;
+    if (SOLO_FILE || this.forceSolo || this.canFamily()) return false;
     const n = (this.seek = (this.seek || 0) + 1);
-    while (n === this.seek && !this.game) { const o = await this.detectOnline(); if (o.available) { this.online = o; return true; } await new Promise((r) => { const t = setTimeout(r, 15000); addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); }); }
+    while (n === this.seek && !this.game) { if (this.stale) { this.changeOver(); await new Promise((r) => setTimeout(r, 1000)); continue; } const o = await this.detectOnline(); if (o.available) { this.online = o; return true; } await new Promise((r) => { const t = setTimeout(r, 15000); addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); }); }
     return false;
   }
 
@@ -245,7 +268,7 @@ class App {
 
   frame(dt) {
     const t0 = performance.now();
-    if (this.game) this.game.update(dt);
+    if (this.game) { this.game.update(dt); if (this.game && this.game.me) this.counts.tick(dt, this.fps); }
     else this.menuFrame(dt);
     // switches between your world and a castle battle wait until the frame is done (not mid-message)
     if (this.pending.length) { const a = this.pending; this.pending = []; for (const f of a) f(); }
@@ -265,7 +288,7 @@ class App {
     } else {
       this.titleScene.show(); this.titleScene.update(dt, env);
     }
-    this.npcs.update(dt, { x: cam.pos[0], z: cam.pos[2] });
+    this.npcs.update(dt, { x: cam.pos[0], z: cam.pos[2] }); if (!this.titleScene.queue.length) this.npcs.fill(5);
     if (this.menuHook) this.menuHook(dt, env); // test scripts (character lineups) hook in here
     this.worldView.update(dt, env, this.effects);
     this.effects.update(dt, env);
@@ -285,7 +308,7 @@ class App {
     this.ui.showHud(this.game);
     this.effects.setWeather('snow');
   }
-  startSolo(mode, bots, extra = {}) { this.beginGame(new LocalTransport({ mode, bots, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.hello(this.familyCode()), ...extra } }), { solo: true }); }
+  startSolo(mode, bots, extra = {}) { this.counts.add('solo', true); this.beginGame(new LocalTransport({ mode, bots, botLevel: this.settings.get('botLevel') || 'auto', hello: { ...this.hello(this.familyCode()), ...extra } }), { solo: true }); }
   // what we tell a world about ourselves: who we are, and the number of our copy of that world (shared/sim/Keep.js)
   hello(code) { return { ...this.profile.hello(), kr: Worlds.rev(code) }; }
 
@@ -303,6 +326,8 @@ class App {
     if (s) return { ...s, hide: /[?&]app=store/.test(q) }; return this.online && this.online.server && /[?&]shop=preview/.test(q) ? { draft: true, price: '', link: '' } : null;
   }
   tryPack() { this.profile.trial = true; this.forceSolo = true; } // (this device only, this visit only)
+  // (a free server that nobody's used for a while takes up to a minute to get going)
+  wakes() { return !SOLO_FILE && !this.forceSolo && navigator.onLine !== false && !this.canFamily(); }
   canFamily() { return !!(this.online && this.online.available) && !this.forceSolo; }
   // The one Play button: your family's world. With the game's server there it's a private world on the
   // server under your family code, so family can join you; otherwise the same world on this device only.
@@ -327,12 +352,14 @@ class App {
   }
 
   play() {
+    this.counts.add('play', true);
     if (this.invite && this.canFamily()) { const c = this.invite; this.invite = null; return this.joinFamily(c); }
     if (this.canFamily()) return this.playWorld(this.familyCode());
     this.startSolo('freeRoam', 0);
   }
   playWorld(code, at) { this.beginGame(new WsTransport(serverUrl(), { t: 'world', code, at, hello: this.hello(code) }), { online: true, world: code, fallbackSolo: true, back: at === 'castle' }); }
   joinFamily(code) {
+    this.counts.add('play', true); this.counts.add('family', true);
     // remember families you've played with (for one-tap rejoining)
     const list = (this.settings.get('families') || []).filter((c) => c !== code);
     this.settings.set('families', [code, ...list].slice(0, 4));
@@ -340,7 +367,7 @@ class App {
   }
   // off to a battle from the castle circles: online with the ticket the world handed us, or locally with bots
   startMatch(m) {
-    const g = this.game; if (!g) return;
+    const g = this.game; if (!g) return; this.counts.add('battle', true);
     const home = g.connInfo.match ? g.connInfo.match.home : { kind: g.transport.kind, code: g.transport.kind === 'local' ? null : g.code, joined: !!g.connInfo.joined };
     this.ui.transition('Off to Glacier Keep!', (MODES[m.mode] ? MODES[m.mode].name : '') + (m.team ? ' · Team ' + (m.team === 'frost' ? 'Frost' : 'Peppermint') : ''));
     const hello = { ...this.profile.hello(), team: m.team };
@@ -366,9 +393,13 @@ class App {
     this.ui.hideHud();
     this.audio.music('title');
     document.querySelectorAll('.horncard').forEach((e) => e.remove());
-    if (!silent) this.ui.showTitle();
+    if (!silent) { this.ui.showTitle(); this.changeOver(); }
   }
 }
 
 const app = new App();
-app.boot().catch((e) => { console.error(e); });
+app.boot().catch((e) => {
+  console.error(e); if (app.counts) app.counts.note('Starting: ' + (e && e.message), e && e.stack, 'loading');
+  // (it used to sit on the loading screen for ever)
+  if (app.ui && !app.ui.saidFatal) app.ui.fatal('Something slipped on the ice while the game was starting.', true);
+});

@@ -15,9 +15,10 @@ import { TICK_RATE, MAX_PLAYERS, PROTOCOL } from '../shared/constants.js';
 const MATCH_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const MAX_ROOMS = +process.env.MAX_ROOMS || 200;
 const MAX_PER_IP = +process.env.MAX_CONNECTIONS_PER_IP || 16;
+const BUSY = +process.env.MAX_LOAD || 0.7; // the share of its time a server may spend on worlds before it takes no more of them
 const EMPTY_ROOM_TTL = 60; // seconds a room with no connected humans survives
 const HELLO_MAX = 24000;   // the longest first message we'll read (later ones: 4 KB)
-const TRIES_PER_MIN = 12;  // world/join attempts per network per minute (codes can't be guessed by brute force)
+const TRIES_PER_MIN = +process.env.MAX_TRIES_PER_MIN || 12;  // world/join attempts per network per minute (codes can't be guessed by brute force)
 const randToken = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
 
 export class RoomManager {
@@ -28,20 +29,26 @@ export class RoomManager {
     this.byIp = new Map();
     this.tries = new Map(); // ip -> recent attempt times
     this.nextId = 1; this.seen = new Set(); // (mistakes already in the log)
+    this.load = 0; // (how much of the time goes on running the worlds, 0 to 1: see `full`)
     const dt = 1 / TICK_RATE;
     let last = performance.now(), acc = 0;
     this.timer = setInterval(() => {
-      const now = performance.now(); acc += Math.min(0.5, (now - last) / 1000); last = now;
+      const now = performance.now(), gap = Math.max(1, now - last); acc += Math.min(0.5, gap / 1000); last = now;
       while (acc >= dt) { acc -= dt; this.tick(dt); }
+      const k = Math.min(1, gap / 5000); this.load += (Math.min(2, (performance.now() - now + Math.max(0, gap - 1000 / TICK_RATE)) / Math.max(gap, 1000 / TICK_RATE / 2)) - this.load) * k; // (work done, and time lost waiting for a turn, over the last five seconds or so)
     }, 1000 / TICK_RATE / 2);
     this.pinger = setInterval(() => { for (const c of this.conns) { if (!c.alive) { c.close(1001, 'timeout'); continue; } c.ping(); } }, 15000);
   }
   stop() { clearInterval(this.timer); clearInterval(this.pinger); for (const c of this.conns) c.close(1001, 'server restarting'); }
 
+  // Is there room for another world? (v0.47) However big the machine is, it says so itself: once running the worlds takes most of
+  // its time, new ones play on their own device instead (the game does that by itself, and says so) and nobody's already here slows down.
+  full() { return this.rooms.size >= MAX_ROOMS || (this.rooms.size > 1 && this.load > BUSY); }
+
   stats() {
     let players = 0, worlds = 0, battles = 0;
     for (const r of this.rooms.values()) { players += r.room.humanCount(); if (r.kind === 'world') worlds++; else if (r.kind === 'match') battles++; }
-    return { rooms: this.rooms.size, players, worlds, battles };
+    return { rooms: this.rooms.size, players, worlds, battles, busy: this.full() || undefined };
   }
 
   matchCode() {
@@ -56,13 +63,13 @@ export class RoomManager {
   // kind: 'world' (a family's Adventure world, code = its picture code), 'match' (a battle from the castle
   // circles: one match, tickets only) or 'custom' (a private room made with {t:'create'})
   create(mode, kind = 'custom', opts = {}) {
-    if (this.rooms.size >= MAX_ROOMS) return null;
+    if (this.rooms.size >= MAX_ROOMS) { if (!this.toldFull) { this.toldFull = true; console.log(`[room] full: ${MAX_ROOMS} rooms`); } return null; }
     const code = opts.code || this.matchCode();
     if (!code || this.rooms.has(code)) return null;
     const rec = { code, kind, players: new Map(), emptyT: 0, links: new Set(), tickets: kind === 'match' ? new Map() : null, home: opts.home || null };
     let lastMsg = null, lastStr = '';
     const room = {
-      mode: MODES[mode] ? mode : 'freeRoam', code, isPublic: false, oneMatch: kind === 'match',
+      mode: MODES[mode] ? mode : 'freeRoam', code, isPublic: false, lean: true, oneMatch: kind === 'match',
       bots: typeof opts.bots === 'number' ? Math.max(0, Math.min(MAX_PLAYERS, opts.bots | 0)) : undefined, botLevel: typeof opts.botLevel === 'string' ? opts.botLevel : undefined,
       send: (to, msg) => {
         const c = rec.players.get(to);
@@ -143,7 +150,7 @@ export class RoomManager {
       if (this.limited(c.ip)) return err('Too many tries. Wait a minute, then try again.');
       rec = this.rooms.get(code);
       if (rec && rec.kind !== 'world') return err('That code is busy. Try a new family code in Settings.');
-      if (!rec) rec = this.create('freeRoam', 'world', { code, bots: 0 });
+      if (!rec && !this.full()) rec = this.create('freeRoam', 'world', { code, bots: 0 });
       if (!rec) return busy();
       hello.at = m.at === 'castle' ? 'castle' : undefined;
     } else if (m.t === 'join' || m.t === 'resume') {

@@ -22,7 +22,9 @@ const ask = (s, url, { method = 'GET', body, ip = '1.1.1.1' } = {}) => new Promi
 
 test('not set up: there is no shop. Half set up: still none, and the log says what is missing', async () => {
   const none = shop({ SHOP_SECRET: '', SHOP_LINK: '', SHOP_PRICE: '', SHOP_CONTACT: '' }); assert.equal(none.on, false); assert.equal(none.info(), undefined);
-  for (const u of ['/family-pack', '/privacy', '/terms', '/thanks?session_id=cs_live_abcdefgh', '/shopkeeper']) assert.equal(await ask(none, u), null, u);
+  for (const u of ['/family-pack', '/terms', '/thanks?session_id=cs_live_abcdefgh', '/shopkeeper']) assert.equal(await ask(none, u), null, u);
+  // (what the game knows about people is always there to read; the part about buying isn't)
+  const pv = await ask(none, '/privacy'); assert.equal(pv.st, 200); assert.match(pv.body, /What we count/); assert.ok(!/Family Pack|\{\{|Draft/.test(pv.body)); assert.match((await ask(shop(), '/privacy')).body, /If a grown-up buys the Family Pack/); assert.match((await ask(shop(), '/privacy')).body, /hello@example\.com/);
   assert.equal((await ask(none, '/api/shop/redeem', { method: 'POST', body: { code: 'x' } })).st, 404);
   const said = []; const half = new Shop({ ...ENV, SHOP_PRICE: '' }, { log: (t) => said.push(t) }); assert.equal(half.on, false); assert.match(said[0], /SHOP_PRICE/); assert.ok(!said[0].includes('x'.repeat(10)), 'never the secret');
   assert.equal(shop({ SHOP_LINK: 'http://not-secure.example' }).on, false); assert.equal(shop({ SHOP_LINK: 'javascript:alert(1)' }).on, false); assert.equal(shop({ SHOP_SECRET: 'short' }).on, false);

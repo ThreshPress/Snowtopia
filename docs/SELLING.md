@@ -29,7 +29,7 @@ Read the privacy and terms pages before you open. They describe what the game re
 | `SHOP_SECRET` | Press **Generate**. Never change it: every code is made from it | needed |
 | `SHOP_LINK` | The Payment Link's address | needed |
 | `SHOP_PRICE` | The same price, as people read it: `$6.99` | needed |
-| `SHOP_CONTACT` | Your contact address | needed |
+| `SHOP_CONTACT` | Your contact address (not needed if `CONTACT` is set) | needed |
 | `STRIPE_KEY` | The restricted key | needed for Stripe |
 | `SHOP_SELLER` | Your name or business name | |
 | `SHOP_OWNER` | A long password of your own, for `/shopkeeper` | |

@@ -97,9 +97,9 @@ export class UI {
     s.prepend(d); setTimeout(() => d.remove(), 2700);
   }
   hideLoading() { const L = document.getElementById('loading'); if (L) { L.style.transition = 'opacity .5s'; L.style.opacity = 0; setTimeout(() => L.remove(), 520); } }
-  fatal(msg) {
-    const L = document.getElementById('loading');
-    if (L) { L.querySelector('.msg').textContent = msg; L.querySelector('.bar').style.display = 'none'; }
+  fatal(msg, again) {
+    const L = document.getElementById('loading'); this.saidFatal = true; clearTimeout(window.__late);
+    if (L) { L.querySelector('.msg').textContent = msg; L.querySelector('.bar').style.display = 'none'; if (again) { const o = L.querySelector('.again'); if (o) o.remove(); const b = el('<button class="again">Try again</button>'); b.onclick = () => location.reload(); L.querySelector('.lbox').appendChild(b); } }
   }
 
   // ---------------- menus ----------------
@@ -124,7 +124,7 @@ export class UI {
           ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
           <button class="bigplay" id="b-play">${icon('play')}<span>${inv ? 'Join them' : 'Play'}</span></button>
           ${inv || p.isNew ? '' : `<div class="todayline">${todayLine(p)}</div>`}
-          <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : can ? `<button class="glass" id="b-join">${icon('people')}Join family</button>` : ''}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
+          <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : can ? `<button class="glass" id="b-join">${icon('people')}Join family</button>` : this.app.wakes() ? '<span class="waking">Family play is waking up...</span>' : ''}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
         </div>
       </div>
       <div class="foot"><span>No ads · ${this.app.shop() || p.data.pass ? 'Free to play' : 'No purchases'} · No strangers</span>${this.app.shop() || p.data.pass ? '<button class="gulink" id="b-gu">For grown-ups</button>' : ''}<span>v${VERSION}</span></div>`, '');
@@ -270,6 +270,7 @@ export class UI {
           ${inModal && this.app.game ? '<div class="field"><button class="btn ghost small" id="spd">Speed check</button> <small id="spdt" style="color:var(--muted)">Five seconds: finds out what slows this device down.</small></div>' : ''}
           ${this.app.canFamily() ? `<div class="field" style="margin-top:12px"><label>Family code</label><div class="row" style="gap:10px;align-items:center">${picsHtml(this.app.familyCode(), true)}<button class="btn ghost small" id="newfam">New code</button></div><small style="color:var(--muted)">Family join your world with these pictures. A new code means old invites stop working.</small></div>` : ''}
           <div class="field" style="margin-top:12px"><label>Move my progress</label><div class="row" style="gap:10px"><button class="btn ghost small" id="svout">To another device</button><button class="btn ghost small" id="svin">Bring it in</button></div><small style="color:var(--muted)">Progress is saved on this device. New phone? Take it with you.</small></div>
+          ${this.app.counts.home ? '<div class="field" style="margin-top:12px"><label>For grown-ups</label><button class="btn ghost small" id="gu">Privacy, and getting in touch</button></div>' : ''}
           <div class="field" style="margin-top:12px"><label>Controls</label><p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Touch: the move pad (bottom left) drags to walk, taps to talk, double-taps for your power; hold your thumb still on it to crouch (keep holding and drag to sneak, let go to stand). The action pad (bottom right) taps to throw at the target in red brackets, holds to pack harder, swipes up to jump (again to flip), down to slide and sideways to roll; jump mid-slide for a long jump. Swipe anywhere else to turn the camera, or tap an enemy to lock on. Pinch with two fingers to move the camera in or out (all the way in is first person). Standing still in Adventure, swipe down hops on your sled. Tap the hammer to build: aim with the camera, tap the right side to place (hold to keep placing), jump and place to build up under yourself. Frozen? Tap fast to wiggle free.</p><p style="margin:0;font-size:14px;color:var(--muted)">Keyboard: WASD move · Mouse look · Click throw (hold to pack harder) · Space jump (twice to double jump) · Shift sprint · C crouch (hold; while running it slides) · Ctrl slide · Q ability · E interact · R reload or scoop snow · G sled · B build (aim + click to place, 1-5 pieces, X turns) · V first person · Ctrl + wheel (or trackpad pinch) camera distance · 1-5 equipment · Z cocoa · T emotes · Tab scores · M map · Esc menu. Controllers work too: click in the left stick to crouch.</p></div>
         </div>
       </div>`;
@@ -277,6 +278,7 @@ export class UI {
     if (inModal) { wrap = this.modal(html); }
     else { wrap = this.screen(`<div class="sheet panel">${html}</div>`, 'center'); }
     wrap.querySelector('#back').onclick = () => { if (inModal) this.closeModal(); back && back(); };
+    { const g = wrap.querySelector('#gu'); if (g) g.onclick = () => this.grownUps(); }
     wrap.querySelectorAll('[data-bl]').forEach((b) => (b.onclick = () => { st.set('botLevel', b.dataset.bl); wrap.querySelectorAll('[data-bl]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.bl === b.dataset.bl)); }));
     const camSync = () => {
       const pre = st.get('firstPerson') ? '' : camPreset(st.get('camDist'));

@@ -10,29 +10,33 @@ import { DECK } from '../assets/procedural/sled.js';
 export class NPCs {
   constructor(game) {
     this.game = game;
-    const L = getLayout();
-    this.list = [];
+    const L = getLayout(), here = (x, z) => Math.hypot(x, z - 10); // (the village square first)
+    this.list = []; this.jobs = []; // (jobs: who's still to be made. Two dozen villagers were a third of the loading time: `fill`)
+    const later = (e, info, opts, d) => { e.v = null; this.jobs.push({ e, info, opts, d }); return e; };
     for (const n of L.npcs) {
       if (n.herd) continue; // (Pip has four legs: HerdView draws him)
-      const v = new CharacterView(game, { char: n.model === 'snowman' ? 'frosty' : n.model === 'bear' ? 'flurry' : n.model === 'ginger' ? 'gingersnap' : n.model === 'jack' ? 'jack' : 'jingle' }, { npc: { model: n.model, look: n.look } });
-      game.scene.add(v.root);
-      this.list.push({ def: n, v, yaw: n.rot, kind: 'npc' });
+      this.list.push(later({ def: n, yaw: n.rot, kind: 'npc' }, { char: n.model === 'snowman' ? 'frosty' : n.model === 'bear' ? 'flurry' : n.model === 'ginger' ? 'gingersnap' : n.model === 'jack' ? 'jack' : 'jingle' }, { npc: { model: n.model, look: n.look } }, here(n.x, n.z) + (n.show ? 1000 : 0)));
     }
     // reacting decorative snowmen
     for (const p of L.props.filter((q) => q.type === 'snowman' && q.react)) {
-      const v = new CharacterView(game, { char: 'frosty', cos: { palette: p.v % 3, hat: ['hat_beanie', null, 'hat_santa', 'hat_tophat'][p.v % 4] } });
-      game.scene.add(v.root);
-      this.list.push({ def: { x: p.x, y: p.y, z: p.z, rot: p.rot, name: null }, v, yaw: p.rot, kind: 'snowman' });
+      this.list.push(later({ def: { x: p.x, y: p.y, z: p.z, rot: p.rot, name: null }, yaw: p.rot, kind: 'snowman' }, { char: 'frosty', cos: { palette: p.v % 3, hat: ['hat_beanie', null, 'hat_santa', 'hat_tophat'][p.v % 4] } }, {}, here(p.x, p.z)));
     }
     const mp = L.props.find((q) => q.type === 'moose'); this.maple = mp ? new Maple(game, mp) : null; // (Bjorn's moose)
     // penguins that waddle up a hill and slide down to the lake
     this.penguins = [];
     for (let i = 0; i < 4; i++) {
-      const v = new CharacterView(game, { char: 'waddles', cos: { palette: i % 3, hat: i === 2 ? 'hat_santa' : null } });
-      v.root.setScale(0.55); game.scene.add(v.root);
-      this.penguins.push({ v, t: i * 2.6 });
+      this.penguins.push(later({ t: i * 2.6, small: 0.55 }, { char: 'waddles', cos: { palette: i % 3, hat: i === 2 ? 'hat_santa' : null } }, {}, 120));
     }
+    this.jobs.sort((a, b) => a.d - b.d); if (/[?&]test/.test(location.search) && !/[?&]slowly/.test(location.search)) this.fill(1e9); // (test scripts get everybody at once)
   }
+
+  // Makes the rest of the villagers behind the scenes, a few milliseconds a frame, nearest the square first
+  fill(ms) {
+    const t0 = performance.now(); while (this.jobs.length) { const j = this.jobs[0]; j.it ||= CharacterView.bitByBit(this.game, j.info, j.opts); const r = j.it.next(); if (r.done) { this.jobs.shift(); this.arrive(j.e, r.value); } if (performance.now() - t0 >= ms) return; }
+  }
+  arrive(e, v) { e.v = v; if (e.small) v.root.setScale(e.small); v.root.visible = false; this.game.scene.add(v.root); }
+  // (you're right by somebody who isn't made yet: now, then)
+  now(e) { const i = this.jobs.findIndex((j) => j.e === e); if (i < 0) return; const [j] = this.jobs.splice(i, 1); let r = { done: false }; j.it ||= CharacterView.bitByBit(this.game, j.info, j.opts); while (!r.done) r = j.it.next(); this.arrive(e, r.value); }
 
   // (this.game is the app; the session is this.game.game)
   shown(d) { const G = this.game.game; return !d.show || !!(G && G.npcShown(d)); }
@@ -61,13 +65,13 @@ export class NPCs {
       // nobody on the ground shows to someone up in a delve)
       const shown = e.kind !== 'npc' || this.shown(d);
       const vis = shown && dist < (d.inside ? 24 : d.tagH > 4 ? 120 : 90) && Math.abs(py - d.y) < 60;
-      e.v.root.visible = vis;
+      if (!e.v && vis && dist < 26 && this.game.game) this.now(e); if (e.v) e.v.root.visible = vis;
       // a villager who only turns up later (d.noCol) is solid only once they're there for you
       if (d.noCol && e.kind === 'npc' && !!e.col !== shown) {
         if (shown) { e.col = circle(d.x, d.z, d.tagH > 4 ? 1.6 : 0.75, d.y - 1, d.y + (d.tagH || 2.3), { npc: d.id }); this.game.world.addDynamic(e.col); }
         else { this.game.world.removeDynamic(e.col.id); e.col = null; }
       }
-      if (!vis) continue;
+      if (!vis || !e.v) continue;
       let want = d.rot;
       if (dist < 7) want = Math.atan2(dx, dz);
       let dy = want - e.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
@@ -81,7 +85,7 @@ export class NPCs {
     // penguins: path from hill top to lake
     const top = [130, -16], bottom = [108, -6];
     for (const p of this.penguins) {
-      p.t += dt;
+      p.t += dt; if (!p.v) continue;
       const cyc = (p.t % 12) / 12;
       let x, z, anim, yaw, speed;
       if (cyc < 0.65) { const u = cyc / 0.65; x = bottom[0] + (top[0] - bottom[0]) * u; z = bottom[1] + (top[1] - bottom[1]) * u; anim = ANIM.walk; speed = 2.5; yaw = Math.atan2(top[0] - bottom[0], top[1] - bottom[1]); }

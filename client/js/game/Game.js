@@ -203,6 +203,7 @@ export class Game {
         if (wasFrozen && !p.frozen) this.me.m.vy = 0;
         continue;
       }
+      { const last = p.buf[p.buf.length - 1], g = last ? m.tm - last[9] : 0; if (g > 0 && g < 1.5) p.gap = p.gap === undefined ? g : p.gap + (g - p.gap) * (g > p.gap ? 0.7 : 0.25); } // (how often we hear about them: somebody far off, less often)
       p.buf.push(row.slice(1).concat(m.tm));
       if (p.buf.length > 30) p.buf.shift();
       p.frozen = row[6] === ANIM.frozen;
@@ -642,7 +643,7 @@ export class Game {
   }
   on_bty(m) { this.profile.data.bounty = m.b; this.profile.save(); this.ui.quests(this); }
   on_opened(m) { if (m.k === 'chest') this.track('chests'); if (m.k === 'moon') this.track('moons'); }
-  on_quests(m) { this.quests = m.q || {}; this.profile.data.quests = JSON.parse(JSON.stringify(this.quests)); this.profile.save(); this.ui.quests(this); }
+  on_quests(m) { this.quests = m.q || {}; this.app.counts.quests(this.quests); this.profile.data.quests = JSON.parse(JSON.stringify(this.quests)); this.profile.save(); this.ui.quests(this); }
   on_qstart(m) { this.ui.toast('New quest: ' + QUESTS[m.q].name, 'quest'); this.audio.play('quest'); }
   on_qdone() { this.audio.play('fanfare'); }
   on_dialog(m) { this.ui.dialog(this, m); this.audio.play('talk', { pitch: 0.9 + Math.random() * 0.3 }); this.npcs.talked && this.npcs.talked(m.npc); this.score.meet(m.npc); }
@@ -798,7 +799,7 @@ export class Game {
   // the very end of the story: once Jack's said his piece, the last card (with the tree behind it); everybody in this
   // world gets the shooting stars (the Room sends those)
   on_theend(m) {
-    this.partyTill = performance.now() + 600000; this.audio.play('fanfare', { vol: 0.7 }); if (!this.me || m.id !== this.me.id) return;
+    this.app.counts.add('end', true); this.partyTill = performance.now() + 600000; this.audio.play('fanfare', { vol: 0.7 }); if (!this.me || m.id !== this.me.id) return;
     const wait = () => { if (this.alive === false) return; if (this.ui.dlgEl) return setTimeout(wait, 300); if (this.ui.fancy) this.cine = { orbit: 1, t: 0, dur: 1e9 }; this.ui.theEnd(this); }; setTimeout(wait, 900);
   }
   // A boss walks on: the camera swings over to them for a couple of seconds with their name up, then comes back to
@@ -946,7 +947,7 @@ export class Game {
     this.batch.update(this.ents);
     this.guide.update(dt); this.hints.update(dt); this.tellSaved();
     this.snowballs.update(dt);
-    this.npcs.update(dt, me.m);
+    this.npcs.update(dt, me.m); if (this.npcs.jobs.length) this.npcs.fill(3);
     this.app.santa.update(dt);
     // network send
     me.sendT -= dt;
@@ -1628,11 +1629,12 @@ export class Game {
 
   updateRemotes(dt) {
     const delay = this.transport && this.transport.kind === 'local' ? 0.06 : 0.12;
-    const rt = this.now - delay;
     for (const p of this.players.values()) {
       if (p.isMe) continue;
       const b = p.buf;
       if (!b.length) continue;
+      // (drawn as they were a moment ago, so there's always somewhere to be going: longer ago for the ones we hear about less)
+      const want = Math.max(delay, (p.gap || 0) > 0.09 ? p.gap * 1.3 : 0); p.delay = p.delay === undefined ? want : p.delay + (want - p.delay) * Math.min(1, dt * 3); const rt = this.now - p.delay;
       let a = b[0], c = b[b.length - 1];
       for (let i = 0; i < b.length - 1; i++) if (b[i][9] <= rt && b[i + 1][9] >= rt) { a = b[i]; c = b[i + 1]; break; }
       let k = c[9] > a[9] ? (rt - a[9]) / (c[9] - a[9]) : 1;

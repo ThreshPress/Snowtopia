@@ -89,6 +89,20 @@ const edgeOf = (game, team) => { const c = teamRgb(game, team); return c ? [...c
 
 export class CharacterView {
   constructor(game, info, opts = {}) { withQuality(CHAR_Q, () => this.init(game, info, opts)); }
+  // what a character's shapes are filed under, and how they're finished off
+  static recipe(rig, info, opts) {
+    const key = opts.npc ? 'npc:' + opts.npc.model + opts.npc.look : info.char + ':' + ((info.cos && info.cos.palette) | 0) + (rig.external ? ':ext' : '');
+    // baked soft shading in the creases, then smooth normals (GLB parts arrive already shaded)
+    return { key, finish: (g) => (rig.external ? g : g.bakeAO(rig.ao || {})).smoothNormals(72) };
+  }
+  // The same character, made a little at a time (v0.47): a few milliseconds of work between each `yield`, the finished
+  // view at the end. It only makes ready the shapes `init` is about to ask for.
+  static *bitByBit(game, info, opts = {}) {
+    const q = (f) => withQuality(CHAR_Q, f), A = game.assets, rig = q(() => (opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : A.rigOnce(info.char, (info.cos && info.cos.palette) | 0, { face: true }))); yield;
+    const { key, finish } = CharacterView.recipe(rig, info, opts); for (const part of PARTS) { q(() => A.cached(key + ':' + part, () => finish(rig.parts[part]))); yield; }
+    const F = rig.face, fin = (g) => g.smoothNormals(72); if (F && !rig.external) { for (const k of LID_STATES) q(() => A.cached(key + ':lid:' + k, () => fin(F.lids[k]))); yield; if (F.mouths && 'smile' in F.mouths) { for (const k of MOUTH_SHAPES) q(() => A.cached(key + ':mouth:' + k, () => fin(F.mouths[k]))); yield; } }
+    return new CharacterView(game, info, { ...opts, rig });
+  }
   init(game, info, opts) {
     this.game = game;
     const assets = game.assets;
@@ -97,15 +111,13 @@ export class CharacterView {
     this.root = new Node(); this.root.live = !opts.npc; // (hidden in first person, but the snowball still leaves from the hand)
     const palIdx = (info.cos && info.cos.palette) | 0;
     // (the close-up build keeps its eyes, lids and mouth as their own pieces, so they can move: see buildFace)
-    const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rigOnce(info.char, palIdx, { face: true });
+    const rig = opts.rig || (opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rigOnce(info.char, palIdx, { face: true }));
     this.rig = rig;
     // the character shader: soft film-like light, surface types from the model (glossy eyes, felt, skin...)
     this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, edge: edgeOf(game, info.team), ...(rig.mat || {}), char: 1 });
     this.style = rig.style || {};
-    const key = opts.npc ? 'npc:' + opts.npc.model + opts.npc.look : info.char + ':' + palIdx + (rig.external ? ':ext' : '');
+    const { key, finish } = CharacterView.recipe(rig, info, opts);
     this.npcKey = opts.npc ? opts.npc.model + opts.npc.look : null; // (each villager's own default hat)
-    // baked soft shading in the creases, then smooth normals (GLB parts arrive already shaded)
-    const finish = (g) => (rig.external ? g : g.bakeAO(rig.ao || {})).smoothNormals(72);
     const mk = (part) => new Node(assets.cached(key + ':' + part, () => finish(rig.parts[part])), this.mat);
     // level of detail: the light build is made the first time this character is seen from far away
     this.lod = 0; this.hiGeo = {};

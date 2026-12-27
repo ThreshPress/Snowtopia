@@ -63,7 +63,4 @@ export class WsTransport {
   close() { this.closed = true; try { this.ws && this.ws.close(); } catch (e) { /* ignore */ } }
 }
 
-export function serverUrl() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return proto + '//' + location.host + '/ws';
-}
+export { serverUrl } from './home.js';

@@ -20,9 +20,10 @@ export class AssetManager {
 
   async loadManifest(url = 'assets/manifest.json') {
     try {
-      const res = await fetch(url, { cache: 'no-cache' });
-      if (!res.ok) return;
-      const m = await res.json();
+      // (the joined-up website has it inside already, tools/build-web.mjs: one less thing to wait for)
+      const res = typeof __ASSETS__ === 'undefined' ? await fetch(url, { cache: 'no-cache' }) : null;
+      if (res && !res.ok) return;
+      const m = res ? await res.json() : __ASSETS__;
       this.manifest = { ...DEFAULT_MANIFEST, ...m };
       const urls = new Set();
       for (const group of ['characters', 'launchers', 'props']) for (const e of Object.values(this.manifest[group] || {})) if (e && e.url && e.enabled !== false) urls.add(e.url);

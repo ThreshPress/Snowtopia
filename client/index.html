@@ -40,6 +40,10 @@
   <div class="lbox"><p class="msg">Waking up the snowmen...</p><div class="bar"><i></i></div><p class="tip"></p></div>
 </div></div>
 <noscript><p style="color:#fff;padding:20px">Snowtopia needs JavaScript to run.</p></noscript>
+<script>
+// (this one's not part of the game: it's for when the game never arrives. A lost connection shouldn't be a picture that never moves)
+window.__late = setTimeout(function () { var b = document.querySelector('#loading .lbox'), m = document.querySelector('#loading .msg'); if (!b || !m) return; m.textContent = 'This is taking longer than it should.'; var a = document.createElement('button'); a.className = 'again'; a.textContent = 'Try again'; a.onclick = function () { location.reload(); }; b.appendChild(a); }, 45000);
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

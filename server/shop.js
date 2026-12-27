@@ -28,7 +28,7 @@ const dec = (s) => { let n = 0n; for (const c of s) n = (n << 5n) | BigInt(CODE_
 export class Shop {
   constructor(env = process.env, o = {}) {
     const t = (k, n = 200) => String(env[k] || '').trim().slice(0, n);
-    this.secret = t('SHOP_SECRET'); this.link = t('SHOP_LINK', 500); this.price = t('SHOP_PRICE', 24); this.contact = t('SHOP_CONTACT', 120); this.seller = t('SHOP_SELLER', 80) || 'the makers of Snowtopia';
+    this.secret = t('SHOP_SECRET'); this.link = t('SHOP_LINK', 500); this.price = t('SHOP_PRICE', 24); this.contact = t('CONTACT', 120) || t('SHOP_CONTACT', 120); this.site = /^https?:\/\/[^\s"'<>]+$/.test(t('SITE_URL')) ? new URL(t('SITE_URL')).origin : ''; this.seller = t('SHOP_SELLER', 80) || 'the makers of Snowtopia';
     this.stripe = t('STRIPE_KEY'); this.plink = t('SHOP_STRIPE_LINK_ID', 80); this.owner = t('SHOP_OWNER'); this.refund = Math.max(0, Math.min(365, parseInt(t('SHOP_REFUND_DAYS'), 10) || 14));
     this.off = new Set(t('SHOP_REVOKED', 20000).split(/[\s,;]+/).map(tidyCode).filter(Boolean));
     this.fetch = o.fetch || ((...a) => fetch(...a)); this.now = o.now || (() => Date.now()); this.log = o.log || console.log;
@@ -66,12 +66,13 @@ export class Shop {
   add(k) { this.count[k]++; this.dirty = true; }
   tell() { if (!this.dirty) return; this.dirty = false; const c = this.count; this.log(`[shop] since starting: ${c.looked} looked, ${c.buy} went to pay, ${c.paid} thank-you pages, ${c.redeemed} codes used`); }
   limited(ip, max = 12) { const now = this.now(), k = String(ip), a = (this.tries.get(k) || []).filter((t) => now - t < 600000); a.push(now); this.tries.set(k, a.slice(-60)); if (this.tries.size > 5000) for (const [q, v] of this.tries) if (now - v[v.length - 1] > 600000) this.tries.delete(q); return a.length > max; }
+  style() { return (this.tpl.style ||= fs.readFileSync(path.join(PAGES, 'style.css'), 'utf8')); }
   page(name, bits = {}, status = 200) {
-    this.tpl[name] ||= fs.readFileSync(path.join(PAGES, name + '.html'), 'utf8'); this.tpl.style ||= fs.readFileSync(path.join(PAGES, 'style.css'), 'utf8');
-    const list = packList().map(([k, n]) => `<li><b>${esc(n)}</b><span>${esc(k)}</span></li>`).join(''), ready = this.on, B = {
-      style: this.tpl.style, list, n: String(packList().length), price: esc(this.price || 'Price not set yet'), seller: esc(this.seller), contact: this.contact ? (this.contact.includes('@') ? `<a href="mailto:${esc(this.contact)}">${esc(this.contact)}</a>` : esc(this.contact)) : '<i>[your contact address goes here]</i>', days: String(this.refund),
-      buy: ready ? `<a class="buy" id="buy" href="${esc(this.link)}" rel="noopener">Buy the Family Pack · ${esc(this.price)}</a>` : '<span class="buy off">Not on sale yet</span>', note: ready ? (this.kind === TRIAL ? '<p class="draft">Test payments are on: no real money moves.</p>' : '') : '<p class="draft">Draft: this page isn\'t public. It opens when the shop is set up.</p>', ...bits };
-    return [status, { ...HEAD, ...(ready && ['family-pack', 'privacy', 'terms'].includes(name) ? { 'cache-control': 'public, max-age=300' } : { 'x-robots-tag': 'noindex' }) }, this.tpl[name].replace(/\{\{(\w+)\}\}/g, (_, k) => B[k] ?? '')];
+    this.tpl[name] ||= fs.readFileSync(path.join(PAGES, name + '.html'), 'utf8'); 
+    const list = packList().map(([k, n]) => `<li><b>${esc(n)}</b><span>${esc(k)}</span></li>`).join(''), ready = this.on, has = { shop: ready || bits.draft, noshop: !(ready || bits.draft), contact: !!this.contact || ready || bits.draft, nocontact: !this.contact && !ready && !bits.draft }, B = {
+      style: this.style(), list, n: String(packList().length), price: esc(this.price || 'Price not set yet'), seller: esc(this.seller), contact: this.contact ? (this.contact.includes('@') ? `<a href="mailto:${esc(this.contact)}">${esc(this.contact)}</a>` : esc(this.contact)) : '<i>[your contact address goes here]</i>', days: String(this.refund),
+      buy: ready ? `<a class="buy" id="buy" href="${esc(this.link)}" rel="noopener">Buy the Family Pack · ${esc(this.price)}</a>` : '<span class="buy off">Not on sale yet</span>', note: name === 'privacy' && !ready ? '' : ready ? (this.kind === TRIAL ? '<p class="draft">Test payments are on: no real money moves.</p>' : '') : '<p class="draft">Draft: this page isn\'t public. It opens when the shop is set up.</p>', ...bits };
+    return [status, { ...HEAD, ...((ready && ['family-pack', 'terms'].includes(name)) || name === 'privacy' ? { 'cache-control': 'public, max-age=300' } : { 'x-robots-tag': 'noindex' }) }, this.tpl[name].replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, k, x) => (has[k] ? x : '')).replace(/\{\{(\w+)\}\}/g, (_, k) => B[k] ?? '').replace(/href="\/(#|")/g, (m, x) => `href="${this.site}/${x}`)];
   }
 
   // takes a request if it's one of ours (returns true)
@@ -84,7 +85,8 @@ export class Shop {
       req.on('end', () => { if (dead) return; let m = {}; try { m = JSON.parse(s || '{}') || {}; } catch (e) { m = {}; } try { this.post(p.slice(10), m, ip, json); } catch (e) { this.log('[shop] ' + e.message); json(500, { ok: false }); } }); return true;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    if (['/family-pack', '/privacy', '/terms'].includes(p)) { if (!this.on && !draft) return false; send(this.page(p.slice(1))); return true; }
+    if (['/family-pack', '/privacy', '/terms'].includes(p)) { if (!this.on && !draft && p !== '/privacy') return false; // (what the game knows about people is there for anybody to read, shop or no shop)
+      send(this.page(p.slice(1), draft && !this.on ? { draft: 1 } : {})); return true; }
     if (!this.on) return false;
     if (p === '/shopkeeper') { if (!this.owner) return false; send(this.page('shopkeeper')); return true; }
     if (p === '/thanks') {

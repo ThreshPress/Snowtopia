@@ -12,6 +12,16 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.47: ready for people we don't know
+- **Opens about twice as fast.** The website's code comes as one file instead of 170, the villagers are made behind the title screen instead of before it, and the shapes and shaders are worked out quicker. On a phone's fast 4G: 7.6 seconds to 4.7 the first time, 5.9 to 3.3 after that (measured on our test machine, before and after).
+- **Doesn't wait for the server.** The game keeps a copy of itself on the device and opens from that, even with the server asleep or no signal: 46 seconds became 5. A new version arrives behind the scenes and takes over by itself. "Family play is waking up..." till the server's there.
+- **A start that goes wrong says so**, with a Try again button. It used to sit on the loading picture for ever.
+- **Anonymous counts**: plain totals for each day (opened, pressed Play, finished the first quest, came back), with nothing about who. An owner's page, `/counts`.
+- **Problem notes**: when the game breaks, we hear what and where in the code, with addresses, codes and names taken out.
+- **For grown-ups**, in Settings: what the game knows and doesn't, a way to write to us, and a switch for the counts. The privacy page is there for everybody.
+- **A crowd test.** A world with one player costs a fifth of what it did to serve, one with three about half. The server says when it's had enough and new worlds play on their own device, so nobody already playing slows down.
+- The pages can go on free hosting that never sleeps ([docs/DEPLOYMENT.md](DEPLOYMENT.md)), so not even a first visit waits.
+
 ## Done in v0.46: a way to pay for it
 - **The Family Pack**: 14 new looks for one payment. Crumb the Gingerbread Pup and Truffle the Snowy Owlet, a gingerbread house, a mug of cocoa, a toy train and a drum to wear on your head, two scarves, two trails, a burst of gumdrops, two board designs and a title. Looks only, nothing random, and the game's whole without it.
 - **Off until it's set up** ([docs/SELLING.md](SELLING.md)). The game never sees money or who paid: the owner's payment page takes it, and the thank-you page gives a code that proves itself, so there are no accounts and no list of buyers.

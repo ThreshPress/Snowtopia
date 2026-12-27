@@ -41,6 +41,7 @@ export class WsConnection extends EventEmitter {
   }
   frame(op, data) {
     if (!this.open) return;
+    if (this.socket.writableLength > 1 << 20) { this.open = false; this.socket.destroy(); this.finish(); return; } // (a megabyte behind: they've gone, and only the memory's left. The game joins again by itself)
     const len = data.length;
     let head;
     if (len < 126) head = Buffer.from([0x80 | op, len]);

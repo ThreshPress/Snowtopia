@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
-export const FILES = ['manifest.webmanifest', 'index.html', 'sw.js'];
+export const FILES = ['manifest.webmanifest', 'index.html'];
 export const stampOf = (name) => createHash('sha256').update(fs.readFileSync(path.join(CLIENT, 'icons', name))).digest('hex').slice(0, 8);
 export const stamped = (text) => text.replace(/icons\/((?:icon|apple|favicon)[\w-]*\.(?:png|svg))(?:\?v=\w+)?/g, (_, f) => `icons/${f}?v=${stampOf(f)}`);
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

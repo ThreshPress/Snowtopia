@@ -682,7 +682,7 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: !!opts.antialias, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
     if (!gl) throw new Error('WebGL2 not available');
     this.gl = gl;
-    this.programs = {};
+    this.programs = {}; this.asked = {};
     this.shadowSize = opts.shadowSize ?? 2048;
     this.dprCap = opts.dprCap ?? 2;
     this.scale = 1; // dynamic resolution multiplier (engine/governor.js)
@@ -710,20 +710,23 @@ export class Renderer {
     canvas.addEventListener('webglcontextrestored', () => location.reload());
   }
 
+  // Asks for a program without waiting for it: the browser makes it on another thread while we get on with the village
+  // (v0.47; asking how it's getting on is what makes everything wait, so that's left to `prog`)
+  ask(name, vs, fs, defs = []) {
+    const key = name + defs.join(','); if (this.programs[key] || this.asked[key]) return; const gl = this.gl;
+    const head = '#version 300 es\n' + defs.map((d) => '#define ' + d + '\n').join('');
+    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, head + src); gl.compileShader(s); return s; };
+    const p = gl.createProgram(), v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); this.asked[key] = { p, v, f };
+  }
   prog(name, vs, fs, defs = []) {
     const key = name + defs.join(',');
     if (this.programs[key]) return this.programs[key];
-    const gl = this.gl;
-    const head = '#version 300 es\n' + defs.map((d) => '#define ' + d + '\n').join('');
-    const mk = (type, src) => {
-      const s = gl.createShader(type); gl.shaderSource(s, head + src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader error (' + key + '): ' + gl.getShaderInfoLog(s));
-      return s;
-    };
-    const p = gl.createProgram();
-    gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Link error (' + key + '): ' + gl.getProgramInfoLog(p));
+    const gl = this.gl; this.ask(name, vs, fs, defs); const { p, v, f } = this.asked[key]; delete this.asked[key];
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      for (const s of [v, f]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Shader error (' + key + '): ' + gl.getShaderInfoLog(s));
+      throw new Error('Link error (' + key + '): ' + gl.getProgramInfoLog(p));
+    }
     const u = {};
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(p, info.name); }
@@ -877,22 +880,31 @@ export class Renderer {
     const kind = m.unlit ? 1 : m.ice ? 2 : m.char ? 3 : m.snow > 0 ? (m.ground ? 4 : 5) : m.blocks > 0 ? 6 : 0;
     return (n.instanced ? 1 : 0) | (m.tex && n._g.hasUV ? 2 : 0) | (trans ? 0 : n._mix ? 12 : n._near ? 4 : n._far ? 8 : 0) | (kind << 4);
   }
-  litProg(key) {
-    let P = this.lit[key]; if (P) return P;
-    if (key === 512) return (this.lit[key] = this.prog('glacier', LIT_VS, GLACIER_FS, ['TEX']));
+  litProg(key) { return this.lit[key] || (this.lit[key] = this.prog(...this.litSpec(key))); }
+  litSpec(key) {
+    if (key === 512) return ['glacier', LIT_VS, GLACIER_FS, ['TEX']];
     const d = ['TAPS ' + (this.shadowTaps || 8)]; if (key & 1) d.push('INST'); if (key & 2) d.push('TEX'); if ((key & 12) === 12) d.push('MIX'); else if (key & 4) d.push('NEAR'); else if (key & 8) d.push('FAR');
     d.push(...[[], ['UNLIT'], ['ICE'], ['CHAR'], ['SNOW', 'GROUND'], ['SNOW'], ['BLOCKS']][key >> 4]);
-    return (this.lit[key] = this.prog('lit', LIT_VS, LIT_FS, d));
+    return ['lit', LIT_VS, LIT_FS, d];
   }
   setTaps(n) { if (n !== this.shadowTaps) { this.shadowTaps = n; this.lit = []; } }
 
+  // (every version of the lit shader the world can ask for)
+  warmKeys() {
+    const keys = [512]; for (const kind of [0, 1, 3, 5, 6]) for (const how of kind === 3 ? [0, 1, 4] : kind === 1 ? [0, 1, 2, 4, 8] : [0, 1, 4, 8]) keys.push((kind << 4) | how);
+    keys.push(2 << 4, 4 << 4, 2, 10, (5 << 4) | 12, (6 << 4) | 12, 12); return keys;
+  }
+  others() {
+    const L = [['sky', SKY_VS, SKY_FS], ['depth', DEPTH_VS, DEPTH_FS], ['depth', DEPTH_VS, DEPTH_FS, ['INST']], ['pts', PT_VS, PT_FS], ['pts', PT_VS, PT_FS, ['SNOW']]];
+    if (this.post) L.push(['ao', POST_VS, AO_FS], ['bright', POST_VS, BRIGHT_FS], ['blur', POST_VS, BLUR_FS], ...[[], ['BLOOM'], ['AO', 'BLOOM']].map((d) => ['comp', POST_VS, COMP_FS, d])); return L;
+  }
+  // (the very first thing the game does: all of them on their way before the village is begun)
+  askPrograms() { for (const k of this.warmKeys()) this.ask(...this.litSpec(k)); for (const o of this.others()) this.ask(...o); }
   // Makes every version of the lit shader the world can ask for, while the loading screen is up, so none is made
   // mid-game (each one stalls a frame, for a good fraction of a second on older iPads), and draws one speck with each:
   // Apple's chips put off the last of the work until something is first drawn.
   warmPrograms() {
-    const t0 = performance.now(), gl = this.gl, keys = [512]; let n = 0;
-    for (const kind of [0, 1, 3, 5, 6]) for (const how of kind === 3 ? [0, 1, 4] : kind === 1 ? [0, 1, 2, 4, 8] : [0, 1, 4, 8]) keys.push((kind << 4) | how);
-    keys.push(2 << 4, 4 << 4, 2, 10, (5 << 4) | 12, (6 << 4) | 12, 12);
+    const t0 = performance.now(), gl = this.gl, keys = this.warmKeys(); let n = 0;
     const speck = this.geometry({ buf: new ArrayBuffer(60), count: 3, bounds: { c: [0, 0, 0], r: 0 }, uv: null });
     const inst = { geo: speck, _g: speck, data: new Float32Array(20), max: 1, count: 1, needsUpload: true }; this.upload(inst);
     const env = { sunDir: [0, 1, 0], sunColor: [1, 1, 1], skyColor: [1, 1, 1], groundColor: [1, 1, 1], fogColor: [1, 1, 1], fogDensity: 0, glow: 0, time: 0 }, cam = { vp: m4.create(), pos: [0, 0, 0], fov: 1 };
@@ -901,8 +913,7 @@ export class Renderer {
     if (this.post) { this.ensurePost(16, 16); gl.bindFramebuffer(gl.FRAMEBUFFER, this.postFbo.fbo); }
     for (const k of [...keys, 'b', 0, 1, 1 << 4, (1 << 4) | 1, 2 << 4, 512]) { if (k === 'b') { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); for (const P of Object.values(this.programs)) P.f = -1; continue; } try { const P = this.litProg(k); gl.useProgram(P.p); this.litUniforms(P, cam, env, false, 1); gl.bindVertexArray(k & 1 && k < 512 ? inst.ivao : speck.vao); if (k & 1 && k < 512) gl.drawElementsInstanced(gl.TRIANGLES, 3, speck.type, 0, 1); else gl.drawElements(gl.TRIANGLES, 3, speck.type, 0); P.f = -1; n++; } catch (e) { console.warn(e.message); } }
     gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.prog('sky', SKY_VS, SKY_FS); this.prog('depth', DEPTH_VS, DEPTH_FS); this.prog('depth', DEPTH_VS, DEPTH_FS, ['INST']); this.prog('pts', PT_VS, PT_FS); this.prog('pts', PT_VS, PT_FS, ['SNOW']);
-    if (this.post) { this.prog('ao', POST_VS, AO_FS); this.prog('bright', POST_VS, BRIGHT_FS); this.prog('blur', POST_VS, BLUR_FS); for (const d of [[], ['BLOOM'], ['AO', 'BLOOM']]) this.prog('comp', POST_VS, COMP_FS, d); }
+    for (const o of this.others()) this.prog(...o);
     return { programs: n, ms: Math.round(performance.now() - t0) };
   }
   // the lake's ice (ICE_FS), painted once

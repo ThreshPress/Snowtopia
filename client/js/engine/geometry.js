@@ -73,7 +73,7 @@ export class GB {
     const m = this.xf;
     if (!m) return [x, y, z];
     const r = [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
-    const l = Math.hypot(r[0], r[1], r[2]) || 1; return [r[0] / l, r[1] / l, r[2] / l];
+    const l = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]) || 1; return [r[0] / l, r[1] / l, r[2] / l];
   }
   // Raw triangle with colour [r,g,b] and emissive code e. Optional per-vertex normals.
   tri(a, b, c, col, e = 0, na, nb, nc, uva, uvb, uvc) {
@@ -97,7 +97,8 @@ export class GB {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (!na || thin < 1e-13) { if (l < thin) return false; } if (l > 0) { nx /= l; ny /= l; nz /= l; }
     this.p.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    if (na || nb || nc) { const A = na ? this._n(na[0], na[1], na[2]) : [nx, ny, nz], B = nb ? this._n(nb[0], nb[1], nb[2]) : [nx, ny, nz], C = nc ? this._n(nc[0], nc[1], nc[2]) : [nx, ny, nz]; this.n.push(A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]); }
+    if (na && nb && nc && !m) this.n.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
+    else if (na || nb || nc) { const A = na ? this._n(na[0], na[1], na[2]) : [nx, ny, nz], B = nb ? this._n(nb[0], nb[1], nb[2]) : [nx, ny, nz], C = nc ? this._n(nc[0], nc[1], nc[2]) : [nx, ny, nz]; this.n.push(A[0], A[1], A[2], B[0], B[1], B[2], C[0], C[1], C[2]); }
     else this.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
     this.c.push(ca[0], ca[1], ca[2], e, cb[0], cb[1], cb[2], e, cc[0], cc[1], cc[2], e); this.pids.push(this.pid, this.pid, this.pid);
     return true;
@@ -352,11 +353,14 @@ export class GB {
     if (!n || ids.length !== n) return this;
     const R = o.r ?? 0.06, K = o.k ?? 1.0, grad = o.grad ?? 0.14, Q = 2000;
     // unique positions with averaged normals
-    const uKey = new Map(), uIdx = new Int32Array(n), ux = [], uy = [], uz = [], nx = [], ny = [], nz = [], up = [];
+    // (a table of whole numbers, like smoothNormals: this shades every face in the village while the game loads)
+    let cap = 256; while (cap < n * 2) cap *= 2; const slot = new Int32Array(cap).fill(-1), at = new Int32Array(n * 4);
+    const uIdx = new Int32Array(n), ux = [], uy = [], uz = [], nx = [], ny = [], nz = [], up = [];
     for (let i = 0; i < n; i++) {
-      const o3 = i * 3, key = (((Math.round(P[o3] * Q) + 8192) * 16384 + (Math.round(P[o3 + 1] * Q) + 8192)) * 16384 + (Math.round(P[o3 + 2] * Q) + 8192)) * 1024 + (ids[i] & 1023);
-      let u = uKey.get(key);
-      if (u === undefined) { u = ux.length; uKey.set(key, u); ux.push(P[o3]); uy.push(P[o3 + 1]); uz.push(P[o3 + 2]); nx.push(0); ny.push(0); nz.push(0); up.push(ids[i]); }
+      const o3 = i * 3, x = Math.round(P[o3] * Q), y = Math.round(P[o3 + 1] * Q), z = Math.round(P[o3 + 2] * Q), d = ids[i] & 1023; let u = -1;
+      let h = Math.imul(Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(d, 25165843), 0x9e3779b1); h = (h ^ (h >>> 15)) & (cap - 1);
+      for (;;) { const j = slot[h]; if (j < 0) break; if (at[j * 4] === x && at[j * 4 + 1] === y && at[j * 4 + 2] === z && at[j * 4 + 3] === d) { u = j; break; } h = (h + 1) & (cap - 1); }
+      if (u < 0) { u = ux.length; slot[h] = u; at[u * 4] = x; at[u * 4 + 1] = y; at[u * 4 + 2] = z; at[u * 4 + 3] = d; ux.push(P[o3]); uy.push(P[o3 + 1]); uz.push(P[o3 + 2]); nx.push(0); ny.push(0); nz.push(0); up.push(ids[i]); }
       nx[u] += N[o3]; ny[u] += N[o3 + 1]; nz[u] += N[o3 + 2]; uIdx[i] = u;
     }
     // only shapes of some size cast soft shadows: little decals (eyes, buttons, blush) shouldn't smudge what's under them
@@ -364,23 +368,24 @@ export class GB {
     { const bb = new Map(); for (let u = 0; u < ux.length; u++) { let q = bb.get(up[u]); if (!q) bb.set(up[u], (q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9])); q[0] = Math.min(q[0], ux[u]); q[1] = Math.min(q[1], uy[u]); q[2] = Math.min(q[2], uz[u]); q[3] = Math.max(q[3], ux[u]); q[4] = Math.max(q[4], uy[u]); q[5] = Math.max(q[5], uz[u]); }
       for (const [id, q] of bb) big.set(id, Math.max(q[3] - q[0], q[4] - q[1], q[5] - q[2]) >= minSz); }
     const m = ux.length, inv = 1 / R, grid = new Map();
-    const cell = (x, y, z) => ((Math.floor(x * inv) + 512) * 1024 + (Math.floor(y * inv) + 512)) * 1024 + (Math.floor(z * inv) + 512);
+    const key3 = (x, y, z) => ((((x + 512) & 1023) << 20) | (((y + 512) & 1023) << 10) | ((z + 512) & 1023)), cell = (x, y, z) => key3(Math.floor(x * inv), Math.floor(y * inv), Math.floor(z * inv));
     let minY = Infinity, maxY = -Infinity;
     for (let u = 0; u < m; u++) {
       const l = Math.hypot(nx[u], ny[u], nz[u]) || 1; nx[u] /= l; ny[u] /= l; nz[u] /= l;
       if (big.get(up[u]) && u % 3 === 0) { const k = cell(ux[u], uy[u], uz[u]); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(u); }
       if (uy[u] < minY) minY = uy[u]; if (uy[u] > maxY) maxY = uy[u];
     }
-    const shade = new Float32Array(m);
+    const shade = new Float32Array(m), round = new Map(); // (round: who's in the 27 cells about a cell, looked up once for all the corners in it)
     for (let u = 0; u < m; u++) {
-      const cx = Math.floor(ux[u] * inv), cy = Math.floor(uy[u] * inv), cz = Math.floor(uz[u] * inv);
+      const cx = Math.floor(ux[u] * inv), cy = Math.floor(uy[u] * inv), cz = Math.floor(uz[u] * inv), ck = key3(cx, cy, cz); let near = round.get(ck);
+      if (!near) { near = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const a = grid.get(key3(cx + dx, cy + dy, cz + dz)); if (a) near.push(a); } round.set(ck, near); }
       let occ = 0;
-      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-        const a = grid.get(((cx + dx + 512) * 1024 + (cy + dy + 512)) * 1024 + (cz + dz + 512)); if (!a) continue;
-        for (const v of a) {
+      for (let q = 0; q < near.length; q++) {
+        const a = near[q];
+        for (let w = 0; w < a.length; w++) { const v = a[w];
           if (up[v] === up[u]) continue;
-          const ddx = ux[v] - ux[u], ddy = uy[v] - uy[u], ddz = uz[v] - uz[u], d = Math.hypot(ddx, ddy, ddz);
-          if (d > R || d < 1e-6) continue;
+          const ddx = ux[v] - ux[u], ddy = uy[v] - uy[u], ddz = uz[v] - uz[u], q = ddx * ddx + ddy * ddy + ddz * ddz;
+          if (q > R * R || q < 1e-12) continue; const d = Math.sqrt(q);
           const facing = (ddx * nx[u] + ddy * ny[u] + ddz * nz[u]) / d;
           if (facing < -0.2) continue;
           occ += (1 - d / R) * (0.35 + 0.65 * Math.max(0, facing));
@@ -406,7 +411,7 @@ export class GB {
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
       const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz) || 1;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       for (let k = 0; k < 3; k++) {
         const o = (v - start + k) * 3;
         fa[o] = nx; fa[o + 1] = ny; fa[o + 2] = nz;

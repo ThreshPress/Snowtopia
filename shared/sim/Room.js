@@ -1794,9 +1794,16 @@ export class Room {
     if (this.humanCount() === 0) this.emptyT += dt; else this.emptyT = 0;
   }
 
+  // Who's where, up to twenty times a second. (v0.47) How often somebody's mentioned goes by how far they are from the nearest player
+  // who'd see them: always within 35 m, every other time within 70, four times a second further off, and once a second when they're
+  // too far away to be drawn. From there you can't tell, the game smooths between (`Game.updateRemotes`), and a player on their own,
+  // which is most of them, costs a fifth of what they did to serve. (Only on the server, `lean`: on your own device it costs nothing
+  // to send, and hearing the time every step keeps things that move by the clock, like slabs on steam, exactly where the Room has them.)
   snapshot() {
-    const rows = [];
+    const rows = [], us = []; for (const p of this.players.values()) if (!p.bot && p.connected) us.push(p);
     for (const p of this.players.values()) {
+      let d = 1e9; for (const q of us) if (q !== p) d = Math.min(d, Math.max(Math.abs(q.m.x - p.m.x), Math.abs(q.m.z - p.m.z)));
+      const every = !this.opts.lean || d < 35 ? 1 : d < 70 ? 2 : d < 150 || !p.bot ? 5 : 20; if (this.tickN % every && p.frozen === !!p.toldIce) continue; p.toldIce = p.frozen; // (all of them in the same breath, and frozen or thawed is said straight away)
       if (!p.connected && !p.bot) { rows.push([p.id, r2(p.m.x), r2(p.m.y), r2(p.m.z), r2(p.yaw), 0, ANIM.idle, FLAG.away, Math.round(p.warmth), 0]); continue; }
       let flags = p.flags;
       if (p.eff.shield > 0) flags |= FLAG.shield;
@@ -1806,7 +1813,7 @@ export class Room {
       rows.push([p.id, r2(p.m.x), r2(p.m.y), r2(p.m.z), r2(p.yaw), r2(p.pitch), p.frozen ? ANIM.frozen : p.anim, flags, Math.round(p.warmth), LAUNCHER_IDS.indexOf(p.weapon)]);
     }
     const msg = { t: 's', tm: r2(this.time), p: rows };
-    if (this.tickN % TICK_RATE === 0) { msg.tl = Math.ceil(this.timeLeft); msg.sc = this.scores; }
+    if (this.tickN % TICK_RATE === 0) { msg.tl = Math.ceil(this.timeLeft); msg.sc = this.scores; } else if (this.opts.lean && !rows.length && this.tickN % 5) return;
     this.broadcast(msg);
   }
 }

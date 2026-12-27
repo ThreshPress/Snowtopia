@@ -24,7 +24,7 @@ export const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); re
 // the far-away build leaves out the tiniest details (freckles, lashes, little bells)
 export const lowRes = () => (GQ.seg || 1) < 1;
 export const res = (n, min = 3) => Math.max(min, Math.round(n * clamp((GQ.seg || 1) / 2, 0.3, 1.25)));
-const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const norm = (v) => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -41,7 +41,7 @@ export function surface(g, U, V, pos, col, o = {}) {
     const p = P[j * (U + 1) + i];
     let n = cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1)));
     const ref = o.out ? o.out(i / U, j / V, p) : [0, 1, 0];
-    if (Math.hypot(n[0], n[1], n[2]) < 1e-10) n = ref;
+    if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-20) n = ref;
     n = norm(n);
     if (dot(n, ref) < 0) n = [-n[0], -n[1], -n[2]];
     N.push(o.flip ? [-n[0], -n[1], -n[2]] : n);
@@ -255,8 +255,9 @@ export function patch(g, zf, x0, x1, top, bot, col, o = {}) {
   const cell = lowRes() ? 0.07 : 0.035, off = (o.off ?? 0.0025) * (lowRes() ? 1.8 : 1);
   const U = Math.max(res(o.cols || 10, 4), Math.ceil(Math.abs(x1 - x0) / cell)), V = Math.max(res(o.rows || 3, 2), Math.ceil(hMax / cell)), h = 0.0008;
   const nAt = (x, y) => norm([-(zf(x + h, y) - zf(x - h, y)) / (2 * h), -(zf(x, y + h) - zf(x, y - h)) / (2 * h), 1]);
-  const pos = (u, v) => { const x = x0 + (x1 - x0) * u, y = bot(x) + (top(x) - bot(x)) * v, n = nAt(x, y), z = zf(x, y); return [x + n[0] * off, y + n[1] * off, z + n[2] * off]; };
-  return surface(g, U, V, pos, col, { e: o.e, out: (u, v) => { const x = x0 + (x1 - x0) * u; const y = bot(x) + (top(x) - bot(x)) * v; return nAt(x, y); } });
+  const out = []; let k = 0; // (which way the face points at each spot: `surface` asks for them again in the same order, and finding one is the slow part of a smile)
+  const pos = (u, v) => { const x = x0 + (x1 - x0) * u, y = bot(x) + (top(x) - bot(x)) * v, n = nAt(x, y), z = zf(x, y); out.push(n); return [x + n[0] * off, y + n[1] * off, z + n[2] * off]; };
+  return surface(g, U, V, pos, col, { e: o.e, out: () => out[k++] });
 }
 // an oval decal (cheeks, freckles, nostrils, a heart nose)
 export function oval(g, zf, cx, cy, rx, ry, col, o = {}) {
@@ -307,10 +308,11 @@ export function lock(g, pts, r, col, o = {}) {
 // the view ray, so decals sit flush on cheeks, snouts and muzzles too.
 export function blobZ(o) {
   const [cx, cy, cz] = o.c || [0, 0, 0], r = typeof o.r === 'number' ? [o.r, o.r, o.r] : o.r;
+  const d = [0, 0, 0]; // (this runs a million times while the game loads: no new arrays on the way)
   const inside = (x, y, z) => {
-    const q = [(x - cx) / r[0], (y - cy) / r[1], (z - cz) / r[2]], l = Math.hypot(q[0], q[1], q[2]) || 1e-9, d = [q[0] / l, q[1] / l, q[2] / l];
-    let k = o.push ? o.push(d) : 1; if (typeof k !== 'number') k = (Math.abs(d[0]) * k[0] + Math.abs(d[1]) * k[1] + Math.abs(d[2]) * k[2]) / (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]));
-    return l < k;
+    const qx = (x - cx) / r[0], qy = (y - cy) / r[1], qz = (z - cz) / r[2], l = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1e-9; if (!o.push) return l < 1;
+    const a = d[0] = qx / l, b = d[1] = qy / l, c = d[2] = qz / l, k = o.push(d); if (typeof k === 'number') return l < k;
+    const A = Math.abs(a), B = Math.abs(b), C = Math.abs(c); return l < (A * k[0] + B * k[1] + C * k[2]) / (A + B + C);
   };
   return (x, y) => {
     let a = cz, b = cz + r[2] * 1.8;

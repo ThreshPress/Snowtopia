@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = {
   volMaster: 0.8, volMusic: 0.5, volSfx: 0.9, muted: false, showFps: false, firstPerson: false, pointerLock: true,
   batterySaver: isTouch, // at most 60 frames a second (fast phone screens would otherwise draw 90 or 120)
   camDist: CAM_DIST.normal, // metres behind you in third person (Settings → Camera distance, or pinch in game)
+  counts: true, // anonymous totals and problem notes (net/counts.js; the switch is in the grown-ups' corner)
   guide: true, // the gold quest marker showing where to go next (v0.23)
 };
 
