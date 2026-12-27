@@ -33,6 +33,8 @@ const rough = (s) => s.z < HILL_Z - 4 && s.y < POCKET_MIN_Y || inCave(s.y);
 // The wing from the top of Mount Humbug: jump, flip, then jump once more to open it, and again to fold it.
 export const GLIDE = { speed: 11.5, sink: 2.5, drift: 7.5, up: 6.5 };
 
+const THIN = 0.35;
+
 export class PhysicsWorld {
   constructor(layout, terrain) {
     this.T = terrain;
@@ -110,8 +112,10 @@ export class PhysicsWorld {
     }
     return [x, z];
   }
+  // skipNpc: true leaves people out; 'cam' leaves out lamp posts, poles and flagsticks too (thinner than `THIN`): the camera
+  // slips past those rather than jumping in every time one goes by, and they dissolve if they end up right beside it
   raycast(ox, oy, oz, dx, dy, dz, max, step = 0.3, skipNpc = false) {
-    let t = 0;
+    let t = 0; const thin = skipNpc === 'cam';
     const q = this._q2 || (this._q2 = []);
     while (t < max) {
       t = Math.min(max, t + step);
@@ -124,7 +128,7 @@ export class PhysicsWorld {
         return { t: lo, hit: 'ground' };
       }
       for (const c of this.query(x, z, 0.05, q)) {
-        if (c.soft || (skipNpc && c.npc)) continue; // (soft: a railing that only stops people)
+        if (c.soft || (skipNpc && c.npc) || (thin && c.t === 'c' && c.r <= THIN)) continue; // (soft: a railing that only stops people)
         if (sphereOverlaps(c, x, y, z, 0.05)) return { t: Math.max(0, t - step * 0.5), hit: 'col', col: c };
       }
       if (t > 25) step = Math.max(step, 0.6);

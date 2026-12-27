@@ -125,7 +125,7 @@ export const QUESTS = {
       'Be careful down there. And be back by tea time. That is also on the schedule.',
     ],
     steps: [
-      { type: 'delve', id: 'workshop', count: 1, text: 'Thaw the Icebound Workshop and beat Jack Frost' },
+      { type: 'delve', id: 'workshop', count: 1, short: 'The Workshop', text: 'Thaw the Icebound Workshop and beat Jack Frost' },
       { type: 'collect', kind: 'scrap', item: 1, count: 1, text: 'Pick up the paper scrap Jack dropped' },
       { type: 'talk', npc: 'nutmeg', text: 'Show the scrap to Nutmeg at her workbench' },
     ],
@@ -146,7 +146,7 @@ export const QUESTS = {
       'Follow the prints into the cave. I\'ll be right behind you with my axe, and if there\'s a gap, I\'ll chop you a bridge!',
     ],
     steps: [
-      { type: 'delve', id: 'hollow', count: 1, text: 'Follow the footprints into Thunderpaw\'s Hollow and cheer up the grumpy yeti' },
+      { type: 'delve', id: 'hollow', count: 1, short: 'Thunderpaw', text: 'Follow the footprints into Thunderpaw\'s Hollow and cheer up the grumpy yeti' },
       { type: 'collect', kind: 'scrap', item: 2, count: 1, text: 'Fish the paper scrap out of the Steamspring' },
       { type: 'talk', npc: 'bjorn', text: 'Tell Big Bjorn about Thunderpaw, back at the lumber camp' },
     ],
@@ -168,7 +168,7 @@ export const QUESTS = {
     ],
     steps: [
       { type: 'pack', count: 12, text: 'Throw snowballs at the igloo frame to pack it thick', nag: ['Hmph. I can still hear them. Thicker! Throw your snowballs right at the frame.'] },
-      { type: 'delve', id: 'lighthouse', count: 1, text: 'Take the ice boat to the lighthouse and thaw the lamp', nag: ['Lovely and quiet in there. The ice boat\'s hanging at the railing. Mind the seals in my cellar. And don\'t touch my knit... my TOOLS. Don\'t touch my tools.'] },
+      { type: 'delve', id: 'lighthouse', count: 1, short: 'The lighthouse', text: 'Take the ice boat to the lighthouse and thaw the lamp', nag: ['Lovely and quiet in there. The ice boat\'s hanging at the railing. Mind the seals in my cellar. And don\'t touch my knit... my TOOLS. Don\'t touch my tools.'] },
       { type: 'race', id: 'fjord', count: 1, text: 'Beat the Waddle Gang down the frozen fjord and win back the foghorn', nag: ['You lit my lamp! Hmph. Good. But where\'s my foghorn? Torpedo\'s got it. That penguin by the telescope with the goggles. The only thing that lot respects is SPEED.'] },
       { type: 'talk', npc: 'grumbleton', text: 'Bring Captain Grumbleton his foghorn' },
     ],
@@ -224,7 +224,7 @@ export const QUESTS = {
       'That up there is Mount Marzipan. Four ways down, and every single one ends right HERE, next to the lift. I checked. A lot.',
       'Take the Gumdrop Express to the top and have a go at Marshmallow Mile. Soft as a pillow. If you fall over, fall over with STYLE.'],
     steps: [
-      { type: 'ski', id: 'mile', count: 1, text: 'Take the Gumdrop Express up Mount Marzipan and ride Marshmallow Mile', nag: ['Up the lift, out through the pink gate, and point your toes at the bottom. The mountain does the rest!'] },
+      { type: 'ski', id: 'mile', count: 1, short: 'Marshmallow Mile', text: 'Take the Gumdrop Express up Mount Marzipan and ride Marshmallow Mile', nag: ['Up the lift, out through the pink gate, and point your toes at the bottom. The mountain does the rest!'] },
       { type: 'slopes', count: 4, text: 'Ride all four slopes, on a board or on skis', nag: ['Candy canes to slide on, gumdrops to bounce over, and a jump over a river of cocoa. You have to see ALL of it!'] },
       { type: 'medals', count: 8, text: 'Win eight medals on Mount Marzipan', nag: ['There are medals for being quick, medals for tricks, and one for finding all four letters of S-N-O-W. Nobody gets them all first go. I didn\'t!'] },
       { type: 'talk', npc: 'ziggy', text: 'Show Ziggy your medals at the bottom of the lift' },
@@ -241,9 +241,9 @@ export const QUESTS = {
       'Planks break. Ledges crumble. Pillars look at my boots and SIGH. It wants somebody lighter than me. That\'s everybody!',
       'There\'s a bell on the very top. Ring it, and I\'ll hear it all the way down here. The penguins sent an expedition up years ago. Follow their flags over the pass. And if you meet a Gerald, tell him lunch is ready.'],
     steps: [
-      { type: 'peak', id: 'base', count: 1, text: 'Go over the pass behind Snowcap Summit and find Base Camp', nag: ['Take the chairlift up to Snowcap Summit, then keep going north, past the campfire. Follow the little flags!'] },
-      { type: 'peak', id: 'c2', count: 1, text: 'Climb Mount Humbug as far as Camp Two', nag: ['Two ways up, they say. Round the outside, or in through the blue ice and up the middle. The mountain doesn\'t like either.'] },
-      { type: 'peak', id: 'top', count: 1, text: 'Climb to the very top of Mount Humbug and ring the bell', nag: ['Not to the top yet? Keep your nerve and don\'t look at your boots. I\'ve got my good ear pointed at that mountain.'] },
+      { type: 'peak', id: 'base', count: 1, short: 'Base Camp', text: 'Go over the pass behind Snowcap Summit and find Base Camp', nag: ['Take the chairlift up to Snowcap Summit, then keep going north, past the campfire. Follow the little flags!'] },
+      { type: 'peak', id: 'c2', count: 1, short: 'Camp Two', text: 'Climb Mount Humbug as far as Camp Two', nag: ['Two ways up, they say. Round the outside, or in through the blue ice and up the middle. The mountain doesn\'t like either.'] },
+      { type: 'peak', id: 'top', count: 1, short: 'The top', text: 'Climb to the very top of Mount Humbug and ring the bell', nag: ['Not to the top yet? Keep your nerve and don\'t look at your boots. I\'ve got my good ear pointed at that mountain.'] },
       { type: 'talk', npc: 'bjorn', text: 'Tell Big Bjorn you did it, back at the lumber camp' },
     ],
     outro: ['DONG! I HEARD it! The WHOLE CAMP heard it! Maple stood up! She NEVER stands up!',
@@ -274,8 +274,8 @@ export const QUESTS = {
       'Pip says he saw a palace of ice, as far north as north goes. The Eight are harnessed, and my sleigh\'s down the road. Bring those four scraps with you. I\'ve got a feeling about that palace.',
     ],
     steps: [
-      { type: 'delve', id: 'palace', count: 1, text: 'Fly to the Frost Palace and stop Jack Frost\'s grand finale', nag: ['My sleigh\'s by the road down to the village. Hop in, and hold on to your hat!'] },
-      { type: 'collect', kind: 'scrap', item: 5, count: 1, text: 'Give Jack Frost his invitation', nag: ['You\'ve still got the letter? Then somebody\'s still waiting for it. My sleigh\'s ready when you are.'] },
+      { type: 'delve', id: 'palace', count: 1, short: 'The Frost Palace', text: 'Fly to the Frost Palace and stop Jack Frost\'s grand finale', nag: ['My sleigh\'s by the road down to the village. Hop in, and hold on to your hat!'] },
+      { type: 'collect', kind: 'scrap', item: 5, count: 1, short: 'The invitation', text: 'Give Jack Frost his invitation', nag: ['You\'ve still got the letter? Then somebody\'s still waiting for it. My sleigh\'s ready when you are.'] },
       { type: 'talk', npc: 'jack_home', text: 'Find Jack at the festival table, under the Great Tree', nag: ['Go on, you\'ll miss the cake! The table\'s right under the Great Tree.'] },
     ],
     outro: [

@@ -1,7 +1,8 @@
 // Visual avatar: builds the rig nodes and animates them procedurally from gameplay state.
 import { Node, Material } from '../engine/scene.js';
 import { GB, EMIT, SURF, withQuality } from '../engine/geometry.js';
-import { ANIM, FLAG } from '../../../shared/constants.js';
+import { ANIM, FLAG, TEAMS } from '../../../shared/constants.js';
+import { hexToRgb } from '../engine/math3d.js';
 import { CHARACTERS } from '../../../shared/content/characters.js';
 import { MOBS } from '../../../shared/content/mobs.js';
 import { COSMETICS, LAUNCHERS } from '../../../shared/content/items.js';
@@ -80,6 +81,12 @@ function chestOf(rig) {
 }
 const PARTS = ['legL', 'legR', 'body', 'head', 'armL', 'armR'];
 
+// The edge round everybody (v0.45): in a battle, all round in your team's colour; anywhere else, a soft blue one that only
+// shows where they're white (a polar bear on snow).
+const PALE_EDGE = [0.2, 0.36, 0.72, 0.9];
+export const teamRgb = (game, team) => (TEAMS[team] ? hexToRgb(game.settings && game.settings.get('colorblind') ? TEAMS[team].alt : TEAMS[team].color) : null);
+const edgeOf = (game, team) => { const c = teamRgb(game, team); return c ? [...c, 1] : PALE_EDGE; };
+
 export class CharacterView {
   constructor(game, info, opts = {}) { withQuality(CHAR_Q, () => this.init(game, info, opts)); }
   init(game, info, opts) {
@@ -93,7 +100,7 @@ export class CharacterView {
     const rig = opts.npc ? buildNpcRig(opts.npc.model, opts.npc.look, { face: true }) : assets.rigOnce(info.char, palIdx, { face: true });
     this.rig = rig;
     // the character shader: soft film-like light, surface types from the model (glossy eyes, felt, skin...)
-    this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, ...(rig.mat || {}), char: 1 });
+    this.mat = new Material({ toon: 0, rim: 1, spec: 0.12, edge: edgeOf(game, info.team), ...(rig.mat || {}), char: 1 });
     this.style = rig.style || {};
     const key = opts.npc ? 'npc:' + opts.npc.model + opts.npc.look : info.char + ':' + palIdx + (rig.external ? ':ext' : '');
     this.npcKey = opts.npc ? opts.npc.model + opts.npc.look : null; // (each villager's own default hat)

@@ -9,7 +9,7 @@ import { pieceCollider } from '../shared/sim/build.js';
 import { rng } from '../shared/math.js';
 import { DAY_LENGTH } from '../shared/constants.js';
 import { CHARACTERS } from '../shared/content/characters.js';
-import { bridgeState, wonderFor, WONDERS, ROOM_EVENTS } from '../shared/content/explore.js';
+import { bridgeState, wonderFor, WONDERS, ROOM_EVENTS, FEET, foundFeet } from '../shared/content/explore.js';
 
 const NIGHT = DAY_LENGTH * 0.85, NOON = DAY_LENGTH * 0.5;
 function mkRoom(o = {}) {
@@ -276,11 +276,22 @@ test('room events: Snowman Parade counts snowmen built in the plaza; Lantern Lig
   assert.equal(room.explore.pub().lit, 1, 'they stay lit till dawn');
 });
 
+test('somebody brand new is left in peace till their first quest is done: no event, no Santa, no Hat Bandit (v0.45)', () => {
+  const { room, msgs } = mkRoom(), a = room.join('a', { name: 'Alice', char: 'jingle' }); a.quests.welcome = { step: 0, n: 0, done: false, got: [] }; put(a, 60, room.T.heightAt(60, 40), 40);
+  for (let i = 0; i < 60 * 15; i++) { room.tick(1); a.warmth = a.maxWarmth; } // (a quarter of an hour of it)
+  assert.equal(room.explore.ev, null); assert.ok(!msgs('a', 'rev').length); assert.ok(!msgs('a', 'ev').some((m) => /santa/i.test(m.k)), 'Santa kept away'); assert.ok(![...room.players.values()].some((p) => p.mob === 'bandit'));
+  a.quests.welcome.done = true; const t0 = room.time; for (let i = 0; i < 400 && !room.explore.ev; i++) room.tick(1); assert.ok(room.explore.ev, 'and then it all starts'); assert.ok(room.time - t0 >= FEET.gap - 1, 'but not in the same breath');
+  // a family world: a big sister who's done it all gets her events; so does the world, whoever else has just turned up
+  const f = mkRoom(); f.room.join('new', { name: 'Ben', char: 'frosty' }); f.room.join('old', { name: 'Ann', char: 'jingle', quests: { welcome: { step: 2, n: 0, done: true } } }); for (let i = 0; i < 400 && !f.room.explore.ev; i++) f.room.tick(1); assert.ok(f.room.explore.ev);
+  // and nobody has to do the Mayor's quest for ever: any quest, level five, or twenty minutes will do
+  assert.ok(!foundFeet({}, 0, 60)); assert.ok(!foundFeet({ welcome: { step: 2, done: false } }, 200, 1000)); assert.ok(foundFeet({ imps: { done: true } })); assert.ok(foundFeet({}, 1e5)); assert.ok(foundFeet({}, 0, 1300));
+});
+
 test('events only run with people around, and lighting the Great Tree ends in a starfall and a shower of gifts', () => {
   const { room, msgs } = mkRoom();
   for (let i = 0; i < 60 * 8; i++) room.tick(1 / 2);
   assert.equal(room.explore.ev, null, 'nobody here, no event');
-  const a = room.join('a', { name: 'Alice', char: 'jingle' });
+  const a = room.join('a', { name: 'Alice', char: 'jingle', quests: { welcome: { step: 2, n: 0, done: true } } });
   for (let i = 0; i < 400 && !room.explore.ev; i++) room.tick(1);
   assert.ok(room.explore.ev, 'an event starts once someone is here');
   room.explore.finishEvent(false);

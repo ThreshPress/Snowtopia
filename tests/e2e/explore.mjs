@@ -129,7 +129,7 @@ const day = await ev(() => { const g = window.__snowtopia.game; return { up: g.w
 ok('by day the bridge is gone again (unless it is Ice Bridge Day)', day.up === (day.wonder === 'bridge'), JSON.stringify(day));
 
 // ---- a room event: Snowball Star, start to finale
-await ev(() => { const r = window.__snowtopia.game.transport.room; if (r.explore.ev) r.explore.finishEvent(false); r.explore.startEvent('star'); });
+await ev(() => { const g = window.__snowtopia.game, r = g.transport.room, me = [...r.players.values()].find((q) => !q.bot); me.quests.welcome = { step: 2, n: 0, done: true, got: [] }; r.syncQuests(me); window.__snowtopia.stepFrames(4, 1 / 30); if (r.explore.ev) r.explore.finishEvent(false); r.explore.startEvent('star'); }); // (somebody who's done their first quest: before that the world keeps quiet)
 await step(5);
 const st = await ev(() => { const g = window.__snowtopia.game, e = g.explore.ev, c = document.querySelector('#evcard'); return { id: e && e.id, card: c && !c.classList.contains('hidden') && c.textContent, star: g.explore.star.n.visible, x: e.x, y: e.y, z: e.z, marker: g.explore.markers().some((m) => /Star/.test(m.label)) }; });
 ok('event starts: card, star and map marker', st.id === 'star' && /Snowball Star/.test(st.card || '') && st.star && st.marker, JSON.stringify({ ...st, card: (st.card || '').slice(0, 40) }));

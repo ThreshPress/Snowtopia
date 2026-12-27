@@ -39,7 +39,7 @@ in vec3 vN; in vec4 vC; in vec3 vW;
 in vec2 vUV; uniform sampler2D uTex;
 #endif
 uniform vec3 uSunDir, uSunCol, uSky, uGround, uFog, uCam, uTint, uEmis, uShade;
-uniform float uFadeD, uMix;
+uniform float uFadeD, uMix; uniform vec4 uEdge;
 uniform float uFogD, uGlow, uTime, uAlpha, uSpec, uSparkle, uShadow, uTexel, uToon, uRim, uSnow, uFresh, uExpo, uBlocks, uChar, uNear, uGlowK, uAmb, uPix;
 uniform vec2 uWind;
 uniform vec4 uIce; // lake and sea ice (Material.ice): x cells per metre, y surface frost, z on, w detail (0 on Low)
@@ -325,6 +325,19 @@ void main(){
       col += alb * uPLC[i].rgb * att * nl;
       col += uPLC[i].rgb * att * pow(max(dot(n, normalize(lv / dl + v)), 0.0), 40.0) * (0.15 + uSpec) * 0.6;
     }
+#ifndef GROUND
+    // an edge round the shape (Material.edge, v0.45), so white fur, white snowballs and white snow don't run together: up to
+    // 1.0, only where the surface itself is pale; 1.0, all round (a team's colour); 2.0, a deeper shade of its own colour.
+    // It's wider further off, where a thin one would be less than a pixel
+    if (uEdge.a > 0.0) {
+      float far = clamp(length(vW - uCam) * uPix * 11.0, 0.0, 1.0), lo = mix(0.44, 0.26, far), ed = smoothstep(lo, lo + mix(0.2, 0.28, far), 1.0 - nv);
+      float pale = smoothstep(0.42, 0.78, dot(base, vec3(0.3, 0.45, 0.25)));
+      vec3 ec = uEdge.a > 1.5 ? clamp(base - (1.0 - base) * 3.5, 0.0, 1.0) : uEdge.rgb;
+      // (a team's colour is as bright at night; a plain edge gets dark along with everything else)
+      float lit = uEdge.a > 0.99 && uEdge.a < 1.5 ? 1.0 : clamp(0.22 + dot(col, vec3(0.3, 0.5, 0.2)) * 1.3, 0.22, 1.0);
+      col = mix(col, lin(ec) * 0.8 * lit, ed * (uEdge.a > 0.99 ? 0.92 : pale * uEdge.a));
+    }
+#endif
     if (uSparkle > 0.0 && dot(vW - uCam, vW - uCam) < 3600.0) { vec3 cell = floor(vW * 16.0); float s = hash(cell); vec3 f = fract(vW * 16.0) - 0.5; float pt = smoothstep(0.32, 0.05, length(f.xz)); float tw = step(0.993, s) * pt * (0.4 + 0.6 * sin(uTime * 3.5 + s * 60.0)); float sp = tw * uSparkle * clamp(n.y, 0.0, 1.0) * smoothstep(60.0, 8.0, length(vW - uCam)); col += (sunC * sh + 0.15) * sp * 2.5; glowOut += sp; }
     float e = vC.a;
     if (e > 0.515 && e < 0.545) {
@@ -1239,7 +1252,7 @@ export class Renderer {
     const gl = this.gl, u = P.u;
     this.f3(P, 'uTint', m.tint); this.f3(P, 'uEmis', m.emissive);
     this.f1(P, 'uAlpha', m.alpha); this.f1(P, 'uSpec', m.spec); this.f1(P, 'uSparkle', m.sparkle); this.f1(P, 'uSnow', m.snow || 0);
-    this.f1(P, 'uBlocks', m.blocks || 0); this.f1(P, 'uToon', m.toon ?? 1); this.f1(P, 'uRim', m.rim ?? 1); this.f1(P, 'uChar', m.char ? 1 : 0); this.f1(P, 'uGlowK', m.glow ?? 1); this.f1(P, 'uAmb', m.amb ?? 1);
+    this.f1(P, 'uBlocks', m.blocks || 0); this.f1(P, 'uToon', m.toon ?? 1); this.f1(P, 'uRim', m.rim ?? 1); this.f1(P, 'uChar', m.char ? 1 : 0); { const e = m.edge; if (e) this.f4(P, 'uEdge', e[0], e[1], e[2], e[3]); else this.f4(P, 'uEdge', 0, 0, 0, 0); } this.f1(P, 'uGlowK', m.glow ?? 1); this.f1(P, 'uAmb', m.amb ?? 1);
     if (u.uIce && m.ice) this.f4(P, 'uIce', m.ice[0], m.ice[1], 1, (this.iceDetail ?? 1) * (m.ice[2] ?? 1));
     this.f1(P, 'uShadow', shadowsOn && m.receiveShadow ? 1 : 0);
     if (u.uTex) { const t = m.tex || this.white; if (this.tex0 !== t) { gl.bindTexture(gl.TEXTURE_2D, t); this.tex0 = t; } }

@@ -10,7 +10,7 @@ const short = (t) => (t === 'peppermint' ? 'Peppermint' : 'Frost');
 
 export const MEDALS = {
   mvp: { name: 'MVP', desc: 'Top score', icon: 'trophy', color: '#ffc93c' },
-  snowstorm: { name: 'Snowstorm', desc: 'Most freezes', icon: 'blizzard', color: '#7fd4ff' },
+  snowstorm: { name: 'Snowstorm', desc: 'Most freezes', icon: 'snowflake', color: '#7fd4ff' },
   warmHeart: { name: 'Warm Heart', desc: 'Most teammates thawed', icon: 'cocoa', color: '#ff9b54' },
   teamPlayer: { name: 'Team Player', desc: 'Most assists', icon: 'people', color: '#3ddc84' },
   sharpshooter: { name: 'Sharpshooter', desc: 'Best aim', icon: 'precision', color: '#ff7ab8' },
@@ -75,7 +75,7 @@ export function teamTables(game, rows, medals = [], scores = game.scores || {}) 
   const M = game.mode, mine = game.me && game.me.team in TEAMS ? game.me.team : 'peppermint';
   const medalOf = new Map(); for (const [id, k] of medals) { if (!medalOf.has(id)) medalOf.set(id, []); medalOf.get(id).push(k); }
   const caps = M.objective === 'present';
-  const head = `<tr><th class="nm">Player</th><th title="Freezes">${icon('snowflake')}</th><th title="Assists">${icon('people')}</th><th title="Thaws">${icon('cocoa')}</th><th title="Times frozen">${icon('blizzard')}</th>${caps ? `<th title="Captures">${icon('chest')}</th>` : ''}<th>Score</th></tr>`;
+  const head = `<tr><th class="nm">Player</th><th title="Freezes">${icon('snowflake')}</th><th title="Assists">${icon('people')}</th><th title="Thaws">${icon('cocoa')}</th><th title="Times frozen">${icon('icecube')}</th>${caps ? `<th title="Captures">${icon('chest')}</th>` : ''}<th>Score</th></tr>`;
   const list = rows.map((r) => ({ r, p: game.players.get(r[0]) })).filter((x) => x.p);
   return [mine, other(mine)].map((team) => {
     const mem = list.filter((x) => x.p.team === team).sort((a, b) => b.r[4] - a.r[4] || b.r[1] - a.r[1]);
@@ -88,15 +88,28 @@ export function teamTables(game, rows, medals = [], scores = game.scores || {}) 
 }
 
 export function statKey(M) {
-  return `<p class="statkey">${icon('snowflake')} freezes · ${icon('people')} assists · ${icon('cocoa')} thaws · ${icon('blizzard')} times frozen${M.objective === 'present' ? ` · ${icon('chest')} captures` : ''}</p>`;
+  return `<p class="statkey">${icon('snowflake')} freezes · ${icon('people')} assists · ${icon('cocoa')} thaws · ${icon('icecube')} times frozen${M.objective === 'present' ? ` · ${icon('chest')} captures` : ''}</p>`;
+}
+
+// What to say to whoever's reading it (v0.45). Winning is winning; losing never gets a big red word. How close was it, how did
+// *you* do (often a good deal better than your team did), and what's one thing to be pleased about?
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
+export function endWords(msg, mine, myRow, medals = 0) {
+  const sc = msg.sc || {}, theirs = other(mine), a = sc[mine] | 0, b = sc[theirs] | 0, r = myRow || [], froze = r[1] | 0, thaws = r[2] | 0, frozen = r[3] | 0, caps = r[5] | 0, helped = r[6] | 0;
+  const did = []; if (caps) did.push(`brought home ${caps === 1 ? 'a present' : caps + ' presents'}`); if (froze) did.push(`froze ${froze}`); if (thaws) did.push(`thawed ${thaws === 1 ? 'a friend' : thaws + ' friends'}`); if (!froze && helped) did.push(`helped with ${helped} freeze${helped > 1 ? 's' : ''}`);
+  const only = did.length && frozen <= 2 && frozen < froze + thaws ? (frozen ? `, and only got frozen ${times(frozen)}` : ', and nobody froze you') : '';
+  const you = did.length ? `You ${did.length > 2 ? did.slice(0, -1).join(', ') + ' and ' + did.at(-1) : did.join(' and ')}${only}!` : '';
+  if (msg.winner === 'tie') return { title: 'Draw!', col: '#ffffff', you };
+  if (msg.winner === mine) return { title: 'Victory!', col: TEAMS[mine].color, you };
+  const close = b - a <= 3 || a >= b * 0.6, star = froze >= 4 && froze > frozen || medals > 0;
+  return { title: close ? 'So close!' : star ? 'Great throwing!' : 'Good try!', col: '#ffd98a', you: you || 'Every snowball fight makes you a better thrower.', lost: true };
 }
 
 // End-of-match screen
 export function endScreenHtml(game, msg) {
   const M = game.mode, mine = game.me.team, theirs = other(mine), sc = msg.sc || {};
   const tie = msg.winner === 'tie', won = msg.winner === mine;
-  const title = tie ? 'Draw!' : won ? 'Victory!' : 'Defeat';
-  const col = tie ? '#ffffff' : TEAMS[msg.winner].color;
+  const W = endWords(msg, mine, (msg.rows || []).find((r) => r[0] === game.me.id), (msg.medals || []).filter(([id]) => id === game.me.id).length);
   const loser = tie ? null : other(msg.winner);
   const why = M.objective === 'freezeAll' ? `${short(msg.winner === 'tie' ? mine : msg.winner)} won more rounds`
     : M.objective === 'present' ? (msg.reason === 'limit' ? `${short(msg.winner)} made ${sc[msg.winner]} captures` : msg.reason === 'overtime' ? `${short(msg.winner)} scored in overtime` : tie ? 'Same number of captures when time ran out' : 'Time ran out')
@@ -107,7 +120,7 @@ export function endScreenHtml(game, msg) {
   const myMedals = (msg.medals || []).filter(([id]) => id === game.me.id).map(([, k]) => MEDALS[k]).filter(Boolean);
   const won2 = won ? 120 : 60, xp = won2 + myMedals.length * 15, coins = (won ? 30 : 15) + myMedals.length * 5;
   return `<div class="endscr">
-    <div class="end-top" style="--tc:${col}"><h2>${title}</h2>
+    <div class="end-top${W.lost ? ' lost' : ''}" style="--tc:${W.col}"><h2>${W.title}</h2>${W.you ? `<p class="end-you">${esc(W.you)}</p>` : ''}
       <div class="end-score"><span style="color:${TEAMS[mine].color}">${sc[mine] | 0}</span><i>—</i><span style="color:${TEAMS[theirs].color}">${sc[theirs] | 0}</span></div>
       <p>${esc(why)}</p></div>
     ${myMedals.length ? `<div class="end-medals">${myMedals.map((m) => `<div class="medal" style="--mc:${m.color}">${icon(m.icon)}<b>${m.name}</b><small>${m.desc}</small></div>`).join('')}</div>` : ''}

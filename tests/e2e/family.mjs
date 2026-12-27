@@ -111,13 +111,14 @@ const place = (pg, x, z, yaw = 0) => pg.evaluate(([x, z, yaw]) => {
 }, [x, z, yaw]);
 const panel = (pg) => pg.evaluate(() => { const e = document.querySelector('#cpanel'); return { on: !!e && !e.classList.contains('hidden'), text: e ? e.querySelector('.cp-h')?.textContent : '', modes: e ? e.querySelectorAll('[data-cm]').length : 0, horn: !!(e && e.querySelector('#cp-horn')) }; });
 
-// the family sheet on this device: no code (it says why) and a button to the castle
-await g(p, () => window.__snowtopia.ui.familySheet(window.__snowtopia.game));
-const fs1 = await g(p, () => ({ code: document.querySelectorAll('.famcode .pic').length, castle: !!document.querySelector('#tocastle'), text: document.querySelector('.modal .panel').textContent }));
-ok('Family sheet on this device: just the places to go, nothing about servers', fs1.code === 0 && fs1.castle && /Where to/.test(fs1.text) && !/server|Render|hosted|Nobody else/i.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
-await p.tap('#tocastle'); await step(p, 3);
+// "Go to" (v0.45) has a tile of its own in the menu; on this device there's nobody to play with, so no Family tile
+await p.tap('#t-menu'); await p.waitForTimeout(200); const tl = await g(p, () => [...document.querySelectorAll('.tile span')].map((e) => e.textContent)); ok('the menu has a Go to tile, and no Family one where there\'s no family to join', tl.includes('Go to') && !tl.includes('Family'), tl.join());
+await g(p, () => [...document.querySelectorAll('.tile')].find((e) => /Go to/.test(e.textContent)).click()); await p.waitForTimeout(200);
+const fs1 = await g(p, () => ({ code: document.querySelectorAll('.famcode .pic').length, castle: !!document.querySelector('#go-castle'), n: document.querySelectorAll('.place').length, text: document.querySelector('.modal .panel').textContent }));
+ok('four places with pictures, and nothing about servers', fs1.code === 0 && fs1.castle && fs1.n === 4 && /Go to/.test(fs1.text) && !/server|Render|hosted|Nobody else/i.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
+await p.tap('#go-castle'); await step(p, 3);
 const at = await g(p, () => { const m = window.__snowtopia.game.me.m; return [m.x, m.z]; });
-ok('"Battle at Glacier Keep" takes you to the circles', Math.hypot(at[0] - 0, at[1] - 37) < 2.5, JSON.stringify(at));
+ok('"The castle" takes you to the circles', Math.hypot(at[0] - 0, at[1] - 37) < 2.5, JSON.stringify(at));
 await step(p, 4);
 const p0 = await panel(p);
 ok('near the castle the battle panel invites you onto a circle', p0.on && /circle/.test(p0.text) && p0.modes === 3 && p0.horn, JSON.stringify(p0));

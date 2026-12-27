@@ -25,6 +25,19 @@ export function makeBrain(room, p, rand) {
 // 0 = very gentle, 1 = sharp. Only changes how bots treat people; bot-vs-bot fights stay lively.
 export const lvl = (room) => room.botLevel ?? 0.5;
 const lerp = (a, b, t) => a + (b - a) * t;
+// Good company (v0.45). In your first few battles the bots on your side are a good deal sharper than the ones on the other, and
+// it wears off as you get the hang of it (`EARLY`: battles played already, how much). Later on they still dig in a little when your
+// side's behind. Only with everybody on one side (a family that's split up has each other to beat), and only on Auto.
+export const EARLY = [0.38, 0.38, 0.34, 0.3, 0.25, 0.18, 0.12, 0.06];
+export function helping(room) {
+  if (!room.mode.teams || room.botMode !== 'auto') return null; let team = null, games = Infinity;
+  for (const p of room.players.values()) { if (p.bot || p.imp || !p.connected) continue; if (team && p.team !== team) return null; team = p.team; games = Math.min(games, p.games | 0); }
+  if (!team) return null; const s = room.scores || {}, behind = (s[team === 'peppermint' ? 'frost' : 'peppermint'] | 0) - (s[team] | 0);
+  // (and they ease right off when you're well ahead: a walkover's no fun, and it's you who should be doing the freezing)
+  return { team, k: Math.max(0, Math.min(0.9, (EARLY[games] || 0) + Math.max(0, Math.min(0.4, (behind - 1) * 0.12)) - Math.max(0, (-behind - 2) * 0.16))) };
+}
+// -1.2..1.2 for one bot: how much sharper (or dozier) than usual
+const edge = (room, p) => { const h = room.help; return h && p.bot && !p.imp ? (p.team === h.team ? h.k : -h.k) : 0; };
 
 const q = [];
 function los(room, p, t) {
@@ -84,7 +97,7 @@ export function think(room, p, B) {
     const mine = room.objectives[p.team], theirs = room.objectives[p.team === 'peppermint' ? 'frost' : 'peppermint'];
     if (p.carrying) { const b = room.L.arena.bases[p.team]; B.goal = [b.x, b.z]; return; }
     if (mine && mine.st !== 'home') { B.goal = [mine.x, mine.z]; const c = room.players.get(mine.by); if (c) B.target = c.id; return; }
-    if (B.role === 'attack' && theirs && theirs.st !== 'carried') { B.goal = [theirs.x, theirs.z]; return; }
+    if ((B.role === 'attack' || edge(room, p) > 0.2 && B.prefer > 14) && theirs && theirs.st !== 'carried') { B.goal = [theirs.x, theirs.z]; return; }
     if (B.role === 'defend' && !best) { const b = room.L.arena.bases[p.team]; B.goal = [b.x + (B.rand() - 0.5) * 16, b.z + (p.team === 'peppermint' ? 10 : -10)]; return; }
   }
   const nav = room.mode.arena && !p.imp ? getNav(room) : null;
@@ -240,7 +253,7 @@ export function updateBot(room, p, dt) {
       if (cx * cx + cz * cz > 1.6) continue;
       (B.seenBalls ||= new Set()).add(b.key);
       if (B.seenBalls.size > 40) B.seenBalls = new Set([b.key]);
-      if (B.rand() > B.skill * 0.42 * lerp(0.45, 1, lvl(room))) continue;
+      if (B.rand() > B.skill * 0.42 * lerp(0.45, 1, lvl(room)) * (1 + 0.8 * edge(room, p))) continue;
       const l = Math.sqrt(vv), sx = -b.vz / l, sz = b.vx / l, side = (cx * sx + cz * sz) > 0 ? -1 : 1;
       const r = B.rand();
       if (r < 0.35) { jump = true; B.impulse = [sx * side * 5, 0, sz * side * 5]; }
@@ -249,7 +262,7 @@ export function updateBot(room, p, dt) {
       break;
     }
   }
-  const mods = { speed: ch.speed * (p.imp ? 0.95 : 0.93), jump: ch.jump, iceGrip: ch.iceGrip, slowed: p.eff.slow > 0, mult: p.eff.speed > 0 ? 1.4 : 1, impulse: B.impulse };
+  const mods = { speed: ch.speed * (p.imp ? 0.95 : 0.93 * (1 + 0.1 * edge(room, p))), jump: ch.jump, iceGrip: ch.iceGrip, slowed: p.eff.slow > 0, mult: p.eff.speed > 0 ? 1.4 : 1, impulse: B.impulse };
   const sprint = !target && B.goal && Math.hypot(B.goal[0] - m.x, B.goal[1] - m.z) > 14;
   // duck while reloading, and between throws when holding the high ground (battlements become cover)
   const crouch = !p.imp && !jump && ((B.crouchy && p.reloadT > 0) || (B.perch && !B.goal && target && !(B.windup > 0) && B.throwT > 0.35));
@@ -294,7 +307,7 @@ export function updateBot(room, p, dt) {
   if (p.weapon !== w) p.weapon = w;
   const W = LAUNCHERS[w];
   const range = launcherRange(W); // (a fan only reaches a few metres, a boomerang turns round at ~16 m)
-  const L = target.bot ? 0.9 : lvl(room);
+  const E = edge(room, p), L = target.bot ? Math.min(1, 0.9 + (E < 0 ? E * 0.6 : E * 0.1)) : Math.max(0, lvl(room) + Math.min(0, E * 0.15));
   if (B.sprayT > 0) {
     // a Snow Blower is sprayed in bursts: one wind-up, a second or two of spray (it stops early if they get
     // out of reach or the snow runs out), then a breather before the next
@@ -321,7 +334,7 @@ export function updateBot(room, p, dt) {
   const flight = td / (speed * 0.9);
   const lead = B.skill * 0.8 * lerp(0.3, 1, L);
   let tx = target.m.x + target.m.vx * flight * lead, tz = target.m.z + target.m.vz * flight * lead, ty = target.m.y + (target.flags & FLAG.crouch ? 0.55 : 0.9);
-  const err = (1.15 - B.skill) * (0.6 + td * 0.06) * lerp(2.6, 1, L);
+  const err = (1.15 - B.skill) * (0.6 + td * 0.06) * lerp(2.6, 1, L) * (1 - 0.4 * Math.max(0, E));
   tx += (B.rand() - 0.5) * 2 * err; tz += (B.rand() - 0.5) * 2 * err; ty += (B.rand() - 0.5) * err * 0.6;
   // a boomerang is thrown straight at where it should turn; a snow globe is lobbed
   const v = ballistic(ox, oy, oz, tx, ty, tz, speed, W.boom ? 0 : bs.g, !!W.lob);

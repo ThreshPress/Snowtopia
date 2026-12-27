@@ -8,6 +8,7 @@ export class Material {
     this.castShadow = true; this.receiveShadow = true; this.tex = null; this.toon = 1; this.rim = 1;
     this.glacier = false; // the Whoosh's ice (v0.37): its own shader, needs uv; snow: how scratched it is
     this.ground = false; // snow all over (the terrain): dunes and wind ripples, read in a way that suits ground seen from low down
+    this.edge = null; // an edge round the shape: [r, g, b, how] (see uEdge in the shader)
     this.ice = null; // lake and sea ice: [cracks per metre, surface frost, detail (0: no deep layer)], drawn in the shader
     Object.assign(this, o);
   }

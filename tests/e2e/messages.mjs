@@ -98,7 +98,7 @@ for (const [name, w, h, notch] of SCREENS) {
   // a busy moment: a battle call, a room event, the castle panel, notes and news all at once
   const busy = await p.evaluate(async () => {
     const a = window.__snowtopia, ui = a.ui, g = a.game, R = g.transport.room; const { CASTLE_SPOT } = await import('/shared/world/castle.js');
-    R.explore.startEvent('star'); window.__at(CASTLE_SPOT.x, CASTLE_SPOT.z - 6); a.stepFrames(40, 1 / 30); window.__clear();
+    { const q = [...R.players.values()].find((v) => !v.bot); q.quests.welcome = { step: 2, n: 0, done: true, got: [] }; R.syncQuests(q); a.stepFrames(4, 1 / 30); } R.explore.startEvent('star'); window.__at(CASTLE_SPOT.x, CASTLE_SPOT.z - 6); a.stepFrames(40, 1 / 30); window.__clear();
     const cp = !ui.h.cpanel.classList.contains('hidden'); const c0 = window.__check();
     ui.hornInvite(g, { by: 'Grandma Pinecone', mode: 'teamBattle' }); ui.toast('Night falls. A trail of moonlight wisps leads to the foot of Snowcap...', 'quest'); ui.reward('Froze a Cookie Knight', '+40 XP'); ui.reward('Got your hat back!', '+60 XP +30 coins'); ui.toast('Quest complete: New Faces in the Snow!', 'good');
     a.profile.data.seenL = []; ui.lootReveal({ launcher: 'santa', loot: true }); ui.banner('Molehill Meadow', 'Mind the bumps · New place discovered! +50 XP'); ui.discovery('The Lighthouse Lantern Room', 'Secret spot 7 of 9');

@@ -12,6 +12,16 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.45: easier to follow, kinder to lose
+- **A quiet start.** No room events, no Santa flyover, no Hat Bandit and no news until the first quest is done. Then the good news that waited comes one thing at a time, and the first big event three quarters of a minute or so after that at the earliest. (Somebody who never does the first quest gets the events anyway at level 5, or after twenty minutes.) A newcomer in a friend's world isn't told about an event that's already on.
+- **"Imps 3/6" on phones.** A little chip beside the warmth bar: a picture, a word or two, and how far along you are. It hops when the number goes up, turns green when a step's done, and opens the quest when you tap it. Every step of every quest has one.
+- **White on white.** Pale characters and snowballs have a soft blue edge against the snow, castle walls are a deeper blue, and in a battle everybody has an edge in their team's colour, all the way round. Their snowballs and trails are in that colour too. (Colour-blind friendly colours count here as well.)
+- **"So close!"** Nobody reads "Defeat" any more. A lost battle is "So close!", "Great throwing!" or "Good try!" in gold, and says what you did: "You froze 5 and thawed a friend, and only got frozen once!" In your first eight battles the bots on your side are sharper, less so each time, and they ease off once you're well ahead.
+- **Go to.** Its own tile in the menu: the village, the slopes, the castle and your cabin, each with a big picture.
+- **Emotes for people who can't read yet.** A picture on every one (and in the bubble over your head), and a cross to close it.
+- **The camera in tight spots.** With your back to a wall it comes up over your head and looks down, instead of pressing into the wall; it slides round corners rather than jumping, and lamp posts don't push it about.
+- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
+
 ## Done in v0.44.1: first impressions
 - **Nobody gets pulled into a battle mid-sentence.** Sergeant Sleet used to stand inside a battle circle; now he's beside the path. And wherever you are, the countdown waits while anyone on a circle is talking, in a menu or looking at a new launcher (if a friend's standing ready, for half a minute at most: then they go, and you hop in when you're done).
 - **The first quest points at a present.** "Open a wrapped present" has its marker over the nearest real one, the piles by the Great Tree say they're just for show, and the marker never points at a villager who has nothing to do with your quest.
@@ -29,7 +39,6 @@ A ski mountain in a place of its own: past Aurora Lake, through the gap in the h
 - Ziggy teaches it, has a quest, and is very proud of where the slopes finish.
 - One world tripping over a mistake can no longer stop the server for everybody else.
 - Nothing else slides in while you're riding: news and rewards wait till you've stopped.
-- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard (this is the mountain for it).
 
 ## Done in v0.43: Mount Humbug
 The world was flat, and its edge was a wall of white. Now there's somewhere to go up.

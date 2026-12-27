@@ -26,7 +26,8 @@ import { Delivery } from './Delivery.js';
 import { Whoosh, lostCount } from './Whoosh.js';
 import { herdCount } from '../world/herd.js';
 import { POCKET_MIN_Y } from '../world/delves.js';
-import { updateBot, makeBrain } from './bots.js';
+import { updateBot, makeBrain, helping } from './bots.js';
+import { FEET } from '../content/explore.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from './build.js';
 import { SMART, checkSmart, planFort, legCollider } from './smart.js';
 import { SlopesRoom, slopesDone } from './Slopes.js';
@@ -136,7 +137,7 @@ export class Room {
     p.cosOwned = new Set([...STARTER.cosmetics, ...(Array.isArray(hello.cosmetics) ? hello.cosmetics.filter((c) => COSMETICS[c]).slice(0, 300) : [])]);
     p.cos = sanitizeCos(hello.cos, p.cosOwned, char);
     p.pet = typeof hello.pet === 'string' && hello.pet.length < 12 ? hello.pet : null;
-    p.level = Math.max(1, Math.min(99, hello.level | 0));
+    p.level = Math.max(1, Math.min(99, hello.level | 0)); if (typeof hello.games === 'number') p.games = Math.max(0, Math.min(999, hello.games | 0));
     if (this.mode.loot === 'world') {
       const owned = Array.isArray(hello.launchers) ? hello.launchers.filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden) : [];
       for (const w of owned) p.weapons.add(w);
@@ -211,6 +212,7 @@ export class Room {
       streak: 0, counterT: -99, pdRoll: false, popN: 0, chief: false, stars: null, bounty: null,
       stamina: STAMINA.max, staminaT: -99, blocking: false, blockSince: -99, guardBreakT: -99, staSent: STAMINA.max,
       pose: 0, thawers: {}, thawSent: 0,
+      games: 99, // (battles played already: hello.games, for bots.js helping)
     };
     return p;
   }
@@ -551,7 +553,7 @@ export class Room {
       p.reloadT -= dt;
       if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.weapon] = LAUNCHERS[p.weapon].clip; if (!p.bot) this.send(p.id, this.inv(p)); }
     }
-    if (p.bot) { if (this.state === 'playing' || this.state === 'ended') { if (p.boss) this.delve.bossTick(p, dt); else if (!(p.mob && this.mobs.tickMob(p, dt))) updateBot(this, p, dt); if (!this.players.has(p.id)) return; } }
+    if (p.bot) { if (this.mode.teams && !(this.time < this.helpT)) { this.helpT = this.time + 1; this.help = helping(this); } if (this.state === 'playing' || this.state === 'ended') { if (p.boss) this.delve.bossTick(p, dt); else if (!(p.mob && this.mobs.tickMob(p, dt))) updateBot(this, p, dt); if (!this.players.has(p.id)) return; } }
     if (p.frozen) {
       p.anim = ANIM.frozen;
       const sinceFrozen = this.time - p.frozenT;
@@ -1780,7 +1782,8 @@ export class Room {
     }
     if (this.mode.id === 'freeRoam') {
       this.santaT -= dt;
-      if (this.santaT <= 0 && this.humanCount() > 0) {
+      if (this.santaT <= 0 && !this.explore.ready()) this.santaT = FEET.gap + 25; // (not over the head of somebody who's just learning to walk)
+      else if (this.santaT <= 0 && this.humanCount() > 0) {
         this.santaT = (200 + this.rand() * 120) * (this.explore.wonder === 'gifts' ? 0.55 : 1);
         this.explore.santa();
       }

@@ -1,6 +1,7 @@
 // Exploration content (v0.11): the wonder of the day, the night and the ice bridge, rewards for secrets, and the
 // cooperative room events. Rules that use these live in shared/sim/Explore.js (server-authoritative).
 import { DAY_LENGTH } from '../constants.js';
+import { levelForXp } from './items.js';
 
 // One "wonder" a real day, the same for everyone, so coming back tomorrow always finds something different.
 export const WONDERS = [
@@ -64,5 +65,10 @@ export const ROOM_EVENTS = {
   },
 };
 export const EVENT_ORDER = ['star', 'parade', 'lanterns'];
+// Has somebody found their feet (v0.45)? Until they've done their first quest the world leaves them to it: no Snowball Star, no
+// parade, no Santa flying over, no Hat Bandit, and no news about any of it. (Somebody at level 5, or who's been playing for twenty
+// minutes, plainly doesn't need the Mayor.) Both sides ask: the Room for what it starts, your screen for what it tells you.
+export const FEET = { level: 5, secs: 1200, gap: 45 };
+export const foundFeet = (quests, xp = 0, secs = 0) => Object.values(quests || {}).some((q) => q && q.done) || secs > FEET.secs || levelForXp(xp).level >= FEET.level;
 export const EVENT_GAP = [190, 110]; // seconds between events: base + up to this much more
 export const isDusk = (phase) => phase >= 0.7 || phase < 0.18;

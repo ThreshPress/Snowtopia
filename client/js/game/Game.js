@@ -39,6 +39,7 @@ import { CHARACTERS, ABILITIES } from '../../../shared/content/characters.js';
 import { LAUNCHERS, CONSUMABLES, BUILD_PIECES, BUILD_MENU, BLOCK_MENU, BATTLE_MENU, FORT, RARITIES, MAX_SNOW, COSMETICS } from '../../../shared/content/items.js';
 import { CRIT, CRIT_WORDS, streakName, dayKey } from '../../../shared/content/progression.js';
 import { GIFTS, giftText } from '../../../shared/content/road.js';
+import { foundFeet } from '../../../shared/content/explore.js';
 import { MODES } from '../../../shared/content/modes.js';
 import { QUESTS } from '../../../shared/content/quests.js';
 import { ballStats, throwCooldown, LAUNCHER_IDS, POWERS, reloadTime, respawnDelay } from '../../../shared/sim/rules.js';
@@ -82,7 +83,7 @@ export class Game {
     this.ghostMat = new Material({ transparent: true, alpha: 0.55, castShadow: false, depthWrite: false, toon: 0, rim: 1 });
     this.explore = new ExploreView(this);
     this.delve = new DelveView(this); this.flight = new PalaceFlight(this);
-    this.guide = new Guide(this); this.hints = new Hints(this);
+    this.guide = new Guide(this); this.hints = new Hints(this); this.saved = []; this.savedT = 0;
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
@@ -596,9 +597,14 @@ export class Game {
   }
   on_road(m) { this.profile.data.paid = m.n; this.profile.save(); }
   // one of Santa's twelve gifts (road.js): one for each day you play, no rush
+  // Brand new here (v0.45)? Until the first quest's done, only what they're doing right now gets on the screen. Good news worth
+  // hearing (`afterFirst`) waits, and turns up one at a time once they've found their feet.
+  get newHere() { return !!this.mode && this.mode.id === 'freeRoam' && !foundFeet(this.quests, this.profile.data.xp, this.now - (this.hereT ??= this.now)); }
+  afterFirst(f) { if (this.newHere) { if (this.saved.length < 4) this.saved.push(f); this.savedT = Infinity; } else f(); }
+  tellSaved() { if (!this.saved.length || this.newHere) return; if (this.savedT === Infinity) this.savedT = this.now + 10; if (this.now > this.savedT && !this.ui.busy) { this.savedT = this.now + 8; this.saved.shift()(); } }
   on_gift(m) {
     this.profile.data.gifts = { n: m.n, day: m.day }; this.profile.save(); const last = m.n >= GIFTS.length;
-    this.ui.banner(`Santa's gift ${m.n} of ${GIFTS.length}`, giftText(GIFTS[m.n - 1]) + (last ? '. That was the last one. Merry everything!' : '. The next one keeps till you\'re back another day'), 7500);
+    this.afterFirst(() => this.ui.banner(`Santa's gift ${m.n} of ${GIFTS.length}`, giftText(GIFTS[m.n - 1]) + (last ? '. That was the last one. Merry everything!' : '. The next one keeps till you\'re back another day'), 7500));
     this.audio.play('jingle', { vol: 0.8 }); if (this.me && this.me.m) this.effects.fireworks(this.me.m.x, this.me.m.y, this.me.m.z, last ? 8 : 2);
   }
   hitStop(t) { if (!this.app.settings.get('reducedMotion')) this.hitStopT = Math.max(this.hitStopT || 0, t); }
@@ -687,10 +693,10 @@ export class Game {
     if (m.k === 'weather') {
       this.weather = m.w; this.effects.setWeather(m.w);
       const say = { blizzard: 'A magical blizzard rolls in!', snow: 'Big fluffy snowflakes start to fall', flurries: 'A few snowflakes drift down', windy: 'The wind picks up! Watch the snow blow', clear: 'The clouds part. Blue skies!', sparkle: 'Diamond dust! The air is full of glitter' }[m.w];
-      if (say && !this.aloft && !this.delve.pocket) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
+      if (say && !this.aloft && !this.delve.pocket && !this.newHere) this.ui.toast(say, m.w === 'blizzard' ? 'quest' : 'tip');
     }
     if (m.k === 'santa' && !this.delivery.on) { // (unless you've got his sleigh)
-      this.app.santa.fly(m.from, m.to, m.dur); this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
+      this.app.santa.fly(m.from, m.to, m.dur); if (!this.newHere) this.ui.toast("Santa's sleigh is flying over! Look for his gifts, and his golden bell!", 'quest'); this.audio.play('sleigh'); this.score.meet('santa'); }
     this.explore.onEv(m);
   }
   on_bell(m) { this.explore.onBell(m); }
@@ -938,7 +944,7 @@ export class Game {
     this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt); this.peak.update(dt); this.ski.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
-    this.guide.update(dt); this.hints.update(dt);
+    this.guide.update(dt); this.hints.update(dt); this.tellSaved();
     this.snowballs.update(dt);
     this.npcs.update(dt, me.m);
     this.app.santa.update(dt);

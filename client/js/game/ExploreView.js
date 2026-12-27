@@ -21,6 +21,8 @@ const TIER_COL = { santa: [1, 0.45, 0.42], bell: [1, 0.86, 0.25], moon: MOON, pa
 const CHEST_COL = { wood: [1, 0.74, 0.42], gold: [1, 0.8, 0.3], crystal: [0.6, 0.9, 1], stash: STASH };
 const EVENT_ICON = { star: 'star', parade: 'pSnowman', lanterns: 'lantern' };
 
+const QUIET = { banner() {}, toast() {}, feed() {} }; // (news of the world, for somebody who's only just got here: Game.newHere)
+
 export class ExploreView {
   constructor(game) {
     this.g = game; this.L = game.L;
@@ -129,14 +131,14 @@ export class ExploreView {
     const day = dayKey();
     if (g.profile.data.wonderDay !== day) {
       g.profile.data.wonderDay = day; g.profile.save();
-      this.later(2.4, () => { const W = wonderInfo(this.wonder); g.ui.banner("Today's wonder: " + W.name, W.desc); g.audio.play('chime'); });
+      this.later(2.4, () => g.afterFirst(() => { const W = wonderInfo(this.wonder); g.ui.banner("Today's wonder: " + W.name, W.desc); g.audio.play('chime'); }));
     }
   }
   wonderLine() { if (!this.on || !this.wonder) return ''; const W = wonderInfo(this.wonder); return W.name + ': ' + W.desc; }
   later(sec, fn) { this.timers.push({ t: this.t + sec, fn }); }
 
   onEv(m) {
-    const g = this.g, ui = g.ui;
+    const g = this.g, ui = g.newHere ? QUIET : g.ui;
     switch (m.k) {
       case 'wonder': { this.wonder = m.w; const W = wonderInfo(m.w); ui.banner("Today's wonder: " + W.name, W.desc); g.audio.play('chime'); break; }
       case 'night':
@@ -183,7 +185,7 @@ export class ExploreView {
     this.g.ui.eventCard(this.cardInfo());
   }
   cardInfo() {
-    const e = this.ev; if (!e || (this.g.delve && this.g.delve.pocket)) return null; // (down in a delve you've got enough on: it's up in the village, and will still be there after)
+    const e = this.ev; if (!e || this.g.newHere || (this.g.delve && this.g.delve.pocket)) return null; // (down in a delve you've got enough on: it's up in the village, and will still be there after)
     const E = ROOM_EVENTS[e.id];
     return { icon: EVENT_ICON[e.id] || 'star', name: E.name, how: E.how.replace('{place}', e.place || 'the village'), p: e.p, goal: e.goal, t: Math.max(0, Math.ceil(e.until - this.g.now)) };
   }
@@ -192,7 +194,7 @@ export class ExploreView {
     if (m.k === 'start') {
       this.setEvent(m.e, true);
       const E = ROOM_EVENTS[m.e.id];
-      if (!(g.delve && g.delve.pocket)) { g.ui.banner(E.name + '!', E.how.replace('{place}', m.e.place || 'the village')); g.audio.play('eventStart'); }
+      if (!(g.delve && g.delve.pocket) && !g.newHere) { g.ui.banner(E.name + '!', E.how.replace('{place}', m.e.place || 'the village')); g.audio.play('eventStart'); }
       if (m.e.id === 'star') { this.star.pop = 1; g.effects.sparkle(m.e.x, m.e.y, m.e.z, GOLD, 60, 3); }
       return;
     }
@@ -225,7 +227,7 @@ export class ExploreView {
     if (m.k === 'end') {
       const id = m.id, E = ROOM_EVENTS[id];
       this.ev = null; g.ui.eventCard(null);
-      if (!m.ok) { this.star.n.visible = false; if (g.delve && g.delve.pocket) return; g.ui.toast(E.name + ': not this time! It will be back soon.', 'tip'); g.audio.play('eventFail'); return; }
+      if (!m.ok) { this.star.n.visible = false; if ((g.delve && g.delve.pocket) || g.newHere) return; g.ui.toast(E.name + ': not this time! It will be back soon.', 'tip'); g.audio.play('eventFail'); return; }
       g.audio.play('eventWin');
       this.discoverAt = performance.now(); // let the finale play before reward toasts and level-ups
       g.ui.banner('We did it! ' + E.name, m.top ? 'Biggest helper: ' + m.top + '. Party gifts for everyone!' : 'Party gifts for everyone!');
@@ -612,7 +614,8 @@ export class ExploreView {
       const k = 1 - bestD / 32;
       this.noteT -= dt;
       if (this.noteT <= 0) { this.noteT = 0.36 + (1 - k) * 0.4; g.audio.play('twinkle', { pos: [best.x, best.y + 1, best.z], vol: 0.12 + 0.4 * k, note: this.noteI++ }); }
-      if (!this.hinted.has(best.id) && bestD < 28) {
+      if (g.newHere) this.hintT = now;
+      if (!this.hinted.has(best.id) && bestD < 28 && !g.newHere) {
         this.hinted.add(best.id);
         if (now - this.hintT > 25) {
           this.hintT = now;

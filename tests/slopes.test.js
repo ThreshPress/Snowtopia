@@ -144,12 +144,12 @@ test('the Room: what it won\'t have', () => {
   const c = join(); st(c.room, 'a', [c.p.m.x, c.p.m.y, c.p.m.z]); c.room.message('a', { t: 'st', s: [c.p.m.x, c.p.m.y, c.p.m.z, 0, 0, 0, 0, 0, 0, 65536 | 131072] }); assert.equal(c.p.flags & (65536 | 131072), 0);
 });
 
-test('Go to the slopes (in the Family sheet) puts you by the lift, on your feet, out in the open, and home again; and a friend can come to you on the summit', () => {
+test('Go to: the slopes puts you by the lift, on your feet, out in the open, and home again; and a friend can come to you on the summit', () => {
   const { room, p, out } = join(); room.time = 30; room.message('a', { t: 'goto', to: 'slopes' }); const tp = out.map((o) => o[1]).filter((m) => m.t === 'tp').pop();
   assert.ok(tp && Math.hypot(p.m.x - FOOT.x, p.m.z - FOOT.z) < 22 && Math.abs(p.m.y - room.T.heightAt(p.m.x, p.m.z)) < 0.3, JSON.stringify(tp)); assert.equal(room.world.query(p.m.x, p.m.z, 1).filter((c) => c.y1 > p.m.y + 0.5 && c.y0 < p.m.y + 2 && Math.hypot(c.x - p.m.x, c.z - p.m.z) < 1).length, 0);
   assert.ok(Math.hypot(p.m.x - LIFT.a[0], p.m.z - LIFT.a[1]) < 24 && Math.cos(p.yaw - Math.atan2(LIFT.a[0] - p.m.x, LIFT.a[1] - p.m.z)) > 0.9, 'looking at the lift');
   room.join('b', { name: 'Ben', char: 'frosty' }); const q = room.players.get('b'); p.m = newMover(1004, room.T.heightAt(1004, -44), -44); p.yaw = 0; room.message('b', { t: 'goto', to: 'a' }); assert.ok(Math.hypot(q.m.x - p.m.x, q.m.z - p.m.z) < 3 && q.m.y > 200, JSON.stringify(q.m));
-  room.time += 60; room.message('a', { t: 'goto', to: 'home' }); assert.ok(p.m.y < 30 && Math.abs(p.m.x) < 150);
+  room.time += 60; room.message('a', { t: 'goto', to: 'village' }); assert.ok(Math.hypot(p.m.x, p.m.z - 12) < 2 && p.m.y < 3, 'by the Great Tree'); room.time += 60; room.message('a', { t: 'goto', to: 'home' }); assert.ok(p.m.y < 30 && Math.abs(p.m.x) < 150);
 });
 test('two friends pick the same slope within a few seconds: one race, side by side, and each sees the other finish', () => {
   const { room, out, p } = join(); room.join('b', { name: 'Ben', char: 'frosty' }); const b = room.players.get('b'); put(p, 120, -52); put(b, 121, -54); room.message('a', { t: 'ski', a: 'go', id: 'mile', g: 'board' }); for (let i = 0; i < 90; i++) room.tick(1 / 60); room.message('b', { t: 'ski', a: 'go', id: 'mile', g: 'ski' }); assert.equal(p.race.h, b.race.h); assert.ok(Math.abs(p.race.q - b.race.q) > 1.5); const g = out.filter(([id, m]) => id === 'a' && m.t === 'ski' && m.k === 'grid').at(-1)[1]; assert.equal(g.who.length, 2);

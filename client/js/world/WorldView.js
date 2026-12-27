@@ -42,7 +42,7 @@ export class WorldView {
     this.mats = {
       terrain: new Material({ sparkle: 0.7, castShadow: false, toon: 0, rim: 0.1, snow: 1, ground: true, noFade: true }), // the ground never dissolves near the camera
       props: new Material({ toon: 0.06, rim: 0.4, snow: 0.6 }),
-      ice: new Material({ spec: 0.4, sparkle: 0.3, toon: 0.05, rim: 0.4, blocks: 1, tint: [0.9, 0.95, 1.0] }), // packed ice: solid, not glowing
+      ice: new Material({ spec: 0.4, sparkle: 0.3, toon: 0.05, rim: 0.4, blocks: 1, tint: [0.76, 0.88, 1.0] }), // packed ice: solid, not glowing
       cave: new Material({ cull: false, toon: 0.05, noFade: true }),
       inside: new Material({ amb: 0.42, toon: 0.03, rim: 0.2, spec: 0.12, noFade: true }), // the camera is often close to a wall or ceiling indoors
       lake: new Material({ spec: 0.7, sparkle: 0.45, transparent: true, alpha: 0.82, castShadow: false, depthWrite: true, ice: [0.3, 0.12] }), // cracks inside the ice (see Material.ice)

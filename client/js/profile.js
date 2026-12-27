@@ -108,7 +108,7 @@ export class Profile {
   syncInventory(inv) { if (!inv) return; this.data.consumables = { ...inv.cons }; this.data.coins = inv.coins; this.save(); }
   hello() {
     const d = this.data;
-    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty, xp: d.xp, paid: d.paid, gifts: d.gifts };
+    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty, games: d.stats.games | 0, xp: d.xp, paid: d.paid, gifts: d.gifts };
   }
 }
 

@@ -6,6 +6,8 @@ import { press } from './press.js';
 import { stepHints, say } from '../game/Hints.js';
 import { saveCode, saveLink, readSave, applySave } from '../keep.js';
 import { SkiUI } from './ski.js';
+import { QuestChip } from './questchip.js';
+import { PlacesUI } from './places.js';
 import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
@@ -44,6 +46,8 @@ const me_snow = (me) => (me.snow | 0) + (me.snowPred | 0);
 const FACES = ['jingle', 'frosty', 'flurry', 'waddles', 'gingersnap', 'sprinkles', 'jackfrost'], FACE_BG = { jingle: '#ff6f61', frosty: '#4b86f0', flurry: '#3f63d8', waddles: '#ffb84d', gingersnap: '#5cc48a', sprinkles: '#7c6bf0', jackfrost: '#38589f' };
 export const PHRASES = ['Hi!', 'Nice throw!', 'Follow me!', 'Over here!', 'Help, thaw me!', 'Good game!', "Let's build!", 'Thank you!', 'Watch out!', 'Treasure here!'];
 const EMOTES = ['Wave', 'Dance', 'Snow angel', 'Laugh', 'Cheer', 'Point'];
+// (a picture for each, v0.45, on the button and in the bubble over your head: plenty of players can't read yet)
+const EMOTE_PICS = ['👋', '💃', '👼', '😂', '🎉', '👉'], PHRASE_PICS = ['😀', '🎯', '🏃', '🙋', '🥶', '🏆', '🔨', '💛', '⚠️', '🎁'];
 const CHAR_COLORS = { jingle: '#2fa45a', frosty: '#e6f2ff', flurry: '#9fb3ff', waddles: '#2a3456', gingersnap: '#b86b35', sprinkles: '#9a5b34', jackfrost: '#a8dcff' };
 
 // Words on the screen, only when they've changed: writing the same ones again still makes the page lay itself out
@@ -344,6 +348,7 @@ export class UI {
     // new players start Adventure with fewer buttons: building turns up after Snowball School (battles always have it)
     document.body.classList.toggle('newbie', !this.app.profile.data.tips.school && !game.mode.teams);
     const $ = (id) => hud.querySelector('#' + id);
+    this.qchip = touch ? new QuestChip(this, game, hud.querySelector('.warmth')) : null;
     this.h = { lock: $('lock'), splats: $('splats'), pop: $('pop'), pows: $('powchips'), frost: $('frost'), hurt: $('hurt'), wnum: $('wnum'), wbar: $('wbar'), wfill: $('wfill'), lvl: $('lvl'), xpb: $('xpb'), coins: $('coins'), quest: $('quest'), score: $('score'), callout: $('callout'), kfeed: $('kfeed'), zone: $('zone'), mm: $('mm').querySelector('canvas'), feed: $('feed'), xh: $('xh'), chg: $('xh').querySelector('.chg'), hm: $('hm'), ammo: $('ammo'), hotbar: $('hotbar'), prompt: $('prompt'), frz: $('frz'), sbar: $('sbar'), sfill: $('sfill'), evcard: $('evcard') };
     this.h.cpanel = $('cpanel');
     { const bb = $('bossbar'); this.h.boss = bb; this.h.bossName = bb.querySelector('b'); this.h.bossFill = bb.querySelector('.bb i'); this.h.bossLine = bb.querySelector('small'); }
@@ -372,7 +377,7 @@ export class UI {
     this.lastZone = null;
   }
   hideHud() {
-    document.body.classList.remove('has-ev', 'building'); this.bldOn = undefined; this.sideOff();
+    document.body.classList.remove('has-ev', 'building', 'has-q'); this.bldOn = undefined; this.sideOff();
     if (this.hud) this.hud.remove(); this.hud = null;
     if (this.touch) { this.touch.remove(); this.touch = null; }
     if (this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
@@ -472,6 +477,7 @@ export class UI {
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
     put(h.zone, (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : ''));
+    if (this.qchip) this.qchip.update();
     if (this.isTouch) { this.zoneShowT -= 0.1; h.zone.classList.toggle('show', this.zoneShowT > 0); }
     if (zone && zone.id !== this.lastZone && !M.teams && !(game.sky && game.aloft) && !(game.whoosh && game.whoosh.on) && !(game.ski && game.ski.on) && !me.m.glide) { // (flying over somewhere isn't visiting it)
       this.lastZone = zone.id; this.zoneShowT = 3.5;
@@ -508,8 +514,8 @@ export class UI {
     // frame rate: follows the setting live (it can be switched on mid-match), sits under the warmth bar where
     // no thumb covers it, and refreshes four times a second so the numbers can be read
     const wantFps = !!this.app.settings.get('showFps');
-    if (wantFps && !this.fpsEl) { const tl = document.querySelector('#hud .hud-tl'); if (tl) { this.fpsEl = el('<div class="fps" id="fps"></div>'); tl.appendChild(this.fpsEl); this.fpsT = 0; } }
-    else if (!wantFps && this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
+    if (wantFps && !this.fpsEl) { const tl = document.querySelector('#hud .hud-tl'); if (tl) { this.fpsEl = el('<div class="fps" id="fps"></div>'); tl.appendChild(this.fpsEl); tl.classList.add('fpson'); this.fpsT = 0; } }
+    else if (!wantFps && this.fpsEl) { this.fpsEl.parentNode.classList.remove('fpson'); this.fpsEl.remove(); this.fpsEl = null; }
     if (this.fpsEl && performance.now() - (this.fpsT || 0) > 250) {
       this.fpsT = performance.now();
       // the real frame rate (it can show below 20), the picture size, CPU time per frame and any automatic savings:
@@ -572,7 +578,8 @@ export class UI {
       ['bag', 'Backpack', () => this.toggleInventory(game)],
       ['emote', 'Wave & cheer', () => this.toggleChat(game)],
       ['map', 'Map', () => this.toggleMap(game)],
-      ['people', 'Family', () => this.familySheet(game)],
+      ...(game.mode.teams ? [] : [['compass', 'Go to', () => this.goSheet(game)]]),
+      ...(this.app.canFamily() || this.familyCode(game) ? [['people', 'Family', () => this.familySheet(game)]] : []),
       ['trophy', 'Scores', () => this.toggleBoard(game)],
       ['star', 'Quests', () => this.questSheet(game)],
       ['crown', 'Trophies', () => this.trophiesModal()],
@@ -586,7 +593,7 @@ export class UI {
     const now = game.mode.id === 'freeRoam' ? this.nowDo(game) : null;
     const m = this.modal(`<div class="tmenu-h"><h2>Menu</h2>${fam ? `<span class="code">${picsHtml(fam, true)}</span>` : ''}<button class="ibtn fs-btn" id="tm-fs"></button><button class="ibtn" id="tm-x" aria-label="Close">${icon('close')}</button></div>
       ${now ? `<button class="tm-now" id="tm-now">${icon('compass')}<span><small>What to do now</small><b>${esc(now.line)}</b></span><i>How?</i></button>` : ''}
-      <div class="tiles">${tiles.map(([ic, l], i) => `<button class="tile" data-i="${i}"><i class="tb tb-${ic}">${icon(ic)}</i><span>${l}</span></button>`).join('')}</div>
+      <div class="tiles${tiles.length > 12 ? ' many' : ''}">${tiles.map(([ic, l], i) => `<button class="tile" data-i="${i}"><i class="tb tb-${ic}">${icon(ic)}</i><span>${l}</span></button>`).join('')}</div>
       <button class="btn small ghost" id="tm-quit" style="margin-top:12px;width:100%">Leave game</button>`);
     m.dataset.k = 'tmenu'; m.classList.add('tmenu');
     m.querySelector('#tm-x').onclick = () => this.closeModal(); if (now) m.querySelector('#tm-now').onclick = () => this.questSheet(game);
@@ -1087,7 +1094,7 @@ export class UI {
   }
   // (keep: a line of the story: it's never cut off by the edge of the screen, or lost because you're looking the other way)
   bubble(p, idx, text, keep) {
-    const e = el(`<div class="bubble"></div>`); e.textContent = text || PHRASES[idx] || '...';
+    const e = el(`<div class="bubble"></div>`); e.textContent = text || (PHRASES[idx] ? PHRASE_PICS[idx] + ' ' + PHRASES[idx] : '...');
     this.tagsEl.appendChild(e);
     this.bubbles = this.bubbles.filter((b) => { if (b.p.id === p.id) { b.el.remove(); return false; } return true; });
     const ms = keep ? Math.max(3800, 1400 + e.textContent.length * 52) : 3500; this.bubbles.push({ el: e, p, keep, until: performance.now() + ms });
@@ -1271,10 +1278,10 @@ export class UI {
     const online = game.transport.kind !== 'local';
     const m = this.modal(`<h2 style="margin-bottom:6px">Paused</h2>
       ${this.familyCode(game) ? `<p style="margin:0 0 14px;color:var(--muted)">Family code: ${picsHtml(this.familyCode(game), true)}</p>` : online ? `<p style="margin:0 0 14px;color:var(--muted)">A battle from the castle</p>` : `<p style="margin:0 0 14px;color:var(--muted)">${online ? '' : 'Solo game (the world keeps running while this menu is open)'}</p>`}
-      <div style="display:grid;gap:10px"><button class="btn blue" id="res">${icon('play')}Resume</button>${game.ski && game.ski.run ? `<button class="btn ghost" id="skiagain">${icon('undo')}Start again</button><button class="btn ghost" id="skistop">${icon('back')}Stop here</button>` : ''}<button class="btn ghost" id="fam">${icon('people')}Family</button><button class="btn ghost" id="tro">${icon('crown')}Trophies</button><button class="btn ghost" id="set">${icon('gear')}Settings</button><button class="btn ghost fs-btn wide" id="p-fs"></button><button class="btn ghost" id="help">How to play</button><button class="btn" id="quit">Leave game</button></div>`);
+      <div style="display:grid;gap:10px"><button class="btn blue" id="res">${icon('play')}Resume</button>${game.ski && game.ski.run ? `<button class="btn ghost" id="skiagain">${icon('undo')}Start again</button><button class="btn ghost" id="skistop">${icon('back')}Stop here</button>` : ''}${game.mode.teams ? '' : `<button class="btn ghost" id="goto">${icon('compass')}Go to</button>`}${this.app.canFamily() || this.familyCode(game) ? `<button class="btn ghost" id="fam">${icon('people')}Family</button>` : ''}<button class="btn ghost" id="tro">${icon('crown')}Trophies</button><button class="btn ghost" id="set">${icon('gear')}Settings</button><button class="btn ghost fs-btn wide" id="p-fs"></button><button class="btn ghost" id="help">How to play</button><button class="btn" id="quit">Leave game</button></div>`);
     m.querySelector('#res').onclick = () => this.closeModal();
     if (m.querySelector('#skiagain')) { m.querySelector('#skiagain').onclick = () => game.ski.go(game.ski.run.id); m.querySelector('#skistop').onclick = () => game.ski.leave(); }
-    m.querySelector('#fam').onclick = () => this.familySheet(game);
+    { const f = m.querySelector('#fam'), gt = m.querySelector('#goto'); if (f) f.onclick = () => this.familySheet(game); if (gt) gt.onclick = () => this.goSheet(game); }
     m.querySelector('#tro').onclick = () => this.trophiesModal();
     m.querySelector('#set').onclick = () => this.showSettings(() => {}, true);
     this.fsButton(m.querySelector('#p-fs'));
@@ -1285,25 +1292,20 @@ export class UI {
   // ---------------- family (v0.18) ----------------
   // the family code of the world you're in (null when you're playing on this device only, or in a battle)
   familyCode(game) { return game && game.transport && game.transport.kind !== 'local' && isFamilyCode(game.code) ? game.code : null; }
-  // Family: your world's picture code and an invite link, everyone who's here (with Go to), and the castle
+  // Family: your world's picture code and an invite link, everyone who's here (with Go to), and the castle. (Places to go: "Go to" in the menu, ./places.js)
   familySheet(game) {
     const fam = this.familyCode(game), battle = game.mode.teams;
-    const others = [...game.players.values()].filter((p) => !p.isMe && !p.info.bot && !p.info.imp), alone = !fam && !battle && !this.app.canFamily();
-    const m = this.modal(`<h2>${alone ? 'Where to?' : 'Family'}</h2>
+    const others = [...game.players.values()].filter((p) => !p.isMe && !p.info.bot && !p.info.imp), m = this.modal(`<h2>Family</h2>
       ${fam ? `<p class="muted" style="margin:0 0 8px">Your family code. To play together, family tap <b>Join family</b> and these four pictures:</p>
         <div class="famcode">${picsHtml(fam)}</div>
         <div class="row" style="justify-content:center;margin:10px 0 4px"><button class="btn ghost small" id="share">${icon('copy')}Send an invite link</button></div>`
-      : alone ? '' : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : 'This world is on this device only. Leave and tap Play to open your family world.'}</p>`}
-      ${battle ? '' : `${alone ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>`}
-      ${alone ? '' : others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
-      <button class="btn ghost" id="tohome" style="width:100%;margin-top:12px">${icon('hammer')}Go to our cabin</button>
-      <button class="btn ghost" id="toslopes" style="width:100%;margin-top:12px">${icon('slope')}Go to the slopes</button>
+      : `<p class="muted" style="margin:0 0 8px">${battle ? 'You\'re in a battle. Your family code is back in your world.' : 'This world is on this device only. Leave and tap Play to open your family world.'}</p>`}
+      ${battle ? '' : `<h3 style="margin:14px 0 6px">Who's here</h3>
+      ${others.length ? `<div class="famlist">${others.map((p) => `<div class="famrow">${this.avatar(p.info.char)}<b>${esc(p.info.name)}</b><button class="btn small blue" data-go="${esc(p.id)}">Go to</button></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Nobody else is here yet.</p>'}
       <button class="btn" id="tocastle" style="width:100%;margin-top:12px">${icon('ball')}Battle at Glacier Keep</button>`}
       <button class="btn ghost small" id="fx" style="width:100%;margin-top:8px">Close</button>`);
     m.querySelector('#fx').onclick = () => this.closeModal();
     m.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { game.send({ t: 'goto', to: b.dataset.go }); this.closeModal(); }));
-    const th = m.querySelector('#tohome'); if (th) th.onclick = () => { this.closeModal(); this.irisOut(() => game.send({ t: 'goto', to: 'home' })); };
-    const ts = m.querySelector('#toslopes'); if (ts) ts.onclick = () => { this.closeModal(); this.irisOut(() => game.send({ t: 'goto', to: 'slopes' })); };
     const tc = m.querySelector('#tocastle'); if (tc) tc.onclick = () => { game.send({ t: 'goto', to: 'castle' }); this.closeModal(); };
     const sh = m.querySelector('#share');
     if (sh) sh.onclick = () => {
@@ -1409,9 +1411,10 @@ export class UI {
   }
   toggleChat(game) {
     if (this.modalEl && this.modalEl.dataset.k === 'chat') { this.closeModal(); return; }
-    const m = this.modal(`<h3 style="margin-bottom:10px">Emotes</h3><div class="emotes">${EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')}</div>
-      <h3 style="margin:16px 0 10px">Say something friendly</h3><div class="emotes">${PHRASES.map((p, i) => `<button data-s="${i}">${esc(p)}</button>`).join('')}</div>`);
-    m.dataset.k = 'chat';
+    const pic = (e, t) => `<i aria-hidden="true">${e}</i><span>${esc(t)}</span>`, m = this.modal(`<div class="tmenu-h"><h2>Wave &amp; cheer</h2><button class="ibtn" id="cx" aria-label="Close">${icon('close')}</button></div>
+      <div class="emotes">${EMOTES.map((e, i) => `<button data-e="${i}">${pic(EMOTE_PICS[i], e)}</button>`).join('')}</div>
+      <h3>Say something</h3><div class="emotes say">${PHRASES.map((p, i) => `<button data-s="${i}">${pic(PHRASE_PICS[i], p)}</button>`).join('')}</div>`);
+    m.dataset.k = 'chat'; m.classList.add('tmenu'); m.querySelector('#cx').onclick = () => this.closeModal();
     m.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => { game.emote(+b.dataset.e); this.closeModal(); }));
     m.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { game.say(+b.dataset.s); this.closeModal(); }));
   }
@@ -1610,3 +1613,4 @@ export class UI {
   }
 }
 Object.assign(UI.prototype, SkiUI); // (Mount Marzipan's: ./ski.js)
+Object.assign(UI.prototype, PlacesUI); // (Go to: ./places.js)

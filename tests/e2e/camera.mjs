@@ -45,7 +45,7 @@ await wait(2500);
 // stand in the open village square, looking along the street
 const put = () => p.evaluate(() => {
   const g = window.__snowtopia.game, room = g.transport.room, me = room.players.get(g.me.id);
-  const x = -6, z = -30, y = room.world.groundAt(x, z, 60).y;
+  const x = -4.2, z = -30, y = room.world.groundAt(x, z, 60).y;
   me.m.x = x; me.m.z = z; me.m.y = y; me.allowT = 99; g.me.m.x = x; g.me.m.y = y; g.me.m.z = z; g.me.m.vx = g.me.m.vz = 0;
   g.rig.yaw = Math.PI; g.rig.pitch = -0.12; g.lastLookT = 1e9;
 });

@@ -9,7 +9,7 @@ import { dayKey } from '../content/progression.js';
 import { rollLoot } from '../content/items.js';
 import {
   wonderFor, dayPhase, isNight, nightClock, bridgeState, isDusk, ROOM_EVENTS, EVENT_ORDER, EVENT_GAP,
-  STASH, FIRST_CHEST, FLAKE_MILESTONES,
+  STASH, FIRST_CHEST, FLAKE_MILESTONES, FEET, foundFeet,
 } from '../content/explore.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -146,10 +146,14 @@ export class Explore {
 
   // ------------------------------------------------------------------ room events
   humans() { return [...this.room.players.values()].filter((q) => !q.bot && !q.imp && q.connected); }
+  settled(p) { p.metT ??= this.room.time; return foundFeet(p.quests, p.road ? p.road.xp : 0, this.room.time - p.metT); }
+  // is there anybody here for a big event to be for?
+  ready() { return this.humans().some((p) => this.settled(p)); }
   tickEvent(dt, ph) {
     const R = this.room;
     if (!this.ev) {
       if (!this.humans().length) return;
+      if (!this.ready()) { this.evT = Math.max(this.evT, FEET.gap); return; }
       this.evT -= dt;
       if (this.evT > 0) return;
       // the next event in the rotation that suits the time of day (lanterns only from dusk to dawn)

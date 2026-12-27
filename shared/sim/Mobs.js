@@ -309,7 +309,7 @@ export class Mobs {
     return Math.abs(q.m.y - this.room.T.heightAt(q.m.x, q.m.z)) < 2.5; // (not up on a roof or a wall-walk)
   }
   // brand new players get to find their feet first
-  settled(q) { const w = q.quests && q.quests.welcome; return !!(w && w.done) || this.room.time - (q.metT ?? this.room.time) > 240; }
+  settled(q) { return this.room.explore.settled(q); }
 
   // he turns up somewhere behind them, out of the way (returns him, or null if there's nowhere good)
   callBandit(q) {
