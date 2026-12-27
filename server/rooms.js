@@ -16,11 +16,13 @@ const MATCH_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const MAX_ROOMS = +process.env.MAX_ROOMS || 200;
 const MAX_PER_IP = +process.env.MAX_CONNECTIONS_PER_IP || 16;
 const EMPTY_ROOM_TTL = 60; // seconds a room with no connected humans survives
+const HELLO_MAX = 24000;   // the longest first message we'll read (later ones: 4 KB)
 const TRIES_PER_MIN = 12;  // world/join attempts per network per minute (codes can't be guessed by brute force)
 const randToken = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
 
 export class RoomManager {
-  constructor() {
+  constructor(o = {}) {
+    this.shop = o.shop || null; // (says whether a Family Pack code is a real one: ./shop.js)
     this.rooms = new Map();
     this.conns = new Set();
     this.byIp = new Map();
@@ -122,7 +124,7 @@ export class RoomManager {
     c.bucket = Math.min(120, c.bucket + ((now - c.lastRefill) / 1000) * 60); c.lastRefill = now;
     if (c.bucket < 1) { if (++c.strikes > 200) c.close(1008, 'flood'); return; }
     c.bucket--;
-    if (data.length > 4096) return;
+    if (data.length > (c.rec ? 4096 : HELLO_MAX)) return; // (saying hello takes the most: somebody who's found nearly everything has a long list)
     let m;
     try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
@@ -131,6 +133,8 @@ export class RoomManager {
     const busy = () => err('The server is very busy right now. Try again soon!');
     const pid = 'p' + this.nextId++;
     const hello = m.hello && typeof m.hello === 'object' ? { ...m.hello } : {};
+    // who has a Family Pack is for us to say, going by the code, never by what the game claims (v0.46)
+    hello.pack = !!(this.shop && this.shop.valid(hello.pass)); delete hello.pass;
     let rec = null;
     if (m.t === 'world') {
       // your family's world: open it, or join it if someone in the family already has
@@ -170,7 +174,7 @@ export class RoomManager {
       rec.players.set(pid, c); c.rec = rec; c.pid = pid;
       const p = rec.room.resume(pid, m.token, m.id);
       if (!p) { rec.players.delete(pid); c.rec = null; c.pid = null; return err('Could not rejoin, please join again with the code'); }
-      console.log(`[room] ${rec.code} ${p.name} reconnected`);
+      console.log(`[room] ${rec.code} somebody's back`); // (no names in the log: some are typed by children)
       return;
     }
     if (rec.room.isFull()) return err('That world is full (' + MAX_PLAYERS + ' players)');
@@ -178,7 +182,7 @@ export class RoomManager {
     c.rec = rec; c.pid = pid;
     const p = rec.room.join(pid, hello);
     if (!p) { rec.players.delete(pid); c.rec = null; return; }
-    console.log(`[room] ${rec.code} +${p.name} (${rec.room.humanCount()} players)`);
+    console.log(`[room] ${rec.code} +1 (${rec.room.humanCount()} players)`);
     void PROTOCOL;
   }
 

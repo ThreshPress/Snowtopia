@@ -1,0 +1,2 @@
+// For tests only: node --import ./tests/e2e/fakestripe.mjs server/index.js answers the server's questions to Stripe itself.
+const real = globalThis.fetch; globalThis.fetch = async (u, o) => { const s = String(u); if (!s.startsWith('https://api.stripe.com/')) return real(u, o); const id = s.split('/').pop(), ok = /paid/.test(id) || /wait/.test(id); return { ok, status: ok ? 200 : 404, json: async () => ({ id, mode: 'payment', payment_status: /paid/.test(id) ? 'paid' : 'unpaid' }) }; };

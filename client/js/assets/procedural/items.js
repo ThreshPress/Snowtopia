@@ -4,6 +4,7 @@ import { C } from '../palette.js';
 import { COSMETICS, LAUNCHERS, RARITIES } from '../../../../shared/content/items.js';
 import { stripedPole, bulb, pole } from './props.js';
 import { panHat, cookieHat, minerHat, towerHat, copilotHat, driverHat, stationHat } from './hats.js';
+import { houseHat, mugHat, trainHat, drumHat, gingerPup, owlet } from './familypack.js';
 import { blob, blobZ, eye, mouth, tube, SURF } from './sculpt.js';
 import { deerWhole } from './deer.js';
 
@@ -134,6 +135,10 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
     case 'hat_driver': driverHat(g); break;
     case 'hat_station': stationHat(g); break;
     case 'hat_tower': towerHat(g); break;
+    case 'hat_gingerhouse': houseHat(g); break; // (the Family Pack's, v0.46)
+    case 'hat_mug': mugHat(g); break;
+    case 'hat_train': trainHat(g); break;
+    case 'hat_drum': drumHat(g); break;
     case 'hat_bobble':
       g.sphere(0, -0.06, 0, 0.28, '#3ddc84', { detail: 2, sy: 1.05, cut: 0, smooth: true });
       for (let i = 0; i < 3; i++) { const y = 0.04 + i * 0.07, r = (h) => 0.287 * Math.sqrt(1 - ((h + 0.06) / 0.302) ** 2); g.cyl(0, y, 0, r(y + 0.03), r(y), 0.03, 24, C.white, { jitter: 0, caps: false, bevel: 0 }); }
@@ -408,6 +413,8 @@ export function buildPet(id) {
       for (const s of [-1, 1]) { blob(g, { c: [s * 0.17, 0.42, -0.02], r: [0.06, 0.058, 0.035], seg: 12, rings: 8, col: '#f3f6ff', e: SURF.FUR }); blob(g, { c: [s * 0.15, 0.05, 0.08], r: [0.07, 0.04, 0.08], seg: 12, rings: 8, col: face, e: SURF.SKIN, cut: 0.02 }); }
       break;
     }
+    case 'crumb': gingerPup(g); break;
+    case 'truffle': owlet(g); break;
     case 'fox':
       g.sphere(0, 0.28, 0, 0.18, '#f3f6ff', { detail: 1, sz: 1.5, smooth: true });
       for (const [x, z] of [[-0.08, 0.15], [0.08, 0.15], [-0.08, -0.15], [0.08, -0.15]]) g.cyl(x, 0, z, 0.03, 0.035, 0.2, 4, '#dfe6f5');

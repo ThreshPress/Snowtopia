@@ -6,7 +6,7 @@ A cosy, kid-friendly 3D winter game for the browser. Explore a snowy Christmas v
 
 Everything you haven't found yet glows from far away and plays a little music box when you're close. Six secret spots wait just out of jumping reach: build up with snow, time your bounces on a springboard, ride an erupting geyser or cross the ice bridge that freezes at night. Each day has its own wonder, a trail of moonlight wisps leads somewhere new every night, Santa drops a golden bell, and every few minutes the whole room can team up for an event (a giant Snowball Star, a Snowman Parade, Lantern Lights) that ends in a big celebration.
 
-Runs on phones, tablets and computers with touch, keyboard + mouse, or a gamepad. No download, no ads, no purchases, no free chat, no strangers.
+Runs on phones, tablets and computers with touch, keyboard + mouse, or a gamepad. No download, no ads, no purchases in play, no free chat, no strangers. (There's one optional, looks-only Family Pack for grown-ups, switched off until you set it up: [docs/SELLING.md](docs/SELLING.md).)
 
 **Play it now: <https://snowtopia.onrender.com>** (on a phone, tap **Get the app** on the title screen to put it on your home screen). The free server naps after 15 minutes without players, so the first visit after a quiet spell can take about a minute to wake it.
 

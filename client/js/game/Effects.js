@@ -249,6 +249,11 @@ export class Effects {
     } else if (kind === 'globe') {
       for (let i = 0; i < 50; i++) { const u = R() * 2 - 1, a = R() * Math.PI * 2, r = Math.sqrt(1 - u * u); this.glow.add(x + Math.cos(a) * r * 1.6, y + 1 + u * 1.6, z + Math.sin(a) * r * 1.6, 0, -0.4, 0, 1.8, 0.12, [0.85, 0.95, 1], { grav: 0.5, drag: 1 }); }
       this.puff(x, y, z, 0.8, 18);
+    } else if (kind === 'gumdrops') { // sweets go up like a fountain and bounce down all round (solid colours: they show on snow)
+      const cols = [[0.95, 0.06, 0.2], [1, 0.46, 0], [0.04, 0.6, 0.22], [0.05, 0.38, 0.95], [0.52, 0.16, 0.92]]; // (deep, because the bits have a glow of their own)
+      const floor = this.floorAt(x, y + 0.5, z); for (let i = 0; i < 40; i++) { const a = R() * Math.PI * 2, s = 0.8 + R() * 3; this.chunks.add(x, y + 1.2, z, Math.cos(a) * s, 6 + R() * 4, Math.sin(a) * s, 0.12 + R() * 0.06, cols[i % 5], { grav: 13, drag: 0.4, floor, life: 1.7 + R() * 0.9 }); }
+      for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2; this.glow.add(x, y + 1.4, z, Math.cos(a) * 2.4, 4 + R() * 4, Math.sin(a) * 2.4, 0.9, 0.1, [1, 0.95, 0.8], { grav: 7, drag: 1.2 }); }
+      this.game.audio.play('pop', { pos: [x, y, z], pitch: 1.15 });
     } else this.sparkle(x, y + 1, z, [0.7, 0.9, 1], 30, 1.5);
   }
   // a column of light over loot, coloured by rarity (refreshed every frame by the caller)

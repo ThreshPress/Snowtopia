@@ -1,5 +1,5 @@
 // Global tuning values shared by client, server and bots.
-export const VERSION = '0.45.0';
+export const VERSION = '0.46.0';
 export const PROTOCOL = 1;
 export const WORLD_SEED = 1225;
 export const WORLD_HALF = 150; // the world goes from -150 to 150 west to east, and as far as 150 to the south

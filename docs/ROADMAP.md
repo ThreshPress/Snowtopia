@@ -12,6 +12,13 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.46: a way to pay for it
+- **The Family Pack**: 14 new looks for one payment. Crumb the Gingerbread Pup and Truffle the Snowy Owlet, a gingerbread house, a mug of cocoa, a toy train and a drum to wear on your head, two scarves, two trails, a burst of gumdrops, two board designs and a title. Looks only, nothing random, and the game's whole without it.
+- **Off until it's set up** ([docs/SELLING.md](SELLING.md)). The game never sees money or who paid: the owner's payment page takes it, and the thank-you page gives a code that proves itself, so there are no accounts and no list of buyers.
+- **Never sold to children**: one small "For grown-ups" button on the title screen and on The End, with a question behind it. Nothing in play or in the Backpack points at it.
+- A sales page, privacy, terms and refunds, and an owner's page for making gift codes.
+- Fixed on the way: somebody who'd found nearly everything couldn't join their family (their hello was longer than the server would read). Names children type no longer go in the server's log.
+
 ## Done in v0.45: easier to follow, kinder to lose
 - **A quiet start.** No room events, no Santa flyover, no Hat Bandit and no news until the first quest is done. Then the good news that waited comes one thing at a time, and the first big event three quarters of a minute or so after that at the earliest. (Somebody who never does the first quest gets the events anyway at level 5, or after twenty minutes.) A newcomer in a friend's world isn't told about an event that's already on.
 - **"Imps 3/6" on phones.** A little chip beside the warmth bar: a picture, a word or two, and how far along you are. It hops when the number goes up, turns green when a step's done, and opens the quest when you tap it. Every step of every quest has one.

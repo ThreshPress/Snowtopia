@@ -172,6 +172,7 @@ export function littleMan() { const g = new GB(); g.sphere(0, 0.36, 0, 0.46, C.s
 export const RIDE_LOOKS = {
   '': ['#e8394f', '#ffffff', ['#ffffff', '#ffd23c']], ride_peppermint: ['#ffffff', '#ff2f52', ['#ff2f52', '#ff2f52', '#ff2f52', '#ff2f52']], ride_aurora: ['#1c3f7a', '#6affc8', ['#3dffb0', '#46d0ff', '#a26bff']], ride_cocoa: ['#6b3a20', '#f3dcc0', ['#fff3df', '#a8683e', '#fff3df']],
   ride_comet: ['#191d3d', '#ffd23c', ['#ffd23c', '#ff8a3d', '#ff4d63']], ride_humbug: ['#4a3560', '#fff3df', ['#fff3df', '#fff3df', '#fff3df']], ride_gold: ['#ffc93c', '#fff6d6', ['#fff6d6', '#e8952a', '#fff6d6']], ride_zigzag: ['#22b8a4', '#ffe04d', ['#ffe04d', '#ff5f8f', '#ffe04d']],
+  ride_ginger: ['#b8652c', '#fff4e2', ['#fff4e2', '#ff5d7a', '#5fd68a', '#fff4e2']], ride_toymaker: ['#177a78', '#ffcf4a', ['#ffcf4a', '#e8364f', '#ffcf4a']], // (the Family Pack's)
 };
 const plank = (g, L, w, look, t, x0 = 0) => { // a plank along z with turned-up ends, a coloured edge and a picture on top
   const [base, edge, pic] = look, n = 14, b = hexToRgb(base), e = hexToRgb(edge), rows = []; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, a = Math.abs(u), z = u * L / 2, r = w / 2 * (a > 0.8 ? Math.sqrt(Math.max(0.02, 1 - ((a - 0.8) / 0.2) ** 2)) : 1 - 0.14 * (1 - (a / 0.8) ** 2)), y = 0.02 + (a > 0.74 ? ((a - 0.74) / 0.26) ** 2 * 0.13 * (L > 1.6 ? 1.3 : 1) : 0); rows.push([z, r, y]); }

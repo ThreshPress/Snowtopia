@@ -157,4 +157,6 @@ export const PETS = {
   chick: { id: 'chick', name: 'Peep the Penguin Chick', source: 'Cocoa Run quest' },
   miniyeti: { id: 'miniyeti', name: 'Mini Yeti', source: 'Rare find in crystal chests' },
   fox: { id: 'fox', name: 'Ember the Snow Fox', source: 'Reach level 5' },
+  crumb: { id: 'crumb', name: 'Crumb the Gingerbread Pup', source: 'Family Pack', pack: 'family' }, // (v0.46: pack.js)
+  truffle: { id: 'truffle', name: 'Truffle the Snowy Owlet', source: 'Family Pack', pack: 'family' },
 };

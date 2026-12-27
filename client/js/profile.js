@@ -4,6 +4,7 @@ import { STARTER, COSMETICS, CONSUMABLES, LAUNCHERS, levelForXp } from '../../sh
 import { PLAYABLE, CHARACTERS } from '../../shared/content/characters.js';
 import { randomName, cleanName } from '../../shared/names.js';
 import { ACHIEVEMENTS, masteryLevel, MASTERY_REWARDS, STARS } from '../../shared/content/progression.js';
+import { PACK_LOOKS, PACK_PETS } from '../../shared/content/pack.js';
 import { isTouchDevice } from './engine/governor.js';
 
 const FREE = PLAYABLE.filter((c) => !CHARACTERS[c].unlock); // (everybody you can start as)
@@ -35,7 +36,7 @@ export class Profile {
     // launchers that no longer exist (or are never held) drop out of old saves
     this.data.launchers = (this.data.launchers || []).filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden);
     if (!PLAYABLE.includes(this.data.char) || (CHARACTERS[this.data.char].unlock && !(this.data.collected || []).includes(CHARACTERS[this.data.char].unlock))) this.data.char = 'jingle';
-    this.levelGifts(); // (things added to the levels you've already passed)
+    this.unpack(); this.levelGifts(); // (things added to the levels you've already passed)
     this.isNew = !d;
     // a new player starts as a random character (change it any time from the title screen)
     // (test pages always start as Jingle, or `&char=<id>`: how high and fast you go depends on who you are)
@@ -49,9 +50,16 @@ export class Profile {
       v: 1, name: randomName(), char: 'jingle', cos: { palette: 0, hat: 'hat_default', scarf: 'scarf_red' }, xp: 0, coins: 0,
       launchers: [...STARTER.launchers], consumables: { ...STARTER.consumables }, cosmetics: [...STARTER.cosmetics], pets: [], pet: null,
       collected: [], quests: {}, discovered: [], weapon: 'snowball', tips: {}, seenL: [...STARTER.launchers],
-      life: {}, ach: {}, mastery: {}, stars: {}, bounty: null, lastWinDay: 0, paid: 1, gifts: { n: 0, day: 0 },
+      life: {}, ach: {}, mastery: {}, stars: {}, bounty: null, lastWinDay: 0, paid: 1, gifts: { n: 0, day: 0 }, pass: null,
     };
   }
+  // The Family Pack (v0.46, shared/content/pack.js): `pass` is your family's code (the server says whether it's a real one);
+  // `trial` is a preview's, gone when you leave. Its looks are never written into your collection: they come with the code.
+  hasPack() { return !!(this.data.pass || this.trial); }
+  owned() { return new Set([...this.data.cosmetics, ...(this.hasPack() ? PACK_LOOKS : [])]); }
+  ownedPets() { return [...this.data.pets, ...(this.hasPack() ? PACK_PETS : [])]; }
+  offered(list) { return this.hasPack() ? list : list.filter((c) => !c.pack); } // (without a pack, nothing in the Backpack mentions there is one)
+  unpack() { if (this.hasPack()) return; const d = this.data, c = d.cos || {}; for (const k of Object.keys(c)) if (PACK_LOOKS.includes(c[k])) c[k] = k === 'hat' ? 'hat_default' : k === 'scarf' ? 'scarf_red' : null; if (PACK_PETS.includes(d.pet)) d.pet = null; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* private mode: progress lasts this session */ } }
   level() { return levelForXp(this.data.xp).level; }
   // what your level has earned you to wear
@@ -108,7 +116,7 @@ export class Profile {
   syncInventory(inv) { if (!inv) return; this.data.consumables = { ...inv.cons }; this.data.coins = inv.coins; this.save(); }
   hello() {
     const d = this.data;
-    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty, games: d.stats.games | 0, xp: d.xp, paid: d.paid, gifts: d.gifts };
+    return { name: d.name, char: d.char, cos: d.cos, pet: d.pet, level: this.level(), launchers: d.launchers, consumables: d.consumables, coins: d.coins, collected: d.collected, quests: d.quests, cosmetics: d.cosmetics, weapon: d.weapon, stars: d.stars, bounty: d.bounty, games: d.stats.games | 0, xp: d.xp, paid: d.paid, gifts: d.gifts, pass: d.pass || undefined, pack: this.hasPack() };
   }
 }
 

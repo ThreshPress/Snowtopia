@@ -8,6 +8,7 @@ import { saveCode, saveLink, readSave, applySave } from '../keep.js';
 import { SkiUI } from './ski.js';
 import { QuestChip } from './questchip.js';
 import { PlacesUI } from './places.js';
+import { ShopUI } from './shop.js';
 import { icon } from './icons.js';
 import { CAM_DIST, camPreset } from '../game/CameraRig.js';
 import { Coach } from './tutorial.js';
@@ -126,7 +127,8 @@ export class UI {
           <div class="two">${inv ? '<button class="glass" id="b-own">My own world</button>' : can ? `<button class="glass" id="b-join">${icon('people')}Join family</button>` : ''}<button class="glass hidden" id="b-install">${icon('install')}<span>Get the app</span></button></div>
         </div>
       </div>
-      <div class="foot"><span>No ads · No purchases · No strangers</span><span>v${VERSION}</span></div>`, '');
+      <div class="foot"><span>No ads · ${this.app.shop() || p.data.pass ? 'Free to play' : 'No purchases'} · No strangers</span>${this.app.shop() || p.data.pass ? '<button class="gulink" id="b-gu">For grown-ups</button>' : ''}<span>v${VERSION}</span></div>`, '');
+    { const g = s.querySelector('#b-gu'); if (g) { g.onclick = () => this.grownUps(); s.classList.add('shopon'); } }
     s.id = 'title'; if (!can) this.app.findServer().then((yes) => { if (yes && s.isConnected) this.showTitle(); });
     s.querySelector('#b-play').onclick = () => this.app.play();
     const j = s.querySelector('#b-join'); if (j) j.onclick = () => this.showJoin();
@@ -206,8 +208,8 @@ export class UI {
     const render = () => {
       const C = CHARACTERS[ch], A = ABILITIES[C.ability], st = C.stats;
       const bar = (lbl, v, max) => `<div class="stat">${lbl}<i><b style="width:${Math.round(Math.min(1, v / max) * 100)}%"></b></i></div>`;
-      const owned = new Set(d.cosmetics);
-      const hats = Object.values(COSMETICS).filter((c) => c.slot === 'hat'), scarves = Object.values(COSMETICS).filter((c) => c.slot === 'scarf');
+      const owned = p.owned(), myPets = p.ownedPets(), all = p.offered(Object.values(COSMETICS));
+      const hats = all.filter((c) => c.slot === 'hat'), scarves = all.filter((c) => c.slot === 'scarf');
       info.innerHTML = `<h3 style="font-size:28px">${C.name} <span style="color:var(--muted);font-size:16px">${C.kind}</span></h3>
         <p style="margin:6px 0;color:var(--muted)">${C.blurb}</p>
         <div class="stats">${bar('Speed', st.speed, 1.2)}${bar('Jump', st.jump, 1.3)}${bar('Warmth', st.warmth, 130)}${bar('Throw rate', st.throwRate, 1.2)}${bar('Snowball size', st.ballSize, 1.4)}</div>
@@ -216,13 +218,13 @@ export class UI {
         <div class="field"><label>Colours</label><div class="swatches">${C.palettes.map((pl, i) => { const lock = pl.shiny && !owned.has('pal_' + ch); return `<button class="sw ${pl.shiny ? 'shiny' : ''} ${lock ? 'locked' : ''}" data-pal="${i}" aria-pressed="${(d.cos.palette | 0) === i}" style="background:linear-gradient(135deg,${pl.main} 50%,${pl.accent} 50%)" aria-label="${pl.name || 'Colour ' + (i + 1)}" title="${pl.shiny ? (lock ? 'Aurora colours: reach ' + C.name + ' mastery 2' : 'Aurora colours') : ''}"></button>`; }).join('')}</div></div>
         <div class="field" style="margin-top:10px"><label>Hat</label><div class="cosgrid">${hats.map((h) => `<button class="cos ${owned.has(h.id) ? '' : 'locked'}" data-hat="${h.id}" aria-pressed="${d.cos.hat === h.id}">${h.name}${owned.has(h.id) ? '' : `<small>${h.unlock}</small>`}</button>`).join('')}</div></div>
         <div class="field" style="margin-top:10px"><label>Scarf</label><div class="swatches">${scarves.map((c) => `<button class="sw ${owned.has(c.id) ? '' : 'locked'}" data-scarf="${c.id}" aria-pressed="${d.cos.scarf === c.id}" style="background:${c.color}" title="${c.name}${owned.has(c.id) ? '' : ' - ' + c.unlock}" aria-label="${c.name}"></button>`).join('')}</div></div>
-        ${['trail', 'fin', 'title'].map((slot) => { const items = Object.values(COSMETICS).filter((c) => c.slot === slot); const none = { trail: 'No trail', fin: 'Classic sparkle', title: 'No title' }[slot]; return `<div class="field" style="margin-top:10px"><label>${{ trail: 'Snowball trail', fin: 'Freeze finisher', title: 'Title' }[slot]}</label><div class="cosgrid"><button class="cos" data-slot="${slot}" data-id="" aria-pressed="${!d.cos[slot]}">${none}</button>${items.map((c) => `<button class="cos ${owned.has(c.id) ? '' : 'locked'}" data-slot="${slot}" data-id="${c.id}" aria-pressed="${d.cos[slot] === c.id}">${esc(c.name)}${owned.has(c.id) ? '' : `<small>${esc(c.unlock)}</small>`}</button>`).join('')}</div></div>`; }).join('')}
-        <div class="field" style="margin-top:10px"><label>Pet companion</label><div class="cosgrid"><button class="cos" data-pet="" aria-pressed="${!d.pet}">No pet</button>${Object.values(PETS).map((pt) => `<button class="cos ${d.pets.includes(pt.id) ? '' : 'locked'}" data-pet="${pt.id}" aria-pressed="${d.pet === pt.id}">${pt.name.split(' the ')[0]}${d.pets.includes(pt.id) ? '' : `<small>${pt.source}</small>`}</button>`).join('')}</div></div>`;
+        ${['trail', 'fin', 'title'].map((slot) => { const items = all.filter((c) => c.slot === slot); const none = { trail: 'No trail', fin: 'Classic sparkle', title: 'No title' }[slot]; return `<div class="field" style="margin-top:10px"><label>${{ trail: 'Snowball trail', fin: 'Freeze finisher', title: 'Title' }[slot]}</label><div class="cosgrid"><button class="cos" data-slot="${slot}" data-id="" aria-pressed="${!d.cos[slot]}">${none}</button>${items.map((c) => `<button class="cos ${owned.has(c.id) ? '' : 'locked'}" data-slot="${slot}" data-id="${c.id}" aria-pressed="${d.cos[slot] === c.id}">${esc(c.name)}${owned.has(c.id) ? '' : `<small>${esc(c.unlock)}</small>`}</button>`).join('')}</div></div>`; }).join('')}
+        <div class="field" style="margin-top:10px"><label>Pet companion</label><div class="cosgrid"><button class="cos" data-pet="" aria-pressed="${!d.pet}">No pet</button>${p.offered(Object.values(PETS)).map((pt) => `<button class="cos ${myPets.includes(pt.id) ? '' : 'locked'}" data-pet="${pt.id}" aria-pressed="${d.pet === pt.id}">${pt.name.split(' the ')[0]}${myPets.includes(pt.id) ? '' : `<small>${pt.source}</small>`}</button>`).join('')}</div></div>`;
       info.querySelectorAll('[data-pal]').forEach((b) => (b.onclick = () => { if (b.classList.contains('locked')) { this.toast('Aurora colours: reach ' + C.name + ' mastery 2 (play as ' + C.name + ' to earn mastery)', 'tip'); return; } d.cos.palette = +b.dataset.pal; p.save(); render(); }));
       info.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => { const id = b.dataset.id; if (id && !owned.has(id)) { this.toast('Unlock: ' + COSMETICS[id].unlock, 'tip'); return; } d.cos[b.dataset.slot] = id || null; p.save(); this.app.audio.play('click'); render(); }));
       info.querySelectorAll('[data-hat]').forEach((b) => (b.onclick = () => { if (!owned.has(b.dataset.hat)) { this.toast('Unlock: ' + COSMETICS[b.dataset.hat].unlock, 'tip'); return; } d.cos.hat = b.dataset.hat; p.save(); render(); }));
       info.querySelectorAll('[data-scarf]').forEach((b) => (b.onclick = () => { if (!owned.has(b.dataset.scarf)) { this.toast('Unlock: ' + COSMETICS[b.dataset.scarf].unlock, 'tip'); return; } d.cos.scarf = b.dataset.scarf; p.save(); render(); }));
-      info.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { const id = b.dataset.pet; if (id && !d.pets.includes(id)) { this.toast('Unlock: ' + PETS[id].source, 'tip'); return; } d.pet = id || null; p.save(); render(); }));
+      info.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { const id = b.dataset.pet; if (id && !myPets.includes(id)) { this.toast('Unlock: ' + PETS[id].source, 'tip'); return; } d.pet = id || null; p.save(); render(); }));
       this.app.menuView('chars', ch, d.cos);
     };
     s.querySelectorAll('.char').forEach((b) => (b.onclick = () => {
@@ -1442,20 +1444,20 @@ export class UI {
   // The Backpack's Outfit tab (v0.23): everything you've found to wear, put on right here mid-game.
   // Looks only: no hat or scarf changes how you play (a kid with the starter beanie is never behind).
   outfitHtml(game) {
-    const d = this.app.profile.data, owned = new Set(d.cosmetics), cos = d.cos || {};
+    const P = this.app.profile, d = P.data, owned = P.owned(), cos = d.cos || {};
     const SLOTS = [['hat', 'Hats', null], ['scarf', 'Scarves', null], ['trail', 'Snowball trails', 'No trail'], ['fin', 'Freeze finishers', 'Classic sparkle'], ['title', 'Titles', 'No title'], ['ride', 'Boards and skis', 'Classic']];
     const sec = (label, have, total, tiles) => `<div class="field outfit"><label>${label}<small>${have}/${total} found</small></label><div class="cosgrid">${tiles}</div></div>`;
     const more = (n) => (n > 0 ? `<button class="cos more" data-more="1">+${n}<small>still to find</small></button>` : '');
     let html = `<p class="outfit-note">${icon('star', 'style="width:15px;height:15px;vertical-align:-2px"')} Looks only: outfits never change how strong you are.${game.mode.teams ? ' (In battles your scarf shows your team colour.)' : ''}</p>`;
     for (const [slot, label, none] of SLOTS) {
-      const all = Object.values(COSMETICS).filter((c) => c.slot === slot), mine = all.filter((c) => owned.has(c.id));
+      const all = P.offered(Object.values(COSMETICS)).filter((c) => c.slot === slot), mine = all.filter((c) => owned.has(c.id));
       const cur = slot === 'hat' ? cos.hat || 'hat_default' : cos[slot] || '';
       const tiles = (none ? `<button class="cos" data-slot="${slot}" data-id="" aria-pressed="${!cur}">${none}</button>` : '')
         + mine.map((c) => `<button class="cos" data-slot="${slot}" data-id="${c.id}" aria-pressed="${cur === c.id}">${slot === 'scarf' ? `<i class="cdot" style="background:${c.color}"></i>` : ''}${esc(c.name)}</button>`).join('')
         + more(all.length - mine.length);
       html += sec(label, mine.length, all.length, tiles);
     }
-    const pets = Object.values(PETS), myPets = pets.filter((pt) => d.pets.includes(pt.id));
+    const pets = P.offered(Object.values(PETS)), myPets = pets.filter((pt) => P.ownedPets().includes(pt.id));
     html += sec('Pet companion', myPets.length, pets.length, `<button class="cos" data-pet="" aria-pressed="${!d.pet}">No pet</button>${myPets.map((pt) => `<button class="cos" data-pet="${pt.id}" aria-pressed="${d.pet === pt.id}">${esc(pt.name.split(' the ')[0])}</button>`).join('')}${more(pets.length - myPets.length)}`);
     html += `<p style="color:var(--muted);font-size:13px;margin:4px 0 0">Colours are picked in Characters, on the title screen.</p>`;
     return html;
@@ -1613,4 +1615,5 @@ export class UI {
   }
 }
 Object.assign(UI.prototype, SkiUI); // (Mount Marzipan's: ./ski.js)
+Object.assign(UI.prototype, ShopUI); // (the grown-ups' corner: ./shop.js)
 Object.assign(UI.prototype, PlacesUI); // (Go to: ./places.js)

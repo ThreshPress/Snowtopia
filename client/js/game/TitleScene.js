@@ -21,6 +21,7 @@ const TALL = [
 ];
 const GANG = ['jingle', 'frosty', 'flurry', 'waddles', 'sprinkles', 'gingersnap'];
 
+const TALL_HATS = { hat_gingerhouse: 0.42, hat_mug: 0.36, hat_train: 0.32, hat_drum: 0.42, hat_tower: 0.36, hat_wizard: 0.36, hat_party: 0.28, hat_bobble: 0.3 }; // how far they stick up, in metres
 export class TitleScene {
   constructor(app) {
     this.app = app; this.t = 0; this.cast = []; this.root = new Node(); this.queue = this.who(); this.toss = 7; this.ball = null;
@@ -72,12 +73,14 @@ export class TitleScene {
   // Choosing a character: just the one of them, on the same spot, in the part of the screen the panel leaves free
   solo(dt, env, v, pet) {
     this.t += dt; const app = this.app, T = app.T, cam = app.cam, t = this.t, fx = Math.cos(STAGE.a), fz = Math.sin(STAGE.a), rx = fz, rz = -fx, ox = fx * STAGE.r, oz = fz * STAGE.r, gy = T.heightAt(ox, oz), W = innerWidth, H = innerHeight, tall = W <= 760;
-    const panel = document.querySelector('.chars-screen .sheet'), b = panel && panel.getBoundingClientRect(), h = v.height, fov = (tall ? 46 : 40) * Math.PI / 180, dist = tall ? h * 2.9 + 1 : h * 1.55 + 1.6, k = Math.tan(fov / 2) * dist;
+    const up = TALL_HATS[(v.info && v.info.cos && v.info.cos.hat) || (v.cos && v.cos.hat)] || 0; // (room at the top for a hat with a house on it)
+    const panel = document.querySelector('.chars-screen .sheet'), b = panel && panel.getBoundingClientRect(), h = v.height + up, fov = (tall ? 46 : 40) * Math.PI / 180, dist = tall ? h * 2.9 + 1 : h * 1.55 + 1.6, k = Math.tan(fov / 2) * dist;
     const mx = tall || !b ? 0 : (Math.min(b.right, W * 0.86) + W) / 2 / W * 2 - 1, my = tall ? 1 - (b ? Math.max(120, Math.min(b.top, H * 0.42)) : H * 0.38) / H : 0; // (the middle of the free part, -1 to 1)
     const cy = gy + h * 0.52 - my * k, sx = -mx * k * W / H;
     cam.pos[0] = ox + fx * dist + rx * sx; cam.pos[2] = oz + fz * dist + rz * sx; cam.pos[1] = Math.max(T.heightAt(cam.pos[0], cam.pos[2]) + 0.3, cy); cam.target[0] = cam.pos[0] - fx * 10; cam.target[1] = cam.pos[1]; cam.target[2] = cam.pos[2] - fz * 10; cam.fov = fov;
     v.update(dt, { look: [cam.pos[0] - rx * sx * 0.9, cam.pos[1] + 0.2, cam.pos[2] - rz * sx * 0.9], x: ox, y: gy, z: oz, yaw: Math.atan2(fx, fz) + Math.sin(t * 0.6) * 0.4, pitch: 0, speed: 0, grounded: true, anim: ANIM.idle, flags: 0, warmth: 1 });
-    if (pet) { const px = ox + rx * 0.95 + fx * 0.5, pz = oz + rz * 0.95 + fz * 0.5; pet.setPos(px, T.heightAt(px, pz), pz); pet.setRot(0, Math.atan2(fx, fz) - 0.3, 0); }
+    // (the pet: beside you, and never off the edge of a small screen)
+    if (pet) { const s0 = tall || !b ? 0.6 : Math.max(0.34, Math.min(0.72, k * W / H * Math.max(0.1, 1 - b.right / W) * 0.44)), M = -sx, q = (M + s0) * (1 - 0.7 / dist) - M, px = ox + rx * q + fx * 0.7, pz = oz + rz * q + fz * 0.7; pet.setPos(px, T.heightAt(px, pz), pz); pet.setRot(0, Math.atan2(fx, fz) - 0.3, 0); }
     env.shadowCenter = [ox, gy, oz]; this.light(env, ox, gy, oz, fx, fz, rx, rz, { wide: false });
   }
   // arms on top of the usual breathing and looking about

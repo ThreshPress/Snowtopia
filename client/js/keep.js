@@ -5,6 +5,7 @@ import { PLAYABLE } from '../../shared/content/characters.js';
 import { cleanName } from '../../shared/names.js';
 import { isFamilyCode } from '../../shared/content/family.js';
 import { KEEP } from '../../shared/sim/Keep.js';
+import { tidyCode } from '../../shared/content/pack.js';
 
 const KEY = 'snowtopia.worlds.v1', MAX = 4, TAG = 'SNOW1.';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -47,12 +48,12 @@ export async function readSave(text, profile) {
     const s = JSON.parse(new TextDecoder().decode(json)), D = profile.defaults(), p = {};
     if (!s || typeof s.p !== 'object' || !s.p) return null;
     for (const k of Object.keys(D)) { const v = s.p[k]; if (v === undefined || (D[k] !== null && (typeof v !== typeof D[k] || Array.isArray(v) !== Array.isArray(D[k]) || v === null))) continue; const t = tidy(v); if (t !== undefined) p[k] = t; }
-    p.name = cleanName(p.name) || D.name; if (!PLAYABLE.includes(p.char)) p.char = D.char; p.xp = Math.max(0, p.xp | 0); p.coins = Math.max(0, Math.min(999999, p.coins | 0));
+    p.name = cleanName(p.name) || D.name; p.pass = tidyCode(p.pass); if (!PLAYABLE.includes(p.char)) p.char = D.char; p.xp = Math.max(0, p.xp | 0); p.coins = Math.max(0, Math.min(999999, p.coins | 0));
     return { p, f: isFamilyCode(s.f) ? s.f : null, w: typeof s.w === 'string' && /^[\w,|;.:-]*$/.test(s.w) ? s.w : '' };
   } catch (e) { return null; }
 }
 export function applySave(s, app) {
-  const d = app.profile.data; Object.assign(d, app.profile.defaults(), s.p, { settings: d.settings });
+  const d = app.profile.data; Object.assign(d, app.profile.defaults(), s.p, { settings: d.settings, pass: s.p.pass || d.pass || null }); app.profile.unpack(); // (a Family Pack here stays here)
   if (s.f) { d.settings.familyCode = s.f; if (s.w && (parseInt(s.w, 10) || 0) > Worlds.rev(s.f)) Worlds.set(s.f, s.w); }
   app.profile.save();
 }

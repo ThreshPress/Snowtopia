@@ -3,6 +3,7 @@
 // peer for artifact rooms. Clients send intents; the Room validates and decides.
 import { inWorld, TICK_RATE, MAX_PLAYERS, TRUCE_RADIUS, PLAYER_HEIGHT, RECONNECT_GRACE, DAY_LENGTH, BASE_SPEED, ANIM, FLAG, CROUCH, STAMINA, BLOCK, HEAVY, STREAM, THAW, FREEZE_POSES, CHEST } from '../constants.js';
 import { CHARACTERS, ABILITIES, PLAYABLE, PETS } from '../content/characters.js';
+import { PACK_LOOKS } from '../content/pack.js';
 import { LAUNCHERS, CONSUMABLES, COSMETICS, STARTER, BUILD_PIECES, BATTLE_MENU, FORT, MAX_SNOW, rollLoot, POOLS, launcherRange } from '../content/items.js';
 import { QUESTS, questReady, NPC_CHATTER, BOT_LINE_GROUPS, LETTER, NPC_AFTER } from '../content/quests.js';
 import { MODES } from '../content/modes.js';
@@ -134,9 +135,11 @@ export class Room {
     const team = this.mode.teams ? (hello.team === 'peppermint' || hello.team === 'frost' ? hello.team : this.pickTeam()) : 'explorers';
     const p = this.makePlayer(id, { name: safeName(hello.name, this.rand), char, team, bot: false });
     p.token = hello.token || Math.random().toString(36).slice(2, 12);
-    p.cosOwned = new Set([...STARTER.cosmetics, ...(Array.isArray(hello.cosmetics) ? hello.cosmetics.filter((c) => COSMETICS[c]).slice(0, 300) : [])]);
+    // (the Family Pack's looks go by `pack`, which the server works out from the code: a list that claims them doesn't count)
+    p.pack = hello.pack === true;
+    p.cosOwned = new Set([...STARTER.cosmetics, ...(Array.isArray(hello.cosmetics) ? hello.cosmetics.filter((c) => typeof c === 'string' && own(COSMETICS, c) && !COSMETICS[c].pack).slice(0, 300) : []), ...(p.pack ? PACK_LOOKS : [])]);
     p.cos = sanitizeCos(hello.cos, p.cosOwned, char);
-    p.pet = typeof hello.pet === 'string' && hello.pet.length < 12 ? hello.pet : null;
+    p.pet = petOk(hello.pet, p.pack);
     p.level = Math.max(1, Math.min(99, hello.level | 0)); if (typeof hello.games === 'number') p.games = Math.max(0, Math.min(999, hello.games | 0));
     if (this.mode.loot === 'world') {
       const owned = Array.isArray(hello.launchers) ? hello.launchers.filter((w) => LAUNCHERS[w] && !LAUNCHERS[w].hidden) : [];
@@ -1462,7 +1465,7 @@ export class Room {
     p.cosT = this.time;
     const want = m.cos && typeof m.cos === 'object' ? { ...m.cos, palette: p.cos.palette } : p.cos;
     p.cos = sanitizeCos(want, p.cosOwned, p.char);
-    if ('pet' in m) p.pet = typeof m.pet === 'string' && Object.prototype.hasOwnProperty.call(PETS, m.pet) ? m.pet : null;
+    if ('pet' in m) p.pet = petOk(m.pet, p.pack);
     this.broadcast({ t: 'cos', id: p.id, cos: p.cos, pet: p.pet });
   }
 
@@ -1819,10 +1822,12 @@ const GIFT_TIERS = {
   party: { table: 'party', xp: 15, why: 'Opened a party gift' },
 };
 
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const petOk = (id, pack) => (typeof id === 'string' && own(PETS, id) && (!PETS[id].pack || pack) ? id : null);
 function sanitizeCos(c, owned, char) {
   if (!c || typeof c !== 'object') return {};
   const o = {}, has = (id) => !owned || owned.has(id);
-  const ok = (id, slot) => typeof id === 'string' && COSMETICS[id] && COSMETICS[id].slot === slot && has(id);
+  const ok = (id, slot) => typeof id === 'string' && own(COSMETICS, id) && COSMETICS[id].slot === slot && has(id);
   if (ok(c.hat, 'hat')) o.hat = c.hat;
   if (ok(c.scarf, 'scarf')) o.scarf = c.scarf;
   if (ok(c.trail, 'trail')) o.trail = c.trail;

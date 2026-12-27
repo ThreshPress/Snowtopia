@@ -38,6 +38,7 @@ Opened from the home screen it runs full screen in landscape with its own icon, 
 | `PORT` | 3000 (Render sets it) | HTTP port |
 | `MAX_ROOMS` | 200 | Room cap |
 | `MAX_CONNECTIONS_PER_IP` | 16 | Abuse guard; raise for schools or big households on one Wi-Fi |
+| `SHOP_...`, `STRIPE_KEY` | not set | The Family Pack, off until they are: [SELLING.md](SELLING.md) |
 
 ## Notes on Render's free plan
 - Free services **sleep after about 15 minutes with nobody playing**; the next visit takes up to a minute to wake it (the loading screen waits). Family worlds and battles live in memory, so they start fresh after a sleep or a deploy. Everyone's progress (levels, launchers, trophies) is kept on their own device, so nothing important is lost. A paid instance ($7/month at the time of writing) stays awake.

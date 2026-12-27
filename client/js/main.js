@@ -104,6 +104,8 @@ class App {
     this.ui.showTitle();
     // opened from a save link (Settings → Move my progress): ask before bringing it in
     if (/^#save=/.test(location.hash)) { const t = location.hash.slice(6); history.replaceState(null, '', location.pathname + location.search); this.ui.loadSheet(t); }
+    // ...or from the Family Pack's thank-you page
+    { const m = /^#pass=([\w-]{16,40})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + location.search); this.ui.codeSheet(m[1]); } }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // (please don't clear this game's saves to make room)
     if ('serviceWorker' in navigator && this.online.server) navigator.serviceWorker.register('sw.js').catch(() => {});
     window.__snowtopia = this;
@@ -210,7 +212,7 @@ class App {
     if (location.protocol === 'file:') return { available: false, server: false };
     try {
       const r = await fetch('/api/status', { cache: 'no-store' });
-      if (r.ok) { const s = await r.json(); return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms }; }
+      if (r.ok) { const s = await r.json(); return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms, shop: s.shop && /^https:\/\//.test(s.shop.link) ? s.shop : null }; }
     } catch (e) { /* no server */ }
     return { available: false, server: false };
   }
@@ -294,6 +296,13 @@ class App {
     if (!isFamilyCode(c)) { c = randomFamilyCode(); this.settings.set('familyCode', c); }
     return c;
   }
+  // The grown-ups' corner (v0.46, ui/shop.js): null unless the owner has set a shop up. `?shop=preview` shows it early on
+  // this device only; `?app=store` (the address an app-store version opens) has no Buy button: those stores want their own.
+  shop() {
+    const s = this.online && this.online.shop, q = location.search; if (window.__SNOWTOPIA_SINGLE_FILE__) return null;
+    if (s) return { ...s, hide: /[?&]app=store/.test(q) }; return this.online && this.online.server && /[?&]shop=preview/.test(q) ? { draft: true, price: '', link: '' } : null;
+  }
+  tryPack() { this.profile.trial = true; this.forceSolo = true; } // (this device only, this visit only)
   canFamily() { return !!(this.online && this.online.available) && !this.forceSolo; }
   // The one Play button: your family's world. With the game's server there it's a private world on the
   // server under your family code, so family can join you; otherwise the same world on this device only.

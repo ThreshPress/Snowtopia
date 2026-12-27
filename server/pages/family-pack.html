@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Snowtopia Family Pack</title>
+<meta name="description" content="Fourteen extra looks for Snowtopia, the cosy snowball game for families. One payment, no subscription, for every device you play on."><meta property="og:title" content="The Snowtopia Family Pack"><meta property="og:description" content="A gingerbread puppy, a snowy owlet and twelve more things to wear. One payment for the whole family."><link rel="icon" href="/icons/favicon.svg" type="image/svg+xml"><style>{{style}}</style></head>
+<body><header><a href="/">Snowtopia</a></header><main>{{note}}
+<img class="hero" src="/img/pack.jpg" width="960" height="720" alt="Four friends by a lit Christmas tree wearing a cocoa mug, a gingerbread house, a toy train and a drum as hats, with a gingerbread puppy and a snowy owlet">
+<h1>The Family Pack</h1>
+<p class="lead">Snowtopia is free: the whole story, every battle, both mountains, and no ads. If your family has fun in it, the Family Pack is how you help us make more, and you get {{n}} new things to wear and look after.</p>
+<div class="row">{{buy}}<a class="plain" href="/">Play Snowtopia free</a></div>
+<ul class="ticks"><li>One payment of {{price}}. No subscription, and nothing more to buy later.</li><li>One code for every phone, tablet and computer in your family.</li><li>Looks only. Nobody gets stronger, and nobody without it misses any of the game.</li><li>You see exactly what you get. No surprise boxes, no coins to buy.</li><li>Not for you after all? Your money back within {{days}} days.</li></ul>
+<h2>What's in it</h2><ul class="pack">{{list}}</ul>
+<h2>How it works</h2><p>You pay on our payment company's own secure page. Straight afterwards you get your family's code, and a button that opens the game with it already filled in. On your other devices, tap <b>For grown-ups</b> on the title screen, then <b>I have a code</b>.</p>
+<h2>What your child sees</h2><p>Nothing about buying. The game has no shop for real money, no pop-ups and no locked items that point here. The only way in from the game is a small "For grown-ups" button with a question for a grown-up behind it.</p>
+<h2>Giving it as a present</h2><p>Buy it, then print the thank-you page or copy the code into a card. A code never runs out.</p>
+<div class="row">{{buy}}</div>
+</main><footer><span>Sold by {{seller}}</span><span>Questions: {{contact}}</span><a href="/privacy">Privacy</a><a href="/terms">Terms and refunds</a></footer>
+<script>document.querySelectorAll('a.buy').forEach(function(b){b.addEventListener('click',function(){try{navigator.sendBeacon('/api/shop/seen',JSON.stringify({k:'buy'}))}catch(e){}})})</script></body></html>

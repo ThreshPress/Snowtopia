@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { acceptUpgrade } from './ws.js';
 import { RoomManager } from './rooms.js';
+import { Shop } from './shop.js';
 import { VERSION } from '../shared/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +35,9 @@ function load(file) {
   const st = fs.statSync(file);
   const hit = cache.get(file);
   if (hit && hit.mtime === st.mtimeMs) return hit;
-  const body = fs.readFileSync(file);
+  let body = fs.readFileSync(file);
+  // (the link preview and the app's description say "no purchases": not once there's a Family Pack for sale)
+  if (shop.on && /(index\.html|\.webmanifest)$/.test(file)) body = Buffer.from(body.toString('utf8').replace(/no purchases/gi, (m) => (m[0] === 'N' ? 'Free to play' : 'free to play')));
   const ext = path.extname(file).toLowerCase();
   const entry = { mtime: st.mtimeMs, body, ext, etag: '"' + crypto.createHash('sha1').update(body).digest('base64').slice(0, 16) + '"' };
   if (COMPRESS.has(ext) && body.length > 512) { entry.br = zlib.brotliCompressSync(body); entry.gz = zlib.gzipSync(body); }
@@ -59,15 +62,17 @@ function withHost(e, req) {
   return h;
 }
 
-const rooms = new RoomManager();
+const shop = new Shop(); // (off unless it's been set up: docs/SELLING.md)
+const rooms = new RoomManager({ shop });
 
 const server = http.createServer((req, res) => {
   const url = req.url || '/';
   if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
   if (url.startsWith('/api/status')) {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, version: VERSION, ...rooms.stats() }));
+    return res.end(JSON.stringify({ ok: true, version: VERSION, ...rooms.stats(), shop: shop.info() }));
   }
+  if (shop.handle(req, res, (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   const file = resolveFile(url);
   if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
@@ -99,8 +104,8 @@ server.on('upgrade', (req, socket, head) => {
 const PORT = +process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Snowtopia v${VERSION} listening on http://localhost:${PORT}`));
 
-const shutdown = () => { console.log('Shutting down'); rooms.stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
+const shutdown = () => { console.log('Shutting down'); rooms.stop(); shop.stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-export { server, rooms };
+export { server, rooms, shop };
