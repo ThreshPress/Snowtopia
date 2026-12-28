@@ -54,10 +54,12 @@ Opened from the home screen it runs full screen in landscape with its own icon, 
 - **Bandwidth** is the other limit: 5 GB a month comes with a Hobby workspace, and more costs $0.15 a GB (December 2026). A player on their own uses about 8 MB an hour, one of a family of three about 23 MB.
 
 ## Pages that never sleep
+**This is set up** (27 December 2026): the static site `snowballkingdom` serves https://snowballkingdom.onrender.com and the web service `snowtopia` runs the worlds, with `SITE_URL` set to it. A release needs both deployed, **the web service first, then the static site**. How it was done:
+
 A free web service sleeps, so somebody's very first visit can wait a minute before anything shows (after that their device has its own copy). A Render **static site** doesn't sleep. Put the pages there and only playing together waits for the server:
 1. New → **Static Site**, the same repository. Build command `node tools/site.mjs https://snowtopia.onrender.com`, publish directory `site`.
 2. On the snowtopia web service, set `SITE_URL` to the static site's address.
-3. Share the static site's address from then on. **Progress is saved for each address**, so do this before many people are playing, and move your own with Settings, Move my progress.
+3. Share the static site's address from then on. **Progress is saved for each address**, so do this before many people are playing, and move your own with Settings, Move my progress (the old address offers a button that does it).
 
 ## Counting visits
 Render's log has a line like `[tally] 2026-12-27: open 37, first 12, play 31` every ten minutes when something's changed, and `[report]` lines when the game broke for somebody. For a page with tables, set `OWNER_KEY` and open `/counts`. Without `KV_URL` the totals start again whenever the server sleeps.

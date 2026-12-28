@@ -8,7 +8,7 @@ Everything you haven't found yet glows from far away and plays a little music bo
 
 Runs on phones, tablets and computers with touch, keyboard + mouse, or a gamepad. No download, no ads, no purchases in play, no free chat, no strangers. (There's one optional, looks-only Family Pack for grown-ups, switched off until you set it up: [docs/SELLING.md](docs/SELLING.md).)
 
-**Play it now: <https://snowtopia.onrender.com>** (on a phone, tap **Get the app** on the title screen to put it on your home screen). The free server naps after 15 minutes without players, so the first visit after a quiet spell can take about a minute to wake it.
+**Play it now: <https://snowballkingdom.onrender.com>** (on a phone, tap **Get the app** on the title screen to put it on your home screen). The pages open right away. The free server that runs family worlds naps after 15 minutes without players, so playing together can take about a minute to wake up.
 
 ## Starting out
 

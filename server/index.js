@@ -85,7 +85,7 @@ const server = http.createServer((req, res) => {
   if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
   if (url.startsWith('/api/status')) {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors(req) });
-    return res.end(JSON.stringify({ ok: true, version: VERSION, ...rooms.stats(), shop: shop.info(), contact: shop.contact || undefined }));
+    return res.end(JSON.stringify({ ok: true, version: VERSION, ...rooms.stats(), shop: shop.info(), contact: shop.contact || undefined, site: SITE || undefined }));
   }
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
   if (SITE && url.startsWith('/api/')) { for (const [k, v] of Object.entries(cors(req))) res.setHeader(k, v); if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); } }

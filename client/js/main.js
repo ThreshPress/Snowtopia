@@ -217,6 +217,7 @@ class App {
 
   async detectOnline() {
     const s = await (asked ||= askServer()); asked = null; if (!s || !s.ok) return NOBODY;
+    this.newHome = /^https?:\/\/[\w.:-]+$/.test(s.site || '') && s.site !== location.origin ? s.site : ''; // (the game's pages have moved, and this is the old address: Settings, Move my progress)
     if (s.version !== VERSION && this.newer(s.version)) return { ...NOBODY, server: true, contact: s.contact };
     return { available: true, quick: true, publicRooms: true, server: true, rooms: s.rooms, contact: s.contact, shop: s.shop && /^https:\/\//.test(s.shop.link) ? s.shop : null };
   }

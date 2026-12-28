@@ -17,6 +17,7 @@
 - **A new logo**: SNOWBALL over KINGDOM, with a gold crown that has a snowball on every point. One shape for every screen.
 - **The yeti is called Tumble**, Thunderpaw's grandcub. The Flurry Fan is the Gusty Fan, and his special is the Fastball Frenzy.
 - **Nobody loses anything**: save names, family codes, pack codes and the web address stay as they were (`tests/names.test.js` keeps it that way).
+- **A new address (v0.48.1)**: https://snowballkingdom.onrender.com, a free static site that never sleeps. The game itself is still played on snowtopia.onrender.com, which works as before, and Settings, Move my progress there takes yours to the new one in a tap.
 
 ## Done in v0.47: ready for people we don't know
 - **Opens about twice as fast.** The website's code comes as one file instead of 170, the villagers are made behind the title screen instead of before it, and the shapes and shaders are worked out quicker. On a phone's fast 4G: 7.6 seconds to 4.7 the first time, 5.9 to 3.3 after that (measured on our test machine, before and after).
