@@ -396,7 +396,7 @@ export function confine(s, cx, cz, r) {
 // it bursts on walls instead of bouncing off them) and b.wob [accel, freq, phase] (blizzard: a sideways
 // flutter). v0.19 (see ballInit in shared/sim/rules.js): b.skim (ice puck: low skips that keep its speed),
 // b.boom (boomerang: flies a loop out to the aim point and home), b.roll (Avalanche Roller: lands, then rolls
-// along the snow, pulled downhill and growing), b.life (Flurry Fan puffs melt away after that long). All plain
+// along the snow, pulled downhill and growing), b.life (Gusty Fan puffs melt away after that long). All plain
 // arithmetic on the ball and the terrain, so the server and every client fly the same path.
 // The ground under a snowball up in a delve: the top of the floor (or belt, crate, shelf) below it, not the terrain
 // far beneath. (Nothing a ball is meant to hit side-on counts: the ribbon cannon, the boilers.) -Infinity if none.

@@ -607,9 +607,9 @@ export class MapScreen {
   updateHud() {
     const g = this.game, zone = g.zone || ZONES.find((zn) => Math.hypot(g.me.m.x - zn.x, g.me.m.z - zn.z) < zn.r);
     const title = this.el.querySelector('.map-title b'), sub = this.el.querySelector('.map-title span');
-    const name = g.mode.teams ? g.mode.name : zone ? zone.name : 'Snowtopia';
+    const name = g.mode.teams ? g.mode.name : zone ? zone.name : 'Snowball Kingdom';
     if (title.textContent !== name) title.textContent = name;
-    const w = { clear: 'Clear', sparkle: 'Diamond dust', flurries: 'Flurries', snow: 'Snowing', windy: 'Windy', blizzard: 'Blizzard' }[g.weather] || '';
+    const w = { clear: 'Clear', sparkle: 'Diamond dust', flurries: 'Light snow', snow: 'Snowing', windy: 'Windy', blizzard: 'Blizzard' }[g.weather] || '';
     const subt = (g.mode.teams ? '' : timeLabel(g.env && g.env.phase !== undefined ? g.env.phase : 0.3) + ' · ') + w;
     if (sub.textContent !== subt) sub.textContent = subt;
     // quest list (Adventure)

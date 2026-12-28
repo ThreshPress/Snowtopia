@@ -182,7 +182,7 @@ export class Snowballs {
       trailFx(E, b, dt);
       if (b.trail && Math.random() < 0.7) E.trail(b.x, b.y, b.z, b.trail);
       if (b.ctrail && Math.random() < 0.8) E.trail(b.x - b.vx * 0.012, b.y - b.vy * 0.012, b.z - b.vz * 0.012, b.ctrail[(Math.random() * b.ctrail.length) | 0], 0.12);
-      if (b.style === 'puff') continue; // Flurry Fan puffs are all particles (trailFx)
+      if (b.style === 'puff') continue; // Gusty Fan puffs are all particles (trailFx)
       if (b.waitCatch) continue;
       // (a short streak behind it: normally blended, or it wouldn't show on snow)
       if (b.w !== 'popper' ? Math.random() < 0.75 : Math.random() < 0.35) { const s = b.streak || (b.streak = streak(this.game, b.team)), t = Math.random() * 0.016; E.soft.add(b.x - b.vx * t, b.y - b.vy * t, b.z - b.vz * t, 0, 0, 0, 0.2, b.r * 0.85, s, { grav: 0, drag: 0, grow: -0.5, a: TEAM_BALL[b.team] ? 0.62 : 0.4 }); }

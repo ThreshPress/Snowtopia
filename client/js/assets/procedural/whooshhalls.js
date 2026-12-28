@@ -1,4 +1,4 @@
-// What's in the Whoosh's six caverns (v0.37). Everything that ever went missing in Snowtopia went down a hole, so
+// What's in the Whoosh's six caverns (v0.37). Everything that ever went missing in Snowball Kingdom went down a hole, so
 // under the mountain there's a waterfall that froze in mid-fall, under the village the Great Tree's roots with
 // somebody's fairy lights on, under the lake the lake (from below), then a mountain of mittens, a whole carousel and a
 // ship. All of it is built in the cavern's own space: x to the left, y up, z the way the slide's going, from its middle.

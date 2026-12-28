@@ -188,7 +188,7 @@ export function buildFrosty(pal, o = {}) {
   return R;
 }
 
-// ---------- Flurry the Yeti (a big friendly plush hugger) ----------
+// ---------- Tumble the Yeti (a big friendly plush hugger) ----------
 export function buildFlurry(pal, o = {}) {
   const R = newRig(), P = R.parts, furCol = pal.main, shade = mix(pal.main, pal.trim, 0.14), face = o.bear ? furCol : mix(pal.skin, '#ffffff', 0.22), bel = mix(furCol, '#ffffff', 0.55);
   const nose = o.bear ? pal.skin : mix(pal.trim, '#1d1a3a', 0.35);
@@ -804,9 +804,9 @@ export function buildBjorn(pal) {
 }
 
 // ---------- Thunderpaw (v0.24): the oldest yeti in the North, as tall as a cottage ----------
-// Flurry's grandpa: the same round family face, older and shaggier. Blue-grey fur, frost crystals on his shoulders
+// Tumble's grandpa: the same round family face, older and shaggier. Blue-grey fur, frost crystals on his shoulders
 // like snowcaps, eyebrows of icicles, a long shaggy chin beard, great long arms and enormous paws. Built at
-// Flurry's size; the view scales him up (R.scale).
+// Tumble's size; the view scales him up (R.scale).
 export function buildThunderpaw(pal) {
   const R = newRig(), P = R.parts, fur = pal.main, furD = pal.trim, face = pal.skin, belly = mix(fur, '#ffffff', 0.4), ice = pal.accent, iceD = '#9fd8f5';
   R.pivots = { legL: [-0.24, 0.5, 0], legR: [0.24, 0.5, 0], body: [0, 0.47, 0], head: [0, 0.98, 0.16], armL: [-0.58, 0.86, 0.04], armR: [0.58, 0.86, 0.04] };
@@ -832,7 +832,7 @@ export function buildThunderpaw(pal) {
     }
   }
   const h = P.head;
-  // a big shaggy head with the family face (the same as Flurry's, older), amber eyes deep under icicle brows
+  // a big shaggy head with the family face (the same as Tumble's, older), amber eyes deep under icicle brows
   blob(h, { c: [0, 0.26, 0], r: [0.4, 0.37, 0.37], seg: 34, rings: 22, col: fur, e: SURF.FUR });
   const fo = { c: [0, 0.2, 0.17], r: [0.29, 0.25, 0.22], push: (d) => 1 + 0.06 * sstep(0.1, 0.6, Math.abs(d[0])) * sstep(0.1, -0.5, d[1]) - 0.1 * sstep(0.5, 0.95, d[1]) };
   blob(h, { ...fo, seg: 30, rings: 20, e: SURF.SKIN, col: face });

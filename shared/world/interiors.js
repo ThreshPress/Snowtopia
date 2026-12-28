@@ -48,7 +48,7 @@ export const OPEN = {
   },
   // the toy shop with the train on its sign, east of the tree
   shop: {
-    name: "Tinker's Toy Shop", sub: 'Every toy in Snowtopia started on these shelves',
+    name: "Tinker's Toy Shop", sub: 'Every toy in the Kingdom started on these shelves',
     door: 1.3, doorH: 2.3, floor: 0.35, t: 0.25, backWindow: false, swing: true,
     inside: '#f1dfc0', trim: '#7a3b2c', floorCol: '#9c6a44', ceiling: '#6e4a33',
     items: [

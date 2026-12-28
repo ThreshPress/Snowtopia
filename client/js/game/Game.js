@@ -685,7 +685,7 @@ export class Game {
     this.treeLit = true; this.world_view.setTreeLit(true);
     this.effects.fireworks(0, 0, 0, 9);
     this.effects.sparkle(0, 18.7, 0, [1, 0.95, 0.5], 80, 3);
-    this.ui.banner('The Great Tree is lit!', 'Snowtopia shines brighter than ever');
+    this.ui.banner('The Great Tree is lit!', 'The Kingdom shines brighter than ever');
     this.audio.play('fanfare');
   }
   on_emote(m) { const p = this.players.get(m.id); if (p) { p.view.playEmote(m.e); if (m.e === 2) { const pos = p.isMe ? this.me.m : p; this.effects.puff(pos.x, pos.y, pos.z, 0.6, 10); } } }

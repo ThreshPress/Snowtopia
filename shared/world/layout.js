@@ -1,4 +1,4 @@
-// The hand-designed Snowtopia map plus seeded scatter (trees, presents, lamps).
+// The hand-designed Snowball Kingdom map plus seeded scatter (trees, presents, lamps).
 // Produces plain data used by: renderer (visuals), physics (colliders), server
 // (loot, quests, bots). Deterministic: identical on every machine.
 import { SKY, STACK_R } from './skygifts.js';

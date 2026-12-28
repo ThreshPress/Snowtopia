@@ -1,4 +1,4 @@
-// Snowtopia server: serves the game and hosts authoritative multiplayer rooms.
+// Snowball Kingdom server: serves the game and hosts authoritative multiplayer rooms.
 // One Node process, zero npm dependencies. Start with `npm start` (PORT env var supported).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -118,7 +118,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 const PORT = +process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Snowtopia v${VERSION} listening on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Snowball Kingdom v${VERSION} listening on http://localhost:${PORT}`));
 
 const shutdown = () => { console.log('Shutting down'); rooms.stop(); shop.stop(); tally.stop().then(() => server.close(() => process.exit(0))); setTimeout(() => process.exit(0), 3000).unref(); };
 process.on('SIGTERM', shutdown);

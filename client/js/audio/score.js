@@ -1,4 +1,4 @@
-// The score (v0.35). All of Snowtopia's music, written down: no sound in here, just who plays what and when.
+// The score (v0.35). All of Snowball Kingdom's music, written down: no sound in here, just who plays what and when.
 //
 // Three tunes of our own run through everything:
 //   HOME       the village, the title, the very end. Up through the chord to the top of the stairs, a lean, and gently down, like walking in the door

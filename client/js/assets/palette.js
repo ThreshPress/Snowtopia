@@ -1,4 +1,4 @@
-// Snowtopia art palette: cool snow, warm windows, candy accents.
+// Snowball Kingdom art palette: cool snow, warm windows, candy accents.
 export const C = {
   snow: '#f4f8ff', snowShade: '#e2eaf8', snowBlue: '#cddcf3', snowWarm: '#fbf7f2',
   ice: '#a9e3f5', iceDeep: '#7cc8e8', iceLight: '#d9f6ff', iceDark: '#5aa9d6',

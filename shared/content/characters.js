@@ -27,7 +27,7 @@ export const CHARACTERS = {
     ],
   },
   flurry: {
-    id: 'flurry', name: 'Flurry', kind: 'The Yeti',
+    id: 'flurry', name: 'Tumble', kind: 'The Yeti',
     blurb: 'A big fluffy hugger who throws big fluffy snowballs. Ground-slams make snow puffs.',
     stats: { speed: 0.95, jump: 1.0, warmth: 120, throwRate: 0.85, ballSize: 1.4, damage: 1.12 },
     ability: 'slam',
@@ -142,7 +142,7 @@ export const PLAYABLE = Object.values(CHARACTERS).filter((c) => !c.hidden).map((
 export const AURORA_PAL = 3;
 
 export const ABILITIES = {
-  frenzy: { id: 'frenzy', name: 'Flurry Frenzy', icon: 'frenzy', cd: 14, dur: 4, desc: 'Throw three times faster with no reloading for 4 seconds.' },
+  frenzy: { id: 'frenzy', name: 'Fastball Frenzy', icon: 'frenzy', cd: 14, dur: 4, desc: 'Throw three times faster with no reloading for 4 seconds.' },
   fort: { id: 'fort', name: 'Instant Fort', icon: 'fort', cd: 16, desc: 'Pop up a curved snow wall in front of you.' },
   slam: { id: 'slam', name: 'Puff Slam', icon: 'slam', cd: 12, radius: 6, dmg: 22, knock: 9, desc: 'Slam the ground and blast everyone nearby with a snow puff.' },
   slide: { id: 'slide', name: 'Belly Blast', icon: 'slide', cd: 8, dur: 1.4, speed: 2.3, desc: 'Rocket forward on your belly, bonking anyone in the way.' },

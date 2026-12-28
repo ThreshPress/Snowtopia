@@ -174,7 +174,7 @@ export class RoomManager {
       rec = this.create(m.mode, 'custom', { bots: m.bots, botLevel: m.botLevel });
       if (!rec) return busy();
     } else if (m.t === 'quick') {
-      return err('Snowtopia doesn\'t put you with strangers. Play with family using your family code!');
+      return err('Snowball Kingdom doesn\'t put you with strangers. Play with family using your family code!');
     } else return;
     if (m.t === 'resume') {
       if (!rec) return err('Could not rejoin, please join again with the code');

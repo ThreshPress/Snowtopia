@@ -189,9 +189,9 @@ The goal: items that make you feel powerful, dodging that's worth timing, combat
 ## Characters
 | | Speed | Jump | Warmth | Throw rate | Ability |
 |---|---|---|---|---|---|
-| Jingle (elf) | 1.12 | 1.0 | 90 | 1.18 | Flurry Frenzy: triple fire rate, no reloads |
+| Jingle (elf) | 1.12 | 1.0 | 90 | 1.18 | Fastball Frenzy: triple fire rate, no reloads |
 | Snowby (snowman) | 0.92 | 0.9 | 130 | 0.95 | Instant Fort: three snow walls |
-| Flurry (yeti) | 0.95 | 1.0 | 120 | 0.85 (big balls) | Puff Slam: area knockback |
+| Tumble (yeti) | 0.95 | 1.0 | 120 | 0.85 (big balls) | Puff Slam: area knockback |
 | Waddles (penguin) | 1.0 | 0.92 | 100 | 1.0 (ice grip) | Belly Blast: rocket slide, bonks |
 | Gingersnap (gingerbread) | 1.08 | 1.05 | 95 | 1.05 | Frosting Trap: sticky slow puddle |
 | Sprinkles (reindeer) | 1.05 | 1.28 | 100 | 1.0 | Reindeer Leap: clears walls, reaches roofs |
@@ -203,12 +203,12 @@ Smooth, soft and appealing, like characters modelled in Blender for an animated 
 - **Sculpted, smooth shapes:** heads, bodies, tunics, hats and limbs are single smooth surfaces (pushed and pulled ellipsoids, turned profiles, tubes along curves) with soft colour gradients baked into them: rosy cheeks, toasted cookie edges, a cream muzzle, a cool blue underside on snow.
 - **Eyes that look alive:** a real eyeball with a pupil, an iris that is darker at the rim and lighter in the middle, two catch-lights, and skin eyelids with a lash line (wide open and friendly; the imps' are a little mischievous). Brows, mouths (teeth, tongue, dimples), freckles and blush sit flush on the face.
 - **Materials:** glossy eyes, candy, beaks, buttons and bells; soft skin that glows warm at the edge of its shadow; velvety felt and knits; plush fur; snow that scatters cool light. A soft rim of light lifts every character off the background.
-- **Flurry the yeti is a cuddly plush,** not a monster: no horns or fangs, round ears, a soft blue face, big friendly eyes, a heart nose and a big smile, soft round fluff instead of spikes.
+- **Tumble the yeti is a cuddly plush,** not a monster: no horns or fangs, round ears, a soft blue face, big friendly eyes, a heart nose and a big smile, soft round fluff instead of spikes.
 - Each character's look: Jingle (freckles, sculpted swept hair, leaf-shaped ears, pointy-hemmed tunic, curly bell shoes, floppy hat), Snowby (snowy eyelids, carrot nose with growth rings, a smile, glossy coal buttons, twig arms), Waddles (a crisp white tummy and heart-shaped face, glossy beak), Gingersnap (toasted edges, glossy icing, gumdrop buttons, a candy-cane clip with twisting stripes), Sprinkles (one head with a soft muzzle, lashes, a glowing nose, smooth antlers with lights, puffy cuffs), the snow imps (cheeky grin, ice-crystal crown).
 - Village NPCs (elves, the polar bear with her apron, snowmen, the gingerbread baker) use the same models.
 
 ## Launchers and rarity
-Common Hand-Packed Snowball → Uncommon Slingshot, Bauble Bouncer, Gumdrop Goo Blaster, Ice Puck Skipper → Rare Frost Popper, Candy Cane Launcher, Snowflake Boomerang, Flurry Fan → Epic Blizzard Blaster, Polar Precision, Snowball Cannon, Avalanche Roller, Snow Globe Lobber → Legendary Golden Snowball, Aurora Comet → Mythic Santa's Secret Launcher. Each differs in damage, speed, arc, cooldown, clip, splash, bounces and multishot. Since v0.10 each also looks and sounds different in the air and when it bursts (see Legendary snowballs).
+Common Hand-Packed Snowball → Uncommon Slingshot, Bauble Bouncer, Gumdrop Goo Blaster, Ice Puck Skipper → Rare Frost Popper, Candy Cane Launcher, Snowflake Boomerang, Gusty Fan → Epic Blizzard Blaster, Polar Precision, Snowball Cannon, Avalanche Roller, Snow Globe Lobber → Legendary Golden Snowball, Aurora Comet → Mythic Santa's Secret Launcher. Each differs in damage, speed, arc, cooldown, clip, splash, bounces and multishot. Since v0.10 each also looks and sounds different in the air and when it bursts (see Legendary snowballs).
 
 **Fairness:** in battle modes everyone starts with the basic snowball; launchers found in the arena last for that match only. Your permanent collection is used in Adventure.
 
@@ -218,7 +218,7 @@ Families said the launchers you find were repetitive, turned up too often, and t
   - *Gumdrop Goo Blaster* (uncommon): gumdrops in five flavours; a hit gives sticky boots (slowed 1.6 s). Perk Gooey Combo: hitting sticky boots is a crit.
   - *Ice Puck Skipper* (uncommon): flat pucks that skip low along the snow up to five times. Perk Skip Shot: a hit after two skips is a crit.
   - *Snowflake Boomerang* (rare): loops out to where you aimed (about 16 m) and back, gliding at chest height; catch it and you get the throw back. Perk Return Trip: hits on the way home crit.
-  - *Flurry Fan* (rare): a short whoosh of seven powder puffs (about 7 m) that pushes people back; someone blocking is pushed twice as far.
+  - *Gusty Fan* (rare): a short whoosh of seven powder puffs (about 7 m) that pushes people back; someone blocking is pushed twice as far.
   - *Avalanche Roller* (epic): lands and rolls on, growing up to three times its size and twice its punch, faster downhill, leaving a track in the snow. Jump over it.
   - *Snow Globe Lobber* (epic): lobbed high over walls to land where you aim, then shatters into six little snowballs that hop out in a ring. A direct hit with the globe is a crit.
   - *Aurora Comet* (legendary): flies through the first two people it hits, 25% harder for each.
@@ -249,7 +249,7 @@ Families saw blinking and "stitching" in places. Found with a scan that renders 
 Secrets: 20 golden snowflakes (roofs, towers, caves, island, mid-air above a sled kicker), 5 star shards (light the Great Tree together), 3 runaway reindeer calves, 13 chests.
 
 ## Quests
-Welcome to Snowtopia · Cocoa Run · Runaway Reindeer · Imp Mischief · Light the Great Tree (shared by everyone in the room, ends in fireworks) · Golden Snowflakes · Snow Architect.
+Welcome to Snowball Kingdom · Cocoa Run · Runaway Reindeer · Imp Mischief · Light the Great Tree (shared by everyone in the room, ends in fireworks) · Golden Snowflakes · Snow Architect.
 
 ## Modes
 - **Adventure:** open world, quests, imps, loot, Santa flyovers, friendly fights outside the truce zone.

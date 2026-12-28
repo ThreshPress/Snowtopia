@@ -241,7 +241,7 @@ export class AudioEngine {
       case 'skip': // an ice puck skipping: a quick bright tick
         this.tone(d, 'triangle', 1400 * p, 900 * p, t, 0.001, 0.18, 0.06); this.hiss(d, t, 0.06, 5000, 2, 0.15, 'bandpass');
         break;
-      case 'gust': // the Flurry Fan: a big soft whoosh
+      case 'gust': // the Gusty Fan: a big soft whoosh
         this.hiss(d, t, 0.5, 900, 0.8, 0.55, 'bandpass', 2600); this.hiss(d, t + 0.05, 0.35, 300, 1, 0.3, 'lowpass', 800);
         break;
       case 'whirl': // Blizzard Blaster: a gust that swirls up, with icy tinkles

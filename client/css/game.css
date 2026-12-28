@@ -977,11 +977,10 @@ body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
 /* ---------- v0.38: the loading screen, the title and the logo ----------
    Behind both is the same picture (client/img, taken from the real title scene), so the game seems to wake up. */
 .logo-art{display:block;height:auto;filter:drop-shadow(0 8px 14px rgba(4,8,40,.45))}
-.logo-art.wide{display:none}
 #loading{position:fixed;inset:0;z-index:50;background:#23237f url(../img/title-wide.jpg) center 60%/cover;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
 #loading::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,14,58,.82),rgba(9,14,58,.25) 55%,rgba(9,14,58,0)),linear-gradient(0deg,rgba(9,14,58,.8),rgba(9,14,58,0) 45%)}
 #loading .inner{position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(18px + var(--safe-t)) calc(26px + var(--safe-r)) calc(18px + var(--safe-b)) calc(26px + var(--safe-l))}
-#loading .logo .logo-art{width:min(46vw,600px,calc((100vh - 130px) * 1.62))}
+#loading .logo .logo-art{width:min(50vw,640px,calc((100vh - 130px) * 1.96))}
 #loading .lbox{width:100%}
 #loading .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35);margin:8px 0 0}
 #loading .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb52e,#ffe27a);border-radius:99px;transition:width .2s;box-shadow:0 0 12px rgba(255,205,80,.8)}
@@ -994,7 +993,7 @@ body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
 #title .top .row{display:flex;gap:8px;flex-wrap:nowrap}
 #title .top .ibtn,.t-round{background:rgba(12,19,70,.55);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),0 4px 12px rgba(4,8,40,.3)}
 #title .hero{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(10px,3.2vh,30px);min-height:0}
-#title .logo .logo-art{width:min(46vw,620px,calc((100vh - 156px) * 1.62))}
+#title .logo .logo-art{width:min(48vw,660px,calc((100vh - 156px) * 1.96))}
 #title .logo{animation:logoin .7s cubic-bezier(.2,1.4,.4,1) both}
 #title .menu-btns{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(330px,40vw);animation:menuin .5s .25s ease-out both}
 #title .menu-btns .two{display:flex;gap:8px}
@@ -1016,17 +1015,16 @@ body.touch #hud.wt .prompt{bottom:calc(108px + var(--safe-b))}
 @media (max-aspect-ratio:115/100){
   #loading{background-image:url(../img/title-tall.jpg);background-position:center}
   #loading::before{background:linear-gradient(0deg,rgba(9,14,58,.9),rgba(9,14,58,0) 34%),linear-gradient(180deg,rgba(9,14,58,.55),rgba(9,14,58,0) 30%)}
-  #loading .logo .logo-art{width:min(78vw,520px);margin:5vh auto 0}
+  #loading .logo .logo-art{width:min(86vw,560px);margin:4vh auto 0}
   #title{background:linear-gradient(180deg,rgba(9,14,58,.6),rgba(9,14,58,0) 32%),linear-gradient(0deg,rgba(9,14,58,.72),rgba(9,14,58,0) 30%)}
   #title .top{position:static;justify-content:space-between}
   #title .hero{align-items:center;justify-content:space-between;padding:clamp(6px,1.6vh,22px) 0 26px}
-  .logo-art.wide{display:block}.logo-art.stack{display:none}
-  #title .logo .logo-art{width:min(92vw,720px)}
+  #title .logo .logo-art{width:min(86vw,600px)}
   #title .menu-btns{width:min(360px,100%)}
   #title .foot{left:0;right:0;justify-content:center;gap:10px}
 }
 @media (max-width:400px){#title .top .ibtn{width:42px;height:42px}#title .top .row{gap:6px}#title .profilechip{padding-right:12px}}
-@media (max-height:460px) and (min-aspect-ratio:115/100){#title .hero{padding-bottom:20px;gap:10px}#title .menu-btns{gap:8px}#title .logo .logo-art{width:min(44vw,calc((100vh - 172px) * 1.62))}#title .bigplay{min-height:54px;font-size:26px}#title .glass{min-height:42px;font-size:15.5px}#title .foot{font-size:11.5px}#loading .tip{font-size:13px;margin-top:5px}}
+@media (max-height:460px) and (min-aspect-ratio:115/100){#title .hero{padding-bottom:20px;gap:10px}#title .menu-btns{gap:8px}#title .logo .logo-art{width:min(47vw,calc((100vh - 172px) * 1.96))}#title .bigplay{min-height:54px;font-size:26px}#title .glass{min-height:42px;font-size:15.5px}#title .foot{font-size:11.5px}#loading .tip{font-size:13px;margin-top:5px}}
 /* a snowball at the glass (TitleScene): it splats, slides and melts */
 .lens{position:fixed;left:62%;top:44%;width:min(46vh,46vw);aspect-ratio:1;z-index:1;pointer-events:none!important;transform:translate(-50%,-50%);animation:lensplat 2.6s ease-in both}
 .lens svg{display:block;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(8,16,70,.35))}

@@ -120,7 +120,7 @@ test('Avalanche Roller: lands, rolls on, grows, speeds up downhill and bursts in
   assert.ok(Math.hypot(down.vx, down.vz) > 4.5, 'faster going downhill: ' + Math.hypot(down.vx, down.vz).toFixed(1));
 });
 
-test('Flurry Fan: seven puffs that melt away after a few metres and push people back', () => {
+test('Gusty Fan: seven puffs that melt away after a few metres and push people back', () => {
   const { room, msgs } = mkRoom('teamBattle');
   const fan = expandThrow(1, 1, 'fan', [0, 0, 20]);
   assert.equal(fan.length, 7);

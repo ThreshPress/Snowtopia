@@ -789,7 +789,7 @@ export class Room {
     if (stream) this.streamHit(v, b, blocked, dmg);
     else if (kn) {
       const l = Math.hypot(b.vx, b.vz) || 1;
-      const kk = blocked ? (b.w === 'fan' ? 2 : 0.4) : 1; // braced behind your mittens you barely budge (a Flurry Fan's Big Gust blows you back twice as far)
+      const kk = blocked ? (b.w === 'fan' ? 2 : 0.4) : 1; // braced behind your mittens you barely budge (a Gusty Fan's Big Gust blows you back twice as far)
       this.knock(v, (b.vx / l) * kn * kk, (b.knock ? 4 : 2.5) * kk, (b.vz / l) * kn * kk);
     }
     if (v.bot && by && !by.bot && v.warmth > 0) this.botSay(v, 'ouch', stream ? 0.015 : 0.12);
@@ -1436,8 +1436,8 @@ export class Room {
         if (Q && !st.done && Q.giver === npc.id) return say(Q.steps[st.step]?.nag || [Q.steps[st.step]?.text ? 'Still working on it? ' + Q.steps[st.step].text + '.' : 'Good luck out there!']);
       }
     }
-    // Flurry is Thunderpaw's grandcub
-    if (npc.id === 'thunderpaw' && p.char === 'flurry' && this.rand() < 0.6) return say(['Flurry! My grandcub! Come here, you little fluffball. Hrrrm. Making friends down in the village? Good. Good.']);
+    // Tumble is Thunderpaw's grandcub
+    if (npc.id === 'thunderpaw' && p.char === 'flurry' && this.rand() < 0.6) return say(['Tumble! My grandcub! Come here, you little fluffball. Hrrrm. Making friends down in the village? Good. Good.']);
     // Sprinkles is Pip's big sister
     if (npc.id === 'pip' && p.char === 'sprinkles' && this.rand() < 0.6) return say([p.collected.has(FLY_KEY) ? 'SIS! Race you to the lighthouse? In the AIR?' : 'Sis! SIS! Watch this! Were you watching? You weren\'t watching.']);
     const after = NPC_AFTER[npc.id], chatter = after && p.collected.has(after[0]) && this.rand() < 0.6 ? after[1] : NPC_CHATTER[npc.id] || ['Happy snow day!'];

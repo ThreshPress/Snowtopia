@@ -1,4 +1,4 @@
-// The Family Pack (v0.46): the one thing Snowtopia sells. One payment, no subscription, looks only, and exactly what's in it
+// The Family Pack (v0.46): the one thing Snowball Kingdom sells. One payment, no subscription, looks only, and exactly what's in it
 // is on show beforehand. The whole game stays free. The rules it keeps:
 //   - nothing in it changes how you play (the same rule as every other hat);
 //   - children aren't sold to: it's only ever shown in the grown-ups' corner, behind a question for a grown-up

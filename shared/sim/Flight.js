@@ -1,4 +1,4 @@
-// Starlight Night (v0.32): the Room's side of the flight over Snowtopia (shared/world/skyride.js). Once all eight
+// Starlight Night (v0.32): the Room's side of the flight over Snowball Kingdom (shared/world/skyride.js). Once all eight
 // reindeer are home, Pip has another go at flying, with you on his back; after that he'll take you up any time.
 // You fly your own; the Room follows where you are along the ride, keeps you to a believable speed, counts the
 // starlight you pass through and pops the Frost Imps' balloons you throw at. While you're up, p.race is set (with

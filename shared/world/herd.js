@@ -1,5 +1,5 @@
 // Santa's eight reindeer (v0.32, chapter 4 of The Melted Invitation). Jack Frost's blizzard blew them all over
-// Snowtopia, and each one has turned up somewhere that suits them. This file says who they are, where they are, what
+// Snowball Kingdom, and each one has turned up somewhere that suits them. This file says who they are, where they are, what
 // each one's game is played on (the Room runs the games: shared/sim/Herd.js) and where the Stables stand.
 // Names from the 1823 poem; how they look is in client/js/assets/procedural/deer.js.
 const TAU = Math.PI * 2;

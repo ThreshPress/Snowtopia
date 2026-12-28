@@ -7,7 +7,7 @@ Pick one:
 - **With Claude:** connect GitHub to Claude (claude.ai → Settings → Connectors), create an empty repository on github.com (say `snowtopia`, no README), and ask Claude to push the project there.
 - **From a computer with git:** unzip the project, then in its folder:
   ```bash
-  git init && git add . && git commit -m "Snowtopia"
+  git init && git add . && git commit -m "Snowball Kingdom"
   git branch -M main
   git remote add origin https://github.com/YOUR-NAME/snowtopia.git
   git push -u origin main

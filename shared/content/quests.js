@@ -12,14 +12,14 @@
 // chapter ends with a scrap of that invitation.
 export const QUESTS = {
   welcome: {
-    id: 'welcome', name: 'Welcome to Snowtopia!', giver: 'mayor',
+    id: 'welcome', name: 'Welcome to the Kingdom!', giver: 'mayor',
     intro: ["Well hello there, new neighbour! I'm Mayor Marzipan.", "Every good villager can throw a snowball. Show those practice snowmen what you've got!"],
     steps: [
       { type: 'hitTarget', count: 3, text: 'Hit the practice snowmen' },
       { type: 'openPresent', count: 1, text: 'Open a wrapped present out in the snow' },
       { type: 'talk', npc: 'mayor', text: 'Return to Mayor Marzipan' },
     ],
-    outro: ['Splendid! You are officially a Snowtopian. Take this hat, it suits you!'],
+    outro: ['Splendid! You are officially part of Snowball Kingdom. Take this hat, it suits you!'],
     reward: { xp: 150, coins: 40, cosmetic: 'hat_pompom' },
   },
   cocoa: {
@@ -91,12 +91,12 @@ export const QUESTS = {
       { type: 'collect', kind: 'shard', count: 5, shared: true, text: 'Find the star shards (shared with everyone here)' },
       { type: 'lightTree', text: 'Light the Great Tree in the village plaza' },
     ],
-    outro: ['Look at it SHINE! Snowtopia thanks you!'],
+    outro: ['Look at it SHINE! The whole Kingdom thanks you!'],
     reward: { xp: 400, coins: 100, cosmetic: 'hat_star' },
   },
   flakes: {
     id: 'flakes', name: 'Golden Snowflakes', giver: 'crumbs',
-    intro: ['Psst. Twenty golden snowflakes are hidden around Snowtopia. On rooftops, in caves, up towers...', 'Find ten and I will bake you something VERY special. Well, a launcher. A golden one.'],
+    intro: ['Psst. Twenty golden snowflakes are hidden around the Kingdom. On rooftops, in caves, up towers...', 'Find ten and I will bake you something VERY special. Well, a launcher. A golden one.'],
     steps: [
       { type: 'collect', kind: 'snowflake', count: 10, text: 'Collect golden snowflakes' },
       { type: 'talk', npc: 'crumbs', text: 'Visit Crumbs in the Gingerbread Hamlet' },
@@ -106,7 +106,7 @@ export const QUESTS = {
   },
   builder: {
     id: 'builder', name: 'Snow Architect', giver: 'tinker', requires: 'welcome',
-    intro: ['Santa\'s sleigh went over a bump on the way in, and ten golden presents fell out the back!', 'And where did they land? On top of the ten tallest, silliest things in Snowtopia. Far too high to jump.', 'But snow is just steps that haven\'t been built yet! Walk up to a stack and build yourself a way up.'],
+    intro: ['Santa\'s sleigh went over a bump on the way in, and ten golden presents fell out the back!', 'And where did they land? On top of the ten tallest, silliest things in the Kingdom. Far too high to jump.', 'But snow is just steps that haven\'t been built yet! Walk up to a stack and build yourself a way up.'],
     steps: [
       { type: 'sky', count: 1, text: 'Build your way up to a sky-high present', nag: ['See the gold light by the Belfry? Stand at the bottom, and build!'] },
       { type: 'build', piece: 'snowman', count: 1, text: 'Build a snowman to celebrate' },
@@ -184,7 +184,7 @@ export const QUESTS = {
     id: 'herd', name: 'Round Up the Reindeer', giver: 'pip', requires: 'icebound',
     intro: [
       'Watch this! ...OOF. Did you see? I was in the air for AGES. I\'m Pip! Fastest reindeer in the whole North! On the ground.',
-      'Jack Frost\'s blizzard blew Santa\'s reindeer all over Snowtopia. All EIGHT of them! No reindeer, no sleigh. No sleigh, no Christmas Eve!',
+      'Jack Frost\'s blizzard blew Santa\'s reindeer all over the Kingdom. All EIGHT of them! No reindeer, no sleigh. No sleigh, no Christmas Eve!',
       'I\'d fly up and look for them, only... I can\'t. Yet. So we\'ll RUN! Every one of them\'s hiding somewhere they like. Come on, I\'m right behind you. In front of you. WATCH THIS!',
     ],
     steps: [
@@ -355,7 +355,7 @@ export const NPC_CHATTER = {
   // the lighthouse (v0.31)
   grumbleton: ['Keep it DOWN out there!', 'Zzz... wha? I wasn\'t asleep. I was LISTENING. With my eyes shut.', 'Every loose snowball I find goes in the barrel. It says CONFISCATED on it. Can\'t you read?', 'Tiny scarves? What tiny scarves? I know nothing about any tiny scarves.', 'Ah... ah... HWOOOONK! Excuse me. That\'s just my sneeze.'],
   torpedo: ['Name\'s Torpedo. Fastest belly on the fjord. Fancy a race?'],
-  thunderpaw: ['Hrrrm. Warm spring, warm toes, warm heart.', 'Bjorn says he won the arm-wrestle last night. Hrrm. I let him.', 'Sorry about the stomping. Cold toes make a yeti very cranky.', 'My grandcub Flurry came down to the village to make friends. Have you met?'],
+  thunderpaw: ['Hrrrm. Warm spring, warm toes, warm heart.', 'Bjorn says he won the arm-wrestle last night. Hrrm. I let him.', 'Sorry about the stomping. Cold toes make a yeti very cranky.', 'My grandcub Tumble came down to the village to make friends. Have you met?'],
 };
 
 // Short preset lines bots say in battles (shown as speech bubbles). Friendly teasing only.

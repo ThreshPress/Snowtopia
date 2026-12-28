@@ -401,7 +401,7 @@ export function buildPet(id) {
       for (const s of [-1, 1]) g.sphere(s * 0.06, 0.02, 0.05, 0.04, C.orange, { detail: 0, sy: 0.4 });
       break;
     case 'miniyeti': {
-      // a tiny version of Flurry: a round plush with a soft blue face, big friendly eyes and round ears
+      // a tiny version of Tumble: a round plush with a soft blue face, big friendly eyes and round ears
       const face = '#b6c6ff';
       blob(g, { c: [0, 0.24, 0], r: [0.24, 0.235, 0.22], seg: 24, rings: 16, col: '#f3f6ff', e: SURF.FUR, cut: 0.02 });
       const fo = { c: [0, 0.27, 0.1], r: [0.175, 0.15, 0.13] };

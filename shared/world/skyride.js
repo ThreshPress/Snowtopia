@@ -1,6 +1,6 @@
 // Starlight Night (v0.32): Pip's first flight. It starts as a run: out of the paddock, up the path, twice off a
 // springboard (oof), through the shower of starlight under the Great Tree, and off the third one, up and away. Then
-// all of Snowtopia from the air: over the lake, up the mountain, through the forest, over the Hamlet and the Keep,
+// all of Snowball Kingdom from the air: over the lake, up the mountain, through the forest, over the Hamlet and the Keep,
 // out past the lighthouse, up into the northern lights and home again.
 // Like the Fjord Run (fjord.js), a flyer is `s` metres along a line in the sky, `u` metres to the right of it and
 // `h` metres above it, so it's smooth at any frame rate, nobody can get lost, and the Room can check it.

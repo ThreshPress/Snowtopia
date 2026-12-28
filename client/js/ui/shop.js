@@ -16,7 +16,7 @@ const seen = (k) => { post('seen', { k }).catch(() => {}); }; // (adds one to a 
 export const gateSum = (r = Math.random) => { const a = 6 + Math.floor(r() * 4), b = 3 + Math.floor(r() * 7); return { ask: `${NUM[a]} times ${NUM[b]}`, is: a * b }; };
 
 // (an address, or a page with a form)
-const mailTo = (c) => (/^https:\/\//.test(c) ? c : 'mailto:' + c.replace(/[^\w.@+-]/g, '') + '?subject=' + encodeURIComponent('Snowtopia') + '&body=' + encodeURIComponent('\n\n\n(Snowtopia v' + VERSION + ', ' + device() + ')'));
+const mailTo = (c) => (/^https:\/\//.test(c) ? c : 'mailto:' + c.replace(/[^\w.@+-]/g, '') + '?subject=' + encodeURIComponent('Snowball Kingdom') + '&body=' + encodeURIComponent('\n\n\n(Snowball Kingdom v' + VERSION + ', ' + device() + ')'));
 
 export const ShopUI = {
   grownUps() {
@@ -37,17 +37,17 @@ export const ShopUI = {
       ${draft ? '<p class="gdraft">Preview: only somebody with this link sees this, and nothing\'s on sale.</p>' : S && S.test ? '<p class="gdraft">Test payments are on: no real money moves.</p>' : ''}
       ${S || mine ? `<div class="gcols"><div class="gpic"><img src="img/pack.jpg" alt="Jingle in a gingerbread house hat, with a gingerbread puppy and a snowy owlet" width="960" height="720"></div>
       <div class="gtxt">${mine ? `<h3>You have the Family Pack. Thank you!</h3><p>This is your family's code. It works on every device you play on.</p><p class="gcode">${esc(mine)}</p><div class="row"><button class="btn gold small" id="on">Try it all on</button><button class="btn ghost small" id="copy">Copy the code</button></div>`
-        : `<h3>The Family Pack${S.price && !S.hide ? ` <span>${esc(S.price)}</span>` : ''}</h3><p>All of Snowtopia is free, with no ads. If your family loves it, this helps pay for more of it, and comes with ${packList().length} extra things to wear and look after.</p>
+        : `<h3>The Family Pack${S.price && !S.hide ? ` <span>${esc(S.price)}</span>` : ''}</h3><p>All of Snowball Kingdom is free, with no ads. If your family loves it, this helps pay for more of it, and comes with ${packList().length} extra things to wear and look after.</p>
         <ul><li>One payment. No subscription, nothing to cancel.</li><li>One code for every device in your family.</li><li>Looks only: nobody gets stronger, and nobody without it misses any of the game.</li></ul>
         <div class="row">${buy}<button class="btn ghost" id="have">I have a code</button></div>${draft ? '<button class="btn blue small" id="try">Try it all on (just for this visit)</button>' : ''}`}</div></div>
       <details class="glist"><summary>Everything that's in it</summary><ul>${packList().map(([k, n]) => `<li><b>${esc(n)}</b><small>${esc(k)}</small></li>`).join('')}</ul></details>
-      <p class="gsmall">Snowtopia never asks your child to buy anything. This page is the only place it comes up. ${S ? `<a href="${at('/terms')}${draft ? '?preview' : ''}" target="_blank" rel="noopener">Terms and refunds</a>` : ''}</p>` : '<p>Snowtopia is free, with no ads and nothing to buy. Nobody can join your family\'s world without its picture code, and players can\'t type messages to each other.</p>'}
+      <p class="gsmall">Snowball Kingdom never asks your child to buy anything. This page is the only place it comes up. ${S ? `<a href="${at('/terms')}${draft ? '?preview' : ''}" target="_blank" rel="noopener">Terms and refunds</a>` : ''}</p>` : '<p>Snowball Kingdom is free, with no ads and nothing to buy. Nobody can join your family\'s world without its picture code, and players can\'t type messages to each other.</p>'}
       <div class="gabout">${C ? `<div><p><b>Something not working, or an idea?</b> Write to us. It opens your email with the version and the kind of device filled in, and you can take those out.</p><a class="btn ghost small" id="write" href="${esc(mailTo(C))}"${/@/.test(C) ? '' : ' target="_blank" rel="noopener"'}>Write to us</a></div>` : ''}
       <label class="toggle"><span>Send anonymous counts and problem notes. They\'re plain totals ("12 people pressed Play today") and never say who. <a href="${at('/privacy')}" target="_blank" rel="noopener">What we know, and what we don\'t</a></span><input type="checkbox" id="cnt" ${app.settings.get('counts') !== false ? 'checked' : ''}></label></div>`);
     m.dataset.k = 'corner'; m.classList.add('gu', 'wide'); if (!S && !mine) m.classList.add('noshop'); m.querySelector('#cnt').onchange = (e) => app.settings.set('counts', e.target.checked); const on = (q, f) => { const e = m.querySelector(q); if (e) e.onclick = f; }; if (S && !draft && !mine) seen('looked');
     on('[data-x]', () => this.closeModal()); on('#have', () => this.codeSheet()); on('#on', () => this.wearPack());
     on('#copy', async () => { try { await navigator.clipboard.writeText(mine); this.toast('Copied!', 'good'); } catch (e) { this.toast('Your code: ' + mine, 'tip'); } });
-    on('#buy', () => { if (draft) { this.toast('This is a preview. Nothing\'s on sale yet!', 'tip'); return; } seen('buy'); setTimeout(() => { if (m.isConnected) this.codeSheet('', 'The payment page has opened in another tab. When you\'ve paid, it shows your family\'s code: type it in here, or tap "Open Snowtopia with it" there.'); }, 400); });
+    on('#buy', () => { if (draft) { this.toast('This is a preview. Nothing\'s on sale yet!', 'tip'); return; } seen('buy'); setTimeout(() => { if (m.isConnected) this.codeSheet('', 'The payment page has opened in another tab. When you\'ve paid, it shows your family\'s code: type it in here, or tap "Open Snowball Kingdom with it" there.'); }, 400); });
     on('#try', () => { app.tryPack(); this.wearPack(); });
   },
 
@@ -60,7 +60,7 @@ export const ShopUI = {
     const go = async () => {
       const c = tidyCode(i.value); if (!c) { say2('A code is SNOW and then sixteen letters and numbers. Is there one missing?'); return; }
       b.disabled = true; say2('Checking...'); let r = null; try { r = await post('redeem', { code: c }); } catch (e) { r = null; } b.disabled = false; if (!m.isConnected) return;
-      if (!r) say2('We can\'t reach Snowtopia just now. Your code is fine to use later.'); else if (r.slow) say2('That\'s a lot of tries. Please wait ten minutes and try again.'); else if (!r.ok) say2('That one doesn\'t match. Could an 8 be a B, or a 5 be an S?'); else { this.app.profile.data.pass = r.code; this.app.profile.save(); this.packWelcome(); }
+      if (!r) say2('We can\'t reach Snowball Kingdom just now. Your code is fine to use later.'); else if (r.slow) say2('That\'s a lot of tries. Please wait ten minutes and try again.'); else if (!r.ok) say2('That one doesn\'t match. Could an 8 be a B, or a 5 be an S?'); else { this.app.profile.data.pass = r.code; this.app.profile.save(); this.packWelcome(); }
     };
     m.querySelector('form').onsubmit = (e) => { e.preventDefault(); go(); }; if (text) go(); else if (!this.isTouch) i.focus();
   },

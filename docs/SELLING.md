@@ -1,6 +1,6 @@
 # Selling the Family Pack
 
-Snowtopia sells one thing: **the Family Pack**, 14 extra looks (2 pets, 4 hats, scarves, snowball trails, a freeze burst, board designs, a title). One payment, one code, every device in the family. The game stays free and complete without it.
+Snowball Kingdom sells one thing: **the Family Pack**, 14 extra looks (2 pets, 4 hats, scarves, snowball trails, a freeze burst, board designs, a title). One payment, one code, every device in the family. The game stays free and complete without it.
 
 **It's off until you switch it on.** With nothing set up, the game never mentions it.
 
@@ -18,7 +18,7 @@ Snowtopia sells one thing: **the Family Pack**, 14 extra looks (2 pets, 4 hats, 
 Read the privacy and terms pages before you open. They describe what the game really does, but they're a starting draft, not legal advice. Selling to families may bring tax and children's-privacy rules with it (in the US, sales tax and COPPA), so it's worth an hour with somebody who knows them.
 
 ## Set it up with Stripe
-1. Make a Stripe account and a product called *Snowtopia Family Pack*, with a one-off price.
+1. Make a Stripe account and a product called *Snowball Kingdom Family Pack*, with a one-off price.
 2. Make a **Payment Link** for it. In its *After payment* settings, choose to **redirect customers to your website** instead of showing Stripe's confirmation page, with this address (keep the curly brackets as they are):
    `https://snowtopia.onrender.com/thanks?session_id={CHECKOUT_SESSION_ID}`
 3. Make a **restricted API key** that can only *read* **Checkout Sessions**. Nothing else.

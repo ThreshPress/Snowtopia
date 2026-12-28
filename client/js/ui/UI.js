@@ -119,7 +119,7 @@ export class UI {
         <div class="row"><claude-people></claude-people><claude-share></claude-share><button class="ibtn fs-btn" id="b-fs"></button><button class="ibtn" id="snd" aria-label="Sound on or off">${icon('sound')}</button><button class="ibtn" id="b-settings" aria-label="Settings">${icon('gear')}</button></div>
       </div>
       <div class="hero">
-        <div class="logo" role="img" aria-label="Snowtopia">${LOGO_SVG}</div>
+        <div class="logo" role="img" aria-label="Snowball Kingdom">${LOGO_SVG}</div>
         <div class="menu-btns">
           ${inv ? `<div class="invite-card"><span>You're invited to play with family!</span>${picsHtml(inv)}</div>` : ''}
           <button class="bigplay" id="b-play">${icon('play')}<span>${inv ? 'Join them' : 'Play'}</span></button>
@@ -398,7 +398,7 @@ export class UI {
     const M = game.mode;
     if (M.teams) this.banner(M.name, 'You are on ' + TEAMS[game.me.team].name + '! ' + (M.objective === 'present' ? 'Grab their present, bring it home.' : M.objective === 'freezeAll' ? 'Freeze the whole other team.' : `First team to freeze the other ${M.scoreLimit} times wins. Thaw your friends!`));
     else if (game.connInfo.back) this.banner('Back in the snow', 'Step on a circle for another battle');
-    else this.banner('Welcome to Snowtopia', game.connInfo.joined ? 'You joined your family\'s world' : 'Explore, find treasure, and say hi to the villagers');
+    else this.banner('Welcome to Snowball Kingdom', game.connInfo.joined ? 'You joined your family\'s world' : 'Explore, find treasure, and say hi to the villagers');
     const tips = this.app.profile.data.tips;
     // first time in Adventure: Snowball School (hands-on); first time in a battle: the gesture cheat sheet
     if (!M.teams && !tips.school) { tips.gestures = 1; tips.controls = 1; this.app.profile.save(); setTimeout(() => this.startSchool(game), 1800); }
@@ -1236,9 +1236,9 @@ export class UI {
     };
   }
   iosInstall() {
-    const m = this.modal(`<h2 style="margin-bottom:6px">Put Snowtopia on your home screen</h2>
+    const m = this.modal(`<h2 style="margin-bottom:6px">Put Snowball Kingdom on your home screen</h2>
       <p class="muted" style="margin:0 0 12px">It opens full screen, like any other app, and starts up faster.</p>
-      <ol class="steps"><li>Tap the <b>Share</b> button ${icon('share')} (at the bottom of Safari, or by the address bar)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>, then open Snowtopia from your home screen</li></ol>
+      <ol class="steps"><li>Tap the <b>Share</b> button ${icon('share')} (at the bottom of Safari, or by the address bar)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>, then open Snowball Kingdom from your home screen</li></ol>
       <button class="btn blue" id="ok" style="width:100%;margin-top:14px">Got it</button>`);
     m.querySelector('#ok').onclick = () => this.closeModal();
   }
@@ -1313,8 +1313,8 @@ export class UI {
     const tc = m.querySelector('#tocastle'); if (tc) tc.onclick = () => { game.send({ t: 'goto', to: 'castle' }); this.closeModal(); };
     const sh = m.querySelector('#share');
     if (sh) sh.onclick = () => {
-      const url = location.origin + location.pathname + '?join=' + fam, text = 'Come and play Snowtopia with us! Our family code is ' + codeWords(fam) + '.';
-      if (navigator.share) navigator.share({ title: 'Snowtopia', text, url }).catch(() => {});
+      const url = location.origin + location.pathname + '?join=' + fam, text = 'Come and play Snowball Kingdom with us! Our family code is ' + codeWords(fam) + '.';
+      if (navigator.share) navigator.share({ title: 'Snowball Kingdom', text, url }).catch(() => {});
       else { try { navigator.clipboard.writeText(text + ' ' + url).then(() => this.toast('Invite link copied: paste it in a message to family', 'good'), () => this.toast(url)); } catch (e) { this.toast(url); } }
     };
   }
@@ -1374,7 +1374,7 @@ export class UI {
     this.modal(`<h2>How to play</h2>
       <p><b>Throw snowballs:</b> ${this.isTouch ? 'tap the right side of the screen to throw. Hold it to pack a snowball tighter, then let go.' : 'click to throw. Hold to pack a snowball tighter, let go to throw.'} Snowballs fly in an arc toward your crosshair.</p>
       <p><b>Warmth:</b> every hit chills you. At zero you freeze into an ice block (in a funny pose). Friends can thaw you by standing next to you: a warm ring on the snow fills up, and everyone who helps earns XP (more when you rescue someone together). Or ${this.isTouch ? 'tap fast' : 'press keys fast'} to wiggle free sooner. Campfires and hot cocoa warm you up.</p>
-      <p><b>Launchers:</b> each one plays differently. Candy canes boing along the ground before they burst, the Blizzard Blaster throws a wild flurry, and Santa's secret launcher sprinkles magic that warms your friends. A fully packed snowball flies like a comet and hits with a shove.</p>
+      <p><b>Launchers:</b> each one plays differently. Candy canes boing along the ground before they burst, the Blizzard Blaster throws a wild storm, and Santa's secret launcher sprinkles magic that warms your friends. A fully packed snowball flies like a comet and hits with a shove.</p>
       <p><b>Dodge:</b> ${this.isTouch ? 'swipe down' : 'press Ctrl'} to slide: snowballs that arrive just as you start sliding miss you. Time it right for a <b>Perfect Dodge</b>: everything slows down, you warm up a little and your next throw is a <b>counter</b> critical hit. Jump during a slide for a long jump.</p>
       <p><b>Block:</b> ${this.isTouch ? 'swipe down on the action pad and keep holding' : 'hold F (controller: left trigger)'}. Snowballs from in front only chill you a little. Raise the block just as one arrives for a <b>Perfect Block</b>: no chill and a counter-crit.</p>
       <p><b>Stamina:</b> the thin bar under your warmth. Dodging (slide or roll) and blocking hits use it, and it fills back up by itself in a few seconds. Out of stamina you still slide and roll, you just don't dodge, and a block can break.</p>
@@ -1533,7 +1533,7 @@ export class UI {
     const m = this.modal(`<h2>Move my progress</h2><p>This ${url ? 'link' : 'code'} holds everything ${esc(this.app.profile.data.name)} has earned, and your family's world. ${url ? 'Send it to yourself and open it on the other device.' : 'Copy it, then paste it into Settings on the other device.'}</p><textarea class="savebox" id="sv" readonly rows="3"></textarea><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn small" id="cp">${icon('copy')}Copy</button>${navigator.share && url ? `<button class="btn small" id="sh">${icon('share')}Send</button>` : ''}<button class="btn ghost small" id="cl">Close</button></div><small class="muted" style="display:block;margin-top:10px">It's a snapshot: make a new one whenever you want to move again. Anyone who opens it gets a copy of your progress and your family code, so only send it to family.</small>`);
     const t = m.querySelector('#sv'); t.value = link;
     m.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(link); this.toast('Copied!', 'good'); } catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); this.toast('Copied!', 'good'); } catch (e2) { this.toast('Hold the text to copy it'); } } };
-    const sh = m.querySelector('#sh'); if (sh) sh.onclick = () => navigator.share({ title: 'My Snowtopia progress', url: link }).catch(() => {});
+    const sh = m.querySelector('#sh'); if (sh) sh.onclick = () => navigator.share({ title: 'My Snowball Kingdom progress', url: link }).catch(() => {});
     m.querySelector('#cl').onclick = () => this.closeModal();
   }
   async loadSheet(text) {
@@ -1542,7 +1542,7 @@ export class UI {
       m.querySelector('#go').onclick = () => this.loadSheet(m.querySelector('#sv').value); m.querySelector('#cl').onclick = () => this.closeModal(); return;
     }
     const s = await readSave(text, this.app.profile), now = this.app.profile.data;
-    if (!s) { this.closeModal(); this.toast('That doesn\'t look like a Snowtopia save. Copy the whole thing and try again.', 'bad'); return; }
+    if (!s) { this.closeModal(); this.toast('That doesn\'t look like a Snowball Kingdom save. Copy the whole thing and try again.', 'bad'); return; }
     const line = (d, w) => `<div class="savecmp"><small>${w}</small><b>${esc(d.name)}</b><span>Level ${levelForXp(d.xp | 0).level} · ${d.coins | 0} coins · ${Object.values(d.quests || {}).filter((q) => q && q.done).length} quests done</span></div>`;
     const m = this.modal(`<h2>Bring in this progress?</h2>${line(s.p, 'From the other device')}${line(now, 'On this device now (this will be replaced)')}<div class="row" style="gap:10px;margin-top:12px"><button class="btn small" id="yes">Bring it in</button><button class="btn ghost small" id="cl">Keep what's here</button></div>`);
     m.querySelector('#yes').onclick = () => { applySave(s, this.app); this.closeModal(); this.showTitle(); this.toast('Welcome back, ' + s.p.name + '!', 'good'); this.app.audio.play('fanfare'); };

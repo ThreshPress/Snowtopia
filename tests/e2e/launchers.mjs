@@ -83,7 +83,7 @@ ok('Snowflake Boomerang: a spinning snowflake out at the turn, gliding above the
 r = await p.evaluate(() => { const A = window.__snowtopia, g = A.game, room = g.transport.room, me = room.players.get(g.me.id); me.ammo.boomerang = 1; A.stepFrames(60, 1 / 30); return { ammo: me.ammo.boomerang, flying: [...g.snowballs.balls.values()].some((q) => q.w === 'boomerang') }; });
 ok('...and it comes home and is caught: the throw comes back', r.ammo === 2 && !r.flying, JSON.stringify(r));
 r = await throwIt('fan', 5); await shot('fan');
-ok('Flurry Fan: seven puffs of powder (no snowball mesh)', r.n === 7 && r.styles.length === 1 && r.styles[0] === 'puff', JSON.stringify(r));
+ok('Gusty Fan: seven puffs of powder (no snowball mesh)', r.n === 7 && r.styles.length === 1 && r.styles[0] === 'puff', JSON.stringify(r));
 r = await throwIt('roller', 40); await shot('roller');
 ok('Avalanche Roller: lands and rolls on, growing', r.n === 1 && r.rolling && r.grown > 1.4 && r.dz > 16, JSON.stringify(r));
 r = await throwIt('globe', 16); await shot('globe');

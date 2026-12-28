@@ -109,7 +109,7 @@ export const ACHIEVEMENTS = [
   { id: 'ski_combo', name: 'Showing Off', desc: 'Land one combo worth 5,000 points on the slopes', stat: 'skicombo', best: true, goal: 5000, icon: 'star', reward: { cos: 'title_trick', xp: 300 } },
   // the Big Delivery (v0.40)
   { id: 'gifts_50', name: 'Right Down the Chimney', desc: 'Deliver 50 presents on Santa\'s round', stat: 'gifts', goal: 50, icon: 'gift', reward: { cos: 'title_santa', xp: 200 } },
-  { id: 'gifts_250', name: 'Every House in Snowtopia', desc: 'Deliver 250 presents on Santa\'s round', stat: 'gifts', goal: 250, icon: 'sleigh', reward: { cos: 'scarf_sleigh', xp: 400 } },
+  { id: 'gifts_250', name: 'Every House in the Kingdom', desc: 'Deliver 250 presents on Santa\'s round', stat: 'gifts', goal: 250, icon: 'sleigh', reward: { cos: 'scarf_sleigh', xp: 400 } },
   { id: 'round_3', name: 'Three Star Night', desc: 'Finish Santa\'s round with three stars, on three goes', stat: 'gift3', goal: 3, icon: 'star', reward: { cos: 'trail_sleigh', xp: 300 } },
 ];
 export const ACH = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));

@@ -37,7 +37,7 @@ test.after(() => srv && srv.kill());
 test('static files and status endpoint', async () => {
   const r = await fetch(`http://localhost:${PORT}/`);
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /Snowtopia/);
+  assert.match(await r.text(), /Snowball Kingdom/);
   const js = await fetch(`http://localhost:${PORT}/shared/sim/Room.js`);
   assert.equal(js.status, 200);
   assert.equal((await fetch(`http://localhost:${PORT}/%2e%2e/server/index.js`)).status, 404);

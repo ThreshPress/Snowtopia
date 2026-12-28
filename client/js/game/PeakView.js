@@ -101,7 +101,7 @@ export class PeakView {
     if (m.k === 'camp' && m.c !== 'top') { const c = CAMPS.find((q) => q.id === m.c); if (!c) return; g.ui.banner(c.name, c.say); g.audio.play('discover', { vol: 0.7 }); if (g.me) g.effects.starBurst(c.x, campY(c) + 2.2, c.z, [[1, 0.6, 0.25], [1, 0.95, 0.85], [0.6, 0.45, 0.8]], 18, 6, 0.15, 0.9); }
     if (m.k === 'bell') {
       this.buildTop(); this.bellT = 0; const p = g.players.get(m.id), mine = p && p.isMe, y = HUMBUG.top; g.audio.play('bigbell', mine ? { vol: 1, pitch: 0.75 } : { vol: 0.55, pitch: 0.75 }); setTimeout(() => g.alive !== false && g.audio.play('bigbell', { vol: mine ? 0.8 : 0.4, pitch: 0.75 }), 1100);
-      if (mine) { if (m.first) { g.effects.fireworks && g.effects.fireworks(SUMMIT.x + 8, y + 5, SUMMIT.z - 6); g.audio.play('victory', { vol: 0.7 }); g.ui.banner('The top of Mount Humbug!', 'They heard that all over Snowtopia'); } else g.effects.puff(SUMMIT.bell[0], y + 2, SUMMIT.bell[1], 0.6, 12); }
+      if (mine) { if (m.first) { g.effects.fireworks && g.effects.fireworks(SUMMIT.x + 8, y + 5, SUMMIT.z - 6); g.audio.play('victory', { vol: 0.7 }); g.ui.banner('The top of Mount Humbug!', 'They heard that all over the Kingdom'); } else g.effects.puff(SUMMIT.bell[0], y + 2, SUMMIT.bell[1], 0.6, 12); }
       else if (p && m.first) g.ui.toast((p.info.name || 'Somebody') + ' just rang the bell on top of Mount Humbug!', 'quest');
     }
     if (m.k === 'wing') setTimeout(() => { if (g.alive === false) return; g.ui.toast(g.ui.isTouch ? 'You\'ve got the Humbug Wing! Jump off, swipe up to flip, then swipe up once more to open it' : 'You\'ve got the Humbug Wing! Jump off, press Space to flip, then Space once more to open it', 'quest'); }, 3600);

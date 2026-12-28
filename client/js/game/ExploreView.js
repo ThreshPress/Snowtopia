@@ -148,13 +148,13 @@ export class ExploreView {
           const T = this.L.nightTrails[m.d];
           ui.toast('Night falls. A trail of moonlight wisps leads to ' + T.name + '...', 'quest');
           g.audio.play('chime', { pitch: 0.8 });
-        } else { this.setTrail(-1); this.litTillDawn = false; ui.toast('The sun comes up over Snowtopia', 'tip'); }
+        } else { this.setTrail(-1); this.litTillDawn = false; ui.toast('The sun comes up over the Kingdom', 'tip'); }
         break;
       case 'santaSoon':
         ui.toast('Sleigh bells in the distance... Santa is on his way!', 'quest');
         g.audio.play('sleigh', { vol: 0.35 });
         break;
-      case 'refill': if (m.n > 0) { ui.toast('Santa wrapped up every present in Snowtopia again!', 'good'); g.audio.play('jingle'); } break;
+      case 'refill': if (m.n > 0) { ui.toast('Santa wrapped up every present in the Kingdom again!', 'good'); g.audio.play('jingle'); } break;
       case 'bellFound': {
         const p = g.players.get(m.by);
         ui.feed((p ? (p.isMe ? 'You' : p.info.name) : 'Someone') + " found Santa's golden sleigh bell!", p && p.isMe ? 'good' : '');

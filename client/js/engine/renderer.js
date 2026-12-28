@@ -1,4 +1,4 @@
-// Snowtopia's small WebGL2 renderer: stylised lit shading with vertex colours, PCF shadows,
+// Snowball Kingdom's small WebGL2 renderer: stylised lit shading with vertex colours, PCF shadows,
 // exponential fog, a procedural sky (sun, moon, stars, aurora), particles and instancing.
 import { m4 } from './math3d.js';
 import { sphereVisible } from './scene.js';

@@ -1,4 +1,4 @@
-// Starlight Night on your screen (v0.32): the flight over Snowtopia on Pip's back (shared/world/skyride.js works out
+// Starlight Night on your screen (v0.32): the flight over Snowball Kingdom on Pip's back (shared/world/skyride.js works out
 // the flying, the same sums the Room checks). Left thumb steers, up and down as well as side to side; tap to throw a
 // snowball at the nearest balloon ahead; swipe up for a twirl. One by one Santa's eight join in round you. The sky is
 // always the clearest night of the year while you're up, whatever time it is for everyone else.

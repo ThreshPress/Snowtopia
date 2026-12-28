@@ -1,4 +1,4 @@
-// The Whoosh (v0.37): the penguins' underground. A hole in the ice in six places, and under Snowtopia a tangle of
+// The Whoosh (v0.37): the penguins' underground. A hole in the ice in six places, and under Snowball Kingdom a tangle of
 // ice slides joining them all up: loops, corkscrews, spirals, jumps and forks. Hop in at any hole, lean left or right
 // where the slide splits, and the steam at the bottom blows you out of another one.
 //
@@ -34,7 +34,7 @@ export const WHOOSH_Y = 1450;                         // (everything down here i
 const STEP = 1, Y = 1720;
 
 // ---------------------------------------------------------------- the six holes
-// where they are up in Snowtopia: x, z, and which way you pop out. line: the colour of their signs. under: where the
+// where they are up in Snowball Kingdom: x, z, and which way you pop out. line: the colour of their signs. under: where the
 // slides start and finish below (moving a hole a little doesn't move the slides)
 export const HOLES = [
   { id: 'village', name: 'Christmas Village', x: 18, z: 8.5, rot: -1.95, line: '#ffc93c', under: [23.5, 17.5] },
@@ -60,7 +60,7 @@ const RUNS = {
   // under Aurora Lake: a clear ice ceiling with the lake on the other side of it, and somebody very large swimming along
   lake: { name: 'Under Aurora Lake', sub: 'Look up!', tilt: -8,
     go: [['go', 30, 0, -8], ['go', 26, -30, -10], ['go', 44, 70, -8], ['go', 16, 0, -20], ['go', 14, 0, 4], ['jump', 14, -14], ['go', 44, -76, -9], ['go', 40, 36, -8], ['go', 48, 0, -5]], room: [2, 6], big: [14, 11, 9, 5] },
-  // everything that's ever gone missing in Snowtopia went down a hole. This is where it all ended up
+  // everything that's ever gone missing in Snowball Kingdom went down a hole. This is where it all ended up
   lost: { name: 'Lost Property', sub: 'So THAT\'S where your mittens went', tilt: -8,
     go: [['go', 30, 0, -9], ['go', 30, -34, -14], ['go', 26, 34, -24], ['go', 14, 0, 6], ['jump', 18, -16], ['go', 16, 0, 5], ['jump', 18, -12], ['cork', 40], ['go', 30, 40, -8], ['go', 48, 0, -5]], room: [2, 7], big: [16, 14, 12, 5] },
   // somebody lost a whole carousel. It still works

@@ -1,4 +1,4 @@
-// Snowtopia client entry: boots the engine, builds the world, runs menus and game sessions.
+// Snowball Kingdom client entry: boots the engine, builds the world, runs menus and game sessions.
 import { Renderer } from './engine/renderer.js';
 import { Node, Material, Camera } from './engine/scene.js';
 import { AssetManager } from './assets/AssetManager.js';
@@ -33,7 +33,7 @@ import { Governor, TEST_STEPS, isTouchDevice, PIXEL_BUDGET, MIN_BUDGET_DPR, scre
 // https); the offer can come before the game has loaded, so it's kept here for our own Install button.
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (window.__snowtopia) window.__snowtopia.ui.refreshInstall(); });
-window.addEventListener('appinstalled', () => { installEvt = null; const a = window.__snowtopia; if (a) { a.ui.refreshInstall(); a.ui.toast('Snowtopia is on your home screen!', 'good'); } });
+window.addEventListener('appinstalled', () => { installEvt = null; const a = window.__snowtopia; if (a) { a.ui.refreshInstall(); a.ui.toast('Snowball Kingdom is on your home screen!', 'good'); } });
 
 // Is the game's server there? Asked before anything else, so the answer's usually in by the time the village is built.
 const NOBODY = { available: false, server: false }, SOLO_FILE = !!window.__SNOWTOPIA_SINGLE_FILE__ || location.protocol === 'file:';
@@ -68,7 +68,7 @@ class App {
     try {
       this.renderer = new Renderer(canvas, { shadowSize: Q.shadow, dprCap: Q.dpr, antialias: Q.aa, post: Q.post, bloom: Q.bloom, preserve: /[?&]test/.test(location.search) });
     } catch (e) {
-      this.ui.fatal('Your browser needs WebGL 2 to run Snowtopia. Try the latest Chrome, Safari, Firefox or Edge.');
+      this.ui.fatal('Your browser needs WebGL 2 to run Snowball Kingdom. Try the latest Chrome, Safari, Firefox or Edge.');
       throw e;
     }
     this.renderer.setTaps(tapsOf(Q)); this.renderer.postAO = Q.ao || 0; this.renderer.iceDetail = this.quality === 'low' ? 0 : 1; // deep cracks and bubbles in lake ice

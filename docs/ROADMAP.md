@@ -12,6 +12,12 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.48: Snowball Kingdom
+- **The game has a new name**: Snowball Kingdom, everywhere anybody reads it, on the logo, on the shop's pages and in what villagers say. Under an app's icon it says "Snowball" (phones cut longer names short).
+- **A new logo**: SNOWBALL over KINGDOM, with a gold crown that has a snowball on every point. One shape for every screen.
+- **The yeti is called Tumble**, Thunderpaw's grandcub. The Flurry Fan is the Gusty Fan, and his special is the Fastball Frenzy.
+- **Nobody loses anything**: save names, family codes, pack codes and the web address stay as they were (`tests/names.test.js` keeps it that way).
+
 ## Done in v0.47: ready for people we don't know
 - **Opens about twice as fast.** The website's code comes as one file instead of 170, the villagers are made behind the title screen instead of before it, and the shapes and shaders are worked out quicker. On a phone's fast 4G: 7.6 seconds to 4.7 the first time, 5.9 to 3.3 after that (measured on our test machine, before and after).
 - **Doesn't wait for the server.** The game keeps a copy of itself on the device and opens from that, even with the server asleep or no signal: 46 seconds became 5. A new version arrives behind the scenes and takes over by itself. "Family play is waking up..." till the server's there.
@@ -62,7 +68,7 @@ The world was flat, and its edge was a wall of white. Now there's somewhere to g
 - **The high country.** North of Snowcap Summit the map goes on for another 180 metres: over the pass, down to a wide, quiet valley, and Mount Humbug in the middle of it, striped like the sweet, with its top against the sky from anywhere in the village. Nothing was added to the village itself.
 - **A mountain to climb**: a road that winds up round it twice, and falls away whenever you're getting comfortable. Pillars, planks, a geyser, shelves of loose snow that drop, slabs that ride up and down on steam, ledges round the very top. You catch hold of a ledge you've only just missed. Three camps on the way; fall off and there's a rope back up to the last one.
 - **The Blue Halls**: six ice caverns inside the mountain, in at the end of a canyon in the glacier, out half way up. Two halls you have to pass through, four with something in them worth finding.
-- **What it's worth**: seven new treasure chests, twelve giant humbugs with something at four, eight and twelve, and a bell on the top that everybody in the world can hear. Ring it and **the wing** is yours: jump, flip, and once more to glide home over the whole of Snowtopia.
+- **What it's worth**: seven new treasure chests, twelve giant humbugs with something at four, eight and twelve, and a bell on the top that everybody in the world can hear. Ring it and **the wing** is yours: jump, flip, and once more to glide home over the whole of Snowball Kingdom.
 - Big Bjorn has a quest for it (he can't get up there himself), and somebody called Gerald has been at the top all along.
 - **Snow banks are solid.** Banks and drifts are part of the ground: you, your sled, snowballs and everybody else go over them, not through them.
 - **No more nagging to build.** Walking up to something tall used to draw the steps for you and put up a button, every time. That's gone. The hammer's there when you want it.
@@ -105,7 +111,7 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - **Battles are for snowballs**: no steps, bridges, bouncers, forts or snowmen in the castle, only walls, blocks, ramps and floors to duck behind.
 - Fixed: getting hit splatted far too much snow on the screen since v0.38 (the title screen's splat had the same name). You can't build a second flight of steps inside the first.
 
-## Done in v0.38: just Snowtopia
+## Done in v0.38: one name
 - **The name** is Snowtopia. (No more "Snowball Showdown", anywhere.)
 - **A proper front door**: a new logo (snow-topped letters with a gold star), a new app icon (Jingle, snowball ready), and a title screen that's a real scene: the whole gang in the square on a clear night, the Great Tree lit up behind them. They wave, hop, look at you, and now and then one of them throws a snowball at the glass. Whoever you play as stands at the front, in their own hat and scarf. The loading screen is the same picture, so the game seems to wake up.
 - **The app looks like one thing**: our own copy of the font (it used to fall back to a plain one inside Claude and offline), real portraits for the characters, colourful menu tiles, proper switches and sliders, better light in the character picker.
@@ -150,7 +156,7 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - **A checker that finds loose parts** (`tools/loose.mjs`): it takes every model apart, corner by corner, and lists pieces that touch neither the rest of it nor the ground. It started with 86 kinds of scenery on its list, and nothing is left on it; `tests/loose.test.js` keeps it that way, for scenery, hats, launchers, pets and furniture, in the full look and the plain one.
 - **Things stand on the ground**: posts, trunks, stumps, footings and cabins reach down to it on every slope, logs and fires lie along it, and rocks tip with the hillside (`settle.js`).
 - **Maple** is a proper moose now: sculpted, breathing, flicking her ears and turning to watch you, harnessed to a rebuilt log sled. Bjorn's belt, braces, axe and chickadees were refitted; so were Grumbleton's coat, Mrs. Claus' neck and the elves' collars.
-- **Hats fit**: each character has a measured hat size and height, so nothing hovers over Gingersnap or Flurry any more. The earmuffs go over the top, and the Santa hat, Bjorn's trapper hat, the ice crown and the stripes on the bobble hats were remade.
+- **Hats fit**: each character has a measured hat size and height, so nothing hovers over Gingersnap or Tumble any more. The earmuffs go over the top, and the Santa hat, Bjorn's trapper hat, the ice crown and the stripes on the bobble hats were remade.
 - **Sledding**: everyone sits on a real sled (slats, runners, a rope), legs out in front, instead of standing through it.
 - **The chairlift** goes up on the side you ride. There's a real chair under you now, and under anybody else who's riding.
 - **Rock**: Crystal Hollow, the Aurora Perch, Starfall Summit, the owl's rock, the caves and every boulder are sculpted stone with snow on the ledges, instead of blocks and barrels. Whisperfall is a smooth frozen waterfall under a rocky lip.
@@ -162,7 +168,7 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - **The Stables**: a long red barn on the paddock behind the Great Tree, with eight named stalls, Pip's in the middle, a hay loft over it and his springboard out in front. Holly the Herder and her two calves have moved in.
 - **Pip**, Santa's youngest reindeer: the fastest on the ground, and he can't fly. Yet. He runs along with you, hops fences, and has another go at flying (WATCH THIS!) every time somebody gives him a tip.
 - **Round up the Eight**, in any order, each somewhere that suits them and each with a game of their own on the controls you already know: catch Dasher down the sled run, skate beside Dancer, quieten Prancer's hecklers, find Vixen's bush, point the telescope at Comet's stars, catch Cupid's cookies, jump Donder's stomps, tag Blitzen between flashes. Nobody can lose, and family nearby who are looking too share the win. Each flies home to their stall and passes on a flying tip.
-- **Starlight Night**: with all eight home, ride Pip up the path, twice off a springboard (oof), through the shower under the Great Tree and off the third one, up over all of Snowtopia: starlight to catch, star rings for speed, Frost Imps on balloons to pop, the Eight joining in one by one, a palace of ice on the horizon and somebody sitting on a floe all by himself. Then a Pip-landing. He'll take you up again any time, and flies laps of his own.
+- **Starlight Night**: with all eight home, ride Pip up the path, twice off a springboard (oof), through the shower under the Great Tree and off the third one, up over all of Snowball Kingdom: starlight to catch, star rings for speed, Frost Imps on balloons to pop, the Eight joining in one by one, a palace of ice on the horizon and somebody sitting on a floe all by himself. Then a Pip-landing. He'll take you up again any time, and flies laps of his own.
 - **The fourth scrap** is in the hay loft; with four, Nutmeg lays them side by side and works out what they are. Rewards: Co-Pilot's Goggles (looks only) and a star in a jar for the cabin's trophy shelf.
 - Santa's sleigh was rebuilt: Holly's calves pull it while the Eight are missing, and the Eight once they're home. The calf pet and the lost calves are proper little reindeer too. The penguin chick pet is called Peep now, so there's only one Pip.
 - The quest list shows who's home, with a clue for each one still out.
@@ -281,7 +287,7 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - Next: a Google Play listing through PWABuilder, if wanted.
 
 ## Done in v0.19: "More toys, less flicker"
-- Seven new launchers with their own tricks: Gumdrop Goo Blaster (sticky boots), Ice Puck Skipper (skips), Snowflake Boomerang (comes home, catch it), Flurry Fan (pushes), Avalanche Roller (rolls and grows), Snow Globe Lobber (lobs and shatters into six), Aurora Comet (flies through two people).
+- Seven new launchers with their own tricks: Gumdrop Goo Blaster (sticky boots), Ice Puck Skipper (skips), Snowflake Boomerang (comes home, catch it), Gusty Fan (pushes), Avalanche Roller (rolls and grows), Snow Globe Lobber (lobs and shatters into six), Aurora Comet (flies through two people).
 - Launcher loot by rarity, preferring launchers you haven't got; presents give launchers less often.
 - Battles: fewer pickups at once, mirrored pairs, a rare one on the keep, a shuffled deck, longer respawns, a loadout of three, bots pick them up too.
 - The big launcher card only the first time; a small chip after that.
@@ -317,7 +323,7 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 
 ## Done in v0.12: "Animated-film characters"
 - Every character re-sculpted with smooth surfaces, soft colour gradients, living eyes with lids, flush faces, and a character shader (glossy, skin, felt, fur, snow).
-- Flurry the yeti made cuddly; the imps cheeky; NPCs share the new models. Near builds lighter than before.
+- Tumble the yeti made cuddly; the imps cheeky; NPCs share the new models. Near builds lighter than before.
 
 ## Done in v0.11: "What's around that corner?"
 - Secrets glow from afar, sparkle more up close and play a faint music box; bigger, sequenced discovery moments.

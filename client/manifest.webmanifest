@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Snowtopia",
-  "short_name": "Snowtopia",
+  "name": "Snowball Kingdom",
+  "short_name": "Snowball",
   "description": "A cosy snowball adventure for the whole family. Explore, collect, build forts and play snowball battles together. No ads, no purchases, no strangers.",
   "lang": "en",
   "start_url": "./",
@@ -52,14 +52,14 @@
       "sizes": "1280x720",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "Snowtopia"
+      "label": "Snowball Kingdom"
     },
     {
       "src": "img/title-tall.jpg",
       "sizes": "760x1351",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Snowtopia"
+      "label": "Snowball Kingdom"
     }
   ]
 }
