@@ -22,3 +22,16 @@ test('but what keeps people\'s progress and codes is as it was', () => {
   for (const k of ['snowtopia pack code v1:', 'snowtopia payment v1:']) assert.ok(shop.includes(k), k);
   assert.ok(Object.values(chars.CHARACTERS).some((c) => c.id === 'flurry' && c.name === 'Tumble'), 'the yeti people already play as');
 });
+
+// Two things with one id: the second quietly takes the first one's place (a new scarf did, for an afternoon, to one people had earned).
+test('no two things share an id, and no two things to wear share a name', () => {
+  for (const f of [...walk('client/js'), ...walk('shared')]) {
+    if (!f.endsWith('.js') || /\/pack\//.test(f)) continue; let seen = null;
+    for (const line of read(f).split('\n')) {
+      if (/^(export )?(const|let|var) \w+ = (Object\.freeze\()?\{\s*(\/\/.*)?$/.test(line)) { seen = new Set(); continue; } if (/^\}/.test(line)) { seen = null; continue; }
+      const m = seen && line.match(/^ {2}(?:'([\w:-]+)'|"([\w:-]+)"|(\w+)): /); if (!m) continue; const k = m[1] || m[2] || m[3]; assert.ok(!seen.has(k), `${f}: "${k}" is in there twice`); seen.add(k);
+    }
+  }
+  const names = new Map(); for (const c of Object.values(items.COSMETICS)) { const k = c.slot + ' ' + c.name; assert.ok(!names.has(k), `${c.id} and ${names.get(k)} are both called ${c.name}`); names.set(k, c.id); }
+  const ach = prog.ACHIEVEMENTS.map((a) => a.id); assert.equal(new Set(ach).size, ach.length);
+});

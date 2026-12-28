@@ -41,7 +41,7 @@ const throwIt = (w, steps) => p.evaluate(([w, steps]) => {
   const A = window.__snowtopia, g = A.game, room = g.transport.room, me = room.players.get(g.me.id);
   A.hold = true;
   if (!window.__open) {
-    outer: for (let zz = -100; zz <= 100; zz += 10) for (let xx = -100; xx <= 100; xx += 10) {
+    outer: for (let zz = -100; zz <= 100; zz += 4) for (let xx = -100; xx <= 100; xx += 4) {
       let ok = true; const h0 = room.T.heightAt(xx, zz);
       for (let k = -4; k <= 30 && ok; k += 2) { const h = room.T.heightAt(xx, zz + k); if (Math.abs(h - h0) > 0.4 || room.world.query(xx, zz + k, 3, []).length) ok = false; }
       if (ok) { window.__open = [xx, zz]; break outer; }

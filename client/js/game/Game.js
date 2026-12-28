@@ -51,6 +51,8 @@ import { PeakView } from './PeakView.js';
 import { NORTH } from '../../../shared/constants.js';
 import { inCave } from '../../../shared/world/caverns.js';
 import { SlopeView } from './SlopeView.js';
+import { HockeyView } from './HockeyView.js';
+import { AuroraView } from './AuroraView.js';
 import { WHOOSH_Y } from '../../../shared/world/whoosh.js';
 import { PalaceFlight } from './PalaceFlight.js';
 const AT_PARTY = new Set(['santa', 'mrsclaus', 'bjorn', 'grumbleton', 'thunderpaw']);
@@ -87,7 +89,7 @@ export class Game {
     this.roll = new RollView(this);
     this.mobs = new MobView(this);
     this.harbour = new HarbourView(this);
-    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.delivery = new DeliveryView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.peak = new PeakView(this); this.ski = new SlopeView(this); this.home = new HomeView(this);
+    this.herd = new HerdView(this); this.sky = new SkyView(this); this.whoosh = new WhooshView(this); this.delivery = new DeliveryView(this); this.score = new ScoreDirector(this); this.things = new Things(this); this.peak = new PeakView(this); this.ski = new SlopeView(this); this.hockey = new HockeyView(this); this.falls = new AuroraView(this); this.home = new HomeView(this);
     this.batch = new BuildBatch(this, (k, g) => pieceGeo(this, k, g));
   }
 
@@ -142,7 +144,7 @@ export class Game {
     this.setObjectives(m.obj || []);
     this.explore.welcome(m.ex);
     this.delve.welcome(m.dv);
-    this.roll.welcome(m.ro); this.harbour.welcome(); this.herd.welcome(); this.sky.welcome(); this.whoosh.welcome(); this.delivery.welcome(); this.ski.welcome();
+    this.roll.welcome(m.ro); this.harbour.welcome(); this.herd.welcome(); this.sky.welcome(); this.whoosh.welcome(); this.delivery.welcome(); this.ski.welcome(); this.hockey.welcome(m.hk); this.falls.welcome(m.au);
     this.home.welcome(m.ho);
     this.ui.irisIn();
     this.ui.onWelcome(this, m);
@@ -671,6 +673,7 @@ export class Game {
     if (c) { this.effects.sparkle(c.x, c.y, c.z, c.kind === 'calf' ? [1, 1, 1] : [1, 0.85, 0.3], 34, 1.4); this.audio.play(c.kind === 'calf' ? 'jingle' : 'collect', { pos: [c.x, c.y, c.z] }); }
     if (c && c.kind === 'snowflake') { const n = this.L.collectibles.filter((q) => q.kind === 'snowflake' && this.profile.data.collected.includes(q.id)).length; this.explore.smallFind(n + ' / 20', c.x, c.y, c.z); }
     if (c && c.kind === 'humbug') { const n = this.L.sweets.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Giant humbug! ' + n + ' / ' + this.L.sweets.length, c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.95, 0.85], [0.45, 0.3, 0.62], [0.6, 0.95, 0.85]], 20, 6, 0.15, 0.9); }
+    if (c && c.kind === 'fish') { const n = this.L.glassfish.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Glass fish! ' + n + ' / ' + this.L.glassfish.length, c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.65, 0.35], [0.5, 0.95, 0.9], [1, 1, 1]], 20, 6, 0.14, 0.9); this.audio.play('icechime', { pos: [c.x, c.y, c.z], vol: 0.7, semi: 12 }); }
     if (c && c.kind === 'sky') { const n = this.L.sky.filter((q) => this.profile.data.collected.includes(q.id)).length; this.explore.smallFind('Sky-high! ' + n + ' / 10', c.x, c.y, c.z); this.effects.starBurst(c.x, c.y, c.z, [[1, 0.85, 0.35], [1, 1, 1], [1, 0.4, 0.5]], 22, 7, 0.16, 0.9); this.audio.play('chest', { pos: [c.x, c.y, c.z] }); }
     if (m.id.startsWith && m.id.startsWith('c:')) { const ch = this.L.chests.find((q) => 'c:' + q.id === m.id); if (ch) this.explore.smallFind('New treasure spot!', ch.x, ch.y + 0.6, ch.z); }
   }
@@ -727,6 +730,9 @@ export class Game {
   on_whoosh(m) { this.whoosh.on_whoosh(m); }
   on_peak(m) { this.peak.on_peak(m); }
   on_ski(m) { this.ski.on_ski(m); }
+  on_hk(m) { this.hockey.on_hk(m); }
+  on_hks(m) { this.hockey.on_hks(m); }
+  on_au(m) { this.falls.on_au(m); }
   // out on the Fjord Run or up in the sky with Pip: something else is doing the driving
   get rails() { return this.harbour.race ? this.harbour : this.sky.on ? this.sky : this.whoosh.on ? this.whoosh : this.delivery.on ? this.delivery : this.ski.on ? this.ski : null; }
   on_bsay(m) { this.delve.on_bsay(m); }
@@ -915,7 +921,7 @@ export class Game {
     const calfQuest = this.quests.reindeer && !this.quests.reindeer.done;
     for (const c of this.L.collectibles) {
       let vis = this.mode.id === 'freeRoam';
-      if (c.kind === 'snowflake' || c.kind === 'sky' || c.kind === 'humbug') vis = vis && !col.has(c.id);
+      if (c.kind === 'snowflake' || c.kind === 'sky' || c.kind === 'humbug' || c.kind === 'fish') vis = vis && !col.has(c.id);
       if (c.kind === 'shard') vis = vis && !this.shards.has(c.id);
       if (c.kind === 'calf') vis = vis && calfQuest && !col.has(c.id);
       this.world_view.setCollectibleVisible(c.id, vis);
@@ -942,7 +948,7 @@ export class Game {
     this.updateEnts(dt);
     this.explore.update(dt);
     this.delve.update(dt); this.flight.update(dt);
-    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt); this.peak.update(dt); this.ski.update(dt);
+    this.roll.update(dt); this.mobs.update(dt); this.harbour.update(dt); this.herd.update(dt); this.sky.update(dt); this.whoosh.update(dt); this.delivery.update(dt); this.peak.update(dt); this.ski.update(dt); this.hockey.update(dt); this.falls.update(dt);
     this.home.update(dt);
     this.batch.update(this.ents);
     this.guide.update(dt); this.hints.update(dt); this.tellSaved();
@@ -984,7 +990,7 @@ export class Game {
     { const y = this.cam.pos[1], k = y < POCKET_MIN_Y ? clamp((y - 62) / 48, 0, 1) : 0; this.env.fogDensity *= 1 - 0.62 * k; this.peak.far = k; }
     pickLights(this.L, this.env, this.cam, this.now);
     if (this.sky.on) this.sky.glow(this.env.lights); if (this.delivery.on) this.delivery.glow(this.env.lights);
-    if (this.whoosh.on) this.whoosh.env(this.env); else if (this.peak.inside) this.peak.env(this.env); this.ski.env(this.env);
+    if (this.whoosh.on) this.whoosh.env(this.env); else if (this.peak.inside) this.peak.env(this.env); this.ski.env(this.env); this.falls.env(this.env);
     if (!this.env.shadowCenter) this.env.shadowCenter = [0, 0, 0];
     const me = this.me;
     if (me && me.m) {
@@ -1253,6 +1259,8 @@ export class Game {
     }
     // the giant's glowing crystals (they aren't anybody, so they aren't in the list of players)
     for (const q of this.delve.crystals()) { const dx = q.x - me.m.x, dz = q.z - me.m.z, d = Math.hypot(dx, dz) || 1; if (d < 34 && Math.acos(clamp((dx * fx + dz * fz) / d, -1, 1)) < 1.05) return q; }
+    // (the Waddle Gang, when there's hockey on; a chime or an icicle you're looking straight at)
+    { const q = this.hockey.target(fx, fz) || this.falls.target(f); if (q || this.hockey.on) return q; }
     const prev = this.lockTarget && this.players.get(this.lockTarget.id) === this.lockTarget ? this.lockTarget : null;
     const cand = [];
     for (const p of this.players.values()) {
@@ -1288,6 +1296,7 @@ export class Game {
     return hand;
   }
   fire(charge) {
+    if (this.hockey.mine) { this.hockey.shoot(); return; } // (you've the puck: that's a shot)
     const me = this.me, w = me.weapon;
     const bs = ballStats(me.info.char, w, charge);
     const hand = me.chargeHand || this.throwHand(); me.chargeHand = 0;
@@ -1440,7 +1449,7 @@ export class Game {
     else if (nowS0 - me.staminaT > STAMINA.delay) me.stamina = Math.min(STAMINA.max, me.stamina + STAMINA.regen * dt);
     if (me.blocking && !wasBlocking) { this.audio.play('step', { vol: 0.4, pitch: 0.7 }); this.ui.toast(this.ui.isTouch ? 'Blocking! Snowballs from the front barely chill you. Block right as one arrives for a Perfect Block' : 'Blocking (hold F). Block right as a snowball arrives for a Perfect Block', 'tip', 'tipBlock'); }
     const mods = { speed: ch.speed * (me.flags & FLAG.carrying ? 0.86 : 1), jump: ch.jump, iceGrip: ch.iceGrip, slowed: me.eff.slow > 0 || !!(me.flags & FLAG.slowed), mult: (me.eff.candy > 0 ? 1.4 : 1) * (me.blocking ? BLOCK.speed : 1), impulse: me.knock, glider: this.peak.canGlide && !me.building && !(me.flags & FLAG.carrying) };
-    me.knock = null;
+    me.knock = null; this.hockey.mods(mods); if (this.hockey.on) m.sled = false;
     if (me.slideT > 0) {
       me.slideT -= dt;
       const sp0 = Math.hypot(m.vx, m.vz), dx = sp0 > 0.5 ? m.vx / sp0 : Math.sin(me.yaw), dz = sp0 > 0.5 ? m.vz / sp0 : Math.cos(me.yaw);
@@ -1469,7 +1478,7 @@ export class Game {
       if (this.coach) { if (m.jumps > jumpsBefore) this.coach.event('jump'); if (m.rollT > roll0 + 0.2) this.coach.event('roll'); if (m.slideT > sl0 + 0.3) this.coach.event('slide'); }
       if (m.longJump) { m.longJump = false; this.effects.puff(m.x, m.y, m.z, 0.9, 14); this.ui.float('Long jump!', m.x, m.y + 2, m.z, '#bfe8ff'); }
       if (jump && m.jumps === 2 && jumpsBefore === 1) me.view.flip();
-      if (this.mode.arena) clampArena(this.L.arena, m);
+      if (this.mode.arena) clampArena(this.L.arena, m); this.hockey.confine(m);
       // the edge of the world: the land goes on, but the drifts past the tree line are too deep to wade through
       const lim = WORLD_HALF - 1.3, push = (Math.abs(m.x) > lim && m.x * mx > 0) || (m.z > lim && mz > 0) || (m.z < NORTH + 1.3 && mz < 0);
       this.edgeT = push && Math.hypot(mx, mz) > 0.3 ? (this.edgeT || 0) + dt : 0;
@@ -1530,7 +1539,7 @@ export class Game {
     const W = LAUNCHERS[me.weapon] || LAUNCHERS.snowball;
     const nowS = performance.now() / 1000;
     const cd = throwCooldown(me.info.char, me.weapon, me.eff.frenzy > 0);
-    const canFire = !me.frozen && playing && !me.building && !me.blocking && nowS - me.lastThrow >= cd && (me.eff.frenzy > 0 || ((me.ammo[me.weapon] | 0) > 0 && me.reloadT <= 0));
+    const canFire = !me.frozen && playing && !me.building && !me.blocking && nowS - me.lastThrow >= (this.hockey.mine ? 0.2 : cd) && (this.hockey.mine || me.eff.frenzy > 0 || ((me.ammo[me.weapon] | 0) > 0 && me.reloadT <= 0));
     let throwHeld = inp.throwHeld && !this.input.uiOpen;
     if (this.settings.get('autoThrow') && this.aimTarget && Math.hypot(this.aimTarget.x - m.x, this.aimTarget.z - m.z) < 30) throwHeld = true;
     const tap = inp.pressed.has('tapThrow') && !this.input.uiOpen;
@@ -1922,7 +1931,7 @@ export class Game {
   updateInteract(dt, P) {
     const me = this.me, m = me.m;
     this.prompt = null;
-    if (me.frozen || me.riding || me.zip || this.rails) return;
+    if (me.frozen || me.riding || me.zip || this.rails || this.hockey.on) return;
     if (this.scope) { this.prompt = { d: 0, label: 'Step back', icon: 'scope', act: () => this.endScope() }; return; }
     const near = (x, z, d, y) => Math.hypot(m.x - x, m.z - z) < d && (y === undefined || Math.abs(m.y - y) < 3);
     const tryOpen = (id) => this.tryOpen(id);
@@ -1937,7 +1946,7 @@ export class Game {
     this.things.prompts(opts, m);
     if (this.explore) this.explore.prompts(opts, m);
     if (this.delve) this.delve.prompts(opts, m);
-    this.whoosh.prompts(opts, m); this.peak.prompts(opts, m); this.ski.prompts(opts, m);
+    this.whoosh.prompts(opts, m); this.peak.prompts(opts, m); this.ski.prompts(opts, m); this.hockey.prompts(opts, m); this.falls.prompts(opts, m);
     this.herd.prompts(opts, m); this.delivery.prompts(opts, m);
     if (this.mode.quests && !this.treeLit && this.shards.size >= 5 && near(0, 0, 8)) opts.push({ d: 0, label: 'Light the Great Tree!', icon: 'star', act: () => this.send({ t: 'light' }) });
     if (this.mode.id === 'freeRoam' && near(this.L.lift.base[0] + 2.2, this.L.lift.base[1], 4.5)) opts.push({ d: 1, label: 'Ride the chairlift', icon: 'lift', act: () => { me.riding = { d: 0, sendT: 0 }; me.m.sled = false; this.send({ t: 'move' }); this.audio.play('click'); } });
@@ -1971,7 +1980,7 @@ export class Game {
     for (const v of Object.values(this.objViews)) this.scene.remove(v);
     this.scene.remove(this.snowballs.mesh);
     this.world_view.setArena(false); this.world.setArena(false);
-    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.peak.dispose(); this.ski.dispose(); this.delivery.dispose(); this.home.dispose(); this.batch.dispose();
+    this.explore.dispose(); this.roll.dispose(); this.mobs.dispose(); this.harbour.dispose(); this.herd.dispose(); this.sky.dispose(); this.whoosh.dispose(); this.peak.dispose(); this.ski.dispose(); this.hockey.dispose(); this.falls.dispose(); this.delivery.dispose(); this.home.dispose(); this.batch.dispose();
     this.delve.dispose();
     if (this.transport) this.transport.close();
     this.audio.sled(0); this.audio.blower(0);

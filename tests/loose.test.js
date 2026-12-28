@@ -16,11 +16,13 @@ import { LAUNCHERS, COSMETICS } from '../shared/content/items.js';
 import { PETS } from '../shared/content/characters.js';
 import { getLayout } from '../shared/world/layout.js';
 import { getTerrain } from '../shared/world/terrain.js';
+import { TOP_Y, onTopland } from '../shared/world/aurora.js';
 
 const L = getLayout(), T = getTerrain(), GAP = 0.02; // (closer than two centimetres reads as touching)
 const say = (name, F) => F.map((f) => `${name}: ${f.col} at ${f.at}, ${f.gap} m from the rest`);
 // hung on a wall or standing on another prop, so the ground isn't what holds them up
-const HELD = new Set(['zipEnd', 'cave:hollow']);
+const HELD = new Set(['zipEnd', 'cave:hollow', 'rinkLines']); // (and what's painted on the ice)
+const up = (p) => (p.y > TOP_Y - 0.5 && onTopland(p.x, p.z) ? () => TOP_Y : null); // (what stands above Aurora Falls stands on the cliff's top, not on the ground in the caves underneath)
 
 function inWorld(p, bevel) {
   const Ls = { main: new GB(), ice: new GB(), cave: new GB(), inside: new GB() };
@@ -37,7 +39,7 @@ const kinds = () => { // one of each kind of prop (by its settings, not its plac
 
 test('nothing in the world has a piece hanging in the air (full and plain looks)', () => {
   const bad = []; let n = 0;
-  for (const bevel of [1, 0]) for (const p of kinds()) { n++; bad.push(...say(`${p.type} ${p.id || ''}${bevel ? '' : ' (low)'}`, loose(inWorld(p, bevel), { ground: (x, z) => T.bareAt(x, z), lift: 0.03, eps: GAP }))); }
+  for (const bevel of [1, 0]) for (const p of kinds()) { n++; bad.push(...say(`${p.type} ${p.id || ''}${bevel ? '' : ' (low)'}`, loose(inWorld(p, bevel), { ground: up(p) || ((x, z) => T.bareAt(x, z)), lift: 0.03, eps: GAP }))); }
   assert.ok(n > 150, 'checked ' + n); assert.deepEqual(bad, []);
 });
 
@@ -46,7 +48,7 @@ test('feet reach the ground: posts, trunks, footings and logs on every slope', (
   const skip = new Set(['pine', 'waterfall', 'plateau', 'logCabin', 'balustrade', 'lakeLantern', 'caveMouth', 'rock', 'cave', 'plinth', 'mesa', 'crystal', 'treehouse', 'hbPlank', 'hbBridge', 'hbMouth', 'hbRock']), bad = [];
   for (const p of L.props) {
     if (!BUILDERS[p.type] || skip.has(p.type)) continue;
-    for (const q of pieces(inWorld(p, 0))) { let lo = 9, hi = -9; for (let i = 0; i < q.tris.length; i += 3) { if (q.tris[i + 1] > q.min[1] + 0.05) continue; const h = q.tris[i + 1] - T.bareAt(q.tris[i], q.tris[i + 2]); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < 0.02 && hi > 0.12) bad.push(`${p.type} ${p.id || ''} at ${p.x.toFixed(0)},${p.z.toFixed(0)}: ${hi.toFixed(2)} m of air under it`); }
+    for (const q of pieces(inWorld(p, 0))) { let lo = 9, hi = -9; for (let i = 0; i < q.tris.length; i += 3) { if (q.tris[i + 1] > q.min[1] + 0.05) continue; const h = q.tris[i + 1] - (up(p) ? TOP_Y : T.bareAt(q.tris[i], q.tris[i + 2])); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < 0.02 && hi > 0.12) bad.push(`${p.type} ${p.id || ''} at ${p.x.toFixed(0)},${p.z.toFixed(0)}: ${hi.toFixed(2)} m of air under it`); }
   }
   assert.deepEqual(bad, []);
 });

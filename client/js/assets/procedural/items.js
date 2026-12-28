@@ -87,6 +87,12 @@ export function buildHat(g, id, r = 0.25, pal = {}) {
       for (let i = 0; i < 6; i++) { const a = (i / 6 + 1 / 12) * Math.PI * 2; g.sphere(Math.cos(a) * 0.275, 0.02, Math.sin(a) * 0.275, 0.035, ['#e8364f', '#3d9bff', '#3ddc84'][i % 3], { detail: 1, e: EMIT.WINDOW }); }
       g.sphere(0, 0.02, 0, 0.255, '#b8263c', { detail: 1, sy: 0.55, cut: 0, smooth: true });
       break;
+    case 'hat_fishbowl': // a glass bowl with a goldfish in it, the right way up, held on with a very serious strap (v0.49)
+      g.cyl(0, -0.04, 0, 0.3, 0.32, 0.09, 18, '#2a5fb0', { jitter: 0 }); g.sphere(0, 0.27, 0, 0.3, (x, y) => (y > 0.52 ? '#eafcff' : y > 0.4 ? '#c8f2fb' : y < -0.55 ? '#e8c98a' : '#8fdcf2'), { detail: 3, sy: 0.92, jitter: 0 }); g.torus(0, 0.52, 0, 0.155, 0.028, 16, 5, '#f2fdff', { jitter: 0 });
+      for (const s of [-1, 1]) { g.sphere(s * 0.03, 0.27, 0.27, 0.085, '#ff8c2b', { detail: 1, sx: 1.25, sy: 0.85, sz: 0.5, jitter: 0 }); } g.pushT(-0.12, 0.27, 0.26, 0, 0, 0.78); g.box(0, -0.05, 0, 0.09, 0.1, 0.04, '#ff6a1f', { jitter: 0 }); g.pop(); g.sphere(0.085, 0.29, 0.305, 0.017, '#1d2433', { detail: 1, jitter: 0 });
+      for (const [x, y, z, r] of [[0.13, 0.4, 0.22, 0.02], [0.17, 0.45, 0.17, 0.015], [-0.08, 0.1, 0.24, 0.03]]) g.sphere(x, y, z, r, y < 0.2 ? '#ff7da0' : '#ffffff', { detail: 1, jitter: 0 }); break;
+    case 'hat_hockey': // the Waddle Gang's own (v0.49)
+      g.sphere(0, 0.04, -0.01, 0.34, (x) => (Math.abs(x) < 0.17 ? '#ffffff' : '#e8364f'), { detail: 3, sy: 0.88, jitter: 0, cut: 0 }); g.torus(0, 0.05, -0.01, 0.335, 0.032, 20, 5, '#b8263c', { jitter: 0 }); for (const s of [-1, 1]) { g.sphere(s * 0.325, 0.0, 0.0, 0.085, '#26324f', { detail: 1, sx: 0.55, jitter: 0 }); g.box(s * 0.1, 0.3, -0.02, 0.035, 0.05, 0.3, '#b8263c', { jitter: 0 }); } g.box(0, 0.12, 0.335, 0.17, 0.09, 0.03, '#ffd23f', { jitter: 0 }); break;
     case 'hat_climber': // striped like a humbug, a lamp on the front, goggles pushed up
       g.sphere(0, -0.05, 0, 0.286, (v) => (Math.floor(((Math.atan2(v[0], v[2]) / (Math.PI * 2) + 1 + v[1] * 0.16) % 1) * 10) % 2 ? '#fff3df' : '#4a3560'), { detail: 3, sy: 0.88, cut: 0, smooth: true, jitter: 0 });
       g.cyl(0, -0.075, 0, 0.305, 0.305, 0.04, 26, '#3b2a4a', { jitter: 0, smooth: true }); g.cyl(0, 0.0, 0, 0.292, 0.297, 0.03, 26, '#ff8a3d', { jitter: 0, smooth: true });

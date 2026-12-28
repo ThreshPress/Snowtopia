@@ -4,7 +4,8 @@
 import { BARN } from '../../../shared/world/herd.js';
 import { FEAST } from '../../../shared/world/palace.js';
 import { BOWL } from '../../../shared/world/roll.js';
-import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND } from '../../../shared/world/terrain.js';
+import { getTerrain, ZONES, PATHS, SLED_RUN, RINKS, LAKE, RIVER, ISLAND, shorePt } from '../../../shared/world/terrain.js';
+import { RINK, TARN, OUTLET, FALLS, cliffLine, tarnDist } from '../../../shared/world/aurora.js';
 import { getLayout } from '../../../shared/world/layout.js';
 import { CASTLE_SPOT } from '../../../shared/world/castle.js';
 import { SLOPES, SLOPE_IDS, getSlope, LIFT, SKI_PATH } from '../../../shared/world/slopes.js';
@@ -137,6 +138,7 @@ function landmarks(L) {
   const CAVES = { grotto: 'Whisperfall Grotto', glimmer: 'Glimmer Cave', hollow: 'Crystal Hollow' };
   for (const p of byType('cave')) out.push({ x: p.x, z: p.z, icon: 'cave', fill: '#41507f', name: CAVES[p.id] || 'Cave', small: !!p.small });
   out.push({ x: BOWL.x, z: BOWL.z, icon: 'skate', fill: '#2b3350', name: 'Penguin Bowling' });
+  out.push({ x: RINK.x, z: RINK.z, icon: 'skate', fill: '#c8313f', name: 'Snow puck hockey' }); // (v0.49)
   { const c = L.props.find((p) => p.open === 'cabin'); if (c) out.push({ x: c.x, z: c.z, icon: 'house', fill: '#a5563a', name: 'The Family Cabin' }); }
   out.push({ x: BARN.x, z: BARN.z, icon: 'calf', fill: '#b8323c', name: 'The Stables' });
   if (L.camp) out.push({ x: L.camp.x, z: L.camp.z, icon: 'house', fill: '#8a4b2a', name: 'Bramblebeard Lumber Camp' });
@@ -175,7 +177,7 @@ export function paintStatic(ctx, v, opts = {}) {
   // frozen water: lake (with its island), river and rinks, drawn as smooth shapes
   const waterShape = () => {
     ctx.beginPath();
-    ctx.ellipse(X(LAKE.x), Y(LAKE.z), LAKE.rx * 0.97 * s, LAKE.rz * 0.97 * s, 0, 0, TAU);
+    for (let k = 0; k < 90; k++) { const [a, b] = shorePt(k / 90 * TAU, 0.97); if (k) ctx.lineTo(X(a), Y(b)); else ctx.moveTo(X(a), Y(b)); } ctx.closePath();
     ctx.moveTo(X(ISLAND.x) + ISLAND.r * 0.8 * s, Y(ISLAND.z)); ctx.arc(X(ISLAND.x), Y(ISLAND.z), ISLAND.r * 0.8 * s, 0, TAU, true);
     for (const r of RINKS) { ctx.moveTo(X(r.x) + (r.r - 0.4) * s, Y(r.z)); ctx.arc(X(r.x), Y(r.z), (r.r - 0.4) * s, 0, TAU); }
   };
@@ -195,6 +197,18 @@ export function paintStatic(ctx, v, opts = {}) {
   ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = Math.max(1, 0.5 * s);
   for (let k = -12; k <= 12; k++) { const gx = X(LAKE.x + k * 6.5), gy = Y(LAKE.z); ctx.beginPath(); ctx.moveTo(gx - 9 * s, gy + 40 * s); ctx.lineTo(gx + 9 * s, gy - 40 * s); if (k % 3 === 0) ctx.stroke(); }
   ctx.restore();
+
+  // Skyglass up on its cliff, the falls coming over the edge, and the hockey rink (v0.49)
+  if (vis(TARN.x, TARN.z, 40)) {
+    const edge = () => { ctx.beginPath(); cliffLine.forEach(([a, b], k) => (k ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b)))); };
+    edge(); ctx.strokeStyle = 'rgba(40,60,110,.35)'; ctx.lineWidth = 3.4 * s + 2; ctx.stroke(); edge(); ctx.strokeStyle = '#7886a8'; ctx.lineWidth = 2 * s + 1; ctx.stroke(); edge(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, 0.7 * s); ctx.stroke();
+    ctx.beginPath(); for (let k = 0; k < 48; k++) { const t = k / 48 * TAU, c = Math.cos(t), q = Math.sin(t); let lo = 1, hi = 40; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (tarnDist(TARN.x + c * m, TARN.z + q * m) < 0.97) lo = m; else hi = m; } if (k) ctx.lineTo(X(TARN.x + c * lo), Y(TARN.z + q * lo)); else ctx.moveTo(X(TARN.x + c * lo), Y(TARN.z + q * lo)); } ctx.closePath();
+    ctx.fillStyle = '#7cc4ea'; ctx.fill(); ctx.strokeStyle = '#4c96c4'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#7cc4ea'; ctx.fillRect(X(FALLS.x1), Y(OUTLET.z0), (OUTLET.x1 - FALLS.x1) * s, (OUTLET.z1 - OUTLET.z0) * s); ctx.fillStyle = '#ffffff'; ctx.fillRect(X(FALLS.x0 - 0.8), Y(FALLS.z0), 2.6 * s, (FALLS.z1 - FALLS.z0) * s); ctx.strokeStyle = '#4c96c4'; ctx.lineWidth = 1; ctx.strokeRect(X(FALLS.x0 - 0.8), Y(FALLS.z0), 2.6 * s, (FALLS.z1 - FALLS.z0) * s);
+  }
+  { const { x, z, hw, hd, r } = RINK, box = () => { ctx.beginPath(); ctx.moveTo(X(x - hw + r), Y(z - hd)); ctx.arcTo(X(x + hw), Y(z - hd), X(x + hw), Y(z), r * s); ctx.arcTo(X(x + hw), Y(z + hd), X(x), Y(z + hd), r * s); ctx.arcTo(X(x - hw), Y(z + hd), X(x - hw), Y(z), r * s); ctx.arcTo(X(x - hw), Y(z - hd), X(x), Y(z - hd), r * s); ctx.closePath(); };
+    box(); ctx.fillStyle = 'rgba(235,248,255,.75)'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 1.1 * s); ctx.stroke();
+    ctx.lineWidth = Math.max(1, 0.35 * s); ctx.strokeStyle = '#e8364f'; ctx.beginPath(); ctx.moveTo(X(x), Y(z - hd)); ctx.lineTo(X(x), Y(z + hd)); ctx.moveTo(X(x) + 3 * s, Y(z)); ctx.arc(X(x), Y(z), 3 * s, 0, TAU); ctx.stroke(); }
 
   // paths: warm cobbled trails with a soft edge; the village plaza ring
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';

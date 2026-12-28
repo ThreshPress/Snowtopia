@@ -12,6 +12,16 @@
 - Achievements (28), character mastery with Aurora colours and titles, snowball trails, freeze finishers, titles, new hats and striped scarves, MVP gifts.
 - Adventure: launcher stars, daily bounties, the Imp Chief, rarity light beams over loot.
 
+## Done in v0.49: the lake above the lake
+- **Aurora Lake is over a third bigger**, with a wide bay to the south called Waddle Gardens.
+- **Aurora Falls**: a waterfall frozen solid, over a cliff at the lake's east end, that glows at night.
+- **Skyglass**, a second lake up on top of the cliff, so clear you can see the fish under it. Three ways up: hop up the shelves of ice, walk round by the lanterns, or build. The walk round is a sled run on the way down.
+- **Secrets**: a way in behind the falls; five ice chimes in there that sing you a tune (play it back with snowballs, three times, and the back wall opens); a hidden shelf between the ice and the rock; four great icicles over Skyglass that come down when a snowball hits them, and stand there to be climbed; a ledge up above; and eight glass fish, for a scarf, a trail and a fishbowl hat.
+- **Snow puck hockey**: three a side and a goalie each. Walk up to a bench to play; the Waddle Gang make up the numbers, and family can play together or against each other. With the puck, a throw's a shot. Without it, a snowball bowls over whoever has. The puck's made of snow, so it grows as it goes, and a big one counts double. Three minutes, first to five, next goal wins if it's level. Three goals and everybody throws their hats on the ice.
+- **Old Floe's quest**, "The Lake Above the Lake", takes you round all of it.
+- While you play, news from everywhere else waits till you've finished.
+- Next: a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
+
 ## Done in v0.48: Snowball Kingdom
 - **The game has a new name**: Snowball Kingdom, everywhere anybody reads it, on the logo, on the shop's pages and in what villagers say. Under an app's icon it says "Snowball" (phones cut longer names short).
 - **A new logo**: SNOWBALL over KINGDOM, with a gold crown that has a snowball on every point. One shape for every screen.
@@ -44,7 +54,6 @@
 - **Go to.** Its own tile in the menu: the village, the slopes, the castle and your cabin, each with a big picture.
 - **Emotes for people who can't read yet.** A picture on every one (and in the bubble over your head), and a cross to close it.
 - **The camera in tight spots.** With your back to a wall it comes up over your head and looks down, instead of pressing into the wall; it slides round corners rather than jumping, and lamp posts don't push it about.
-- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
 
 ## Done in v0.44.1: first impressions
 - **Nobody gets pulled into a battle mid-sentence.** Sergeant Sleet used to stand inside a battle circle; now he's beside the path. And wherever you are, the countdown waits while anyone on a circle is talking, in a menu or looking at a new launcher (if a friend's standing ready, for half a minute at most: then they go, and you hop in when you're done).
@@ -92,7 +101,6 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - **High means High straight away**: choosing it while playing brings in the full village, trees and all (it used to wait for a restart, so that iPad had the plain one).
 - **A soft, snowy shore** round Aurora Lake and its island, where there was a row of dark teeth.
 - Says so when Low Power Mode is what's holding the frame rate to 30. Settings → Speed check says what a frame costs on this device, in one line to photograph.
-- Next: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
 
 ## Done in v0.40: the Big Delivery
 - **Santa's pulled a shoulder, so you take the reins.** His sleigh's parked by the road to the Toy Works, with a sign: *Tonight's Round*. Hop in and it's a clear night: out round everybody who lives a long way off, then once round the village roofs, and home as the sun comes up. About a minute.
@@ -102,7 +110,6 @@ A photo from an old iPad on High showed the trouble: 22 frames a second with the
 - Four calves in training pull it at first; bring Santa's eight home and it's their job. Friends see each other's sleighs go over.
 - Santa's quest (*The Big Delivery*), his spare driving cap, a scarf, a trail, a title and three trophies.
 - Lighter to draw than a walk through the village. The Room works out where every present lands for itself.
-- Next, in this order: snowball hockey on Aurora Lake, a proper roll-and-stack snowman, and outrunning an avalanche on a snowboard.
 
 ## Done in v0.39: "Click!" (building that joins up)
 - **Everything clicks onto what's there.** Tap again and steps carry on up from the last flight (from the bottom, or standing on it), bridges carry on from steps and from other bridges, straight on or round a corner, and a floor makes a landing at the top.

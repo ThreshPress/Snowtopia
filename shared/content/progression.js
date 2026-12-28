@@ -107,6 +107,10 @@ export const ACHIEVEMENTS = [
   // Mount Marzipan (v0.44)
   { id: 'ski_10', name: 'First Tracks', desc: 'Ride ten runs down Mount Marzipan', stat: 'runs', goal: 10, icon: 'slope', reward: { cos: 'title_powder', xp: 200 } },
   { id: 'ski_combo', name: 'Showing Off', desc: 'Land one combo worth 5,000 points on the slopes', stat: 'skicombo', best: true, goal: 5000, icon: 'star', reward: { cos: 'title_trick', xp: 300 } },
+  // snow hockey (v0.49)
+  { id: 'hockey_win', name: 'Waddle Gardens Champion', desc: 'Win a game of snow hockey', stat: 'hkwins', goal: 1, icon: 'hockey', reward: { cos: 'hat_hockey', xp: 200 } },
+  { id: 'hockey_25', name: 'Top of the Net', desc: 'Score 25 goals at Waddle Gardens', stat: 'hkgoals', goal: 25, icon: 'hockey', reward: { cos: 'title_goalie', xp: 300 } },
+  { id: 'hockey_hat', name: 'Hats Off', desc: 'Score three goals in one game of hockey', stat: 'hktrick', best: true, goal: 3, icon: 'crown', reward: { cos: 'title_hat', xp: 250 } },
   // the Big Delivery (v0.40)
   { id: 'gifts_50', name: 'Right Down the Chimney', desc: 'Deliver 50 presents on Santa\'s round', stat: 'gifts', goal: 50, icon: 'gift', reward: { cos: 'title_santa', xp: 200 } },
   { id: 'gifts_250', name: 'Every House in the Kingdom', desc: 'Deliver 250 presents on Santa\'s round', stat: 'gifts', goal: 250, icon: 'sleigh', reward: { cos: 'scarf_sleigh', xp: 400 } },

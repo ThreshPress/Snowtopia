@@ -7,6 +7,8 @@ import { SLEIGH_AT } from '../../../shared/world/delivery.js';
 import { SLOPES, SLOPE_IDS, getSlope, slopePoint, skiKey, LIFT, TOP } from '../../../shared/world/slopes.js';
 import { FINDS, holes } from '../../../shared/world/whoosh.js';
 import { CAMPS, SUMMIT, HUMBUG, HILL_Z } from '../../../shared/world/humbug.js';
+import { TRAIL, TOP_Y, FLOOR_Y, SINGER, behindFalls } from '../../../shared/world/aurora.js';
+import { TEAMS, BENCH } from '../../../shared/world/hockey.js';
 import { peakKey } from '../../../shared/sim/Peak.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 
@@ -50,6 +52,10 @@ export function questGoals(game, only) {
       const m = g.me && g.me.m; if (m && m.x > 200) { for (const id of SLOPE_IDS) if (step.type === 'medals' || (step.type === 'ski' ? step.id === id : !col.has(skiKey(id, 'd')))) { const [x, , z] = slopePoint(getSlope(id), 2, 0, 0); add(x, TOP.y + 6.2, z, 'flag', SLOPES[id].name, 'star'); } }
       else add(LIFT.a[0], T.heightAt(...LIFT.a) + 3.4, LIFT.a[1], 'lift', 'The Gumdrop Express', 'star');
     }
+    // Aurora Lake (v0.49): up the path to Skyglass, in behind the falls, and the benches at Waddle Gardens
+    if (step.type === 'skyglass') { const m = g.me && g.me.m, i = m && m.x > 126 && m.z > 4 && m.z < 34 ? TRAIL.findIndex((q) => q[2] > m.y + 1.2) : 0, q = i < 0 ? [136, 40, TOP_Y] : TRAIL[Math.max(0, i)]; add(q[0], q[2] + 2.6, q[1], 'flag', 'The path up to Skyglass', 'star'); }
+    if (step.type === 'chimes') { const m = g.me && g.me.m, inn = m && behindFalls(m.x, m.y, m.z), near = m && m.y < 6 && Math.hypot(m.x - 121.2, m.z - 46.4) < 3; if (inn && m.x > 123.6) add(SINGER.x, FLOOR_Y + 2.2, SINGER.z, 'star', 'The singing stone', 'star'); else if (inn || near) add(123.4, FLOOR_Y + 1.8, 39.3, 'star', 'In here', 'star'); else add(121.2, FLOOR_Y + 2.4, 46.4, 'star', 'Behind the falls', 'star'); }
+    if (step.type === 'hockey') for (const t of TEAMS) add(BENCH[t].x, -1 + 3.4, BENCH[t].z, 'hockey', 'Waddle Gardens', 'star');
     // sky-high presents (v0.38): the nearest ones you haven't got
     if (step.type === 'sky') for (const s of L.sky || []) if (!col.has(s.id)) add(s.x, s.y + 2, s.z, 'star', 'Sky-high present', 'star');
     if (step.type === 'santarun') add(SLEIGH_AT[0], T.heightAt(...SLEIGH_AT) + 2.9, SLEIGH_AT[1], 'gift', "Santa's sleigh", 'star');

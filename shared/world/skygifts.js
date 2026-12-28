@@ -11,7 +11,7 @@ export const SKY = [
   { id: 'sky_pines', name: 'the Deep Pines sweets', x: -98, z: 48, h: 7.8, v: 0 },
   { id: 'sky_hamlet', name: 'the Hamlet snowballs', x: -53.5, z: 46.5, h: 6.3, v: 1 },
   { id: 'sky_meadow', name: 'the Meadow Towers', x: 112, z: 78, h: 10.2, v: 1, via: { x: 102.5, z: 81, h: 8.3, v: 1 } },
-  { id: 'sky_lake', name: 'the Lakeside sweets', x: 104, z: 40, h: 8.4, v: 0 },
+  { id: 'sky_lake', name: 'the Lakeside sweets', x: 111, z: -3, h: 8.4, v: 0 },
   { id: 'sky_road', name: 'the Keep Road rock', x: 62, z: 71, h: 9.0, v: 2 },
   { id: 'sky_south', name: 'the Far South sweets', x: -61.5, z: 117.5, h: 10.2, v: 0, via: { x: -71, z: 115, h: 9.0, v: 0 } },
   { id: 'sky_north', name: 'the North Rock', x: 87.5, z: -74, h: 8.8, v: 2 },

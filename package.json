@@ -1,6 +1,6 @@
 {
   "name": "snowtopia",
-  "version": "0.48.1",
+  "version": "0.49.0",
   "description": "Snowball Kingdom - a cosy, kid-friendly multiplayer 3D snowball game for the browser.",
   "type": "module",
   "private": true,
@@ -44,6 +44,7 @@
     "test:build": "node tests/e2e/build.mjs",
     "test:humbug": "node tests/e2e/humbug.mjs",
     "test:slopes": "node tests/e2e/slopes.mjs",
+    "test:lake": "node tests/e2e/lake.mjs",
     "test:santa": "node tests/e2e/santa.mjs",
     "test:smooth": "node tests/e2e/smooth.mjs",
     "test:handy": "node tests/e2e/handy.mjs",

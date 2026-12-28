@@ -8,7 +8,7 @@ const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // little moments the band plays instead of a beeped sound effect (when the music's on)
 const STING = { fanfare: 'questDone', levelup: 'levelUp', quest: 'questStart', discover: 'found', eventWin: 'win', eventFail: 'aww', gameover: 'aww', victory: 'win' };
 // sound effects with a tune in them: played in whatever key the music's in, so a coin or a chest always fits
-const TUNED = new Set(['stepup', 'collect', 'chest', 'chime', 'achieve', 'streak', 'rescue', 'thaw', 'ability', 'whoosh', 'unwrap', 'coin', 'eventStart', 'eventWin', 'eventFail', 'fanfare', 'levelup', 'quest', 'discover', 'gameover', 'freeze', 'lanternLit', 'raceBeep', 'twinkle']);
+const TUNED = new Set(['icechime', 'stepup', 'collect', 'chest', 'chime', 'achieve', 'streak', 'rescue', 'thaw', 'ability', 'whoosh', 'unwrap', 'coin', 'eventStart', 'eventWin', 'eventFail', 'fanfare', 'levelup', 'quest', 'discover', 'gameover', 'freeze', 'lanternLit', 'raceBeep', 'twinkle']);
 const OLD = { menu: 'title', village: 'home', explore: 'wild' }; // (names from before v0.35)
 const MUSIC = 0.88; // how loud the band is against everything else at the same setting
 
@@ -332,6 +332,13 @@ export class AudioEngine {
         for (let i = 0; i < 10; i++) this.hiss(d, t + i * 0.025 + Math.random() * 0.02, 0.015, 3500 + Math.random() * 3000, 4, 0.3, 'bandpass');
         this.tone(d, 'sawtooth', 90, 60, t, 0.02, 0.05, 0.3);
         break;
+      // snow hockey (v0.49): stick on puck, a proper slap, the boards, and everybody at once
+      case 'stick': this.tone(d, 'triangle', 760 * p, 420, t, 0.001, 0.16, 0.05); this.hiss(d, t, 0.05, 2400, 1.2, 0.3, 'bandpass', 900); break;
+      case 'slap': this.tone(d, 'triangle', 520 * p, 160, t, 0.001, 0.4, 0.09); this.hiss(d, t, 0.09, 2600 * p, 0.8, 0.6, 'bandpass', 700); this.tone(d, 'sine', 150, 60, t, 0.002, 0.35, 0.14); break;
+      case 'knock': this.tone(d, 'sine', 240 * p, 90, t, 0.001, 0.5, 0.13); this.hiss(d, t, 0.06, 900, 1, 0.4, 'lowpass', 250); break;
+      case 'cheer': for (let i = 0; i < 14; i++) { const q = t + Math.random() * 0.5, f = 500 + Math.random() * 700; this.tone(d, 'sawtooth', f, f * (1.1 + Math.random() * 0.35), q, 0.06, 0.022, 0.5 + Math.random() * 0.5); } this.hiss(d, t, 1.4, 1500, 0.7, 0.32, 'bandpass', 1100); this.hiss(d, t + 0.1, 1.2, 3200, 0.8, 0.14, 'bandpass', 2400); break;
+      // the ice chimes (v0.49): o.semi is how many semitones up
+      case 'icechime': { const f = 523.25 * Math.pow(2, (o.semi || 0) / 12); this.bell(d, f, t, 0.24, 2.4); this.bell(d, f * 2.0, t + 0.004, 0.1, 1.6); this.tone(d, 'sine', f, f, t, 0.004, 0.16, 1.8); this.hiss(d, t, 0.05, 6000, 1, 0.12, 'highpass'); break; }
       case 'drip': this.tone(d, 'sine', 1300 * p, 650 * p, t, 0.002, 0.18, 0.08); break;
       // ----- exploring (v0.11) -----
       case 'twinkle': { // one note of a faint music box near a secret (o.note picks the note of the tune)

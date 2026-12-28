@@ -1,5 +1,6 @@
 // Little point lights for the night: street lamps and campfires, nearest few to the camera.
 import { CAVE_LAMPS, CAVE_UP } from '../../../shared/world/caverns.js';
+import { RINK } from '../../../shared/world/aurora.js';
 import { getTerrain } from '../../../shared/world/terrain.js';
 import { OPEN, toWorld } from '../../../shared/world/interiors.js';
 import { DELVES, POCKET_MIN_Y } from '../../../shared/world/delves.js';
@@ -30,6 +31,8 @@ function collect(L) {
       for (const lx of [-2.2, 2.2]) out.push({ x: p.x + lx * c + 0.9 * s, y: T.heightAt(p.x, p.z) + 3.0, z: p.z - lx * s + 0.9 * c, r: 8.5, c: [1.0, 0.74, 0.44], k: 2.3, night: true });
     } else if (p.type === 'oven') {
       out.push({ x: p.x + Math.sin(p.rot) * 1.7, y: T.heightAt(p.x, p.z) + 0.9, z: p.z + Math.cos(p.rot) * 1.7, r: 7, c: [1.0, 0.52, 0.2], k: 2.0, fire: true });
+    } else if (p.type === 'rinkBoards') { // (the four lamp posts round the rink, and the strings of lights between them)
+      for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out.push({ x: p.x + x * (RINK.hw - 9), y: p.y + 6.0, z: p.z + z * (RINK.hd - 5.5), r: 22, c: [1.0, 0.86, 0.66], k: 3.0, night: true });
     } else if (p.type === 'campfire') {
       out.push({ x: p.x, y: T.heightAt(p.x, p.z) + 0.75, z: p.z, r: 12, c: [1.0, 0.52, 0.2], k: 3.0, fire: true });
     }

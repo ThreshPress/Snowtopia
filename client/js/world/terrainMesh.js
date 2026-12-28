@@ -1,5 +1,6 @@
 // Smooth, softly painted terrain chunks (per-vertex normals and colours) built from the
 // shared heightfield. Positions match the physics triangulation exactly.
+import { tarnDist } from '../../../shared/world/aurora.js';
 import { GB } from '../engine/geometry.js';
 import { WORLD_HALF, NORTH } from '../../../shared/constants.js';
 import { GRID_N, GRID_NZ, GRID_STEP, ICE_Y, lakeDist, pathLook, ISLAND, outerHeight, edgeDist } from '../../../shared/world/terrain.js';
@@ -62,7 +63,7 @@ export function buildTerrainChunk(T, ci, cj) {
     const o = (j * N + i) * 3;
     // (what's under the lake's ice goes well under it, v0.41: level with it, the triangles along the shore came up through
     // the ice as a row of dark teeth. You stand on the ice there, so nothing you can feel has moved.)
-    const x = -WORLD_HALF + i * GRID_STEP, z = NORTH + j * GRID_STEP, h = H[j * N + i], y = h < ICE_Y + 0.07 && lakeDist(x, z) < 0.945 ? ICE_Y - 0.35 : h; // (the ice ends at 0.965)
+    const x = -WORLD_HALF + i * GRID_STEP, z = NORTH + j * GRID_STEP, h = H[j * N + i], y = h < ICE_Y + 0.07 && lakeDist(x, z) < 0.945 ? ICE_Y - 0.35 : x > 125 && z > 30 && z < 82 && h > 10.9 && tarnDist(x, z) < 0.95 ? h - 0.5 : h; // (the ice ends at 0.965; Skyglass's the same)
     g.vert(x, y, z, nrm[o], nrm[o + 1], nrm[o + 2], col[o], col[o + 1], col[o + 2]);
   };
   const inLake = (i, j) => {

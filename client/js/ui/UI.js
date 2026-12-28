@@ -6,6 +6,8 @@ import { press } from './press.js';
 import { stepHints, say } from '../game/Hints.js';
 import { saveCode, saveLink, readSave, applySave } from '../keep.js';
 import { SkiUI } from './ski.js';
+import { behindFalls } from '../../../shared/world/aurora.js';
+import { HockeyUI } from './hockey.js';
 import { QuestChip } from './questchip.js';
 import { PlacesUI } from './places.js';
 import { ShopUI } from './shop.js';
@@ -477,7 +479,7 @@ export class UI {
     // inside a walk-in building, that building is the place you're in (and a discovery of its own)
     const indoor = game.interiorAt ? game.interiorAt(me.m.x, me.m.z, me.m.y) : null;
     const cave = inCave(me.m.y) && hallAt(me.m.x, me.m.z), dv = me.m.y > POCKET_MIN_Y && !cave ? delveAt(me.m.x, me.m.y, me.m.z) : null;
-    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : cave ? { id: 'hall_' + cave.id, name: cave.name, quiet: true } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : game.world.T.zoneAt(me.m.x, me.m.z);
+    const zone = indoor ? { id: indoor.id, name: indoor.name, sub: indoor.sub } : cave ? { id: 'hall_' + cave.id, name: cave.name, quiet: true } : dv ? { id: 'dlv_' + dv.D.id + '_' + dv.room.id, name: dv.room.name || dv.D.name, quiet: true } : me.m.y > POCKET_MIN_Y ? this.lastZoneObj || null : me.m.x > 119 && behindFalls(me.m.x, me.m.y, me.m.z) ? { id: 'behindfalls', name: 'Behind the Falls', quiet: true } : game.world.T.zoneAt(me.m.x, me.m.z, me.m.y);
     if (zone) this.lastZoneObj = zone;
     const zname = zone ? zone.name : 'The Wilds';
     put(h.zone, (M.teams ? M.name : zname) + ' · ' + ((game.delve && game.delve.clock()) || timeLabel(game.env.phase || 0.5)) + (game.code && game.transport.kind !== 'local' ? (isFamilyCode(game.code) ? ' · ' + codePics(game.code).map((q) => q.emoji).join('') : M.teams ? '' : ' · Room ' + game.code) : ''));
@@ -579,6 +581,7 @@ export class UI {
     const online = game.transport.kind !== 'local';
     const run = game.ski && game.ski.run, tiles = [
       ...(run ? [['undo', 'Start again', () => game.ski.go(run.id)], ['slope', 'Another slope', () => { this.closeModal(); this.slopeSheet(game); }], ['back', 'Stop here', () => game.ski.leave()]] : []),
+      ...(game.hockey && game.hockey.on ? [['hockey', 'Leave the hockey', () => game.hockey.leave()]] : []),
       ['bag', 'Backpack', () => this.toggleInventory(game)],
       ['emote', 'Wave & cheer', () => this.toggleChat(game)],
       ['map', 'Map', () => this.toggleMap(game)],
@@ -1388,6 +1391,7 @@ export class UI {
       <p><b>Room events:</b> every few minutes in Adventure the whole room can join in: pelt a giant Snowball Star, build snowmen for the Snowman Parade, or light the lanterns round Aurora Lake at night. Finish together for a big celebration and party gifts for everyone. Lighting the Great Tree ends in a starfall.</p>
       <p><b>Build:</b> ${this.isTouch ? 'tap the hammer' : 'press B'}, pick something, look where you want it, and ${this.isTouch ? 'tap' : 'click'}. <b>Steps</b> run themselves up to whatever tall thing you're facing: roofs, rocks, castle walls. A <b>Bridge</b> goes across the gap you're looking over, a <b>Bouncer</b> sends you flying, a <b>Fort</b> goes up all round you, and <b>Blocks</b> are for making your own thing. Everything clicks together: ${this.isTouch ? 'tap' : 'click'} again and steps carry on up, bridges carry on out, and blocks line up with whatever they're next to. Undo takes the last one down. Out here snow is free. In a battle it isn't, and there it's only walls and blocks to duck behind.</p>
       <p><b>Sky-high presents:</b> ten golden presents landed on top of things much too tall to jump on. Look for the gold light, stand at the bottom, and build your way up. <b>The Big Delivery:</b> Santa's sleigh is parked by the road to the Toy Works, and there's a new round every night. Steer over the rooftops and let go of each present just before the chimney, when the ring goes gold. Three in a row and they count double. <b>Sled</b> down any slope. Ride the chairlift up Snowcap.</p>
+      <p><b>Snow hockey (Waddle Gardens, on Aurora Lake):</b> walk up to a team's bench to play. Skate over the puck to pick it up; then a throw is a shot, and a throw while you look at a friend is a pass. Haven't got it? Bowl over whoever has with a snowball. The puck picks up snow as it goes, and a really big one counts double. Family can play on either side.</p>
       <p><b>Be kind:</b> the village plaza is a Cocoa Truce Zone where snowballs don't chill anyone.</p>
       <button class="btn blue" id="ok">Got it</button>`).querySelector('#ok').onclick = () => this.closeModal();
   }
@@ -1617,5 +1621,6 @@ export class UI {
   }
 }
 Object.assign(UI.prototype, SkiUI); // (Mount Marzipan's: ./ski.js)
+Object.assign(UI.prototype, HockeyUI); // (Waddle Gardens': ./hockey.js)
 Object.assign(UI.prototype, ShopUI); // (the grown-ups' corner: ./shop.js)
 Object.assign(UI.prototype, PlacesUI); // (Go to: ./places.js)

@@ -43,6 +43,7 @@ export class Guide {
   // ---------------------------------------------------------------- what to head for
   pick(m) {
     const g = this.g;
+    if (g.hockey && g.hockey.on) return g.hockey.goal2(); // (playing hockey: the puck, then the goal)
     if ((g.harbour && g.harbour.race) || (g.sky && g.aloft) || (g.whoosh && g.whoosh.on) || (g.ski && g.ski.on)) return null; // (out on the Fjord Run: the way is down)
     if (inCave(m.y)) { // (the Blue Halls: the way through, one hall at a time, until you've been to Camp Two)
       for (let i = PATH_UP.length - 1; i >= (this.upTo || 0); i--) { const q = PATH_UP[i]; if (Math.hypot(q[0] - m.x, q[1] - m.z) < 6 && Math.abs(q[2] + CAVE_UP - m.y) < 5) { this.upTo = i + 1; break; } }

@@ -1286,7 +1286,7 @@ export class Renderer {
 }
 
 let mats = 0;
-const m0 = (n) => n.mat.transparent;
+const m0 = (n) => n.mat.transparent || n.mat.glacier; // (these can't melt: they just change over, a long way off)
 const SNOWDEF = ['SNOW'], NODEF = [], SHADE = [0.04, 0.06, 0.14], WIND = [0.8, 0.3];
 const byKey = (a, b) => a._s - b._s, insLast = (a, b) => (a.instanced ? 1 : 0) - (b.instanced ? 1 : 0), FITS = [6, 11, 18, 28];
 // is any one thing in this patch of scenery that close to the camera? (parts: the box round each, low corner and high)

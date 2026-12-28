@@ -9,6 +9,7 @@ const KIND = {
   hitTarget: ['ball', 'Snowmen'], openPresent: ['gift', 'Find a present'], deliver: ['cocoa', 'Cocoa'], rescue: ['bell', 'Calves'], freezeImp: ['snowflake', 'Imps'], home: ['hammer', 'Your cabin'], lightTree: ['star', 'Light the tree'],
   sky: ['gift', 'Sky presents'], build: ['snowman', 'Build a snowman'], delve: ['compass', ''], pack: ['ball', 'Igloo'], race: ['flag', 'The race'], deer: ['sleigh', 'Reindeer'], fly: ['star', 'Fly with Pip'], lost: ['compass', 'Lost things'],
   ski: ['slope', 'One slope'], slopes: ['slope', 'Slopes'], medals: ['trophy', 'Medals'], peak: ['flag', ''], santarun: ['sleigh', 'Presents'],
+  skyglass: ['flag', 'Skyglass'], chimes: ['star', 'The tune'], hockey: ['hockey', 'Play hockey'],
 };
 const MOB = { knight: ['shield', 'Knights'], mole: ['snowman', 'Moles'] }, FIND = { shard: ['star', 'Star shards'], snowflake: ['snowflake', 'Snowflakes'], scrap: ['letter', 'Paper scrap'] };
 

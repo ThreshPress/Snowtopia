@@ -9,6 +9,8 @@ import { SLOPE_IDS, getSlope, slopePoint, LIFT, LODGE, SKI_PATH, TOP, SQUARE } f
 import { HOLES } from './whoosh.js';
 import { WORLD_SEED, WORLD_HALF } from '../constants.js';
 import { rng, polylineDist, TAU, smoothstep } from '../math.js';
+import { CLIFF, ROOF, CAVE, FALLS, NOOK, BROW, NEST, SHELVES, TOP_Y, FLOOR_Y, RINK, FISH, TRAIL, CHIMES, SINGER, TARN, onTopland, trailDist, shorePt, nearFalls } from './aurora.js';
+import { GOAL, GATE, BENCH, SCORE_AT, REF_AT } from './hockey.js';
 import { getTerrain, PATHS, RIVER, SLED_RUN, LAKE, ISLAND, lakeDist, pathDist, RINKS, VILLAGE_RING, OVERLOOK, MEADOW } from './terrain.js';
 import { ZIP, zipPoint } from './zipline.js';
 import { CIRCLES } from './castle.js';
@@ -426,7 +428,7 @@ function buildLayout() {
   [[76, 31], [98, -3], [113, 33]].forEach(([x, z], i) => add('hut', x, z, { rot: faceTo(x, z, LAKE.x, LAKE.z) + Math.PI, color: ['#e2574c', '#f2b134', '#3a9fd6'][i], v: i, id: 'hut' + i }));
   add('pine', ISLAND.x - 1.5, ISLAND.z - 1.5, { s: 1.2, v: 1 });
   add('campfire', 47, 24, { station: true });
-  [[80, 12, 1.3], [96, 38, 1.0], [108, 8, 1.6], [70, 2, 0.9], [118, 20, 1.1]].forEach(([x, z, s]) => add('crystal', x, z, { s }));
+  [[80, 12, 1.3], [70.5, 40.5, 1.0], [108, 8, 1.6], [70, 2, 0.9], [118, 20, 1.1]].forEach(([x, z, s]) => add('crystal', x, z, { s }));
   add('bench', 50, 20, { rot: faceTo(50, 20, LAKE.x, LAKE.z) });
 
   // ===== Glacier Keep: ice castle and battle arena =====
@@ -565,7 +567,7 @@ function buildLayout() {
   for (let k = 0; k < 6; k++) {
     for (let tries = 0; tries < 8 && lanterns.length === k; tries++) {
       const a = (k / 6) * TAU + 0.35 + tries * 0.09 * (tries % 2 ? 1 : -1), dd = 1.12 + (tries > 3 ? 0.05 : 0);
-      const x = LAKE.x + Math.cos(a) * LAKE.rx * dd, z = LAKE.z + Math.sin(a) * LAKE.rz * dd;
+      const [x, z] = shorePt(a, dd);
       if (colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.br + 1.6)) continue;
       lanterns.push(add('lakeLantern', x, z, { v: k, rot: faceTo(x, z, LAKE.x, LAKE.z) }));
     }
@@ -621,6 +623,7 @@ function buildLayout() {
     if (Math.abs(x) > WORLD_HALF - 3 || Math.abs(z) > WORLD_HALF - 3) return true;
     if (pathDist(x, z) < 4.5) return true;
     if (T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.08) return true;
+    if (nearFalls(x, z) && (onTopland(x, z) || trailDist(x, z) < 6 || (x > 116 && x < 132 && z > 26 && z < 84))) return true; // (the falls, and the way up them)
     if (polylineDist(x, z, RIVER) < 7) return true;
     if (polylineDist(x, z, SLED_RUN) < 7.5) return true;
     if (Math.hypot(x, z) < 38) return true;
@@ -683,7 +686,7 @@ function buildLayout() {
     for (let gx = -WORLD_HALF + 3; gx < WORLD_HALF - 3; gx += 5) {
       const x = gx + D.range(-2.2, 2.2), z = gz + D.range(-2.2, 2.2), r = D(), sz = D(), vr = D();
       if (Math.hypot(x, z) < 15 || inKeepArea(x, z, 2) || pathDist(x, z) < 3.8 || T.surfaceAt(x, z) === 'ice' || lakeDist(x, z) < 1.1 || nearCollider(x, z, 0.8)) continue;
-      if (T.normalAt(x, z)[1] < 0.8) continue;
+      if (T.normalAt(x, z)[1] < 0.8 || (nearFalls(x, z) && (onTopland(x, z) || trailDist(x, z) < 4 || (x > 118 && z > 26 && z < 84)))) continue;
       if (r < 0.0) add('lump', x, z, { rot: vr * TAU, s: 0.6 + sz * 1.2, v: Math.floor(vr * 3) });
       else if (r < 0.08) add('tuft', x, z, { rot: vr * TAU, s: 0.7 + sz * 0.6, v: Math.floor(vr * 3) });
       else if (r < 0.11) add('pebbles', x, z, { rot: vr * TAU, s: 0.6 + sz * 0.6, v: Math.floor(vr * 3) });
@@ -1004,6 +1007,43 @@ function buildLayout() {
     for (const q of INSIDE) { const y = q.y + CAVE_UP, b = Math.min(cave.floorAt(q.x, q.z), y - 1); colliders.push(circle(q.x, q.z, q.r, q.t === 'slab' ? y - 0.9 : b - 2, y, q.t === 'slab' ? { bob: q.bob, bobY: y } : {})); }
   }
 
+  // ===== Aurora Lake, both of them (v0.49): the cliff, the falls and the room behind them, the ways up, Skyglass on top and
+  // the hockey rink below. All the numbers are in aurora.js. Placed last and without the random stream, like the mountain. =====
+  const fish = [];
+  {
+    const solid = (x0, z0, x1, z1, y0, y1, more) => { const c = box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y0, y1, 0, more); colliders.push(c); return c; };
+    // the rock face: one block behind each stretch of it (they run into each other at the corners)
+    for (const c of CLIFF) { const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l = Math.hypot(dx, dz), nx = dz / l, nz = -dx / l; colliders.push(box((c.a[0] + c.b[0]) / 2 + nx * c.d / 2, (c.a[1] + c.b[1]) / 2 + nz * c.d / 2, c.d, l + (c.y0 !== undefined ? 0 : 0.5), c.y0 ?? -4, TOP_Y, Math.atan2(dx, dz))); }
+    solid(ROOF.x0, ROOF.z0, ROOF.x1, ROOF.z1, ROOF.y0, TOP_Y);
+    // the walls of the room behind the falls, and of the store room behind that
+    const K = CAVE, B = K.back; solid(K.x0 - 2, K.z0 - 1.6, K.x1 + 1.2, K.z0, -4, 6); solid(K.x0 - 2, K.z1, K.x1 + 1.2, K.z1 + 1.6, -4, 6); solid(K.x1, K.z0, B.x0, K.door[0], -4, 6); solid(K.x1, K.door[1], B.x0, K.z1, -4, 6); solid(K.x1, K.door[0], B.x0, K.door[1], 3.0, 6);
+    solid(B.x0, B.z0 - 1.4, B.x1 + 1.4, B.z0, -4, 6); solid(B.x0, B.z1, B.x1 + 1.4, B.z1 + 1.4, -4, 6); solid(B.x1, B.z0, B.x1 + 1.4, B.z1, -4, 6); solid(B.x0, B.z0, B.x1, B.z1, B.y, 6);
+    solid(K.x1 + 0.3, K.door[0], B.x0 - 0.3, K.door[1], -4, 3.2, { secret: 1 }); // (the ice in its doorway: yours melts when you've played the falls their tune. AuroraView takes it out)
+    colliders.push(circle(SINGER.x, SINGER.z, 0.62, -4, FLOOR_Y + 0.75, { singer: 1 }));
+    // the falls: a curtain out in front of the rock, shut at one end, and the lip it hangs from
+    const F = FALLS; solid(F.x0, F.z0, F.x1, F.z1, -4, F.y1); solid(F.x1 - 0.2, F.z0 - 0.4, 123, F.z0 + 1.0, -4, F.y1); solid(F.x1 - 0.2, F.z0, 123, F.z1, F.lip, F.y1); solid(NOOK.x0 - 0.3, NOOK.z0, NOOK.x1, NOOK.z1, NOOK.y - 0.5, NOOK.y);
+    for (const s of SHELVES) colliders.push(circle(s.x, s.z, s.r, s.y - 0.55, s.y));
+    solid(BROW.x0, BROW.z0, BROW.x1, BROW.z1, BROW.y0, BROW.y1); solid(NEST.x0, NEST.z0, NEST.x1, NEST.z1, NEST.y - 0.9, NEST.y);
+    // Waddle Gardens: boards all the way round (low enough to hop over), a goal at each end, benches, and the scoreboard
+    {
+      const { x, z, hw, hd, r } = RINK, Y = -1, W = hw - r, D = hd - r, wallAt = (ax, az, bx, bz) => { const l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l; colliders.push(box(x + (ax + bx) / 2 + nx * 0.3, z + (az + bz) / 2 + nz * 0.3, 0.6, l + 0.2, Y - 1, Y + 0.86, Math.atan2(bx - ax, bz - az), { board: 1 })); };
+      add('rinkBoards', x, z, { y: Y }); add('rinkLines', x, z, { y: Y });
+      wallAt(W, hd, -W, hd); wallAt(-W, -hd, -GATE / 2, -hd); wallAt(GATE / 2, -hd, W, -hd); for (const s of [-1, 1]) { const a = GOAL.w / 2; if (s < 0) { wallAt(-hw, D, -hw, a); wallAt(-hw, -a, -hw, -D); } else { wallAt(hw, -D, hw, -a); wallAt(hw, a, hw, D); } }
+      for (const [cx, cz, a0] of [[W, D, 0], [W, -D, 1], [-W, -D, 2], [-W, D, 3]]) for (let i = 0; i < 5; i++) { const a = (a0 + i / 5) * Math.PI / 2, b = (a0 + (i + 1) / 5) * Math.PI / 2; wallAt(cx + Math.sin(b) * r, cz + Math.cos(b) * r, cx + Math.sin(a) * r, cz + Math.cos(a) * r); }
+      for (const s of [-1, 1]) { const gx = x + s * hw; add('rinkGoal', gx, z, { y: Y, rot: -s * Math.PI / 2, team: s < 0 ? 'peppermint' : 'frost', id: 'goal' + (s < 0 ? 0 : 1) }); colliders.push(circle(gx + s * 1.25, z, 1.5, Y - 1, Y + 2.2, { board: 1 })); for (const e of [-1, 1]) colliders.push(circle(gx + s * 0.6, z + e * (GOAL.w / 2 + 0.2), 0.5, Y - 1, Y + 1.4, { board: 1 })); }
+      for (const team of ['peppermint', 'frost']) { const B = BENCH[team]; add('rinkBench', B.x, B.z, { y: Y, rot: 0, team, id: 'bench_' + team }); colliders.push(box(B.x, B.z - 0.78, 4, 0.3, Y - 1, Y + 1.4, 0), box(B.x, B.z - 0.35, 3.5, 0.5, Y - 1, Y + 0.54, 0)); for (const sx of [-1.88, 1.88]) colliders.push(circle(B.x + sx, B.z + 0.5, 0.1, Y - 1, Y + 2.2)); }
+      add('rinkScore', SCORE_AT.x, SCORE_AT.z, { y: Y, rot: Math.PI }); for (const sx of [-2.5, 2.5]) colliders.push(circle(SCORE_AT.x + sx, SCORE_AT.z, 0.2, Y - 1, Y + 4.5));
+      npcs.push({ id: 'biscuit', name: 'Biscuit', model: 'penguin', look: 3, x: REF_AT.x, z: REF_AT.z, y: Y, rot: faceTo(REF_AT.x, REF_AT.z, REF_AT.x + 2, REF_AT.z - 8), tagH: 1.75 }); colliders.push(circle(REF_AT.x, REF_AT.z, 0.5, Y - 1, Y + 1.6, { npc: 'biscuit' }));
+    }
+    // the way up: lanterns and a sign, so nobody has to find the cliff first
+    { const y = (px, pz) => T.heightAt(px, pz); for (const [px, pz] of [[128.6, 13.6], [133.9, 14.4], [133.4, 22.6]]) add('lamp', px, pz, { v: 'lantern', y: y(px, pz) }); add('sign', 125.0, 1.4, { text: 'Skyglass \u2191', v: 9, rot: faceTo(125, 1.4, 112, 4) }); add('bench', 125.2, 63.4, { y: TOP_Y, rot: -Math.PI / 2 }); add('telescope', 125.0, 57.6, { y: TOP_Y, rot: Math.PI / 2 - 0.2, look: -Math.PI / 2 - 0.2, pitch: -0.16, name: 'Skyglass telescope' }); add('lamp', 125.2, 47.2, { v: 'lantern', y: TOP_Y }); add('lamp', 126.6, 76.0, { v: 'lantern', y: TOP_Y }); add('sign', 137.6, 33.2, { text: 'Skyglass', v: 9, y: TOP_Y, rot: faceTo(137.6, 33.2, 137.2, 24) }); }
+    // treasure
+    const Bx = (B.x0 + B.x1) / 2 + 0.5, Bz = (B.z0 + B.z1) / 2;
+    chests.push({ id: 'c_chimes', x: Bx, z: Bz, y: FLOOR_Y, tier: 'crystal', rot: -Math.PI / 2 }, { id: 'c_curtain', x: 121.5, z: NOOK.z0 + 1.0, y: NOOK.y, tier: 'gold', climb: 1, rot: 0 }, { id: 'c_nest', x: 147.6, z: 60.4, y: NEST.y, tier: 'crystal', climb: 1, rot: -Math.PI / 2 });
+    for (const p of presents) if (Math.abs(p.x - RINK.x) < RINK.hw + 4 && Math.abs(p.z - RINK.z) < RINK.hd + 4) { p.x = 82; p.z = 76.5; p.y = T.heightAt(p.x, p.z); } // (one had landed on the rink)
+    for (const f of FISH) { let { x, z, y } = f; if (f.hut !== undefined) { const h = props.find((p) => p.id === 'hut' + f.hut); x = h.x; z = h.z; y = topY(x, z); } if (f.goal !== undefined) { x = RINK.x + RINK.hw + 1.5; z = RINK.z; y = topY(x, z); } fish.push({ id: f.id, kind: 'fish', x, z, y: y + 1.0, at: f.at }); }
+  }
+
   // snow banks, drifts and lumps are ground from here on (v0.43): you go over them
   T.setMounds(moundsOf(props));
 
@@ -1018,7 +1058,7 @@ function buildLayout() {
       ...Object.values(DELVES).flatMap(delveInteriors),
     ],
     delves,
-    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves, ...sky, ...sweets], sky, sweets, lifts, npcs, stations, spawns, arena, bridges, lift, zip, igloo,
+    props, colliders, arenaColliders, chests, presents, collectibles: [...flakes, ...shards, ...calves, ...sky, ...sweets, ...fish], sky, sweets, glassfish: fish, lifts, npcs, stations, spawns, arena, bridges, lift, zip, igloo,
     iceBridge, nightTrails, eventSpots, lanterns: lanterns.map((l) => ({ x: l.x, z: l.z, y: l.y })),
     camp,
     hideouts: chests.filter((c) => c.tier === 'stash').map((c) => ({ id: c.hid, chest: c.id, name: c.name, x: c.x, y: c.y, z: c.z })),

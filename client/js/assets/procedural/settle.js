@@ -7,7 +7,7 @@ export const DRAPE = new Set(['bank', 'drift', 'lump', 'burrow', 'teamCircle', '
 export const LEAN = new Set(['campfire', 'logPile', 'logSled', 'sawhorse', 'crystal', 'hbVent']);
 
 // what stands on the lake, hangs from a wall or reaches over a drop has no footing of its own to find
-const FREE = new Set(['hbPillar', 'hbRock', 'hbCandle', 'hbPlank', 'hbBridge', 'hbMouth', 'bridge', 'lakeLantern', 'iceBoat', 'zipEnd', 'cave', 'waterfall', 'wall', 'lookout', 'kicker', 'caveMouth', 'conveyor', 'giantTree', 'treehouse', 'hut', 'igloo', 'balustrade', 'rampP', 'gate', 'barrier']);
+const FREE = new Set(['rinkBoards', 'rinkLines', 'rinkGoal', 'hbPillar', 'hbRock', 'hbCandle', 'hbPlank', 'hbBridge', 'hbMouth', 'bridge', 'lakeLantern', 'iceBoat', 'zipEnd', 'cave', 'waterfall', 'wall', 'lookout', 'kicker', 'caveMouth', 'conveyor', 'giantTree', 'treehouse', 'hut', 'igloo', 'balustrade', 'rampP', 'gate', 'barrier']);
 const DEEP = 4; // (how far down a foot may reach)
 
 // Moves the corners from `start` on (already in world coordinates) to suit the ground under prop p.

@@ -116,8 +116,7 @@ test('in a battle there\'s nothing big: walls and blocks for snow, inside the ar
 });
 
 // ---- v0.39: everything clicks onto what's there
-const bare = (x, z, r) => { const W = bare.W ||= new PhysicsWorld(L, T); return !W.query(x, z, r, []).some((c) => c.t !== 'b' || c.y1 > T.heightAt(c.x, c.z) + 0.5) && [...Array(8)].every((_, i) => Math.abs(T.heightAt(x + Math.cos(i) * r, z + Math.sin(i * 0.8) * r) - T.heightAt(x, z)) < 2); };
-const OPEN = (() => { for (let i = 0; i < 6000; i++) { const a = i * 2.4, d = 20 + i * 0.015, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d); if (bare(x + 5, z + 5, 11)) return [x, z]; } return null; })(); // (open snow: flat enough, and nothing about)
+const OPEN = [105, 90]; // (open snow south of the hockey: flat, with nothing about for ten metres. If something's ever put there, pick another spot)
 const doBuild = (room, id, k, P) => { const n = [...room.ents.values()].length; room.message(id, { t: 'build', k, x: P.x, y: P.y, z: P.z, r: P.r, a: P.a, b: P.b }); room.tick(0.05); const e = [...room.ents.values()].filter((q) => q.kind === 'build').pop(); return [...room.ents.values()].length === n + 1 ? e : null; };
 
 test('steps carry on from steps, bridges from steps, bridges from bridges: tap, tap, tap, and you can walk all of it', () => {

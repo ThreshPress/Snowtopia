@@ -9,7 +9,7 @@ import { ROOT, DIR, stamp, sha } from '../server/pack.js';
 const require = createRequire(import.meta.url);
 let esbuild; for (const p of ['esbuild', '/opt/npm-tools/node_modules/esbuild']) { try { esbuild = require(p); break; } catch (e) { /* next */ } }
 if (!esbuild) { console.error('esbuild not found: run `npm i -D esbuild` first'); process.exit(1); }
-const common = { bundle: true, minify: true, write: false, target: ['es2020', 'safari15'], legalComments: 'none', outdir: ROOT };
+const common = { bundle: true, minify: true, write: false, target: ['es2020', 'safari15'], legalComments: 'none', outdir: ROOT, logOverride: { 'duplicate-object-key': 'error' } }; // (two things with one id: the second would quietly take the first one's place)
 const js = await esbuild.build({ ...common, entryPoints: [path.join(ROOT, 'client/js/main.js')], format: 'esm', define: { __ASSETS__: JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/manifest.json'), 'utf8'))) }, sourcemap: 'external', sourcesContent: false });
 const css = await esbuild.build({ ...common, entryPoints: [path.join(ROOT, 'client/css/game.css')], external: ['../*'] });
 const files = { 'app.js': js.outputFiles.find((f) => /\.js$/.test(f.path)).contents, 'game.css': css.outputFiles[0].contents }, v = {};

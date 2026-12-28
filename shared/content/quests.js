@@ -234,6 +234,23 @@ export const QUESTS = {
       'My own design. Zig on one side, zag on the other. There\'s only one other like it, and I\'m not telling you how it broke.'],
     reward: { xp: 600, coins: 160, cosmetic: 'ride_zigzag' }, unlock: 'slope_star',
   },
+  // ---------- Aurora Lake, both of them (v0.49: shared/world/aurora.js) ----------
+  skyglass: {
+    id: 'skyglass', name: 'The Lake Above the Lake', giver: 'fisher', requires: 'welcome',
+    intro: ['Shh. Hear that? No? Come closer. ...There. The falls. They HUM.',
+      'My old gran used to say there was another lake, up on top of this one. Flat as a window, and so clear you could read a book through it. Skyglass, she called it. We all said, "Yes, Gran."',
+      'I\'m too round for climbing. You aren\'t. There\'s a path round the north side, or up those shelves of ice if you\'re feeling springy.'],
+    steps: [
+      { type: 'skyglass', count: 1, short: 'Skyglass', text: 'Climb up past the frozen falls to Skyglass', nag: ['Round the north side of the falls there\'s a path, with lanterns. Or hop up the ice. I\'d only break it.'] },
+      { type: 'chimes', count: 1, short: 'The falls\' tune', text: 'Find where the humming comes from, behind the falls', nag: ['It comes from BEHIND the ice. There\'s a gap at the side, down at the bottom. I got my hat stuck in it once.'] },
+      { type: 'hockey', count: 1, short: 'Play hockey', text: 'Play a game of hockey at Waddle Gardens', nag: ['Those penguins have been a player short since Tuesday. Walk up to either bench. Red or blue, they don\'t mind.'] },
+      { type: 'talk', npc: 'fisher', text: 'Tell Old Floe what you found' },
+    ],
+    outro: ['It\'s THERE? And there\'s a fish in it as long as a SLEIGH? ...Gran, I\'m sorry I said "Yes, Gran" like that.',
+      'And you played them their tune! That\'s hers, you know. She used to hum it to me when I couldn\'t sleep.',
+      'Here. My best scarf. It\'s been to the bottom of this lake twice, and it only smells a bit.'],
+    reward: { xp: 450, coins: 110, cosmetic: 'scarf_floe' }, unlock: 'skyglass_done',
+  },
   // ---------- Mount Humbug (v0.43): the mountain that says no (shared/world/humbug.js) ----------
   humbug: {
     id: 'humbug', name: 'The Mountain That Says No', giver: 'bjorn', requires: 'footprints',
@@ -338,7 +355,7 @@ export const NPC_CHATTER = {
   // Pip (v0.32), Santa's youngest reindeer
   pip: ['WATCH THIS!', 'Everybody says you just KNOW how to fly, one day. I\'d like it to be a Tuesday.', 'It\'s not falling. It\'s landing EARLY.', 'Sprinkles is my big sister. She can fly. She says she isn\'t showing off. She is.'],
   tinker: ['Careful on the conveyor belts! Or do not be careful, they are quite fun.'],
-  fisher: ['Caught a fish this big once. Well. This medium. It was a boot.'],
+  fisher: ['There\'s eight little glass fish hidden round these lakes. My gran blew them herself. Hid them, too. She was like that.', 'Caught a fish this big once. Well. This medium. It was a boot.'],
   sergeant: [
     'The keep has ramps up to the walls. High ground wins snowball fights!',
     'A Cookie Knight turns slowly. Your feet don\'t. Work it out, recruit!',
@@ -346,6 +363,8 @@ export const NPC_CHATTER = {
   ],
   crumbs: ['Gingersnap is my cousin. Cheeky, that one.', 'Try the chairlift at the bottom of Snowcap. Then the sled run!'],
   // the mountain (v0.24)
+  // the referee at Waddle Gardens (v0.49)
+  biscuit: ['TWEEEET! Sorry. Force of habit. I\'m Biscuit. I drop the puck.', 'It\'s a snow puck, so it picks up more snow as it goes. Leave it long enough and it\'s the size of a pie. A big one\'s worth TWO!', 'No puck? Throw a snowball at whoever\'s got it. That\'s in the rules. I wrote the rules.', 'Three goals in one game and everybody throws their hat on the ice. I\'ve still got eleven of them.', 'Pick a bench, any bench. Red ones are Peppermints, blue ones are Icicles.'],
   ziggy: ['Swipe up right at the lip of a jump. RIGHT at the lip. Feel that? That\'s a Perfect Pop!', 'Tricks fill you up with sugar. Fill it right up, and WHEEE. Sugar Rush!', 'Board for the rails and the pipe. Skis for the gates and the gumdrops. Or do it the wrong way round! Who\'s going to stop you?', 'Fell over? Me too. Four times. Since breakfast.', 'All four slopes finish right here, by the lift. Isn\'t that the best idea anybody ever had? It was mine.'],
   // still up there, with his sandwiches (v0.43)
   gerald: ['Oh. Hello. Gerald. I\'m with the expedition. I AM the expedition, really.', 'The view? It\'s fine.', 'I came up for a bit of peace and quiet. Then somebody put a BELL up here.', 'Sandwich? They\'re only a few years old. They keep, up here.', 'The others gave up at Camp Three. Said it couldn\'t be done. I didn\'t like to say anything.', 'If you\'re going down, jump. If you\'ve got a wing. ...You HAVE got the wing? Do check.'],

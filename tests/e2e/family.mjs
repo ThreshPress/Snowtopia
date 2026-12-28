@@ -115,7 +115,7 @@ const panel = (pg) => pg.evaluate(() => { const e = document.querySelector('#cpa
 await p.tap('#t-menu'); await p.waitForTimeout(200); const tl = await g(p, () => [...document.querySelectorAll('.tile span')].map((e) => e.textContent)); ok('the menu has a Go to tile, and no Family one where there\'s no family to join', tl.includes('Go to') && !tl.includes('Family'), tl.join());
 await g(p, () => [...document.querySelectorAll('.tile')].find((e) => /Go to/.test(e.textContent)).click()); await p.waitForTimeout(200);
 const fs1 = await g(p, () => ({ code: document.querySelectorAll('.famcode .pic').length, castle: !!document.querySelector('#go-castle'), n: document.querySelectorAll('.place').length, text: document.querySelector('.modal .panel').textContent }));
-ok('four places with pictures, and nothing about servers', fs1.code === 0 && fs1.castle && fs1.n === 4 && /Go to/.test(fs1.text) && !/server|Render|hosted|Nobody else/i.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
+ok('five places with pictures, and nothing about servers', fs1.code === 0 && fs1.castle && fs1.n === 5 && /Go to/.test(fs1.text) && !/server|Render|hosted|Nobody else/i.test(fs1.text), JSON.stringify({ ...fs1, text: fs1.text.slice(0, 90) }));
 await p.tap('#go-castle'); await step(p, 3);
 const at = await g(p, () => { const m = window.__snowtopia.game.me.m; return [m.x, m.z]; });
 ok('"The castle" takes you to the circles', Math.hypot(at[0] - 0, at[1] - 37) < 2.5, JSON.stringify(at));

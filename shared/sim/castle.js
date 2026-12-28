@@ -131,6 +131,8 @@ export class Castle {
       x = CASTLE_SPOT.x + Math.cos(a) * 1.4; z = CASTLE_SPOT.z + Math.sin(a) * 1.0; yaw = 0;
     } else if (to === 'slopes') { // by the lift at the foot of Mount Marzipan (v0.44)
       const a = R.rand() * TAU; x = 116.5 + Math.cos(a) * 1.2; z = -65 + Math.sin(a) * 1.2; yaw = -2.6;
+    } else if (to === 'hockey') { // by the gate of the rink on Aurora Lake (v0.49)
+      const a = R.rand() * TAU; x = 95.4 + Math.cos(a) * 1.0; z = 41.6 + Math.sin(a) * 0.9; yaw = 0;
     } else if (to === 'village') { // by the Great Tree (v0.45)
       const a = R.rand() * TAU; x = Math.cos(a) * 1.2; z = 12 + Math.sin(a) * 1.0; yaw = Math.PI;
     } else if (to === 'home') { // just inside the cabin's door
@@ -151,7 +153,7 @@ export class Castle {
       [x, z] = best || [q.m.x, q.m.z];
       yaw = Math.atan2(q.m.x - x, q.m.z - z);
     }
-    const y = W.groundAt(x, z, to === 'castle' ? 5 : to === 'home' || to === 'slopes' || to === 'village' ? W.T.heightAt(x, z) + 1 : R.players.get(to).m.y + 0.6).y;
+    const y = W.groundAt(x, z, to === 'castle' ? 5 : to === 'home' || to === 'slopes' || to === 'village' || to === 'hockey' ? W.T.heightAt(x, z) + 1 : R.players.get(to).m.y + 0.6).y;
     p.m = newMover(x, y, z); p.yaw = yaw;
     p.allowT = Math.max(p.allowT, 1.5); p.lastStateT = R.time; p.lastTp = R.time;
     R.send(p.id, { t: 'tp', p: [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100], yaw: Math.round(yaw * 100) / 100 });

@@ -7,6 +7,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export const PLACES = [
   ['village', 'tree', 'The village', 'The Great Tree', '#4fd08a', '#1f8f5c'],
   ['slopes', 'slope', 'The slopes', 'Ski and snowboard', '#7fc6ff', '#2f7fe0'],
+  ['hockey', 'hockey', 'The lake', 'Hockey and the falls', '#8fe3ff', '#2468c4'],
   ['castle', 'ball', 'The castle', 'Snowball battles', '#ff7d8f', '#d9365a'],
   ['home', 'house', 'Our cabin', 'Home sweet home', '#ffb45e', '#e07a1b'],
 ];

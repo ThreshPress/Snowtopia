@@ -882,7 +882,7 @@ body.noanim .wp-b{animation:none}
 }
 .cine #msgs{opacity:0}#msgs{transition:opacity .25s}
 /* a menu is open: answers to what you tap there show over it; the rest waits */
-.side:has(.modal) #msgs{z-index:25}/* (but not over the Backpack, the quest list or the menu itself: there's nothing to answer, and they'd hide it) */.side:has(.modal:is([data-k=inv],[data-k=quests],[data-k=tmenu],[data-k=slopes],[data-k=skires],[data-k=chat],[data-k=places])) #msgs{z-index:6}.side:has(.modal) #msgs .fix,.side:has(#skihud) #msgs .fix{visibility:hidden}
+.side:has(.modal) #msgs{z-index:25}/* (but not over the Backpack, the quest list or the menu itself: there's nothing to answer, and they'd hide it) */.side:has(.modal:is([data-k=inv],[data-k=quests],[data-k=tmenu],[data-k=slopes],[data-k=skires],[data-k=chat],[data-k=places],[data-k=hockey])) #msgs{z-index:6}.side:has(.modal) #msgs .fix,.side:has(#skihud) #msgs .fix{visibility:hidden}
 
 /* the race strip on the Fjord Run (v0.31) */
 #hud.racing .zonechip{display:none}
@@ -1149,12 +1149,12 @@ body.touch .qchip:not(.hidden){position:relative;display:flex;align-items:center
 #hud.boss .qchip,#hud.teams .qchip,body.building .qchip{display:none!important}
 @media (orientation:landscape) and (max-width:800px){body.touch .qchip:not(.hidden){max-width:122px}body.has-q .zonechip{margin-left:74px}}
 /* Go to */
-.places{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.places{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .place{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px 11px;border:0;border-radius:18px;background:rgba(255,255,255,.08);color:#fff;font:inherit;text-align:center}
 .place i{display:grid;place-items:center;width:64px;height:64px;margin-bottom:5px;border-radius:20px;background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 4px 10px rgba(4,8,40,.35)}.place i svg{width:38px;height:38px}
 .place b{font-size:16px;line-height:1.1}.place small{font-size:12px;color:var(--muted);line-height:1.15}.place:active{background:rgba(255,255,255,.2)}
 .tb-compass{--a:#5fd6c6;--b:#1f9c96}
-@media (max-width:430px){.places{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:430px){.places{grid-template-columns:repeat(2,1fr)}.place:last-child:nth-child(odd){grid-column:1/-1}}
 /* emotes: a big picture, a small word */
 .modal[data-k=chat] .emotes{grid-template-columns:repeat(6,minmax(0,1fr))}.modal[data-k=chat] .emotes.say{grid-template-columns:repeat(5,minmax(0,1fr))}
 .modal[data-k=chat] h3{margin:11px 0 7px;font-size:15px}
@@ -1191,3 +1191,34 @@ body.touch .qchip:not(.hidden){position:relative;display:flex;align-items:center
 @keyframes waking{50%{opacity:.55}}
 .gabout{border-top:1px solid rgba(255,255,255,.16);margin-top:14px;padding-top:6px}.gabout>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.gabout p{flex:1 1 300px}.gabout .toggle a{color:#bfe0ff;display:inline-block;padding:8px 0}.noshop .gabout{border:0;margin-top:0}
 .gu .panel{background:linear-gradient(180deg,#1f2b6b,#151d52);backdrop-filter:none;-webkit-backdrop-filter:none}.gabout a.btn{color:#fff;text-decoration:none}
+
+/* ---- snow hockey (v0.49): the score along the top, and the end of a game ---- */
+.hockey .zonechip{visibility:hidden}.hockey :is(.qchip,.evcard,#evcard){display:none!important}
+body.hockey.side .pop{top:calc(92px + var(--safe-t))}
+@media (max-width:560px){body.hockey.side .pop{top:34%}.hockey .warmth{visibility:hidden}} /* (nobody gets cold playing hockey, and the score wants the room) */
+#hkbar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:3px;pointer-events:none;z-index:3;font-weight:700;color:#fff;filter:drop-shadow(0 3px 8px rgba(8,16,48,.35))}
+#hkbar .hk-t{display:flex;align-items:center;gap:8px;padding:4px 10px;background:#c92a42;border-radius:12px 4px 4px 12px;min-width:46px;justify-content:center;position:relative}
+#hkbar .hk-t.f{background:#2468c4;border-radius:4px 12px 12px 4px}
+#hkbar .hk-t i{font-style:normal;font-size:12px;opacity:.95}
+#hkbar .hk-t b{font-size:23px;line-height:1.1;min-width:16px;text-align:center;animation:hkbump .5s}
+#hkbar .hk-t::after{content:'';position:absolute;left:12px;right:12px;bottom:-5px;height:3px;border-radius:3px;background:transparent;transition:background .2s}
+#hkbar .hk-t.has::after{background:#ffd23f}
+#hkbar.me-p .p,#hkbar.me-f .f{box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+#hkbar .hk-c{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(18,28,70,.86);padding:3px 11px;border-radius:4px;min-width:86px;line-height:1.12}
+#hkbar .hk-c b{font-size:16px;font-variant-numeric:tabular-nums}
+#hkbar .hk-c i{font-style:normal;font-size:11px;color:#cfe0ff}
+#hkbar.big .hk-c i{color:#ffd23f}
+@keyframes hkbump{0%{transform:scale(1.9)}100%{transform:scale(1)}}
+.hkend{text-align:center;min-width:min(440px,76vw)}
+.hkend h2{margin-bottom:6px}.hkend.won h2{color:var(--gold)}
+.hk-score{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 10px}
+.hk-score span{font-size:34px;font-weight:700;color:#fff;border-radius:12px;min-width:54px;padding:2px 8px;line-height:1.2}
+.hk-score .p,.hk-row.p b::before{background:#c92a42}.hk-score .f,.hk-row.f b::before{background:#2468c4}
+.hk-score i{font-style:normal;font-weight:700;font-size:14px}.hk-score u{width:10px;height:3px;border-radius:2px;background:rgba(255,255,255,.4)}
+.hk-rows{display:grid;gap:4px;margin:0 auto 8px;max-width:340px}
+.hk-row{display:flex;justify-content:space-between;gap:12px;padding:5px 12px;border-radius:10px;background:rgba(255,255,255,.09);font-size:15px}
+.hk-row b::before{content:'';display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:8px}
+.hk-row small{opacity:.7;font-weight:600}
+@media (max-height:340px){.hkend h2{margin:0}.hk-score{margin:0 0 6px}.hkend p{margin:4px 0 8px}.hk-row{padding:3px 12px}}
+@media (orientation:portrait) and (max-width:600px){#hkbar .hk-t i{display:none}}
+.reduce #hkbar .hk-t b{animation:none}

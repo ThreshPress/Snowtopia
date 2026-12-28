@@ -1,6 +1,7 @@
 // Procedural prop models in local space (ground at y=0, front faces +Z).
 // Each builder receives layer builders {main, ice, cave} already transformed to the prop's
 // world placement, plus the prop record from shared/world/layout.js.
+import { rinkBoards, rinkLines, rinkGoal, rinkBench, rinkScore } from './hockey.js';
 import { MOUND, vnoise } from '../../../../shared/world/mounds.js';
 import { stables, hay, oven } from './stables.js';
 import { cliff, squarish, dome, boulder, hsh } from './rocks.js';
@@ -1284,5 +1285,6 @@ export const BUILDERS = {
   logCabin, logPile, sawhorse, chopBlock, armStump, logSled, yetiPrint, caveMouth,
   hbPillar, hbRock, hbCandle, hbPlank, hbBridge, hbFlag, hbTent, hbCrates, hbBell, hbPicnic, hbVent, hbMouth, // Mount Humbug (humbug.js)
   skiLodge, skiLift, skiMap, skiRack, skiArch, // Mount Marzipan (slopes.js)
+  rinkBoards, rinkLines, rinkGoal, rinkBench, rinkScore, // Waddle Gardens (hockey.js)
   igloo, confiscated, iceBoat, raceFlag, feast, whooshHole,
 };

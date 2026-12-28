@@ -242,11 +242,21 @@ Families saw blinking and "stitching" in places. Found with a scan that renders 
 | Santa's Toy Works | conveyor belts you can ride, toy machines, a hidden alley chest |
 | Frostpine Forest | abandoned cabin, treehouse, imp camp, Whisperfall frozen waterfall + hidden crystal grotto |
 | Aurora Lake | see-through ice with fish, fishing huts, island chest, penguins sliding down a hill |
+| Waddle Gardens (v0.49) | the lake's south bay: the Waddle Gang's hockey rink, two benches, a scoreboard, Biscuit to tell you how it's played |
+| Aurora Falls and Skyglass (v0.49) | a frozen waterfall over a cliff, and a second lake on top of it; the singing cave behind the ice, shelves, icicles, a ledge, glass fish |
 | Snowcap Mountains | chairlift, summit lookout with golden chest, sled run with kickers, Glimmer Cave |
 | Glacier Keep | concentric ice castle: walkable wall-walks and bastions, keep roof, snow geysers; the enclosed battle arena |
 | Gingerbread Hamlet | gingerbread houses, candy cane grove, Crumbs the baker |
 
 Secrets: 20 golden snowflakes (roofs, towers, caves, island, mid-air above a sled kicker), 5 star shards (light the Great Tree together), 3 runaway reindeer calves, 13 chests.
+
+## Snow hockey: why it's like this (v0.49)
+- **No new controls.** You already know how to skate and how to throw, so that's all it asks for. With the puck, a throw is a shot; look at a friend and it's a pass. Without it a throw is a snowball, and a snowball bowls over whoever has the puck.
+- **It helps a little.** A shot that nearly points at the goal goes just inside the post, and never anywhere you weren't looking. Skating right up to a goalie doesn't work: he comes out to meet you. Shoot from further off, or bowl him over first.
+- **The puck grows.** It's packed snow on a snowy lake. The longer nobody scores, the bigger, slower and easier to hit it gets, and a really big one counts double: the longest stalemate ends in the most excitement.
+- **Nobody sits out.** Penguins fill every empty place, yours are always decent, theirs start gentle and get better as you win, and they ease off when they're well ahead. A child who can only just steer wins about half their games.
+- **Nobody freezes**, nobody's sent off, and losing says "So close!".
+- **It always ends.** Level after three minutes, the next goal wins, with a giant puck, and the goalies get more and more puffed.
 
 ## Quests
 Welcome to Snowball Kingdom · Cocoa Run · Runaway Reindeer · Imp Mischief · Light the Great Tree (shared by everyone in the room, ends in fireworks) · Golden Snowflakes · Snow Architect.

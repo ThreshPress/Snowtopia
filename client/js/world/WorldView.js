@@ -1,4 +1,6 @@
 // Turns the shared layout into renderable chunks, animated set pieces and loot visuals.
+import { falls, rockFace, lid, room, skyglass, tarnPt, glassFish } from '../assets/procedural/aurora.js';
+import { TOP_Y, onOutlet } from '../../../shared/world/aurora.js';
 import { sweetGeo } from '../assets/procedural/humbug.js';
 import { GB, EMIT, GQ, withQuality } from '../engine/geometry.js';
 import { Node, Material, Instanced } from '../engine/scene.js';
@@ -6,7 +8,7 @@ import { DECK } from '../assets/procedural/sled.js';
 import { settle } from '../assets/procedural/settle.js';
 import { m4, hexToRgb } from '../engine/math3d.js';
 import { dropSmall } from '../engine/weld.js';
-import { getTerrain, LAKE, ISLAND, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } from '../../../shared/world/terrain.js';
+import { getTerrain, LAKE, shorePt, ISLAND, ICE_Y, RIVER, outerHeight, edgeDist, FJORD } from '../../../shared/world/terrain.js';
 import { zipPoint } from '../../../shared/world/zipline.js';
 import { zipTrolley } from '../game/CharacterView.js';
 import { getLayout } from '../../../shared/world/layout.js';
@@ -105,7 +107,7 @@ export class WorldView {
       if (n) { n.order = -1; n.fixed = true; }
     }
     progress(0.12, 'Shaping snowdrifts'); await yieldFrame();
-    this.buildLake(); this.buildShores(); this.buildFar(); this.buildFjord(); this.buildZipline();
+    this.buildLake(); this.buildShores(); this.buildAurora(); this.buildFar(); this.buildFjord(); this.buildZipline();
     // props merged per patch + layer, twice over: as they look close by, and lighter for further off
     const layers = this.patches = []; const special = new Set(['giantTree', 'snowman', 'target', 'barrier']);
     for (let k = 0; k < PATCHES * ROWS; k++) layers.push({ props: [], near: null, far: newLayers(), nodes: {} });
@@ -162,8 +164,8 @@ export class WorldView {
   }
 
   buildLake() {
-    const g = new GB(), bed = new GB(), seg = 56;
-    const pt = (a, k, y) => [LAKE.x + Math.cos(a) * LAKE.rx * k, y, LAKE.z + Math.sin(a) * LAKE.rz * k];
+    const g = new GB(), bed = new GB(), seg = 112;
+    const pt = (a, k, y) => { const [x, z] = shorePt(a, k); return [x, y, z]; };
     // the ice: clear in the middle, frostier toward the shore (rings, so the colour fades smoothly; one colour
     // per ring, since alternating wedges showed as pie slices). Its cracks, bubbles and skate trails are drawn
     // inside it by the ice shading (Material.ice), so they sit in the ice rather than on it.
@@ -180,6 +182,7 @@ export class WorldView {
       bed.tri([LAKE.x, ICE_Y - 1.3, LAKE.z], pt(b, 0.955, ICE_Y - 1.0), pt(a, 0.955, ICE_Y - 1.0), [0.12, 0.34, 0.5]);
       bed.quad(pt(a, 0.955, ICE_Y - 1.0), pt(b, 0.955, ICE_Y - 1.0), pt(b, 0.985, ICE_Y + 0.015), pt(a, 0.985, ICE_Y + 0.015), [0.2, 0.45, 0.6]);
     }
+    skyglass(this.tarnG = new GB(), bed); // (and Skyglass's, up on its cliff: one bed for the two of them)
     // the bed is unlit (it sits under the ice) but must not glow: unlit surfaces feed the bloom by default
     const bedN = this.node(bed, new Material({ unlit: true, castShadow: false, receiveShadow: false, glow: 0 }));
     if (bedN) bedN.order = -2;
@@ -202,7 +205,7 @@ export class WorldView {
   buildShores() {
     const T = this.T, col = [hexToRgb(C.snowShade), hexToRgb(C.snow), hexToRgb(C.snow)], wob = (a, k) => Math.sin(a * 5 + k) * 0.5 + Math.sin(a * 11 + k * 2.3) * 0.3 + Math.sin(a * 23 + k * 4.1) * 0.2;
     // at(a, t, w): the point t of the way from the ice (0) to the ground (1) at angle a, on a bank w times as wide
-    const bank = (n, rows, at, over = false) => { // (over: right up and over the top, for the island)
+    const all = new GB(), bank = (n, rows, at, over = false, ICE_Y = -1, T = this.T) => { // (over: right up and over the top, for the island)
       const g = new GB(), P = [], ang = (i) => (i / n) * TAU, W = [];
       // where a stream runs in there's no bank: it narrows to nothing either side. Where a hillside comes down it stays low
       const open = Array.from({ length: n }, (_, i) => { const q = at(ang(i), 1, 1); return T.surfaceAt(...q) === 'ice' || T.heightAt(...q) < ICE_Y - 0.1; });
@@ -211,10 +214,24 @@ export class WorldView {
       for (let i = 0; i <= n; i++) { const a = ang(i), { w, h: top } = W[i % n], R = []; for (let j = 0; j <= rows; j++) { const t = (j / rows) * top, [x, z] = at(a, t, w), h = T.heightAt(x, z); R.push([x, j === 0 ? ICE_Y - 0.03 : j === rows ? h - 0.05 : Math.max(h, ICE_Y + 0.02) + 0.07 * w, z]); } R.free = w > 0.01; P.push(R); }
       for (let i = 0; i < n; i++) { const A = P[i], B = P[i + 1]; if (!A.free && !B.free) continue; for (let j = 0; j < rows; j++) { const c0 = col[Math.min(2, j)], c1 = col[Math.min(2, j + 1)]; g.tri3(A[j], A[j + 1], B[j], c0, c1, c0); g.tri3(B[j], A[j + 1], B[j + 1], c0, c1, c1); } }
       for (let i = 0; i < g.n.length; i += 9) if (g.n[i + 1] < 0) { for (const V of [g.p, g.n]) for (let k = 0; k < 3; k++) { const v = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = v; } for (let k = 0; k < 4; k++) { const o = (i / 3) * 4, v = g.c[o + 4 + k]; g.c[o + 4 + k] = g.c[o + 8 + k]; g.c[o + 8 + k] = v; } for (let k = 0; k < 9; k++) g.n[i + k] = -g.n[i + k]; }
-      const m = this.node(g.smoothNormals(80), this.mats.terrain); if (m) m.fixed = true;
+      g.smoothNormals(80); for (const k of ['p', 'n', 'c']) for (const v of g[k]) all[k].push(v); // (all three banks in one go)
     };
-    bank(150, 5, (a, t, w) => { const k = 0.96 + (-0.055 + 0.014 * wob(a, 1) + t * (0.135 + 0.012 * wob(a, 2))) * w; return [LAKE.x + Math.cos(a) * LAKE.rx * k, LAKE.z + Math.sin(a) * LAKE.rz * k]; });
+    bank(210, 5, (a, t, w) => { const k = 0.96 + (-0.055 + 0.014 * wob(a, 1) + t * (0.135 + 0.012 * wob(a, 2))) * w; return shorePt(a, k); });
+    // (and Skyglass's, up over the falls: there the ground is level with the ice, so it's a low rim of drifted snow)
+    bank(120, 4, (a, t, w) => tarnPt(a, 0.93 + 0.012 * wob(a, 6) + t * (0.17 + 0.03 * wob(a, 7)) * w), true, TOP_Y - 0.02, { surfaceAt: (x, z) => (onOutlet(x, z) ? 'ice' : 'snow'), heightAt: () => TOP_Y + 0.03 });
     bank(48, 5, (a, t) => { const r = 8.3 + 0.5 * wob(a, 3) - t * 4; return [ISLAND.x + Math.cos(a) * r, ISLAND.z + Math.sin(a) * r]; }, true);
+    const m = this.node(all, this.mats.terrain); if (m) m.fixed = true;
+  }
+
+  // The east end of the lake (v0.49): the cliff, the frozen falls, Skyglass on top and the room behind the ice
+  // (assets/procedural/aurora.js). Each is one mesh with a lighter one for further off.
+  buildAurora() {
+    const both = (f) => withQuality({ bevel: this.soft }, () => f(1)), far = (f) => withQuality({ bevel: 0, seg: 0.65, far: 1 }, () => f(0)), add = (geo, lo, mat, o = {}) => { const n = new Node(geo, mat); n.static = true; n.fixed = true; if (lo) { n.lo = lo; n.box = [118, 25, 150, 86]; n.loAt = 40; } /* (the lighter build from across the lake) */ Object.assign(n, o); this.root.add(n); return n; };
+    this.mats.falls = new Material({ glacier: true, snow: 0.3, spec: 0.8, receiveShadow: false });
+    const rock = (k) => { const g = new GB(); rockFace(g, k); return this.geo(g.smoothNormals(50)); }, snow = (k) => { const g = new GB(); lid(g, k); return this.geo(g.smoothNormals(70)); }, at = [119, 5, 48], ice = (S) => this.r.geometry(S.pack(at));
+    this.aurora = { rock: add(both(rock), far(rock), this.mats.cliff = this.mats.props.clone({ noFade: true })), lid: add(both(snow), far(snow), this.mats.terrain), falls: add(ice(falls(1)), ice(falls(0)), this.mats.falls, { loAt: 50 }), room: add(ice(room()), null, new Material({ glacier: true, snow: 0.35, spec: 0.8, castShadow: false, receiveShadow: false }), { maxDist: 46 }) };
+    this.aurora.falls.setPos(...at); this.aurora.room.setPos(...at);
+    this.mats.tarn = this.mats.lake.clone({ alpha: 0.78, ice: [0.24, 0.02] }); this.node(this.tarnG, this.mats.tarn); this.tarnG = null;
   }
 
   // The land beyond the playable edge: the same snowfields, drifts and mountain range carry on into the haze,
@@ -545,6 +562,7 @@ export class WorldView {
     for (const c of this.L.collectibles) {
       const rec = { c, vis: c.kind !== 'calf' };
       if (c.kind === 'sky') { rec.n = new Node(skyGeo, this.mats.props); rec.n.setPos(c.x, c.y, c.z); this.root.add(rec.n); }
+      if (c.kind === 'fish') { rec.n = new Node(this.fishGeo ||= this.geo(glassFish(GB).smoothNormals(50)), this.mats.glass ||= new Material({ toon: 0, rim: 1, spec: 1, sparkle: 0.6, castShadow: false })); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.25); rec.n.maxDist = 90; this.root.add(rec.n); }
       if (c.kind === 'humbug') { rec.n = new Node(sweet, this.mats.props); rec.n.setPos(c.x, c.y, c.z); rec.n.maxDist = 120; this.root.add(rec.n); }
       if (c.kind === 'calf') { rec.n = new Node(calfGeo, calfMat); rec.n.setPos(c.x, c.y, c.z); rec.n.setScale(1.35); rec.n.visible = false; this.root.add(rec.n); }
       this.collectibles.set(c.id, rec);
@@ -667,6 +685,7 @@ export class WorldView {
       const c = r.c, bob = Math.sin(t * 2 + c.x) * 0.15;
       if (c.kind === 'snowflake') { m4.compose(M, c.x, c.y + bob, c.z, 0, t * 1.5 + c.z, 0, 1, 1, 1); this.flakeMesh.set(fi++, M); }
       else if (c.kind === 'shard') { m4.compose(M, c.x, c.y + bob, c.z, 0.3, t * 2 + c.x, 0.2, 1, 1, 1); this.shardMesh.set(si++, M); }
+      else if (c.kind === 'fish') { r.n.setRot(0, t * 0.9 + c.x, Math.sin(t * 2.4 + c.z) * 0.18); r.n.setPos(c.x, c.y + bob, c.z); }
       else if (c.kind === 'humbug') { r.n.setRot(0, t * 1.1 + c.x, 0.35); r.n.setPos(c.x, c.y + bob, c.z); }
       else if (c.kind === 'sky') { r.n.setRot(0, t * 0.8 + c.x, Math.sin(t * 1.7 + c.z) * 0.06); r.n.setPos(c.x, c.y + bob * 0.8, c.z); }
       else if (r.n) { r.n.setRot(0, Math.sin(t * 0.7 + c.x) * 1.2, 0); r.n.setPos(c.x, c.y + Math.abs(Math.sin(t * 3 + c.z)) * 0.12, c.z); }

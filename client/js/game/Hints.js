@@ -107,6 +107,9 @@ export const STEP_HINTS = {
   'downhill:0': ['Mount Marzipan is out past Aurora Lake, to the east. Follow the sign after the bridge, or Menu, Go to, "The slopes".', 'Step up to the lift with the pink roof, then {do:Ride the Gumdrop Express}. At the top, the pink gate is Marshmallow Mile.'],
   'downhill:1': ['The trail map by the lift shows all four, and takes you straight to the one you pick.', 'Candy Cane Alley is lovely on a board. Gumdrop Gully is lovely on skis.'],
   'downhill:2': ['Each slope has medals for time, for tricks, and one for finding all four letters: S, N, O and W.', 'For tricks, jump off everything and turn while you\'re up there. For time, push up on the stick and hit the blue arrows.'],
+  'skyglass:0': ['The path starts at the east shore of the lake, just past the last fishing hut. Look for the sign and the lanterns.', 'Feeling springy? Hop up the shelves of ice beside the falls instead. Each one\'s only a jump from the last.'],
+  'skyglass:1': ['The falls froze a little way out from the rock. Go round their right-hand side, at the bottom, and squeeze in behind.', 'In the room behind them, walk up to the stone in the middle and {do:Ask the falls to sing}. Then ring the ice in the same order: snowballs work, or {do:Ring the ice}.'],
+  'skyglass:2': ['Waddle Gardens is the rink on the south side of the lake, with all the lights.', 'Walk up to the red bench or the blue one, then {do:Play hockey for the Peppermints} or the Icicles. With the puck, a throw is a shot!'],
   'palace:0': ['Santa\'s sleigh is by the road down to the village.', 'Walk up to the sleigh, then climb in.'],
   'palace:2': ['Listen for the party! The table is right under the Great Tree.', 'Jack\'s in the big chair. Go and say hello.'],
 };

@@ -28,7 +28,7 @@ const mkBall = (w, o, v, c = 0) => {
 };
 // an open, flat stretch of snow to try throws on (the frozen lake's ice is flat; any big open field works)
 function openSpot(room) {
-  for (let z = -100; z <= 100; z += 10) for (let x = -100; x <= 100; x += 10) {
+  for (let z = -100; z <= 100; z += 4) for (let x = -100; x <= 100; x += 4) {
     let ok = true; const h0 = room.T.heightAt(x, z);
     for (let k = 0; k <= 30 && ok; k += 2) { const h = room.T.heightAt(x, z + k); if (Math.abs(h - h0) > 0.4 || room.world.query(x, z + k, 3, []).length) ok = false; }
     if (ok) return [x, z];

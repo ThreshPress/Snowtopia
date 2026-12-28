@@ -7,6 +7,7 @@ import { clamp } from '../math.js';
 import { POCKET_Y, POCKET_MIN_Y, SEAL } from './delves.js';
 import { HILL_Z } from './humbug.js';
 import { getCave, inCave, CAVE_HI } from './caverns.js';
+import { fallsRough } from './aurora.js';
 
 const CELL = 8;
 
@@ -29,7 +30,7 @@ const key = (i, j) => (i + 512) * 1024 + (j + 512);
 // up it, and you slide back down if you land on it. PULL: a ledge up to this far above your feet is one you catch hold of
 // and pull yourself up onto, if you're in the air and heading for it. (Only up there: the village's own slopes are as they were.)
 export const STEEP = 1.12, PULL = 1.3;
-const rough = (s) => s.z < HILL_Z - 4 && s.y < POCKET_MIN_Y || inCave(s.y);
+const rough = (s) => (s.z < HILL_Z - 4 || fallsRough(s.x, s.z)) && s.y < POCKET_MIN_Y || inCave(s.y);
 // The wing from the top of Mount Humbug: jump, flip, then jump once more to open it, and again to fold it.
 export const GLIDE = { speed: 11.5, sink: 2.5, drift: 7.5, up: 6.5 };
 
@@ -164,7 +165,7 @@ export function moveCharacter(s, input, dt, world, mods) {
   s.bump = null; s.landed = 0; s.padded = 0; s.wall = null; s.pulled = false; s.opened = false;
   s.slideCd = Math.max(0, s.slideCd - dt);
   // (in a delve, high above the world, the floor under you decides: wood and stone, or a rink Jack froze)
-  const surf = s.grounded ? (s.y > POCKET_MIN_Y ? (s.groundCol && s.groundCol.ice ? 'ice' : inCave(s.y) ? 'snow' : 'floor') : T.surfaceAt(s.x, s.z)) : s.surface;
+  const surf = s.grounded ? (s.y > POCKET_MIN_Y ? (s.groundCol && s.groundCol.ice ? 'ice' : inCave(s.y) ? 'snow' : 'floor') : T.surfaceAt(s.x, s.z, s.y)) : s.surface;
   s.surface = surf;
   const onIce = surf === 'ice' && s.grounded;
   // crouching (only on your feet, not while sliding, rolling or sledding): slower, no sprint

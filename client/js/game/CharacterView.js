@@ -51,7 +51,7 @@ const easeBack = (x) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(
 const shared = {};
 // give plain (non-glowing) vertices a surface type for the character shader: felt hats, knitted scarves, snow
 function surf(g, code) { const C = g.c; for (let i = 3; i < C.length; i += 4) if (C[i] < 0.05) C[i] = code; return g; }
-const HARD_HATS = new Set(['hat_station', 'hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_goldhat', 'hat_climber', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower', 'hat_copilot', 'hat_driver', 'hat_gingerhouse', 'hat_mug', 'hat_train', 'hat_drum']);
+const HARD_HATS = new Set(['hat_station', 'hat_crown', 'hat_tiara', 'hat_hardhat', 'hat_goldhat', 'hat_climber', 'hat_fishbowl', 'hat_hockey', 'hat_champ', 'hat_propeller', 'hat_star', 'hat_antlers', 'hat_pan', 'hat_cookie', 'hat_miner', 'hat_tower', 'hat_copilot', 'hat_driver', 'hat_gingerhouse', 'hat_mug', 'hat_train', 'hat_drum']);
 function sharedGeo(assets, key, fn) { return assets.cached('cv:' + key, fn); }
 
 // Characters get extra tessellation and almost no colour noise: smooth, rounded, toy-like.

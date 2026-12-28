@@ -5,13 +5,13 @@ import { WORLD_HALF, NORTH } from '../constants.js';
 import { fbm, noise2, smoothstep, lerp, polylineDist, segDist, clamp } from '../math.js';
 import { HILL_Z, HUMBUG, highland, highIce, canyonDist, glacierK } from './humbug.js';
 import { marzipan, resortK, footY, SKI_PATH, TOP } from './slopes.js';
+import { ICE_Y, LAKE, lakeDist, shorePt, auroraHeight, onTarn, onTopland, behindFalls, RINK, TARN } from './aurora.js';
 
-export const ICE_Y = -1.0;
+export { ICE_Y, LAKE, lakeDist, shorePt };
 export const GRID_STEP = 2.5;
 export const GRID_N = Math.round((WORLD_HALF * 2) / GRID_STEP) + 1; // 121 across
 export const GRID_NZ = Math.round((WORLD_HALF - NORTH) / GRID_STEP) + 1; // 193 north to south (row 0 is the northern edge)
 
-export const LAKE = { x: 90, z: 15, rx: 40, rz: 32 };
 export const ISLAND = { x: 101, z: 22, r: 6.5 };
 export const RIVER = [[44, -149], [40, -112], [46, -82], [52, -50], [54, -22], [56, -4], [66, 6]];
 // Behind Glacier Keep (v0.17): the north gate opens onto Frostwatch Overlook, a terrace on top of a sea cliff,
@@ -63,6 +63,9 @@ export const ZONES = [
   { id: 'forest', name: 'Frostpine Forest', x: -100, z: -10, r: 60 },
   { id: 'falls', name: 'Whisperfall Grotto', x: -112, z: -58, r: 16 },
   { id: 'lake', name: 'Aurora Lake', x: 92, z: 15, r: 46 },
+  // (v0.49: the bay, and what's up over the falls: shared/world/aurora.js)
+  { id: 'gardens', name: 'Waddle Gardens', x: RINK.x, z: RINK.z, r: 24, hx: 25, hz: 14.5, sub: 'Home of snow hockey' },
+  { id: 'skyglass', name: 'Skyglass', x: TARN.x, z: TARN.z, r: 30, hx: 12.6, hz: 31, sub: 'The lake above the lake' },
   { id: 'mountains', name: 'Snowcap Mountains', x: 0, z: -118, r: 60 },
   // the high country (v0.43)
   { id: 'humbug', name: 'Mount Humbug', x: HUMBUG.x, z: HUMBUG.z, r: 60, sub: 'The mountain that says no' },
@@ -79,11 +82,6 @@ export const ZONES = [
   { id: 'meadow', name: 'Molehill Meadow', x: 64, z: 86, r: 20, sub: 'Mind the bumps' },
   { id: 'hamlet', name: 'Gingerbread Hamlet', x: -78, z: 84, r: 26 },
 ];
-
-export function lakeDist(x, z) {
-  const dx = (x - LAKE.x) / LAKE.rx, dz = (z - LAKE.z) / LAKE.rz;
-  return Math.sqrt(dx * dx + dz * dz);
-}
 
 const lengths = new WeakMap();
 export function nearestOnPolyline(px, pz, pts) {
@@ -166,7 +164,7 @@ function oldRaw(x, z) {
   if (ld < 1.2) h = lerp(h, ICE_Y, 1 - smoothstep(0.93, 1.15, ld));
   const id = Math.hypot(x - ISLAND.x, z - ISLAND.z);
   if (id < ISLAND.r) h = Math.max(h, ICE_Y + 1.1 * (1 - smoothstep(ISLAND.r * 0.45, ISLAND.r, id)));
-  return h;
+  return auroraHeight(x, z, h);
 }
 
 // ---------- beyond the edge ----------
@@ -216,8 +214,9 @@ export function fjordK(x, z) {
 
 export function surfaceRaw(x, z) {
   if (z < -162) return highIce(x, z) ? 'ice' : 'snow';
+  if (x > 118 && onTarn(x, z)) return 'ice';
   const ld = lakeDist(x, z);
-  if (ld < 0.97 && Math.hypot(x - ISLAND.x, z - ISLAND.z) > ISLAND.r * 0.8) return 'ice';
+  if (ld < 0.97 && !(x > 122 && onTopland(x, z)) && Math.hypot(x - ISLAND.x, z - ISLAND.z) > ISLAND.r * 0.8) return 'ice';
   if (polylineDist(x, z, RIVER) < 2.7) return 'ice';
   for (const r of RINKS) if (Math.hypot(x - r.x, z - r.z) < r.r - 0.4) return 'ice';
   return 'snow';
@@ -271,10 +270,12 @@ export class Terrain {
     const l = Math.hypot(dx, 2 * e, dz);
     return [-dx / l, (2 * e) / l, -dz / l];
   }
-  surfaceAt(x, z) { return surfaceRaw(x, z); }
-  zoneAt(x, z) {
+  // (y: how high whoever's asking is. The room behind the falls has a snowy floor, whatever's on its roof)
+  surfaceAt(x, z, y) { return y !== undefined && x > 119 && behindFalls(x, y, z) ? 'snow' : surfaceRaw(x, z); }
+  zoneAt(x, z, y) {
     let best = null, bd = Infinity;
     for (const zn of ZONES) {
+      if (y !== undefined && y < 9 && zn.id === 'skyglass') continue; // (that's the one upstairs)
       const d = zn.hx ? Math.max(Math.abs(x - zn.x) / zn.hx, Math.abs(z - zn.z) / zn.hz) : Math.hypot(x - zn.x, z - zn.z) / zn.r;
       if (d < 1 && d < bd) { bd = d; best = zn; }
     }

@@ -32,6 +32,9 @@ import { FEET } from '../content/explore.js';
 import { snapRot, snapXZ, checkPlace, pieceCollider, unsupported, onGrid } from './build.js';
 import { SMART, checkSmart, planFort, legCollider } from './smart.js';
 import { SlopesRoom, slopesDone } from './Slopes.js';
+import { Hockey } from './Hockey.js';
+import { Falls, PLAYED } from './Falls.js';
+import { SEEN, SUNG } from '../world/aurora.js';
 import { onTop, medalsOf, skiKey } from '../world/slopes.js';
 import { Peak, peakKey } from './Peak.js';
 import { inCave } from '../world/caverns.js';
@@ -57,6 +60,7 @@ const WEATHER_LEN = { clear: [90, 80], sparkle: [50, 40], flurries: [80, 70], sn
 const WIGGLE_SEC = 0.3, WIGGLE_FLOOR = 0.45, SLIDE_DODGE = 0.38, SLIDE_DODGE_CD = 0.8;
 
 // messages that wait while someone's in a race on the fjord
+const NOT_SKATING = new Set(['ability', 'open', 'talk', 'accept', 'buy', 'home', 'build', 'unbuild', 'scoop', 'light', 'horn', 'cmode', 'dlv', 'deer', 'peak', 'ski', 'whoosh', 'santarun', 'fly', 'race', 'au']);
 const NOT_RACING = new Set(['throw', 'ability', 'use', 'open', 'collect', 'talk', 'accept', 'buy', 'home', 'build', 'unbuild', 'scoop', 'light', 'ring', 'sl', 'horn', 'cmode', 'goto', 'dlv', 'deer', 'peak']);
 
 export class Room {
@@ -106,7 +110,7 @@ export class Room {
     this.keep = new Keep(this); // what the family's world remembers: builds and the cabin
     this.roll = new Roll(this); // giant snowballs and Penguin Bowling
     this.castle = new Castle(this);
-    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this); this.peak = new Peak(this); this.slopes = new SlopesRoom(this);
+    this.delve = new Delves(this); this.race = new Race(this); this.herd = new Herd(this); this.flight = new Flight(this); this.santaRun = new Delivery(this); this.whoosh = new Whoosh(this); this.peak = new Peak(this); this.slopes = new SlopesRoom(this); this.hockey = new Hockey(this); this.falls = new Falls(this); // (Aurora Lake: v0.49)
     this.mobs = new Mobs(this, opts); // Cookie Knights, Snow Moles and the Hat Bandit
     this.setupMode();
   }
@@ -328,7 +332,7 @@ export class Room {
       presents: [...this.presents].filter(([, c]) => !c.alive).map(([id]) => id),
       shards: [...this.shards], treeLit: this.treeLit, scores: this.scores, timeLeft: Math.ceil(this.timeLeft), state: this.state, ot: this.overtime,
       obj: Object.values(this.objectives), inv: this.inv(p), pos: [r2(p.m.x), r2(p.m.y), r2(p.m.z)], yaw: p.yaw, round: this.round,
-      ex: this.explore.pub(), dv: this.delve.pubAll(), ro: this.roll.pub(), ho: this.keep.pub(),
+      ex: this.explore.pub(), dv: this.delve.pubAll(), ro: this.roll.pub(), hk: this.hockey.pub(), au: this.falls.pub(), ho: this.keep.pub(),
     };
   }
 
@@ -353,6 +357,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p || !m || typeof m.t !== 'string') return;
     if (p.race && NOT_RACING.has(m.t)) return; // (out on the Fjord Run there's only the race)
+    if (p.hk && NOT_SKATING.has(m.t)) return; // (and on the rink there's only the hockey)
     switch (m.t) {
       case 'st': return this.onState(p, m.s);
       case 'throw': return this.onThrow(p, m);
@@ -397,6 +402,8 @@ export class Room {
       case 'whoosh': return this.whoosh.message(p, m);
       case 'peak': return this.peak.message(p, m); // (Mount Humbug: v0.43)
       case 'ski': return this.slopes.message(p, m); // (Mount Marzipan: v0.44)
+      case 'hk': return this.hockey.message(p, m); // (snow hockey: v0.49)
+      case 'au': return this.falls.message(p, m); // (Aurora Falls and Skyglass)
     }
   }
 
@@ -443,6 +450,7 @@ export class Room {
 
   canThrow(p, w) {
     if (p.frozen || p.race || this.state !== 'playing' || !p.weapons.has(w) || p.blocking) return false;
+    if (p.hk && this.hockey.g && this.hockey.g.who === p.hk.k) return false; // (that's a hockey stick you've got there)
     if (p.reloadT > 0 && !(p.eff.frenzy > 0)) return false;
     const cd = throwCooldown(p.char, w, p.eff.frenzy > 0);
     if (this.time - p.lastThrow < cd * 0.7) return false;
@@ -522,7 +530,7 @@ export class Room {
     }
     this.explore.tick(dt);
     this.castle.tick(dt);
-    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick(); this.peak.tick(dt); this.slopes.tick(); this.world.bob(this.time);
+    this.delve.tick(dt); this.race.tick(); this.herd.tick(dt); this.flight.tick(); this.santaRun.tick(); this.whoosh.tick(); this.peak.tick(dt); this.slopes.tick(); this.falls.tick(dt); this.hockey.tick(dt); this.world.bob(this.time);
     this.mobs.tick(dt);
     for (const p of [...this.players.values()]) this.tickPlayer(p, dt);
     this.roll.tick(dt);
@@ -608,6 +616,8 @@ export class Room {
       if (this.roll.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       if (this.delve.hitBarrel(b, sx, sy, sz, ex, ey, ez)) continue;
       if (this.herd.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
+      if (this.hockey.g && this.hockey.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
+      if (this.falls.ballHit(b, sx, sy, sz, ex, ey, ez)) continue;
       let victim = null, at = null;
       let head = false;
       for (const p of this.players.values()) {
@@ -1300,6 +1310,7 @@ export class Room {
       if (M) this.reward(p, { cosmetic: M.cosmetic, xp: M.xp }, M.why);
       this.questEvent(p, 'sky', {});
     } else if (c.kind === 'humbug') { this.peak.sweet(p, c);
+    } else if (c.kind === 'fish') { this.falls.fish(p, c);
     } else if (c.kind === 'shard') {
       if (this.shards.has(id) || this.mode.id !== 'freeRoam') return;
       this.shards.add(id);
@@ -1335,6 +1346,7 @@ export class Room {
     if (step.type === 'medals') return medalsOf((k) => p.collected.has(k));
     if (step.type === 'ski' && step.id !== 'top') return p.collected.has(skiKey(step.id, 'd')) ? 1 : 0;
     if (step.type === 'sky') return skyCount((k) => p.collected.has(k));
+    if (step.type === 'skyglass' || step.type === 'chimes' || step.type === 'hockey') return p.collected.has(step.type === 'skyglass' ? SEEN : step.type === 'chimes' ? SUNG : PLAYED) ? 1 : 0;
     if (step.type === 'lost') return lostCount((k) => p.collected.has(k));
     if (step.type === 'collect' && step.kind === 'scrap') { if (step.item) return p.collected.has('scrap_' + step.item) ? 1 : 0; let n = 0; for (const c of p.collected) if (c.startsWith('scrap_')) n++; return n; }
     if (step.type === 'collect') return step.kind === 'shard' ? this.shards.size : this.countKind(p, step.kind);
